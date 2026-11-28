@@ -61,4 +61,11 @@
     <string name="library_playlists">Playlists</string>
     <string name="library_empty">There is nothing here yet.</string>
 
+
+    <string name="more_artists">Artists</string>
+    <string name="more_sources">Sources</string>
+    <string name="more_no_sources">No sources available</string>
+    <string name="more_play_to_view_sources">Play this item to view its sources</string>
+    <string name="more_source_number">Source %1$d</string>
+
 </resources>
