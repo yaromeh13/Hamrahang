@@ -34,7 +34,7 @@ object CardMetrics {
                 tablet -> 3
                 else -> 2
             }
-            CardStyle.CIRCLE -> if (landscape) 5 else 2
+            CardStyle.CIRCLE -> if (landscape) 5 else 3
             CardStyle.SQUARE -> if (landscape) 4 else 3
         }
     }

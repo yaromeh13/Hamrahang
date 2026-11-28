@@ -112,7 +112,12 @@ class MainActivity : AppCompatActivity() {
             showTab(item.itemId)
             true
         }
-        binding.bottomNav.setOnItemReselectedListener { popToTabRoot() }
+        binding.bottomNav.setOnItemReselectedListener {
+            // Orientation sync sets selectedItemId while the bar becomes visible again;
+            // that would otherwise collapse See All / any nested screen.
+            if (suppressNavCallback) return@setOnItemReselectedListener
+            popToTabRoot()
+        }
 
         bindLandscapeBar()
         binding.landDisc.setOnClickListener { openPlayerScreen() }
@@ -276,7 +281,9 @@ class MainActivity : AppCompatActivity() {
             }
             if (binding.bottomNav.menu.findItem(currentTab) != null) {
                 suppressNavCallback = true
-                binding.bottomNav.selectedItemId = currentTab
+                if (binding.bottomNav.selectedItemId != currentTab) {
+                    binding.bottomNav.selectedItemId = currentTab
+                }
                 suppressNavCallback = false
             }
             stopDiscRotation()
