@@ -68,4 +68,9 @@
     <string name="more_play_to_view_sources">Play this item to view its sources</string>
     <string name="more_source_number">Source %1$d</string>
 
+
+    <string name="more_album">Album: %1$s</string>
+    <string name="more_release">Release: %1$s</string>
+    <string name="more_play_count">Plays: %1$d</string>
+
 </resources>
