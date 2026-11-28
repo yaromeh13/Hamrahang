@@ -62,39 +62,43 @@ fun HomeData.toUi(context: Context): List<HomeSection> = buildList {
     )?.let(::add)
 }
 
-/** Collects the user's content into one dedicated Library destination. */
+/**
+ * The Library is the user's saved collection, not a mirror of public Home feeds.
+ * Each category is sourced only from its matching local FavoriteManager-backed row.
+ */
 fun HomeData.toLibrarySection(category: LibraryCategory, context: Context): HomeSection {
-    val allSections = toUi(context)
-    val cards = when (category) {
-        LibraryCategory.SONGS -> allSections.flatMap { it.cards }
-            .filter { it.contentType == ContentType.SONG }
-        LibraryCategory.PODCASTS -> allSections.flatMap { it.cards }
-            .filter { it.contentType == ContentType.PODCAST }
-        LibraryCategory.MUSIC_VIDEOS -> allSections.flatMap { it.cards }
-            .filter { it.contentType == ContentType.MUSICVIDEO }
-        LibraryCategory.VIDEOS -> allSections.flatMap { it.cards }
-            .filter { it.contentType == ContentType.VIDEO }
-        LibraryCategory.ARTISTS -> allSections.flatMap { it.cards }
-            .filter { it.contentType == null }
-                .filter { card -> allSections.any { section ->
-                    section.style == CardStyle.CIRCLE && section.cards.any { it.id == card.id }
-                } }
-        LibraryCategory.PLAYLISTS -> allSections
-            .filter { it.id == "home_playlists" || it.id == "home_favorite_playlists" }
-            .flatMap { it.cards }
-    }.distinctBy { it.id }
+    val favoriteSectionId = when (category) {
+        LibraryCategory.SONGS -> "home_favorite_songs"
+        LibraryCategory.PODCASTS -> "home_favorite_podcasts"
+        LibraryCategory.MUSIC_VIDEOS -> "home_favorite_musicvideos"
+        LibraryCategory.VIDEOS -> "home_favorite_videos"
+        LibraryCategory.ARTISTS -> "home_favorite_artists"
+        LibraryCategory.PLAYLISTS -> null
+    }
+
+    val cards = if (category == LibraryCategory.PLAYLISTS) {
+        favoritePlaylists.map {
+            HomeCard(it.localId, it.name, "", it.thumbnail, null)
+        }
+    } else {
+        sections.firstOrNull { it.sessionId == favoriteSectionId }
+            ?.toUi(context)
+            ?.cards
+            .orEmpty()
+    }
 
     val style = when (category) {
         LibraryCategory.MUSIC_VIDEOS, LibraryCategory.VIDEOS -> CardStyle.WIDE
         LibraryCategory.ARTISTS -> CardStyle.CIRCLE
         else -> CardStyle.SQUARE
     }
+
     return HomeSection(
         id = "library_${category.key}",
         title = context.getString(category.titleRes),
         source = PlaybackSource.HOME,
         style = style,
-        cards = cards
+        cards = cards.distinctBy { it.id }
     )
 }
 
