@@ -46,7 +46,13 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        item = readItem(requireArguments())
+        item = savedInstanceState?.getBundle(KEY_SAVED_ITEM)?.let(::readItem)
+            ?: readItem(requireArguments())
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        item?.let { outState.putBundle(KEY_SAVED_ITEM, bundleFor(it)) }
+        super.onSaveInstanceState(outState)
     }
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
@@ -183,7 +189,6 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
 
     private fun updateItem(next: ItemData) {
         item = next
-        arguments = bundleFor(next)
         view?.let { root ->
             val card = root.findViewById<View>(R.id.moreSheetCard)
             card.animate().cancel()
@@ -195,6 +200,7 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
 
     companion object {
         private const val TAG = "hamrahang_more_sheet"
+        private const val KEY_SAVED_ITEM = "saved_more_item"
         private const val ARG_ID = "item_id"
         private const val ARG_TITLE = "item_title"
         private const val ARG_ARTWORK = "item_artwork"
