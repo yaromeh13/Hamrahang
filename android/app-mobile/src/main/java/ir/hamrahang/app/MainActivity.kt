@@ -30,6 +30,7 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.bumptech.glide.Glide
+import com.google.android.material.color.MaterialColors
 import com.google.common.util.concurrent.ListenableFuture
 import ir.hamrahang.app.databinding.ActivityMainBinding
 import ir.hamrahang.app.playback.MobilePlaybackService
@@ -78,6 +79,7 @@ class MainActivity : AppCompatActivity() {
 
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        paintNavSurface()
 
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
             val bars = insets.getInsets(
@@ -563,6 +565,19 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    /** Material BottomNav uses its own surface container; force app surface. */
+    private fun paintNavSurface() {
+        val surface = MaterialColors.getColor(
+            this,
+            com.google.android.material.R.attr.colorSurface,
+            0xFF121212.toInt()
+        )
+        binding.root.setBackgroundColor(surface)
+        binding.content.setBackgroundColor(surface)
+        binding.bottomNav.setBackgroundColor(surface)
+        binding.landscapeBar.setBackgroundColor(surface)
     }
 
     private companion object {

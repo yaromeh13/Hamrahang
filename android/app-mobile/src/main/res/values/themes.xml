@@ -1,6 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.HamrahangMobile" parent="Theme.Material3.Dark.NoActionBar" />
+    <style name="Theme.HamrahangMobile" parent="Theme.Material3.Dark.NoActionBar">
+        <!-- Keep bottom nav on the same surface as the rest of the app. -->
+        <item name="bottomNavigationStyle">@style/Widget.Hamrahang.BottomNav</item>
+    </style>
+
+    <style name="Widget.Hamrahang.BottomNav" parent="Widget.Material3.BottomNavigationView">
+        <item name="android:background">@android:color/transparent</item>
+        <item name="backgroundTint">?attr/colorSurface</item>
+        <item name="elevation">0dp</item>
+        <item name="itemActiveIndicatorStyle">@style/Widget.Hamrahang.BottomNavIndicator</item>
+        <item name="itemRippleColor">@android:color/transparent</item>
+    </style>
 
     <style name="Widget.Hamrahang.BottomNavIndicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
         <item name="android:color">@android:color/transparent</item>
