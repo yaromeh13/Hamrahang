@@ -22,7 +22,7 @@
             android:id="@+id/miniPlayer"
             android:layout_width="match_parent"
             android:layout_height="56dp"
-            android:background="?attr/colorSurfaceContainerHigh"
+            android:background="#1A1A1A"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:paddingStart="12dp"

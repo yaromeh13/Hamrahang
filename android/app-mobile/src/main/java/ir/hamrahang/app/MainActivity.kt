@@ -39,6 +39,7 @@ import ir.hamrahang.app.ui.device.DeviceQueue
 import ir.hamrahang.app.ui.home.HomeFragment
 import ir.hamrahang.app.ui.home.SeeAllFragment
 import ir.hamrahang.app.ui.live.LiveFragment
+import ir.hamrahang.app.ui.player.ArtworkAtmosphere
 import ir.hamrahang.app.ui.player.NowPlayingFragment
 import ir.hamrahang.app.ui.player.VideoActivity
 import ir.hamrahang.tv.playback.PlaybackManager
@@ -510,6 +511,7 @@ class MainActivity : AppCompatActivity() {
                             .error(R.drawable.bg_artwork_placeholder)
                             .centerCrop()
                             .into(binding.miniArtwork)
+                        ArtworkAtmosphere.apply(binding.miniPlayer, info.artwork.takeIf { info.visible })
                         if (isLandscape()) {
                             updateDiscArtwork(info.artwork, info.visible)
                         }

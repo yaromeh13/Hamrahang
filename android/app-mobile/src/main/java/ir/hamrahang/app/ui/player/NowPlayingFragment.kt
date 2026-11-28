@@ -17,7 +17,7 @@ import ir.hamrahang.tv.player.PlayerState
 import ir.hamrahang.tv.util.displayTitle
 import kotlinx.coroutines.launch
 
-/** Simple full-screen now-playing view opened from the landscape disc. */
+/** Full-screen now-playing view; background follows the cover color wash. */
 class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -44,6 +44,7 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
                             .error(R.mipmap.ic_launcher)
                             .circleCrop()
                             .into(art)
+                        ArtworkAtmosphere.apply(view, info.artwork)
                     }
                 }
                 launch {
