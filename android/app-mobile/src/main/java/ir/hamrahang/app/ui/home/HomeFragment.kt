@@ -38,7 +38,6 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.data.collect { data ->
-                    shortcutsAdapter.submit(data.toLibraryShortcutItems())
                     sectionsAdapter.submit(data.toUi(requireContext()))
                     binding.loading.isVisible = data.loading && data.isEmpty
                     binding.empty.isVisible = !data.loading && data.isEmpty
@@ -48,5 +47,3 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
     }
 }
 
-private fun HomeData.toLibraryShortcutItems(): List<LibraryCategory> =
-    LibraryCategory.entries.toList()
