@@ -522,6 +522,17 @@ class MainActivity : AppCompatActivity() {
             .commit()
     }
 
+    fun openLibraryCategory(categoryKey: String) {
+        if (supportFragmentManager.backStackEntryCount > 0) return
+        val current = supportFragmentManager.fragments.firstOrNull { it.isVisible } ?: return
+        supportFragmentManager.beginTransaction()
+            .setReorderingAllowed(true)
+            .hide(current)
+            .add(R.id.fragmentContainer, SeeAllFragment.newLibraryInstance(categoryKey))
+            .addToBackStack(null)
+            .commit()
+    }
+
     private fun bindMiniPlayer() {
         binding.miniPlayPause.setOnClickListener {
             val controller = mediaController
