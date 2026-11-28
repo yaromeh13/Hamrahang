@@ -283,34 +283,52 @@
                     android:tint="#FFFFFF" />
             </LinearLayout>
 
-            <!-- Mini lyrics box (shown only when lyrics exist) -->
+            <!-- Mini lyrics box: Focus mode via LyricsEngine (MINI scope). -->
             <LinearLayout
                 android:id="@+id/nowPlayingLyricsBox"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
                 android:layout_marginHorizontal="16dp"
-                android:background="#1F1F1F"
+                android:background="@drawable/bg_lyrics_box"
+                android:gravity="center_horizontal"
                 android:orientation="vertical"
-                android:padding="12dp"
+                android:paddingHorizontal="16dp"
+                android:paddingVertical="14dp"
                 android:visibility="gone">
 
                 <TextView
+                    android:id="@+id/nowPlayingLyricsPrev"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Lyrics"
-                    android:textColor="#99FFFFFF"
-                    android:textSize="12sp" />
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:textColor="#66FFFFFF"
+                    android:textSize="13sp" />
 
                 <TextView
-                    android:id="@+id/nowPlayingLyricsPreview"
+                    android:id="@+id/nowPlayingLyricsActive"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
                     android:ellipsize="end"
-                    android:maxLines="4"
+                    android:gravity="center"
+                    android:maxLines="2"
                     android:textColor="#FFFFFF"
-                    android:textSize="14sp" />
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/nowPlayingLyricsNext"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:textColor="#66FFFFFF"
+                    android:textSize="13sp" />
             </LinearLayout>
 
             <!-- Queue header -->

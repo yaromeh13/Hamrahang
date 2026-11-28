@@ -23,7 +23,8 @@ import com.google.android.material.imageview.ShapeableImageView
 import ir.hamrahang.app.R
 import ir.hamrahang.tv.data.local.ContentType
 import ir.hamrahang.tv.favorite.FavoriteManager
-import ir.hamrahang.tv.lyrics.LyricsParser
+import ir.hamrahang.tv.lyrics.LyricsEngine
+import ir.hamrahang.tv.lyrics.LyricsScope
 import ir.hamrahang.tv.playback.PlaybackItem
 import ir.hamrahang.tv.playback.PlaybackManager
 import ir.hamrahang.tv.player.MediaType
@@ -53,8 +54,12 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
     private lateinit var positionTv: TextView
     private lateinit var durationTv: TextView
     private lateinit var lyricsBox: View
-    private lateinit var lyricsPreview: TextView
+    private lateinit var lyricsPrev: TextView
+    private lateinit var lyricsActive: TextView
+    private lateinit var lyricsNext: TextView
     private lateinit var queueRv: RecyclerView
+    private val lyricsEngine = LyricsEngine()
+    private var hasLyrics = false
 
     // Landscape mirrors
     private lateinit var artLand: ShapeableImageView
@@ -86,7 +91,9 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
         positionTv = view.findViewById(R.id.nowPlayingPosition)
         durationTv = view.findViewById(R.id.nowPlayingDuration)
         lyricsBox = view.findViewById(R.id.nowPlayingLyricsBox)
-        lyricsPreview = view.findViewById(R.id.nowPlayingLyricsPreview)
+        lyricsPrev = view.findViewById(R.id.nowPlayingLyricsPrev)
+        lyricsActive = view.findViewById(R.id.nowPlayingLyricsActive)
+        lyricsNext = view.findViewById(R.id.nowPlayingLyricsNext)
         queueRv = view.findViewById(R.id.nowPlayingQueue)
 
         artLand = view.findViewById(R.id.nowPlayingArtLand)
@@ -188,14 +195,12 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
         view.findViewById<ImageButton>(R.id.nowPlayingShareLand).setOnClickListener { shareTrack() }
 
         val focusLyrics = {
-            val info = PlayerState.playbackInfo.value
-            val hasLyrics = !info.lyrics.isNullOrBlank() || info.lyricsEntries.isNotEmpty()
             if (!hasLyrics) {
                 Toast.makeText(requireContext(), R.string.no_lyrics, Toast.LENGTH_SHORT).show()
             } else {
                 lyricsBox.visibility = View.VISIBLE
+                renderLyricsFocus(PlayerState.uiState.value.position)
                 portraitRoot.post {
-                    // NestedScrollView is the portrait root.
                     (portraitRoot as? androidx.core.widget.NestedScrollView)
                         ?.smoothScrollTo(0, lyricsBox.top)
                 }
@@ -260,13 +265,8 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
                         loadArt(artLand, info.artwork)
                         ArtworkAtmosphere.apply(requireView(), info.artwork)
 
-                        val preview = lyricsPreviewText(info.lyrics, info.lyricsEntries.mapNotNull { it.body })
-                        if (preview != null) {
-                            lyricsBox.visibility = View.VISIBLE
-                            lyricsPreview.text = preview
-                        } else {
-                            lyricsBox.visibility = View.GONE
-                        }
+                        loadLyricsSource(info.lyrics, info.lyricsEntries.mapNotNull { it.body })
+                        renderLyricsFocus(PlayerState.uiState.value.position)
 
                         // Prefer queue item content type (song / MV / podcast) over coarse mediaType.
                         val type = PlaybackManager.currentItem.value?.contentType
@@ -300,6 +300,7 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
                             durationLand.text = formatMs(duration)
                         }
 
+                        renderLyricsFocus(state.position)
                         tintShuffle(state.shuffle)
                         tintRepeat(state.repeatMode)
                     }
@@ -380,16 +381,59 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
         }
     }
 
-    /** Player surface shows intro lines; mini box keeps a short readable preview. */
-    private fun lyricsPreviewText(raw: String?, entryBodies: List<String>): String? {
+    private fun loadLyricsSource(raw: String?, entryBodies: List<String>) {
         val source = raw?.takeIf { it.isNotBlank() }
             ?: entryBodies.firstOrNull { it.isNotBlank() }
-            ?: return null
-        val lines = LyricsParser.parse(source).lines
-            .map { it.text.trim() }
-            .filter { it.isNotEmpty() }
-        if (lines.isEmpty()) return null
-        return lines.take(4).joinToString("\n")
+        if (source.isNullOrBlank()) {
+            hasLyrics = false
+            lyricsEngine.load(null)
+            lyricsBox.visibility = View.GONE
+            return
+        }
+        lyricsEngine.load(source)
+        // MINI/mount scope filters intro lines; empty after filter still hides the box.
+        // Mini surface always uses FOCUS (MINI scope); intro lines filtered here.
+        val frame = lyricsEngine.frame(
+            positionMs = 0L,
+            preferences = LyricsEngine.defaultPreferences(LyricsScope.MINI),
+            scope = LyricsScope.MINI,
+            isVideo = false
+        )
+        hasLyrics = frame.lines.isNotEmpty()
+        lyricsBox.visibility = if (hasLyrics) View.VISIBLE else View.GONE
+    }
+
+    /**
+     * Focus mode for the mini lyrics surface: previous (dim) / active (bright) / next (dim).
+     * Uses LyricsScope.MINI so [intro] lines are filtered on this mount-style box.
+     */
+    private fun renderLyricsFocus(positionMs: Long) {
+        if (!hasLyrics) {
+            lyricsBox.visibility = View.GONE
+            return
+        }
+        val frame = lyricsEngine.frame(
+            positionMs = positionMs,
+            preferences = LyricsEngine.defaultPreferences(LyricsScope.MINI),
+            scope = LyricsScope.MINI,
+            isVideo = false
+        )
+        if (frame.lines.isEmpty()) {
+            lyricsBox.visibility = View.GONE
+            return
+        }
+        lyricsBox.visibility = View.VISIBLE
+        val idx = frame.activeIndex
+        // Untimed lyrics: show first lines as static focus block.
+        if (idx < 0) {
+            lyricsPrev.text = ""
+            lyricsActive.text = frame.lines.getOrNull(0)?.text.orEmpty()
+            lyricsNext.text = frame.lines.getOrNull(1)?.text.orEmpty()
+            return
+        }
+        lyricsPrev.text = frame.lines.getOrNull(idx - 1)?.text.orEmpty()
+        lyricsActive.text = frame.lines.getOrNull(idx)?.text.orEmpty()
+        lyricsNext.text = frame.lines.getOrNull(idx + 1)?.text.orEmpty()
     }
 
     private fun setBookmarkFilled(filled: Boolean) {
