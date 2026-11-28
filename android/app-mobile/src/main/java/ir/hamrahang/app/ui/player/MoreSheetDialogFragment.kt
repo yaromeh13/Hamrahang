@@ -25,6 +25,7 @@ import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import ir.hamrahang.app.R
 import ir.hamrahang.tv.data.local.ContentType
+import ir.hamrahang.tv.favorite.FavoriteManager
 import ir.hamrahang.tv.data.MediaSource
 import ir.hamrahang.tv.data.song.SongRepository
 import ir.hamrahang.tv.data.podcast.PodcastRepository
@@ -218,7 +219,9 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
         val queueIndex = session?.items?.indexOfFirst { it.id == data.id && it.contentType == type } ?: -1
         val queued = queueIndex >= 0
 
-        addActionRow(body, R.drawable.ic_favorite, getString(R.string.more_like)) {
+        val alreadyLiked = mediaId?.let { FavoriteManager.isFavorite(it, type) } ?: false
+        addActionRow(body, if (alreadyLiked) R.drawable.ic_favorite_filled else R.drawable.ic_favorite,
+            getString(if (alreadyLiked) R.string.more_unlike else R.string.more_like)) {
             if (mediaId == null) return@addActionRow
             viewLifecycleOwner.lifecycleScope.launch {
                 val added = FavoriteManager.toggle(mediaId, type)
