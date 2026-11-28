@@ -20,13 +20,6 @@
         android:layout_marginTop="310dp"
         android:background="@drawable/bg_artist_hero_fade" />
 
-    <View
-        android:id="@+id/heroScrim"
-        android:layout_width="match_parent"
-        android:layout_height="520dp"
-        android:background="?attr/colorSurface"
-        android:alpha="0" />
-
     <androidx.core.widget.NestedScrollView
         android:id="@+id/scroll"
         android:layout_width="match_parent"
