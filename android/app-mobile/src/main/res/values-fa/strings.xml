@@ -68,4 +68,9 @@
     <string name="more_play_to_view_sources">برای دیدن سورس‌ها ابتدا این مورد را پخش کنید</string>
     <string name="more_source_number">سورس %1$d</string>
 
+
+    <string name="more_album">آلبوم: %1$s</string>
+    <string name="more_release">انتشار: %1$s</string>
+    <string name="more_play_count">تعداد پخش: %1$d</string>
+
 </resources>
