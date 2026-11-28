@@ -268,7 +268,7 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
         artwork = bundle.getString(ARG_ARTWORK),
         artists = bundle.getStringArrayList(ARG_ARTISTS).orEmpty(),
         type = bundle.getString(ARG_TYPE).orEmpty(),
-        playCount = bundle.getLong(ARG_PLAY_COUNT).takeIf { bundle.containsKey(ARG_PLAY_COUNT) },
+        playCount = (bundle.get(ARG_PLAY_COUNT) as? Number)?.toLong(),
         albumName = bundle.getString(ARG_ALBUM),
         release = bundle.getString(ARG_RELEASE)
     )
