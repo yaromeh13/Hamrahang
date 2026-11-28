@@ -64,7 +64,6 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
     // Landscape mirrors
     private lateinit var artLand: ShapeableImageView
     private lateinit var titleLand: TextView
-    private lateinit var subtitleLand: TextView
     private lateinit var bookmarkLand: ImageButton
     private lateinit var seekLand: SeekBar
     private lateinit var positionLand: TextView
@@ -97,7 +96,6 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
 
         artLand = view.findViewById(R.id.nowPlayingArtLand)
         titleLand = view.findViewById(R.id.nowPlayingTitleLand)
-        subtitleLand = view.findViewById(R.id.nowPlayingSubtitleLand)
         bookmarkLand = view.findViewById(R.id.nowPlayingBookmarkLand)
         seekLand = view.findViewById(R.id.nowPlayingSeekLand)
         positionLand = view.findViewById(R.id.nowPlayingPositionLand)
@@ -144,13 +142,7 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
         view.findViewById<ImageButton>(R.id.nowPlayingShuffle).setOnClickListener {
             PlaybackManager.toggleShuffle()
         }
-        view.findViewById<ImageButton>(R.id.nowPlayingShuffleLand).setOnClickListener {
-            PlaybackManager.toggleShuffle()
-        }
         view.findViewById<ImageButton>(R.id.nowPlayingRepeat).setOnClickListener {
-            PlaybackManager.toggleRepeat()
-        }
-        view.findViewById<ImageButton>(R.id.nowPlayingRepeatLand).setOnClickListener {
             PlaybackManager.toggleRepeat()
         }
 
@@ -250,7 +242,6 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
                         val artistLine = info.artists.joinToString(" · ") { it.displayTitle() }
                             .ifBlank { info.mediaId.orEmpty() }
                         subtitle.text = artistLine
-                        subtitleLand.text = artistLine
 
                         loadArt(art, info.artwork)
                         loadArt(artLand, info.artwork)
@@ -317,7 +308,6 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
     private fun tintShuffle(enabled: Boolean) {
         val color = if (enabled) 0xFFE57373.toInt() else 0xFFFFFFFF.toInt()
         view?.findViewById<ImageButton>(R.id.nowPlayingShuffle)?.setColorFilter(color)
-        view?.findViewById<ImageButton>(R.id.nowPlayingShuffleLand)?.setColorFilter(color)
     }
 
     private fun tintRepeat(mode: Int) {
@@ -327,11 +317,9 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
         }
         val active = mode != Player.REPEAT_MODE_OFF
         val color = if (active) 0xFFE57373.toInt() else 0xFFFFFFFF.toInt()
-        listOf(R.id.nowPlayingRepeat, R.id.nowPlayingRepeatLand).forEach { id ->
-            view?.findViewById<ImageButton>(id)?.apply {
-                setImageResource(icon)
-                setColorFilter(color)
-            }
+        view?.findViewById<ImageButton>(R.id.nowPlayingRepeat)?.apply {
+            setImageResource(icon)
+            setColorFilter(color)
         }
     }
 

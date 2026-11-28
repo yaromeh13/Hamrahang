@@ -360,7 +360,10 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="horizontal"
-        android:padding="12dp"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
+        android:paddingTop="0dp"
+        android:paddingBottom="8dp"
         android:visibility="gone">
 
         <!-- Left: art + title + seek -->
@@ -376,12 +379,13 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center_vertical"
-                android:orientation="horizontal">
+                android:orientation="horizontal"
+                android:minHeight="36dp">
 
                 <ImageButton
                     android:id="@+id/nowPlayingMinimizeLand"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:contentDescription="@string/back"
                     android:src="@drawable/ic_chevron_down"
@@ -401,8 +405,8 @@
 
                 <ImageButton
                     android:id="@+id/nowPlayingCastLand"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:contentDescription="Cast"
                     android:enabled="false"
@@ -416,22 +420,12 @@
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
                 android:layout_weight="1"
-                android:layout_marginTop="8dp"
+                android:layout_marginTop="2dp"
                 android:adjustViewBounds="true"
                 android:scaleType="centerCrop"
                 android:src="@mipmap/ic_launcher"
                 app:shapeAppearanceOverlay="@style/SquareImage" />
 
-            <TextView
-                android:id="@+id/nowPlayingSubtitleLand"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:ellipsize="end"
-                android:gravity="center"
-                android:maxLines="1"
-                android:textColor="#B3FFFFFF"
-                android:textSize="13sp" />
 
             <SeekBar
                 android:id="@+id/nowPlayingSeekLand"
@@ -542,21 +536,7 @@
                     android:src="@drawable/ic_more"
                     android:tint="#FFFFFF" />
 
-                <ImageButton
-                    android:id="@+id/nowPlayingShuffleLand"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:src="@drawable/ic_player_shuffle"
-                    android:tint="#FFFFFF" />
 
-                <ImageButton
-                    android:id="@+id/nowPlayingRepeatLand"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:src="@drawable/ic_player_repeat"
-                    android:tint="#FFFFFF" />
             </LinearLayout>
 
             <TextView
