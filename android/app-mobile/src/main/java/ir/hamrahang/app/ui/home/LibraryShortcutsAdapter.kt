@@ -1,5 +1,6 @@
 package ir.hamrahang.app.ui.home
 
+import android.content.res.Configuration
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.recyclerview.widget.GridLayoutManager
@@ -11,6 +12,8 @@ class LibraryShortcutsAdapter(
     private val onClick: (LibraryCategory) -> Unit
 ) : RecyclerView.Adapter<LibraryShortcutsAdapter.Holder>() {
 
+    private var shortcutsGrid: RecyclerView? = null
+
     class Holder(val binding: ItemLibraryShortcutsBinding) :
         RecyclerView.ViewHolder(binding.root)
 
@@ -18,8 +21,12 @@ class LibraryShortcutsAdapter(
         val binding = ItemLibraryShortcutsBinding.inflate(
             LayoutInflater.from(parent.context), parent, false
         )
-        binding.shortcuts.layoutManager = GridLayoutManager(parent.context, 2)
+        val columns = if (
+            parent.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        ) 3 else 2
+        binding.shortcuts.layoutManager = GridLayoutManager(parent.context, columns)
         binding.shortcuts.isNestedScrollingEnabled = false
+        shortcutsGrid = binding.shortcuts
         return Holder(binding)
     }
 
@@ -27,6 +34,14 @@ class LibraryShortcutsAdapter(
 
     override fun onBindViewHolder(holder: Holder, position: Int) {
         holder.binding.shortcuts.adapter = ShortcutItemsAdapter(onClick)
+    }
+
+    /** Keep the six cards at 2x3 in portrait and 3x2 in landscape. */
+    fun updateOrientation(configuration: Configuration) {
+        val columns = if (configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) 3 else 2
+        (shortcutsGrid?.layoutManager as? GridLayoutManager)?.let { manager ->
+            if (manager.spanCount != columns) manager.spanCount = columns
+        }
     }
 
     private class ShortcutItemsAdapter(
