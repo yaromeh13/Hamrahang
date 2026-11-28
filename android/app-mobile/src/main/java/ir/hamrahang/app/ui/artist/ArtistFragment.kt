@@ -62,9 +62,9 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
             val top = insets.getInsets(
                 WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.displayCutout()
             ).top
-            val params = binding.backButton.layoutParams as android.widget.FrameLayout.LayoutParams
+            val params = binding.artistHeader.layoutParams as android.widget.FrameLayout.LayoutParams
             params.topMargin = top + dp(8)
-            binding.backButton.layoutParams = params
+            binding.artistHeader.layoutParams = params
             insets
         }
         ViewCompat.requestApplyInsets(binding.root)
