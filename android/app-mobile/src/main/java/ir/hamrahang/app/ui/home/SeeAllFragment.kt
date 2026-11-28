@@ -53,10 +53,11 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
         binding.grid.adapter = CardAdapter(
             section = section,
             cardWidth = (available / columns).coerceAtLeast(1),
+            onClick = { clicked, index ->
+                PlaybackStarter.open(requireContext(), clicked, index)
+            },
             fillCell = true
-        ) { clicked, index ->
-            PlaybackStarter.open(requireContext(), clicked, index)
-        }
+        )
         state?.let { binding.grid.layoutManager?.onRestoreInstanceState(it) }
     }
 

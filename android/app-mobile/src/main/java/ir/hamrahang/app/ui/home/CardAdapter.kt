@@ -14,8 +14,8 @@ import ir.hamrahang.app.databinding.ItemCardBinding
 class CardAdapter(
     private val section: HomeSection,
     private val cardWidth: Int,
-    private val fillCell: Boolean = false,
-    private val onClick: (HomeSection, Int) -> Unit
+    private val onClick: (HomeSection, Int) -> Unit,
+    private val fillCell: Boolean = false
 ) : RecyclerView.Adapter<CardAdapter.Holder>() {
 
     class Holder(val binding: ItemCardBinding) : RecyclerView.ViewHolder(binding.root)
