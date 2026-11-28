@@ -92,21 +92,28 @@
         android:gravity="center_vertical"
         android:layoutDirection="ltr"
         android:orientation="horizontal"
-        android:paddingStart="8dp"
-        android:paddingEnd="4dp"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
         android:visibility="gone">
 
-        <com.google.android.material.imageview.ShapeableImageView
-            android:id="@+id/landDisc"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:layout_marginEnd="4dp"
-            android:contentDescription="@string/now_playing"
-            android:scaleType="centerCrop"
-            android:src="@mipmap/ic_launcher"
-            app:shapeAppearanceOverlay="@style/CircleImage"
-            app:strokeColor="#40FFFFFF"
-            app:strokeWidth="1dp" />
+        <!-- The disc occupies the same weighted slot as each navigation icon. -->
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1">
+
+            <com.google.android.material.imageview.ShapeableImageView
+                android:id="@+id/landDisc"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:layout_gravity="center"
+                android:contentDescription="@string/now_playing"
+                android:scaleType="centerCrop"
+                android:src="@mipmap/ic_launcher"
+                app:shapeAppearanceOverlay="@style/CircleImage"
+                app:strokeColor="#40FFFFFF"
+                app:strokeWidth="1dp" />
+        </FrameLayout>
 
         <ImageButton
             android:id="@+id/landDevice"
