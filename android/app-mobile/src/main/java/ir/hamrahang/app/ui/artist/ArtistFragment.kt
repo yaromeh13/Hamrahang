@@ -90,8 +90,12 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
                 WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.displayCutout()
             ).top
             val params = binding.artistHeader.layoutParams as android.widget.FrameLayout.LayoutParams
-            params.topMargin = top + dp(8)
+            // Extend the animated header behind the status bar/device status icons.
+            // Keep the Back button and title in the content area below those icons.
+            params.topMargin = 0
+            params.height = top + dp(56)
             binding.artistHeader.layoutParams = params
+            binding.artistHeader.setPadding(0, top, dp(16), 0)
             insets
         }
         ViewCompat.requestApplyInsets(binding.root)
