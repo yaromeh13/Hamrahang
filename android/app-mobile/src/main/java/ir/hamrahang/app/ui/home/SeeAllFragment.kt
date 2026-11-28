@@ -44,13 +44,17 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
 
     private fun show(binding: FragmentSeeAllBinding, section: HomeSection) {
         binding.toolbar.title = section.title
-        val columns = CardMetrics.visibleCards(resources.configuration, section.style)
-            .toInt().coerceAtLeast(1)
+        val columns = CardMetrics.seeAllColumns(resources.configuration, section.style)
         val available =
             binding.grid.width - binding.grid.paddingLeft - binding.grid.paddingRight
         val state = binding.grid.layoutManager?.onSaveInstanceState()
         binding.grid.layoutManager = GridLayoutManager(requireContext(), columns)
-        binding.grid.adapter = CardAdapter(section, available / columns) { clicked, index ->
+        // Grid cells share width evenly: 2 across in portrait, 3 in landscape for WIDE.
+        binding.grid.adapter = CardAdapter(
+            section = section,
+            cardWidth = (available / columns).coerceAtLeast(1),
+            fillCell = true
+        ) { clicked, index ->
             PlaybackStarter.open(requireContext(), clicked, index)
         }
         state?.let { binding.grid.layoutManager?.onRestoreInstanceState(it) }

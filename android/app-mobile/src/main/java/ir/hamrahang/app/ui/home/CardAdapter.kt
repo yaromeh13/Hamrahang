@@ -3,6 +3,7 @@ package ir.hamrahang.app.ui.home
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.core.view.isVisible
+import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.resource.bitmap.CenterCrop
@@ -13,6 +14,7 @@ import ir.hamrahang.app.databinding.ItemCardBinding
 class CardAdapter(
     private val section: HomeSection,
     private val cardWidth: Int,
+    private val fillCell: Boolean = false,
     private val onClick: (HomeSection, Int) -> Unit
 ) : RecyclerView.Adapter<CardAdapter.Holder>() {
 
@@ -20,10 +22,28 @@ class CardAdapter(
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
         val binding = ItemCardBinding.inflate(LayoutInflater.from(parent.context), parent, false)
-        binding.root.layoutParams = binding.root.layoutParams.apply { width = cardWidth }
-        val imageWidth = cardWidth - binding.root.paddingLeft - binding.root.paddingRight
+        val width = if (fillCell) ViewGroup.LayoutParams.MATCH_PARENT else cardWidth
+        binding.root.layoutParams = RecyclerView.LayoutParams(
+            width,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        )
+        val imageWidth = if (fillCell) {
+            val spans = (parent as? RecyclerView)?.layoutManager
+                .let { it as? GridLayoutManager }
+                ?.spanCount
+                ?.coerceAtLeast(1)
+                ?: 2
+            val cell = if (parent.measuredWidth > 0) {
+                (parent.measuredWidth - parent.paddingLeft - parent.paddingRight) / spans
+            } else {
+                cardWidth
+            }
+            cell - binding.root.paddingLeft - binding.root.paddingRight
+        } else {
+            cardWidth - binding.root.paddingLeft - binding.root.paddingRight
+        }
         binding.cardImage.layoutParams = binding.cardImage.layoutParams.apply {
-            height = (imageWidth * section.style.heightRatio).toInt()
+            height = (imageWidth * section.style.heightRatio).toInt().coerceAtLeast(1)
         }
         return Holder(binding)
     }
