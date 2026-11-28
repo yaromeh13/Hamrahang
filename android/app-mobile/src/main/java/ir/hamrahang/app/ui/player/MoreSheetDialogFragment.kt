@@ -267,8 +267,9 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
         }
 
         addActionRow(body, R.drawable.ic_share, getString(R.string.more_share)) {
+            val routeType = if (type == ContentType.MUSICVIDEO) "video" else data.type
             val shareText = data.title + " — " + data.artists.joinToString(" · ") +
-                "\nhttps://hamrahang.ir/" + data.type + "/" + data.id
+                "\nhttps://hamrahang.ir/" + routeType + "/" + data.id
             val send = Intent(Intent.ACTION_SEND).apply {
                 type = "text/plain"
                 putExtra(Intent.EXTRA_TEXT, shareText)
@@ -451,9 +452,6 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
     }
 
     private suspend fun loadSources(data: ItemData): List<MediaSource> {
-        if (data.id == PlayerManager.getCurrentMedia()?.id) {
-            return PlayerManager.getCurrentMedia()?.sources.orEmpty()
-        }
         return when (data.type) {
             "song" -> SongRepository().getSong(data.id).sources
             "podcast" -> PodcastRepository().getPodcast(data.id).sources
@@ -467,7 +465,9 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
         try {
             val video = data.type == "video" || data.type == "musicvideo"
             val base = data.title.ifBlank { "hamrahang-" + data.id }
-            val filename = base + "-" + (source.bit ?: index.toString()) + if (video) ".mp4" else ".mp3"
+            val safeBase = base.filter { it.isLetterOrDigit() || it == ' ' || it == '-' || it == '_' }
+                .trim().ifBlank { "hamrahang-" + data.id }
+            val filename = safeBase + "-" + (source.bit ?: index.toString()) + if (video) ".mp4" else ".mp3"
             val request = DownloadManager.Request(Uri.parse(source.url))
                 .setTitle(base)
                 .setDescription(getString(R.string.more_download))
@@ -492,7 +492,17 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
         }
         addSectionTitle(body, getString(R.string.more_artists))
         viewLifecycleOwner.lifecycleScope.launch {
-            val artists = runCatching { ArtistRepository().getByIds(data.artistIds) }.getOrDefault(emptyList())
+            val artists = runCatching {
+                val ids = data.artistIds
+                val cached = ArtistRepository().getByIds(ids)
+                if (cached.isNotEmpty()) cached else when (data.type) {
+                    "song" -> SongRepository().getSong(data.id).artists
+                    "podcast" -> PodcastRepository().getPodcast(data.id).artists
+                    "video" -> VideoRepository().getVideo(data.id).artists
+                    "musicvideo" -> MusicVideoRepository().getMusicVideo(data.id).artists
+                    else -> emptyList()
+                }
+            }.getOrDefault(emptyList())
             if (artists.isEmpty()) {
                 data.artists.forEach { addInfoRow(body, it, null) }
             } else {
