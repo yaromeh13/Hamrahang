@@ -52,4 +52,13 @@
     <string name="fullscreen_audio_only">تمام‌صفحه فقط برای ویدیو است</string>
     <string name="no_lyrics">این قطعه لیریک ندارد</string>
     <string name="share">اشتراک‌گذاری</string>
+
+    <string name="library_songs">آهنگ‌ها</string>
+    <string name="library_podcasts">پادکست‌ها</string>
+    <string name="library_music_videos">موزیک‌ویدیوها</string>
+    <string name="library_videos">ویدیوها</string>
+    <string name="library_artists">هنرمندان</string>
+    <string name="library_playlists">پلی‌لیست‌ها</string>
+    <string name="library_empty">هنوز موردی در این بخش وجود ندارد.</string>
+
 </resources>
