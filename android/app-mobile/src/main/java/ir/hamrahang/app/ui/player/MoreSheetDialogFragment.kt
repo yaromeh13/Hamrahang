@@ -13,6 +13,7 @@ import androidx.fragment.app.FragmentManager
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 import com.bumptech.glide.Glide
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
@@ -175,7 +176,7 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
     private fun loadTrackDetails(data: ItemData, root: View) {
         detailJob?.cancel()
         detailJob = viewLifecycleOwner.lifecycleScope.launch {
-            val details = runCatching {
+            val details = try {
                 when (data.type) {
                     "song" -> SongRepository().getSong(data.id).let {
                         LoadedDetails(
@@ -211,7 +212,11 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
                     }
                     else -> null
                 }
-            }.getOrNull() ?: return@launch
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                null
+            } ?: return@launch
 
             if (item?.id != data.id || !isAdded || view == null) return@launch
             loadedSources = details.sources
