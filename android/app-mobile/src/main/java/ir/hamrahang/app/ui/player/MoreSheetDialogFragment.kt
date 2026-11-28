@@ -16,14 +16,13 @@ import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import ir.hamrahang.app.R
-import ir.hamrahang.tv.data.MediaSource
 import ir.hamrahang.tv.data.local.ContentType
-import ir.hamrahang.tv.favorite.FavoriteManager
 import ir.hamrahang.tv.playback.PlaybackItem
 import ir.hamrahang.tv.player.PlayerManager
 import ir.hamrahang.tv.player.PlayerState
+import ir.hamrahang.tv.player.MediaType
+import ir.hamrahang.tv.playback.PlaybackManager
 import ir.hamrahang.tv.util.displayTitle
-import kotlinx.coroutines.launch
 
 /**
  * One shared More surface for list rows, queue entries and the now-playing screen.
@@ -100,7 +99,7 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
 
         val info = PlayerState.playbackInfo.value
         val isCurrent = data.id == info.mediaId
-        val sources = if (isCurrent) info.sources else emptyList()
+        val sources = if (isCurrent) PlayerManager.getCurrentMedia()?.sources.orEmpty() else emptyList()
         addSectionTitle(body, getString(R.string.more_sources))
         if (sources.isEmpty()) {
             addInfoRow(
@@ -209,6 +208,7 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
         )
 
         fun show(manager: FragmentManager, item: PlaybackItem) {
+            if (manager.isStateSaved) return
             val next = from(item)
             val current = manager.findFragmentByTag(TAG) as? MoreSheetDialogFragment
             if (current != null && current.isAdded) {
@@ -220,6 +220,22 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
             }.show(manager, TAG)
         }
 
-        private fun ContentType.CompanionPlaceholder() = Unit
+        fun showCurrent(manager: FragmentManager) {
+            val info = PlayerState.playbackInfo.value
+            val current = PlaybackManager.currentItem.value
+            val item = current ?: PlaybackItem(
+                id = info.mediaId ?: return,
+                publicId = info.mediaId,
+                title = info.title,
+                artwork = info.artwork,
+                artists = info.artists,
+                contentType = when (info.mediaType) {
+                    MediaType.VIDEO -> ContentType.VIDEO
+                    else -> ContentType.SONG
+                }
+            )
+            show(manager, item)
+        }
+
     }
 }
