@@ -7,8 +7,8 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.resource.bitmap.CenterCrop
+import com.bumptech.glide.load.resource.bitmap.CircleCrop
 import com.bumptech.glide.load.resource.bitmap.RoundedCorners
-import ir.hamrahang.app.R
 import ir.hamrahang.app.databinding.ItemCardBinding
 
 class CardAdapter(
@@ -57,13 +57,15 @@ class CardAdapter(
         binding.cardSubtitle.text = card.subtitle
         binding.cardSubtitle.isVisible = section.style != CardStyle.CIRCLE
 
+        val placeholder = CardPlaceholders.forCard(section, card)
         val request = Glide.with(binding.cardImage)
             .load(card.image?.takeIf { it.isNotBlank() })
-            .placeholder(R.drawable.bg_artwork_placeholder)
-            .error(R.drawable.bg_artwork_placeholder)
-            .fallback(R.drawable.bg_artwork_placeholder)
+            .placeholder(placeholder)
+            .error(placeholder)
+            .fallback(placeholder)
         if (section.style == CardStyle.CIRCLE) {
-            request.circleCrop().into(binding.cardImage)
+            // Circle for cover, error, and empty state so the dark plate stays round.
+            request.transform(CenterCrop(), CircleCrop()).into(binding.cardImage)
         } else {
             val radius = (8 * binding.root.resources.displayMetrics.density).toInt()
             request.transform(CenterCrop(), RoundedCorners(radius)).into(binding.cardImage)
