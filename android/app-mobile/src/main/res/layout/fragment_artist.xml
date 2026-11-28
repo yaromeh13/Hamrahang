@@ -5,6 +5,21 @@
     android:layout_height="match_parent"
     android:background="?attr/colorSurface">
 
+    <ImageView
+        android:id="@+id/heroImage"
+        android:layout_width="match_parent"
+        android:layout_height="520dp"
+        android:contentDescription="@null"
+        android:scaleType="centerCrop" />
+
+    <View
+        android:id="@+id/heroFade"
+        android:layout_width="match_parent"
+        android:layout_height="210dp"
+        android:layout_gravity="top"
+        android:layout_marginTop="310dp"
+        android:background="@drawable/bg_artist_hero_fade" />
+
     <androidx.core.widget.NestedScrollView
         android:id="@+id/scroll"
         android:layout_width="match_parent"
@@ -17,21 +32,6 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content">
 
-            <ImageView
-                android:id="@+id/heroImage"
-                android:layout_width="match_parent"
-                android:layout_height="520dp"
-                android:contentDescription="@null"
-                android:scaleType="centerCrop" />
-
-            <View
-                android:id="@+id/heroFade"
-                android:layout_width="match_parent"
-                android:layout_height="210dp"
-                android:layout_gravity="top"
-                android:layout_marginTop="310dp"
-                android:background="@drawable/bg_artist_hero_fade" />
-
             <LinearLayout
                 android:id="@+id/artistContent"
                 android:layout_width="match_parent"
@@ -43,16 +43,6 @@
                 android:paddingTop="28dp"
                 android:paddingEnd="18dp"
                 android:paddingBottom="28dp">
-
-                <TextView
-                    android:id="@+id/artistName"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:maxLines="2"
-                    android:textColor="@android:color/white"
-                    android:textSize="32sp"
-                    android:textStyle="bold" />
 
                 <TextView
                     android:id="@+id/artistStats"
@@ -276,17 +266,38 @@
         </FrameLayout>
     </androidx.core.widget.NestedScrollView>
 
-    <ImageButton
-        android:id="@+id/backButton"
-        android:layout_width="44dp"
-        android:layout_height="44dp"
-        android:layout_gravity="top|start"
-        android:layout_marginStart="14dp"
-        android:background="@drawable/bg_artist_back"
-        android:contentDescription="@string/back"
-        android:padding="10dp"
-        android:scaleType="centerInside"
-        android:src="@drawable/ic_artist_back" />
+    <LinearLayout
+        android:id="@+id/artistHeader"
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:layout_gravity="top"
+        android:layout_marginStart="8dp"
+        android:layout_marginEnd="16dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <ImageButton
+            android:id="@+id/backButton"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:background="@android:color/transparent"
+            android:contentDescription="@string/back"
+            android:padding="10dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_artist_back" />
+
+        <TextView
+            android:id="@+id/artistName"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="@android:color/white"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+    </LinearLayout>
 
     <ProgressBar
         android:id="@+id/loading"
