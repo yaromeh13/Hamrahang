@@ -8,11 +8,11 @@ import com.bumptech.glide.load.resource.bitmap.CenterCrop
 import com.bumptech.glide.load.resource.bitmap.RoundedCorners
 import ir.hamrahang.app.R
 import ir.hamrahang.app.databinding.ItemSongListBinding
-import ir.hamrahang.app.ui.player.PlaybackStarter
 
 class SongListAdapter(
     private val section: HomeSection,
-    private val onClick: (HomeSection, Int) -> Unit
+    private val onClick: (HomeSection, Int) -> Unit,
+    private val onMore: (HomeSection, Int) -> Unit
 ) : RecyclerView.Adapter<SongListAdapter.Holder>() {
 
     class Holder(val binding: ItemSongListBinding) : RecyclerView.ViewHolder(binding.root)
@@ -43,6 +43,10 @@ class SongListAdapter(
         holder.itemView.setOnClickListener {
             val index = holder.bindingAdapterPosition
             if (index != RecyclerView.NO_POSITION) onClick(section, index)
+        }
+        binding.songMore.setOnClickListener {
+            val index = holder.bindingAdapterPosition
+            if (index != RecyclerView.NO_POSITION) onMore(section, index)
         }
     }
 }
