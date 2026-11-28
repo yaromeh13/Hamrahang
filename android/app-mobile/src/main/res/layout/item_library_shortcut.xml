@@ -26,7 +26,7 @@
             android:paddingEnd="4dp"
             android:textColor="#FFF7F7F9"
             android:textSize="15sp"
-            android:textStyle="medium" />
+            android:textStyle="bold" />
 
         <FrameLayout
             android:id="@+id/iconPanel"
