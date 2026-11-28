@@ -17,6 +17,24 @@ enum class CardStyle(val heightRatio: Float) {
     WIDE(9f / 16f)
 }
 
+enum class LibraryCategory(
+    val key: String,
+    @StringRes val titleRes: Int,
+    val iconRes: Int,
+    val accentColor: Int
+) {
+    SONGS("songs", R.string.library_songs, R.drawable.ic_song, 0xFF315C75.toInt()),
+    PODCASTS("podcasts", R.string.library_podcasts, R.drawable.ic_queue_music, 0xFF315B50.toInt()),
+    MUSIC_VIDEOS("music_videos", R.string.library_music_videos, R.drawable.ic_video, 0xFF704044.toInt()),
+    VIDEOS("videos", R.string.library_videos, R.drawable.ic_fullscreen, 0xFF40536D.toInt()),
+    ARTISTS("artists", R.string.library_artists, R.drawable.ic_artist, 0xFF315C58.toInt()),
+    PLAYLISTS("playlists", R.string.library_playlists, R.drawable.ic_playlist, 0xFF514264.toInt());
+
+    companion object {
+        fun fromKey(key: String?): LibraryCategory? = entries.firstOrNull { it.key == key }
+    }
+}
+
 data class HomeCard(
     val id: String,
     val title: String,
@@ -42,6 +60,42 @@ fun HomeData.toUi(context: Context): List<HomeSection> = buildList {
     playlistSection(
         context, "home_favorite_playlists", R.string.bookmarked_playlists, favoritePlaylists
     )?.let(::add)
+}
+
+/** Collects the user's content into one dedicated Library destination. */
+fun HomeData.toLibrarySection(category: LibraryCategory, context: Context): HomeSection {
+    val allSections = toUi(context)
+    val cards = when (category) {
+        LibraryCategory.SONGS -> allSections.flatMap { it.cards }
+            .filter { it.contentType == ContentType.SONG }
+        LibraryCategory.PODCASTS -> allSections.flatMap { it.cards }
+            .filter { it.contentType == ContentType.PODCAST }
+        LibraryCategory.MUSIC_VIDEOS -> allSections.flatMap { it.cards }
+            .filter { it.contentType == ContentType.MUSICVIDEO }
+        LibraryCategory.VIDEOS -> allSections.flatMap { it.cards }
+            .filter { it.contentType == ContentType.VIDEO }
+        LibraryCategory.ARTISTS -> allSections.flatMap { it.cards }
+            .filter { it.contentType == null && it.image != null }
+                .filter { card -> allSections.any { section ->
+                    section.style == CardStyle.CIRCLE && section.cards.any { it.id == card.id }
+                } }
+        LibraryCategory.PLAYLISTS -> allSections
+            .filter { it.id == "home_playlists" || it.id == "home_favorite_playlists" }
+            .flatMap { it.cards }
+    }.distinctBy { it.id }
+
+    val style = when (category) {
+        LibraryCategory.MUSIC_VIDEOS, LibraryCategory.VIDEOS -> CardStyle.WIDE
+        LibraryCategory.ARTISTS -> CardStyle.CIRCLE
+        else -> CardStyle.SQUARE
+    }
+    return HomeSection(
+        id = "library_${category.key}",
+        title = context.getString(category.titleRes),
+        source = PlaybackSource.HOME,
+        style = style,
+        cards = cards
+    )
 }
 
 private fun playlistSection(
