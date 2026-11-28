@@ -54,9 +54,21 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
         _binding = FragmentArtistBinding.bind(view)
 
         binding.backButton.setOnClickListener { parentFragmentManager.popBackStack() }
+        binding.headerArtistName.visibility = View.GONE
         binding.scroll.setOnScrollChangeListener { _, scrollY, _, _, _ ->
             val fadeRange = dp(360).toFloat().coerceAtLeast(1f)
-            binding.heroImage.alpha = (1f - scrollY / fadeRange).coerceIn(0f, 1f)
+            val heroAlpha = (1f - scrollY / fadeRange).coerceIn(0f, 1f)
+            binding.heroImage.alpha = heroAlpha
+            binding.heroFade.alpha = heroAlpha
+
+            val nameLocation = IntArray(2)
+            val headerLocation = IntArray(2)
+            binding.artistName.getLocationOnScreen(nameLocation)
+            binding.artistHeader.getLocationOnScreen(headerLocation)
+            val headerBottom = headerLocation[1] + binding.artistHeader.height
+            val reachedHeader = nameLocation[1] <= headerBottom
+            binding.headerArtistName.visibility =
+                if (reachedHeader) View.VISIBLE else View.GONE
         }
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
             val top = insets.getInsets(
@@ -124,6 +136,7 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
         followerCount = details.meta?.flw ?: 0L
 
         binding.artistName.text = name
+        binding.headerArtistName.text = name
         updateStats(details, allSongs.size)
         Glide.with(binding.heroImage)
             .load(details.heroBackground ?: details.thumb)
