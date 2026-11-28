@@ -73,4 +73,26 @@
     <string name="more_release">انتشار: %1$s</string>
     <string name="more_play_count">تعداد پخش: %1$d</string>
 
+
+    <string name="more_like">پسندیدن</string>
+    <string name="more_unlike">لغو پسندیدن</string>
+    <string name="more_liked">به علاقه‌مندی‌ها اضافه شد</string>
+    <string name="more_unliked">از علاقه‌مندی‌ها حذف شد</string>
+    <string name="more_add_queue">افزودن به صف پخش</string>
+    <string name="more_remove_queue">حذف از صف پخش</string>
+    <string name="more_added_queue">به صف پخش اضافه شد</string>
+    <string name="more_removed_queue">از صف پخش حذف شد</string>
+    <string name="more_queue_unavailable">صف پخش در دسترس نیست</string>
+    <string name="more_download">دانلود</string>
+    <string name="more_download_sources">سورس‌های دانلود</string>
+    <string name="more_download_started">دانلود آغاز شد</string>
+    <string name="more_download_failed">شروع دانلود ممکن نشد</string>
+    <string name="more_go_artists">رفتن به هنرمندان</string>
+    <string name="more_playback_sources">سورس‌های پخش</string>
+    <string name="more_share">اشتراک‌گذاری</string>
+    <string name="more_report">گزارش</string>
+    <string name="more_report_unavailable">گزارش‌کردن هنوز فعال نیست</string>
+    <string name="more_back">بازگشت</string>
+    <string name="more_action_failed">انجام این عملیات ممکن نشد</string>
+
 </resources>
