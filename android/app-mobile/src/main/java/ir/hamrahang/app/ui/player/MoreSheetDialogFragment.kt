@@ -295,7 +295,7 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
             val shareText = data.title + " — " + data.artists.joinToString(" · ") +
                 "\nhttps://hamrahang.ir/" + routeType + "/" + data.id
             val send = Intent(Intent.ACTION_SEND).apply {
-                type = "text/plain"
+                setType("text/plain")
                 putExtra(Intent.EXTRA_TEXT, shareText)
             }
             startActivity(Intent.createChooser(send, getString(R.string.more_share)))
