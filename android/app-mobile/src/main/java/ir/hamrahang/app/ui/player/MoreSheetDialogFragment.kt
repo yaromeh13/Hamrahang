@@ -38,6 +38,7 @@ import ir.hamrahang.tv.player.PlayerState
 import ir.hamrahang.tv.player.MediaType
 import ir.hamrahang.tv.playback.PlaybackManager
 import ir.hamrahang.tv.util.displayTitle
+import ir.hamrahang.tv.util.ImageResolver
 
 /**
  * One shared More surface for list rows, queue entries and the now-playing screen.
@@ -280,6 +281,72 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
         }
     }
 
+
+    private fun addSourceRow(
+        parent: LinearLayout,
+        source: MediaSource,
+        ownerName: String,
+        quality: String,
+        selected: Boolean,
+        actionIcon: Int,
+        onClick: () -> Unit
+    ): LinearLayout {
+        val row = LinearLayout(requireContext()).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            isClickable = true
+            isFocusable = true
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            setBackgroundResource(android.R.drawable.list_selector_background)
+        }
+        val avatar = ImageView(requireContext()).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(34), dp(34))
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            setBackgroundResource(R.drawable.bg_placeholder_artist)
+            clipToOutline = true
+        }
+        Glide.with(this)
+            .load(ImageResolver.owner(source.owner))
+            .placeholder(R.drawable.bg_placeholder_artist)
+            .error(R.drawable.bg_placeholder_artist)
+            .circleCrop()
+            .into(avatar)
+        row.addView(avatar)
+        row.addView(TextView(requireContext()).apply {
+            text = ownerName
+            textSize = 14f
+            setTextColor(0xFFF1F1F4.toInt())
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setPadding(dp(12), 0, dp(8), 0)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        row.addView(TextView(requireContext()).apply {
+            text = quality
+            textSize = 11f
+            setTextColor(0xFFE5E7EB.toInt())
+            setPadding(dp(8), dp(5), dp(8), dp(5))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                cornerRadius = dp(7).toFloat()
+                setColor(0x332FFFFFF)
+                setStroke(dp(1), 0x338FFFFFF)
+            }
+        })
+        row.addView(ImageView(requireContext()).apply {
+            setImageResource(if (selected) R.drawable.ic_pause else actionIcon)
+            setColorFilter(if (selected) 0xFF80CBC4.toInt() else 0xFFBFC5CE.toInt())
+            layoutParams = LinearLayout.LayoutParams(dp(22), dp(22)).apply {
+                marginStart = dp(10)
+            }
+        })
+        row.setOnClickListener { onClick() }
+        parent.addView(row, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ))
+        return row
+    }
+
     private fun addActionRow(
         parent: LinearLayout,
         iconRes: Int,
@@ -339,11 +406,7 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
                 video && bit >= 240 -> bit.toString() + "p"
                 else -> bit.toString() + "k"
             }
-            val row = addActionRow(
-                body,
-                if (selected) R.drawable.ic_pause else R.drawable.ic_queue_music,
-                owner + " · " + quality + if (selected) "  ✓" else ""
-            ) {
+            val row = addSourceRow(body, source, owner, quality, selected, R.drawable.ic_queue_music) {
                 if (!selected) {
                     PlayerManager.switchToSource(source)
                     body.removeAllViews()
@@ -380,7 +443,7 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
                 }
                 val owner = source.owner?.name?.takeIf { it.isNotBlank() }
                     ?: Uri.parse(source.url).host.orEmpty()
-                addActionRow(body, R.drawable.ic_download, owner + " · " + quality) {
+                addSourceRow(body, source, owner, quality, false, R.drawable.ic_download) {
                     downloadSource(source, data, index)
                 }
             }
