@@ -44,10 +44,13 @@
             android:textSize="12sp" />
     </LinearLayout>
 
-    <ImageView
-        android:layout_width="22dp"
-        android:layout_height="22dp"
-        android:contentDescription="@null"
+    <ImageButton
+        android:id="@+id/songMore"
+        android:layout_width="40dp"
+        android:layout_height="48dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:contentDescription="More"
+        android:padding="9dp"
         android:src="@drawable/ic_more"
         android:tint="#99FFFFFF" />
 </LinearLayout>
