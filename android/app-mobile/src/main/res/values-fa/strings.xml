@@ -61,4 +61,11 @@
     <string name="library_playlists">پلی‌لیست‌ها</string>
     <string name="library_empty">هنوز موردی در این بخش وجود ندارد.</string>
 
+
+    <string name="more_artists">هنرمندان</string>
+    <string name="more_sources">سورس‌های پخش</string>
+    <string name="more_no_sources">سورسی در دسترس نیست</string>
+    <string name="more_play_to_view_sources">برای دیدن سورس‌ها ابتدا این مورد را پخش کنید</string>
+    <string name="more_source_number">سورس %1$d</string>
+
 </resources>
