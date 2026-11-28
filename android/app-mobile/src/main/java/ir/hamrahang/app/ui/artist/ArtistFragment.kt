@@ -107,8 +107,9 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
                 }
             } catch (error: CancellationException) {
                 throw error
-            } catch (_: Exception) {
-                showError()
+            } catch (error: Exception) {
+                android.util.Log.e("ArtistFragment", "Failed to load artist id=$id", error)
+                showError(error.localizedMessage)
             }
         }
     }
@@ -349,10 +350,12 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
         )
     }
 
-    private fun showError() {
+    private fun showError(message: String? = null) {
         _binding?.let {
             it.loading.visibility = View.GONE
             it.scroll.visibility = View.GONE
+            it.error.text = message?.takeIf { text -> text.isNotBlank() }
+                ?: getString(R.string.home_empty)
             it.error.visibility = View.VISIBLE
         }
     }
