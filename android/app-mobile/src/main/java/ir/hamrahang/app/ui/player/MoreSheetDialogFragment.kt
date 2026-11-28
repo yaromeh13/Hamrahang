@@ -329,8 +329,8 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
             background = android.graphics.drawable.GradientDrawable().apply {
                 shape = android.graphics.drawable.GradientDrawable.RECTANGLE
                 cornerRadius = dp(7).toFloat()
-                setColor(0x332FFFFFF)
-                setStroke(dp(1), 0x338FFFFFF)
+                setColor(0x33FFFFFF)
+                setStroke(dp(1), 0x55FFFFFF)
             }
         })
         row.addView(ImageView(requireContext()).apply {
