@@ -72,9 +72,10 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
 
     private val queueAdapter = QueueAdapter(
         onClick = { item ->
-            val session = PlaybackManager.session.value ?: return@QueueAdapter
-            val index = session.items.indexOfFirst { it.id == item.id }
-            if (index >= 0) PlaybackManager.play(index)
+            PlaybackManager.session.value?.let { session ->
+                val index = session.items.indexOfFirst { it.id == item.id }
+                if (index >= 0) PlaybackManager.play(index)
+            }
         },
         onMore = { item ->
             MoreSheetDialogFragment.show(parentFragmentManager, item)
