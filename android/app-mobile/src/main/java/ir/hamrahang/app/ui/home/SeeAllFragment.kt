@@ -4,18 +4,20 @@ import android.content.res.Configuration
 import android.os.Bundle
 import android.view.View
 import androidx.core.os.bundleOf
+import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.LinearLayoutManager
 import ir.hamrahang.app.R
 import ir.hamrahang.app.databinding.FragmentSeeAllBinding
 import ir.hamrahang.app.ui.player.PlaybackStarter
 import kotlinx.coroutines.launch
 
-/** All items of one Home section, as a grid that reflows on rotation. */
+/** Shared layout for Home's More destinations and the six Library categories. */
 class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
 
     private val viewModel: HomeViewModel by activityViewModels()
@@ -26,17 +28,22 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
         val bound = FragmentSeeAllBinding.bind(view)
         binding = bound
         val sectionId = requireArguments().getString(ARG_SECTION_ID)
+        val category = LibraryCategory.fromKey(requireArguments().getString(ARG_CATEGORY))
         bound.toolbar.setNavigationOnClickListener { parentFragmentManager.popBackStack() }
 
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.data.collect { data ->
-                    val next = data.toUi(requireContext())
-                        .firstOrNull { it.id == sectionId } ?: return@collect
+                    val next = if (category != null) {
+                        data.toLibrarySection(category, requireContext())
+                    } else {
+                        data.toUi(requireContext()).firstOrNull { it.id == sectionId }
+                    } ?: return@collect
                     section = next
                     bound.toolbar.title = next.title
-                    // Wait for a real width so Glide/cards size correctly on first paint.
-                    bound.grid.post { bindGrid(next) }
+                    bound.empty.isVisible = next.cards.isEmpty()
+                    bound.grid.isVisible = next.cards.isNotEmpty()
+                    bound.grid.post { bindContent(next) }
                 }
             }
         }
@@ -45,23 +52,37 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         val current = section ?: return
-        binding?.grid?.post { bindGrid(current) }
+        binding?.grid?.post { bindContent(current) }
     }
 
-    private fun bindGrid(section: HomeSection) {
+    private fun bindContent(section: HomeSection) {
         val binding = binding ?: return
-        if (!isAdded) return
-        val grid = binding.grid
-        val width = grid.width - grid.paddingLeft - grid.paddingRight
+        if (!isAdded || section.cards.isEmpty()) return
+        val list = binding.grid
+        val queueStyle = section.cards.all {
+            it.contentType == ir.hamrahang.tv.data.local.ContentType.SONG ||
+                it.contentType == ir.hamrahang.tv.data.local.ContentType.PODCAST
+        }
+        if (queueStyle) {
+            val state = list.layoutManager?.onSaveInstanceState()
+            list.layoutManager = LinearLayoutManager(requireContext())
+            list.adapter = SongListAdapter(section) { clicked, index ->
+                PlaybackStarter.open(requireContext(), clicked, index)
+            }
+            state?.let { list.layoutManager?.onRestoreInstanceState(it) }
+            return
+        }
+
+        val width = list.width - list.paddingLeft - list.paddingRight
         if (width <= 0) {
-            grid.post { bindGrid(section) }
+            list.post { bindContent(section) }
             return
         }
         val columns = CardMetrics.seeAllColumns(resources.configuration, section.style)
         val cellWidth = (width / columns).coerceAtLeast(1)
-        val state = grid.layoutManager?.onSaveInstanceState()
-        grid.layoutManager = GridLayoutManager(requireContext(), columns)
-        grid.adapter = CardAdapter(
+        val state = list.layoutManager?.onSaveInstanceState()
+        list.layoutManager = GridLayoutManager(requireContext(), columns)
+        list.adapter = CardAdapter(
             section = section,
             cardWidth = cellWidth,
             onClick = { clicked, index ->
@@ -69,11 +90,8 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
             },
             fillCell = true
         )
-        state?.let { grid.layoutManager?.onRestoreInstanceState(it) }
-        // Force a second layout pass so images bind after cell sizes settle.
-        grid.post {
-            grid.adapter?.notifyDataSetChanged()
-        }
+        state?.let { list.layoutManager?.onRestoreInstanceState(it) }
+        list.post { list.adapter?.notifyDataSetChanged() }
     }
 
     override fun onDestroyView() {
@@ -83,9 +101,14 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
 
     companion object {
         private const val ARG_SECTION_ID = "section_id"
+        private const val ARG_CATEGORY = "category_key"
 
         fun newInstance(sectionId: String) = SeeAllFragment().apply {
             arguments = bundleOf(ARG_SECTION_ID to sectionId)
+        }
+
+        fun newLibraryInstance(categoryKey: String) = SeeAllFragment().apply {
+            arguments = bundleOf(ARG_CATEGORY to categoryKey)
         }
     }
 }
