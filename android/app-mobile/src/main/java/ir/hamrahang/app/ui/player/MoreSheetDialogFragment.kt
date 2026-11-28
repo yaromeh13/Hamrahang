@@ -186,6 +186,7 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
                     "podcast" -> PodcastRepository().getPodcast(data.id).let {
                         LoadedDetails(
                             it.artists.map { artist -> artist.displayTitle() },
+                            it.artists.map { artist -> artist.id },
                             it.sources,
                             it.meta?.ncp,
                             it.meta?.rls
@@ -194,6 +195,7 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
                     "musicvideo" -> MusicVideoRepository().getMusicVideo(data.id).let {
                         LoadedDetails(
                             it.artists.map { artist -> artist.displayTitle() },
+                            it.artists.map { artist -> artist.id },
                             it.sources,
                             it.meta?.ncp,
                             it.meta?.rls
@@ -202,6 +204,7 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
                     "video" -> VideoRepository().getVideo(data.id).let {
                         LoadedDetails(
                             it.artists.map { artist -> artist.displayTitle() },
+                            it.artists.map { artist -> artist.id },
                             it.sources,
                             it.meta?.ncp,
                             it.meta?.rls
