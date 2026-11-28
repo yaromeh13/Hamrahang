@@ -73,11 +73,24 @@ class MainActivity : AppCompatActivity() {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        ViewCompat.setOnApplyWindowInsetsListener(binding.content) { view, insets ->
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
             val bars = insets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
             )
-            view.setPadding(bars.left, bars.top, bars.right, 0)
+            binding.content.setPadding(bars.left, bars.top, bars.right, 0)
+            // Keep system nav from covering our bottom chrome in landscape.
+            binding.landscapeBar.setPadding(
+                binding.landscapeBar.paddingLeft,
+                binding.landscapeBar.paddingTop,
+                binding.landscapeBar.paddingRight,
+                bars.bottom
+            )
+            binding.bottomNav.setPadding(
+                binding.bottomNav.paddingLeft,
+                binding.bottomNav.paddingTop,
+                binding.bottomNav.paddingRight,
+                bars.bottom
+            )
             insets
         }
 
@@ -234,8 +247,10 @@ class MainActivity : AppCompatActivity() {
     private fun applyOrientationUi(animateMini: Boolean = true) {
         val landscape = isLandscape()
         if (!landscape) playerMenu = false
-        binding.bottomNav.isVisible = !landscape
-        binding.landscapeBar.isVisible = landscape
+        // Portrait menu must fully leave the hierarchy in landscape so it cannot
+        // sit on top of content; landscape bar is the only bottom chrome then.
+        binding.bottomNav.visibility = if (landscape) View.GONE else View.VISIBLE
+        binding.landscapeBar.visibility = if (landscape) View.VISIBLE else View.GONE
         val hasSession = miniPlayerWantsVisible || PlayerState.playbackInfo.value.visible
         if (landscape) {
             refreshLandscapeIcons()
