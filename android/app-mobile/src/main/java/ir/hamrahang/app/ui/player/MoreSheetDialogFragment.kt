@@ -1,11 +1,14 @@
 package ir.hamrahang.app.ui.player
 
+import android.Manifest
 import android.app.Dialog
 import android.app.DownloadManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
+import android.os.Build
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -13,6 +16,8 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.core.os.bundleOf
 import androidx.fragment.app.FragmentManager
 import androidx.lifecycle.lifecycleScope
@@ -62,6 +67,19 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
     private var content: LinearLayout? = null
     private var detailJob: Job? = null
     private var loadedSources: List<MediaSource>? = null
+    private var pendingDownload: Triple<MediaSource, ItemData, Int>? = null
+
+    private val storagePermission = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val pending = pendingDownload
+        pendingDownload = null
+        if (granted && pending != null) {
+            enqueueDownload(pending.first, pending.second, pending.third)
+        } else if (pending != null) {
+            showMessage(getString(R.string.more_download_permission_denied))
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -462,18 +480,37 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
     }
 
     private fun downloadSource(source: MediaSource, data: ItemData, index: Int) {
+        if (
+            Build.VERSION.SDK_INT <= 28 &&
+            ContextCompat.checkSelfPermission(
+                requireContext(),
+                Manifest.permission.WRITE_EXTERNAL_STORAGE
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            pendingDownload = Triple(source, data, index)
+            storagePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+            return
+        }
+        enqueueDownload(source, data, index)
+    }
+
+    private fun enqueueDownload(source: MediaSource, data: ItemData, index: Int) {
         try {
             val video = data.type == "video" || data.type == "musicvideo"
             val base = data.title.ifBlank { "hamrahang-" + data.id }
             val safeBase = base.filter { it.isLetterOrDigit() || it == ' ' || it == '-' || it == '_' }
                 .trim().ifBlank { "hamrahang-" + data.id }
-            val filename = safeBase + "-" + (source.bit ?: index.toString()) + if (video) ".mp4" else ".mp3"
+            val filename = safeBase + "-" + (source.bit ?: index.toString()) +
+                if (video) ".mp4" else ".mp3"
             val request = DownloadManager.Request(Uri.parse(source.url))
                 .setTitle(base)
                 .setDescription(getString(R.string.more_download))
                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                 .setAllowedOverMetered(true)
-                .setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS, filename)
+                .setDestinationInExternalPublicDir(
+                    android.os.Environment.DIRECTORY_DOWNLOADS,
+                    filename
+                )
             val manager = requireContext().getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
             manager.enqueue(request)
             showMessage(getString(R.string.more_download_started))
