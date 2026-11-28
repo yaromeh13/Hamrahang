@@ -75,7 +75,7 @@ fun HomeData.toLibrarySection(category: LibraryCategory, context: Context): Home
         LibraryCategory.VIDEOS -> allSections.flatMap { it.cards }
             .filter { it.contentType == ContentType.VIDEO }
         LibraryCategory.ARTISTS -> allSections.flatMap { it.cards }
-            .filter { it.contentType == null && it.image != null }
+            .filter { it.contentType == null }
                 .filter { card -> allSections.any { section ->
                     section.style == CardStyle.CIRCLE && section.cards.any { it.id == card.id }
                 } }
