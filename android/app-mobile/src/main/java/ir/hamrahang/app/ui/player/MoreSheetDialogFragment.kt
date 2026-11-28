@@ -333,7 +333,7 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
             val owner = source.owner?.name?.takeIf { it.isNotBlank() }
                 ?: Uri.parse(source.url).host.orEmpty()
             val bit = source.bit?.toIntOrNull() ?: 0
-            val video = media.type == MediaType.VIDEO
+            val video = media?.type == MediaType.VIDEO
             val quality = when {
                 bit <= 0 -> source.type ?: getString(R.string.more_source_number, index + 1)
                 video && bit >= 240 -> bit.toString() + "p"
