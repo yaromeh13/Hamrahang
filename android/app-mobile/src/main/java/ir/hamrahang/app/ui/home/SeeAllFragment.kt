@@ -15,6 +15,8 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import ir.hamrahang.app.R
 import ir.hamrahang.app.databinding.FragmentSeeAllBinding
 import ir.hamrahang.app.ui.player.PlaybackStarter
+import ir.hamrahang.app.ui.player.MoreSheetDialogFragment
+import ir.hamrahang.tv.playback.PlaybackItem
 import kotlinx.coroutines.launch
 
 /** Shared layout for Home's More destinations and the six Library categories. */
@@ -66,9 +68,28 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
         if (queueStyle) {
             val state = list.layoutManager?.onSaveInstanceState()
             list.layoutManager = LinearLayoutManager(requireContext())
-            list.adapter = SongListAdapter(section) { clicked, index ->
-                PlaybackStarter.open(requireContext(), clicked, index)
-            }
+            list.adapter = SongListAdapter(
+                section = section,
+                onClick = { clicked, index ->
+                    PlaybackStarter.open(requireContext(), clicked, index)
+                },
+                onMore = { clicked, index ->
+                    val card = clicked.cards.getOrNull(index)
+                    val type = card?.contentType
+                    if (card != null && type != null) {
+                        MoreSheetDialogFragment.show(
+                            parentFragmentManager,
+                            PlaybackItem(
+                                id = card.id,
+                                title = card.title,
+                                artwork = card.image,
+                                artists = card.artists,
+                                contentType = type
+                            )
+                        )
+                    }
+                }
+            )
             state?.let { list.layoutManager?.onRestoreInstanceState(it) }
             return
         }
