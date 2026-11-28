@@ -1,5 +1,6 @@
 package ir.hamrahang.app.ui.player
 
+import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -9,6 +10,7 @@ import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.SeekBar
 import android.widget.TextView
+import android.widget.Toast
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -21,8 +23,10 @@ import com.google.android.material.imageview.ShapeableImageView
 import ir.hamrahang.app.R
 import ir.hamrahang.tv.data.local.ContentType
 import ir.hamrahang.tv.favorite.FavoriteManager
+import ir.hamrahang.tv.lyrics.LyricsParser
 import ir.hamrahang.tv.playback.PlaybackItem
 import ir.hamrahang.tv.playback.PlaybackManager
+import ir.hamrahang.tv.player.MediaType
 import ir.hamrahang.tv.player.PlaybackState
 import ir.hamrahang.tv.player.PlayerManager
 import ir.hamrahang.tv.player.PlayerState
@@ -155,17 +159,72 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
         bookmark.setOnClickListener { toggleFavorite() }
         bookmarkLand.setOnClickListener { toggleFavorite() }
 
-        // More / cast / share / download / add playlist / lyrics / fullscreen: no-op for now
-        // (wired later)
+        val openFullscreen = {
+            if (PlayerState.playbackInfo.value.mediaType == MediaType.VIDEO) {
+                startActivity(Intent(requireContext(), VideoActivity::class.java))
+            } else {
+                Toast.makeText(requireContext(), R.string.fullscreen_audio_only, Toast.LENGTH_SHORT)
+                    .show()
+            }
+        }
+        view.findViewById<ImageButton>(R.id.nowPlayingFullscreen).setOnClickListener { openFullscreen() }
+        view.findViewById<ImageButton>(R.id.nowPlayingFullscreenLand).setOnClickListener { openFullscreen() }
 
-        bindSeek(seek)
-        bindSeek(seekLand)
+        val shareTrack = {
+            val info = PlayerState.playbackInfo.value
+            val text = buildString {
+                append(info.title)
+                val artists = info.artists.joinToString(" · ") { it.displayTitle() }
+                if (artists.isNotBlank()) append(" — ").append(artists)
+                append("\nhttps://hamrahang.ir")
+            }
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, text)
+            }
+            startActivity(Intent.createChooser(intent, getString(R.string.share)))
+        }
+        view.findViewById<ImageButton>(R.id.nowPlayingShare).setOnClickListener { shareTrack() }
+        view.findViewById<ImageButton>(R.id.nowPlayingShareLand).setOnClickListener { shareTrack() }
+
+        val focusLyrics = {
+            val info = PlayerState.playbackInfo.value
+            val hasLyrics = !info.lyrics.isNullOrBlank() || info.lyricsEntries.isNotEmpty()
+            if (!hasLyrics) {
+                Toast.makeText(requireContext(), R.string.no_lyrics, Toast.LENGTH_SHORT).show()
+            } else {
+                lyricsBox.visibility = View.VISIBLE
+                portraitRoot.post {
+                    // NestedScrollView is the portrait root.
+                    (portraitRoot as? androidx.core.widget.NestedScrollView)
+                        ?.smoothScrollTo(0, lyricsBox.top)
+                }
+            }
+        }
+        view.findViewById<ImageButton>(R.id.nowPlayingLyricsBtn).setOnClickListener { focusLyrics() }
+        view.findViewById<ImageButton>(R.id.nowPlayingLyricsBtnLand).setOnClickListener { focusLyrics() }
+
+        // Cast / download / add-playlist / more: reserved for later features.
+        listOf(
+            R.id.nowPlayingCast, R.id.nowPlayingCastLand,
+            R.id.nowPlayingDownload, R.id.nowPlayingDownloadLand,
+            R.id.nowPlayingAddPlaylist, R.id.nowPlayingAddPlaylistLand,
+            R.id.nowPlayingMore, R.id.nowPlayingMoreLand
+        ).forEach { id ->
+            view.findViewById<ImageButton>(id).setOnClickListener {
+                Toast.makeText(requireContext(), R.string.coming_soon, Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        bindSeek(seek, mirror = seekLand)
+        bindSeek(seekLand, mirror = seek)
     }
 
-    private fun bindSeek(bar: SeekBar) {
+    private fun bindSeek(bar: SeekBar, mirror: SeekBar) {
         bar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                 if (!fromUser) return
+                mirror.progress = progress
                 val duration = PlayerState.uiState.value.duration.coerceAtLeast(1L)
                 val pos = duration * progress / 1000L
                 positionTv.text = formatMs(pos)
@@ -201,16 +260,21 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
                         loadArt(artLand, info.artwork)
                         ArtworkAtmosphere.apply(requireView(), info.artwork)
 
-                        val hasLyrics = !info.lyrics.isNullOrBlank() || info.lyricsEntries.isNotEmpty()
-                        if (hasLyrics) {
+                        val preview = lyricsPreviewText(info.lyrics, info.lyricsEntries.mapNotNull { it.body })
+                        if (preview != null) {
                             lyricsBox.visibility = View.VISIBLE
-                            lyricsPreview.text = info.lyrics
-                                ?: info.lyricsEntries.take(4).joinToString("\n") { it.body.orEmpty() }
+                            lyricsPreview.text = preview
                         } else {
                             lyricsBox.visibility = View.GONE
                         }
 
-                        refreshFavoriteIcon(info.mediaId, info.mediaType)
+                        // Prefer queue item content type (song / MV / podcast) over coarse mediaType.
+                        val type = PlaybackManager.currentItem.value?.contentType
+                            ?: when (info.mediaType) {
+                                MediaType.VIDEO -> ContentType.VIDEO
+                                else -> ContentType.SONG
+                            }
+                        refreshFavoriteIcon(info.mediaId, type)
                     }
                 }
                 launch {
@@ -280,21 +344,25 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
         }
     }
 
-    private fun refreshFavoriteIcon(mediaId: String?, mediaType: ir.hamrahang.tv.player.MediaType?) {
+    private fun resolveMediaId(raw: String?): Long? {
+        if (raw.isNullOrBlank()) return null
+        return raw.toLongOrNull()
+            ?: raw.substringAfterLast(':').toLongOrNull()
+            ?: raw.filter { it.isDigit() }.toLongOrNull()
+    }
+
+    private fun currentContentType(): ContentType =
+        PlaybackManager.currentItem.value?.contentType
+            ?: when (PlayerState.playbackInfo.value.mediaType) {
+                MediaType.VIDEO -> ContentType.VIDEO
+                else -> ContentType.SONG
+            }
+
+    private fun refreshFavoriteIcon(mediaId: String?, type: ContentType) {
         favoriteJob?.cancel()
-        if (mediaId.isNullOrBlank()) {
+        val idLong = resolveMediaId(mediaId) ?: run {
             setBookmarkFilled(false)
             return
-        }
-        val idLong = mediaId.toLongOrNull()
-            ?: mediaId.filter { it.isDigit() }.toLongOrNull()
-            ?: run {
-                setBookmarkFilled(false)
-                return
-            }
-        val type = when (mediaType) {
-            ir.hamrahang.tv.player.MediaType.VIDEO -> ContentType.VIDEO
-            else -> ContentType.SONG
         }
         favoriteJob = viewLifecycleOwner.lifecycleScope.launch {
             val fav = FavoriteManager.isFavorite(idLong, type)
@@ -304,17 +372,24 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
 
     private fun toggleFavorite() {
         val info = PlayerState.playbackInfo.value
-        val mediaId = info.mediaId ?: return
-        val idLong = mediaId.toLongOrNull()
-            ?: mediaId.filter { it.isDigit() }.toLongOrNull()
-            ?: return
-        val type = FavoriteManager.contentTypeOf(
-            info.mediaType ?: ir.hamrahang.tv.player.MediaType.AUDIO
-        )
+        val idLong = resolveMediaId(info.mediaId) ?: return
+        val type = currentContentType()
         viewLifecycleOwner.lifecycleScope.launch {
             val added = FavoriteManager.toggle(idLong, type)
             setBookmarkFilled(added)
         }
+    }
+
+    /** Player surface shows intro lines; mini box keeps a short readable preview. */
+    private fun lyricsPreviewText(raw: String?, entryBodies: List<String>): String? {
+        val source = raw?.takeIf { it.isNotBlank() }
+            ?: entryBodies.firstOrNull { it.isNotBlank() }
+            ?: return null
+        val lines = LyricsParser.parse(source).lines
+            .map { it.text.trim() }
+            .filter { it.isNotEmpty() }
+        if (lines.isEmpty()) return null
+        return lines.take(4).joinToString("\n")
     }
 
     private fun setBookmarkFilled(filled: Boolean) {

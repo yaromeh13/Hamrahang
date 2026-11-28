@@ -49,4 +49,7 @@
     <string name="live_radio">رادیو</string>
     <string name="live_empty">در حال حاضر پخش زنده‌ای برای نمایش وجود ندارد.</string>
     <string name="live_load_failed">دریافت پخش‌های زنده ممکن نشد. اتصال اینترنت را بررسی و دوباره تلاش کنید.</string>
+    <string name="fullscreen_audio_only">تمام‌صفحه فقط برای ویدیو است</string>
+    <string name="no_lyrics">این قطعه لیریک ندارد</string>
+    <string name="share">اشتراک‌گذاری</string>
 </resources>
