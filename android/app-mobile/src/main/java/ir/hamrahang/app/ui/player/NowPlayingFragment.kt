@@ -4,6 +4,8 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
 import android.view.LayoutInflater
+import android.view.MotionEvent
+import android.view.VelocityTracker
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageButton
@@ -40,6 +42,13 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
 
     private var seekUserDragging = false
     private var favoriteJob: Job? = null
+    private var closeAnimationRunning = false
+    private var dragTracking = false
+    private var dragActive = false
+    private var dragStartX = 0f
+    private var dragStartY = 0f
+    private var dragStartTranslation = 0f
+    private var dragVelocity: VelocityTracker? = null
 
     private lateinit var portraitRoot: View
     private lateinit var landscapeRoot: View
@@ -83,6 +92,9 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
     )
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        view.translationY = 0f
+        view.alpha = 1f
+        closeAnimationRunning = false
         portraitRoot = view.findViewById(R.id.nowPlayingPortrait)
         landscapeRoot = view.findViewById(R.id.nowPlayingLandscape)
 
@@ -130,9 +142,7 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
     }
 
     private fun bindClicks(view: View) {
-        val minimize = {
-            parentFragmentManager.popBackStack()
-        }
+        val minimize = { closePlayerAnimated() }
         view.findViewById<ImageButton>(R.id.nowPlayingMinimize).setOnClickListener { minimize() }
         view.findViewById<ImageButton>(R.id.nowPlayingMinimizeLand).setOnClickListener { minimize() }
 
@@ -221,6 +231,96 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
         bindSeek(seekLand, mirror = seek)
     }
 
+    /** Activity-level observer so a downward drag can start over player content. */
+    fun handlePlayerDrag(event: MotionEvent): Boolean {
+        val root = view ?: return false
+        if (closeAnimationRunning || !isAdded) return false
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                dragTracking = true
+                dragActive = false
+                dragStartX = event.rawX
+                dragStartY = event.rawY
+                dragStartTranslation = root.translationY
+                dragVelocity?.recycle()
+                dragVelocity = VelocityTracker.obtain().also { it.addMovement(event) }
+                return false
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (!dragTracking) return false
+                dragVelocity?.addMovement(event)
+                val dx = event.rawX - dragStartX
+                val dy = event.rawY - dragStartY
+                if (!dragActive) {
+                    val threshold = 12f * resources.displayMetrics.density
+                    if (dy <= threshold || kotlin.math.abs(dy) < kotlin.math.abs(dx) * 1.15f) return false
+                    dragActive = true
+                    root.animate().cancel()
+                }
+                root.translationY = (dragStartTranslation + dy).coerceAtLeast(0f)
+                root.alpha = (1f - root.translationY / (root.height.coerceAtLeast(1) * 2f)).coerceIn(0.78f, 1f)
+                return true
+            }
+            MotionEvent.ACTION_UP -> {
+                if (!dragTracking) return false
+                dragVelocity?.addMovement(event)
+                dragVelocity?.computeCurrentVelocity(1000)
+                val velocityY = dragVelocity?.yVelocity ?: 0f
+                val wasDragging = dragActive
+                dragTracking = false
+                dragActive = false
+                dragVelocity?.recycle()
+                dragVelocity = null
+                if (!wasDragging) return false
+                val dismissDistance = maxOf(96f * resources.displayMetrics.density, root.height * 0.22f)
+                if (root.translationY >= dismissDistance || velocityY >= 950f) {
+                    closePlayerAnimated()
+                } else {
+                    root.animate().translationY(0f).alpha(1f).setDuration(210L)
+                        .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+                }
+                return true
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                val wasDragging = dragActive
+                dragTracking = false
+                dragActive = false
+                dragVelocity?.recycle()
+                dragVelocity = null
+                if (wasDragging) {
+                    root.animate().translationY(0f).alpha(1f).setDuration(180L).start()
+                    return true
+                }
+            }
+        }
+        return false
+    }
+
+    private fun closePlayerAnimated() {
+        val root = view ?: return
+        if (closeAnimationRunning) return
+        closeAnimationRunning = true
+        dragTracking = false
+        dragActive = false
+        dragVelocity?.recycle()
+        dragVelocity = null
+        val remaining = (root.height - root.translationY).coerceAtLeast(1f)
+        val duration = (240f * remaining / root.height.coerceAtLeast(1)).toLong().coerceIn(90L, 240L)
+        root.animate().cancel()
+        root.animate().translationY(root.height.toFloat()).alpha(0.86f)
+            .setDuration(duration)
+            .setInterpolator(android.view.animation.AccelerateDecelerateInterpolator())
+            .withEndAction { if (isAdded) parentFragmentManager.popBackStack() }
+            .start()
+    }
+
+    override fun onDestroyView() {
+        dragVelocity?.recycle()
+        dragVelocity = null
+        dragTracking = false
+        dragActive = false
+        super.onDestroyView()
+    }
     private fun bindSeek(bar: SeekBar, mirror: SeekBar) {
         bar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
