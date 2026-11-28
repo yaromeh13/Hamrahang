@@ -245,10 +245,19 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
         val queueIndex = session?.items?.indexOfFirst { it.id == data.id && it.contentType == type } ?: -1
         val queued = queueIndex >= 0
 
-        val likeRow = addActionRow(body, R.drawable.ic_favorite, getString(R.string.more_like)) {
+        val isArtist = type == ContentType.ARTIST
+        val likeText = if (isArtist) R.string.artist_follow else R.string.more_like
+        val unlikeText = if (isArtist) R.string.artist_following else R.string.more_unlike
+        val likeRow = addActionRow(body, R.drawable.ic_favorite, getString(likeText)) {
             if (mediaId == null) return@addActionRow
             viewLifecycleOwner.lifecycleScope.launch {
                 val added = FavoriteManager.toggle(mediaId, type)
+                if (isArtist) {
+                    parentFragmentManager.setFragmentResult(
+                        followResultKey(data.id),
+                        bundleOf(RESULT_FOLLOWED to added)
+                    )
+                }
                 showMessage(getString(if (added) R.string.more_liked else R.string.more_unliked))
                 body.removeAllViews()
                 renderMenu(body, item ?: data)
@@ -260,7 +269,7 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
                 val icon = likeRow.getChildAt(0) as? ImageView
                 val label = likeRow.getChildAt(1) as? TextView
                 icon?.setImageResource(if (liked) R.drawable.ic_favorite_filled else R.drawable.ic_favorite)
-                label?.text = getString(if (liked) R.string.more_unlike else R.string.more_like)
+                label?.text = getString(if (liked) unlikeText else likeText)
             }
         }
 
@@ -285,7 +294,7 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
             }
         }
 
-        if (isCurrent && media?.sources?.isNotEmpty() == true) {
+        if (!isArtist && isCurrent && media?.sources?.isNotEmpty() == true) {
             addActionRow(body, R.drawable.ic_queue_music, getString(R.string.more_playback_sources)) {
                 showPlaybackSources(data, body)
             }
@@ -654,6 +663,9 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
 
     companion object {
         private const val TAG = "hamrahang_more_sheet"
+        const val RESULT_FOLLOWED = "followed"
+
+        fun followResultKey(artistId: String) = "artist_follow_$artistId"
         private const val KEY_SAVED_ITEM = "saved_more_item"
         private const val ARG_ID = "item_id"
         private const val ARG_TITLE = "item_title"

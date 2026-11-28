@@ -97,6 +97,7 @@
 
     <string name="more_download_permission_denied">Storage permission is required to download</string>
     <string name="artist_play_all">Play all</string>
+    <string name="artist_more">More options</string>
     <string name="artist_follow">Follow</string>
     <string name="artist_following">Following</string>
     <string name="artist_stats">%1$s followers · %2$s songs</string>

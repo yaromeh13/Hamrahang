@@ -55,7 +55,7 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
         _binding = FragmentArtistBinding.bind(view)
 
         binding.backButton.setOnClickListener { parentFragmentManager.popBackStack() }
-        binding.headerArtistName.visibility = View.GONE
+        binding.headerArtistName.visibility = View.INVISIBLE
         val surfaceColor = com.google.android.material.color.MaterialColors.getColor(
             binding.root,
             com.google.android.material.R.attr.colorSurface
@@ -85,7 +85,7 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
             binding.artistHeader.setBackgroundColor(
                 ColorUtils.setAlphaComponent(surfaceColor, (progress * 255).toInt())
             )
-            binding.headerArtistName.visibility = if (progress > 0f) View.VISIBLE else View.GONE
+            binding.headerArtistName.visibility = if (progress > 0f) View.VISIBLE else View.INVISIBLE
             binding.headerArtistName.alpha = progress
         }
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
@@ -98,13 +98,15 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
             params.topMargin = 0
             params.height = top + dp(56)
             binding.artistHeader.layoutParams = params
-            binding.artistHeader.setPadding(0, top, dp(16), 0)
+            binding.artistHeader.setPaddingRelative(dp(8), top, dp(8), 0)
             insets
         }
         ViewCompat.requestApplyInsets(binding.root)
 
         binding.playAll.setOnClickListener { playArtistSongs() }
         binding.follow.setOnClickListener { toggleFollow() }
+        binding.moreButton.setOnClickListener { showArtistMore() }
+        listenForFollowChanges()
 
         loadArtist()
     }
@@ -322,6 +324,37 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
                 playCount = card.playCount
             )
         )
+    }
+
+    private fun showArtistMore() {
+        val details = artist ?: return
+        MoreSheetDialogFragment.show(
+            parentFragmentManager,
+            PlaybackItem(
+                id = details.id,
+                title = details.displayTitle(),
+                artwork = details.thumb,
+                artists = emptyList(),
+                contentType = ContentType.ARTIST
+            )
+        )
+    }
+
+    /** Keeps the Follow button in sync when the artist is followed from the More sheet. */
+    private fun listenForFollowChanges() {
+        val id = requireArguments().getString(ARG_ARTIST_ID).orEmpty()
+        parentFragmentManager.setFragmentResultListener(
+            MoreSheetDialogFragment.followResultKey(id),
+            viewLifecycleOwner
+        ) { _, result ->
+            val nowFollowed = result.getBoolean(MoreSheetDialogFragment.RESULT_FOLLOWED)
+            if (nowFollowed != followed) {
+                followed = nowFollowed
+                followerCount = (followerCount + if (nowFollowed) 1L else -1L).coerceAtLeast(0L)
+                updateFollowButton()
+                artist?.let { updateStats(it, songs.size) }
+            }
+        }
     }
 
     private fun openAllSongs(id: String) {

@@ -97,6 +97,7 @@
 
     <string name="more_download_permission_denied">برای دانلود باید اجازهٔ دسترسی به حافظه را بدهید</string>
     <string name="artist_play_all">پخش همه</string>
+    <string name="artist_more">گزینه‌های بیشتر</string>
     <string name="artist_follow">دنبال‌کردن</string>
     <string name="artist_following">دنبال می‌کنید</string>
     <string name="artist_stats">%1$s دنبال‌کننده · %2$s آهنگ</string>
