@@ -342,7 +342,7 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
     }
 
     private fun updateStats(details: Artist, songCount: Int) {
-        val count = details.meta?.ncs ?: songCount.toLong()
+        val count = details.meta?.ncs?.toLongOrNull() ?: songCount.toLong()
         binding.artistStats.text = getString(
             R.string.artist_stats,
             NumberFormat.getIntegerInstance().format(followerCount),
