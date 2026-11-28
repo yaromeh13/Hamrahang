@@ -256,8 +256,9 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
 
     private fun Song.toArtistCard(showPlayCount: Boolean = false): HomeCard {
         val artistsText = artists.joinToString(" · ") { it.displayTitle() }
-        val playText = if (showPlayCount && meta?.ncp != null) {
-            NumberFormat.getIntegerInstance().format(meta.ncp) + " plays"
+        val playCount = meta?.ncp
+        val playText = if (showPlayCount && playCount != null) {
+            NumberFormat.getIntegerInstance().format(playCount) + " plays"
         } else ""
         val subtitle = listOf(artistsText, playText).filter { it.isNotBlank() }.joinToString(" · ")
         return HomeCard(
@@ -267,7 +268,7 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
             image = thumb,
             contentType = ContentType.SONG,
             artists = artists,
-            playCount = meta?.ncp
+            playCount = playCount
         )
     }
 
