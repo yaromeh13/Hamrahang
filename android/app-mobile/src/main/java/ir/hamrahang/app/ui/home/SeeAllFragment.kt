@@ -1,9 +1,9 @@
 package ir.hamrahang.app.ui.home
 
+import android.content.res.Configuration
 import android.os.Bundle
 import android.view.View
 import androidx.core.os.bundleOf
-import androidx.core.view.doOnLayout
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.Lifecycle
@@ -15,50 +15,70 @@ import ir.hamrahang.app.databinding.FragmentSeeAllBinding
 import ir.hamrahang.app.ui.player.PlaybackStarter
 import kotlinx.coroutines.launch
 
-/** All items of one Home section, as a grid. */
+/** All items of one Home section, as a grid that reflows on rotation. */
 class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
 
     private val viewModel: HomeViewModel by activityViewModels()
+    private var binding: FragmentSeeAllBinding? = null
+    private var section: HomeSection? = null
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        val binding = FragmentSeeAllBinding.bind(view)
+        val bound = FragmentSeeAllBinding.bind(view)
+        binding = bound
         val sectionId = requireArguments().getString(ARG_SECTION_ID)
-        binding.toolbar.setNavigationOnClickListener { parentFragmentManager.popBackStack() }
+        bound.toolbar.setNavigationOnClickListener { parentFragmentManager.popBackStack() }
 
-        binding.grid.doOnLayout {
-            if (view.parent == null) return@doOnLayout
-            viewLifecycleOwner.lifecycleScope.launch {
-                viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                    var shown: HomeSection? = null
-                    viewModel.data.collect { data ->
-                        val section = data.toUi(requireContext())
-                            .firstOrNull { it.id == sectionId } ?: return@collect
-                        if (section == shown) return@collect
-                        shown = section
-                        show(binding, section)
-                    }
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.data.collect { data ->
+                    val next = data.toUi(requireContext())
+                        .firstOrNull { it.id == sectionId } ?: return@collect
+                    section = next
+                    bound.toolbar.title = next.title
+                    // Wait for a real width so Glide/cards size correctly on first paint.
+                    bound.grid.post { bindGrid(next) }
                 }
             }
         }
     }
 
-    private fun show(binding: FragmentSeeAllBinding, section: HomeSection) {
-        binding.toolbar.title = section.title
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val current = section ?: return
+        binding?.grid?.post { bindGrid(current) }
+    }
+
+    private fun bindGrid(section: HomeSection) {
+        val binding = binding ?: return
+        if (!isAdded) return
+        val grid = binding.grid
+        val width = grid.width - grid.paddingLeft - grid.paddingRight
+        if (width <= 0) {
+            grid.post { bindGrid(section) }
+            return
+        }
         val columns = CardMetrics.seeAllColumns(resources.configuration, section.style)
-        val available =
-            binding.grid.width - binding.grid.paddingLeft - binding.grid.paddingRight
-        val state = binding.grid.layoutManager?.onSaveInstanceState()
-        binding.grid.layoutManager = GridLayoutManager(requireContext(), columns)
-        // Grid cells share width evenly: 2 across in portrait, 3 in landscape for WIDE.
-        binding.grid.adapter = CardAdapter(
+        val cellWidth = (width / columns).coerceAtLeast(1)
+        val state = grid.layoutManager?.onSaveInstanceState()
+        grid.layoutManager = GridLayoutManager(requireContext(), columns)
+        grid.adapter = CardAdapter(
             section = section,
-            cardWidth = (available / columns).coerceAtLeast(1),
+            cardWidth = cellWidth,
             onClick = { clicked, index ->
                 PlaybackStarter.open(requireContext(), clicked, index)
             },
             fillCell = true
         )
-        state?.let { binding.grid.layoutManager?.onRestoreInstanceState(it) }
+        state?.let { grid.layoutManager?.onRestoreInstanceState(it) }
+        // Force a second layout pass so images bind after cell sizes settle.
+        grid.post {
+            grid.adapter?.notifyDataSetChanged()
+        }
+    }
+
+    override fun onDestroyView() {
+        binding = null
+        super.onDestroyView()
     }
 
     companion object {

@@ -64,6 +64,7 @@ class MainActivity : AppCompatActivity() {
     private var discAnimator: ObjectAnimator? = null
     private var miniPlayerWantsVisible = false
     private var playerUiOpen = false
+    private var suppressNavCallback = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Transparent system bars so status + device nav pick up the same
@@ -106,6 +107,7 @@ class MainActivity : AppCompatActivity() {
         playerMenu = savedInstanceState?.getBoolean(KEY_PLAYER_MENU) == true && isLandscape()
 
         binding.bottomNav.setOnItemSelectedListener { item ->
+            if (suppressNavCallback) return@setOnItemSelectedListener true
             currentTab = item.itemId
             showTab(item.itemId)
             true
@@ -266,12 +268,16 @@ class MainActivity : AppCompatActivity() {
             syncDiscRotation(PlayerState.uiState.value.playbackState)
             setMiniPlayerVisible(false, animateMini)
         } else {
+            // Leaving landscape-only device tab; keep any back-stack screen (See All) intact
+            // when the user was already on a normal tab.
             if (currentTab == R.id.nav_device) {
                 currentTab = R.id.nav_home
                 showTab(R.id.nav_home)
             }
             if (binding.bottomNav.menu.findItem(currentTab) != null) {
+                suppressNavCallback = true
                 binding.bottomNav.selectedItemId = currentTab
+                suppressNavCallback = false
             }
             stopDiscRotation()
             if (!playerUiOpen) {
