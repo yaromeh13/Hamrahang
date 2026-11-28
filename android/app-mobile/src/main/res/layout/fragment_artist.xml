@@ -20,6 +20,14 @@
         android:layout_marginTop="310dp"
         android:background="@drawable/bg_artist_hero_fade" />
 
+    <!-- Full-screen color filter: fades in over the fixed hero as content scrolls. -->
+    <View
+        android:id="@+id/heroOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="?attr/colorSurface"
+        android:alpha="0" />
+
     <androidx.core.widget.NestedScrollView
         android:id="@+id/scroll"
         android:layout_width="match_parent"
