@@ -73,4 +73,26 @@
     <string name="more_release">Release: %1$s</string>
     <string name="more_play_count">Plays: %1$d</string>
 
+
+    <string name="more_like">Like</string>
+    <string name="more_unlike">Unlike</string>
+    <string name="more_liked">Added to favorites</string>
+    <string name="more_unliked">Removed from favorites</string>
+    <string name="more_add_queue">Add to Queue</string>
+    <string name="more_remove_queue">Remove from Queue</string>
+    <string name="more_added_queue">Added to Queue</string>
+    <string name="more_removed_queue">Removed from Queue</string>
+    <string name="more_queue_unavailable">Queue is not available</string>
+    <string name="more_download">Download</string>
+    <string name="more_download_sources">Download sources</string>
+    <string name="more_download_started">Download started</string>
+    <string name="more_download_failed">Could not start download</string>
+    <string name="more_go_artists">Go to Artists</string>
+    <string name="more_playback_sources">Playback sources</string>
+    <string name="more_share">Share</string>
+    <string name="more_report">Report</string>
+    <string name="more_report_unavailable">Reporting is not available yet</string>
+    <string name="more_back">Back</string>
+    <string name="more_action_failed">Could not complete this action</string>
+
 </resources>
