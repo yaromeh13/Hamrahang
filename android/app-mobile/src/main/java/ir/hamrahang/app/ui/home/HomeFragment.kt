@@ -8,6 +8,7 @@ import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.recyclerview.widget.ConcatAdapter
 import androidx.recyclerview.widget.LinearLayoutManager
 import ir.hamrahang.app.MainActivity
 import ir.hamrahang.app.R
@@ -21,20 +22,24 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         val binding = FragmentHomeBinding.bind(view)
-        val adapter = SectionAdapter(
+        val sectionsAdapter = SectionAdapter(
             onCardClick = { section, index ->
                 PlaybackStarter.open(requireContext(), section, index)
             },
             onSeeAll = { section -> (activity as? MainActivity)?.openSeeAll(section.id) }
         )
+        val shortcutsAdapter = LibraryShortcutsAdapter { category ->
+            (activity as? MainActivity)?.openLibraryCategory(category.key)
+        }
         binding.sections.layoutManager = LinearLayoutManager(requireContext())
-        binding.sections.adapter = adapter
+        binding.sections.adapter = ConcatAdapter(shortcutsAdapter, sectionsAdapter)
         binding.retry.setOnClickListener { viewModel.refresh() }
 
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.data.collect { data ->
-                    adapter.submit(data.toUi(requireContext()))
+                    shortcutsAdapter.submit(data.toLibraryShortcutItems())
+                    sectionsAdapter.submit(data.toUi(requireContext()))
                     binding.loading.isVisible = data.loading && data.isEmpty
                     binding.empty.isVisible = !data.loading && data.isEmpty
                 }
@@ -42,3 +47,6 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
         }
     }
 }
+
+private fun HomeData.toLibraryShortcutItems(): List<LibraryCategory> =
+    LibraryCategory.entries.toList()
