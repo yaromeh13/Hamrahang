@@ -219,15 +219,22 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
         val queueIndex = session?.items?.indexOfFirst { it.id == data.id && it.contentType == type } ?: -1
         val queued = queueIndex >= 0
 
-        val alreadyLiked = mediaId?.let { FavoriteManager.isFavorite(it, type) } ?: false
-        addActionRow(body, if (alreadyLiked) R.drawable.ic_favorite_filled else R.drawable.ic_favorite,
-            getString(if (alreadyLiked) R.string.more_unlike else R.string.more_like)) {
+        val likeRow = addActionRow(body, R.drawable.ic_favorite, getString(R.string.more_like)) {
             if (mediaId == null) return@addActionRow
             viewLifecycleOwner.lifecycleScope.launch {
                 val added = FavoriteManager.toggle(mediaId, type)
                 showMessage(getString(if (added) R.string.more_liked else R.string.more_unliked))
                 body.removeAllViews()
                 renderMenu(body, item ?: data)
+            }
+        }
+        if (mediaId != null) {
+            viewLifecycleOwner.lifecycleScope.launch {
+                val liked = FavoriteManager.isFavorite(mediaId, type)
+                val icon = likeRow.getChildAt(0) as? ImageView
+                val label = likeRow.getChildAt(1) as? TextView
+                icon?.setImageResource(if (liked) R.drawable.ic_favorite_filled else R.drawable.ic_favorite)
+                label?.text = getString(if (liked) R.string.more_unlike else R.string.more_like)
             }
         }
 
@@ -286,7 +293,7 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
         iconRes: Int,
         label: String,
         onClick: () -> Unit
-    ) {
+    ): LinearLayout {
         val row = LinearLayout(requireContext()).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = android.view.Gravity.CENTER_VERTICAL
@@ -311,6 +318,7 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
         parent.addView(row, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ))
+        return row
     }
 
     private fun showDownloadSources(data: ItemData, body: LinearLayout) {
