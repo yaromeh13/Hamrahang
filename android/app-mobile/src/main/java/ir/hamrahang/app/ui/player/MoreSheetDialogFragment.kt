@@ -335,7 +335,7 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
             }
         })
         row.addView(ImageView(requireContext()).apply {
-            setImageResource(if (selected) R.drawable.ic_pause else actionIcon)
+            setImageResource(if (selected) R.drawable.ic_more_check else actionIcon)
             setColorFilter(if (selected) 0xFF80CBC4.toInt() else 0xFFBFC5CE.toInt())
             layoutParams = LinearLayout.LayoutParams(dp(22), dp(22)).apply {
                 marginStart = dp(10)
