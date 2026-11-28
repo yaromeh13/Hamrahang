@@ -61,7 +61,12 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
             com.google.android.material.R.attr.colorSurface
         )
         binding.artistHeader.setBackgroundColor(ColorUtils.setAlphaComponent(surfaceColor, 0))
-        binding.scroll.setOnScrollChangeListener { _, _, _, _, _ ->
+        binding.scroll.setOnScrollChangeListener { _, scrollY, _, _, _ ->
+            val heroProgress = (scrollY.toFloat() / dp(350).coerceAtLeast(1)).coerceIn(0f, 1f)
+            val heroAlpha = 1f - heroProgress
+            binding.heroImage.alpha = heroAlpha
+            binding.heroFade.alpha = heroAlpha
+
             val nameLocation = IntArray(2)
             val headerLocation = IntArray(2)
             binding.artistName.getLocationOnScreen(nameLocation)
@@ -72,11 +77,6 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
             val progress = (
                 (headerBottom + dp(110) - nameLocation[1]).toFloat() / fadeDistance
             ).coerceIn(0f, 1f)
-
-            // The hero fades away as the large title approaches the sticky header.
-            val heroAlpha = 1f - progress
-            binding.heroImage.alpha = heroAlpha
-            binding.heroFade.alpha = heroAlpha
 
             // The header surface and compact title fade in continuously with the sheet.
             binding.artistHeader.setBackgroundColor(
