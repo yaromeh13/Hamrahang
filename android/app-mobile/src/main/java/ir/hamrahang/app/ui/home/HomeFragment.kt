@@ -40,7 +40,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
                 viewModel.data.collect { data ->
                     sectionsAdapter.submit(data.toUi(requireContext()))
                     binding.loading.isVisible = data.loading && data.isEmpty
-                    binding.empty.isVisible = !data.loading && data.isEmpty
+                    binding.empty.isVisible = false
                 }
             }
         }
