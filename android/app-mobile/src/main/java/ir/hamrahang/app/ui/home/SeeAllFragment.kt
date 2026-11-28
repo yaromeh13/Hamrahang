@@ -13,6 +13,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import ir.hamrahang.app.R
+import ir.hamrahang.app.MainActivity
 import ir.hamrahang.app.databinding.FragmentSeeAllBinding
 import ir.hamrahang.app.ui.player.PlaybackStarter
 import ir.hamrahang.app.ui.player.MoreSheetDialogFragment
@@ -107,7 +108,13 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
             section = section,
             cardWidth = cellWidth,
             onClick = { clicked, index ->
-                PlaybackStarter.open(requireContext(), clicked, index)
+                if (clicked.style == CardStyle.CIRCLE) {
+                    clicked.cards.getOrNull(index)?.let { card ->
+                        (activity as? MainActivity)?.openArtist(card.id)
+                    }
+                } else {
+                    PlaybackStarter.open(requireContext(), clicked, index)
+                }
             },
             fillCell = true
         )

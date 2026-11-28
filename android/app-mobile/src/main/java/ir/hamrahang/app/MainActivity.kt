@@ -41,6 +41,8 @@ import ir.hamrahang.app.ui.device.DeviceLibraryFragment
 import ir.hamrahang.app.ui.device.DeviceQueue
 import ir.hamrahang.app.ui.home.HomeFragment
 import ir.hamrahang.app.ui.home.SeeAllFragment
+import ir.hamrahang.app.ui.artist.ArtistFragment
+import ir.hamrahang.app.ui.artist.ArtistSongsFragment
 import ir.hamrahang.app.ui.live.LiveFragment
 import ir.hamrahang.app.ui.player.ArtworkAtmosphere
 import ir.hamrahang.app.ui.player.NowPlayingFragment
@@ -67,6 +69,9 @@ class MainActivity : AppCompatActivity() {
     private var playerUiOpen = false
     private var suppressNavCallback = false
     private var playerDragConsumed = false
+    private var systemTopInset = 0
+    private var systemLeftInset = 0
+    private var systemRightInset = 0
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         val player = supportFragmentManager.findFragmentByTag(TAG_NOW_PLAYING) as? NowPlayingFragment
@@ -108,7 +113,10 @@ class MainActivity : AppCompatActivity() {
             val bars = insets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
             )
-            binding.content.setPadding(bars.left, bars.top, bars.right, 0)
+            systemTopInset = bars.top
+            systemLeftInset = bars.left
+            systemRightInset = bars.right
+            applyContentInsets()
             // Keep system nav from covering our bottom chrome in landscape.
             binding.landscapeBar.setPadding(
                 binding.landscapeBar.paddingLeft,
@@ -158,6 +166,7 @@ class MainActivity : AppCompatActivity() {
                 playerUiOpen = false
                 restoreChrome()
             }
+            binding.root.post { applyContentInsets() }
         }
     }
 
@@ -553,6 +562,48 @@ class MainActivity : AppCompatActivity() {
             .add(R.id.fragmentContainer, SeeAllFragment.newLibraryInstance(categoryKey))
             .addToBackStack(null)
             .commit()
+    }
+
+    fun openArtist(artistId: String) {
+        val id = artistId.trim()
+        if (id.isEmpty()) return
+        val current = supportFragmentManager.fragments.firstOrNull {
+            it.isVisible && it.id == R.id.fragmentContainer
+        } ?: return
+        supportFragmentManager.beginTransaction()
+            .setReorderingAllowed(true)
+            .hide(current)
+            .add(R.id.fragmentContainer, ArtistFragment.newInstance(id), "artist_$id")
+            .addToBackStack("artist_$id")
+            .commit()
+        binding.root.post { applyContentInsets() }
+    }
+
+    fun openArtistSongs(artistId: String) {
+        val id = artistId.trim()
+        if (id.isEmpty()) return
+        val current = supportFragmentManager.fragments.firstOrNull {
+            it.isVisible && it.id == R.id.fragmentContainer
+        } ?: return
+        supportFragmentManager.beginTransaction()
+            .setReorderingAllowed(true)
+            .hide(current)
+            .add(R.id.fragmentContainer, ArtistSongsFragment.newInstance(id), "artist_songs_$id")
+            .addToBackStack("artist_songs_$id")
+            .commit()
+        binding.root.post { applyContentInsets() }
+    }
+
+    private fun applyContentInsets() {
+        val immersiveArtist = supportFragmentManager.fragments.any {
+            it.isVisible && it is ArtistFragment
+        }
+        binding.content.setPadding(
+            systemLeftInset,
+            if (immersiveArtist) 0 else systemTopInset,
+            systemRightInset,
+            0
+        )
     }
 
     private fun bindMiniPlayer() {

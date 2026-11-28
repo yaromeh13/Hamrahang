@@ -96,4 +96,17 @@
     <string name="more_action_failed">Could not complete this action</string>
 
     <string name="more_download_permission_denied">Storage permission is required to download</string>
+    <string name="artist_play_all">Play all</string>
+    <string name="artist_follow">Follow</string>
+    <string name="artist_following">Following</string>
+    <string name="artist_stats">%1$s followers · %2$s songs</string>
+    <string name="artist_top_songs">Popular tracks</string>
+    <string name="artist_latest_songs">Latest releases</string>
+    <string name="artist_music_videos">Music videos</string>
+    <string name="artist_albums">Albums</string>
+    <string name="artist_about">About</string>
+    <string name="artist_country">Country: %1$s</string>
+    <string name="artist_born">Born: %1$s</string>
+    <string name="artist_all_songs">%1$s · All songs</string>
+    <string name="artist_no_songs">No songs available for this artist.</string>
 </resources>

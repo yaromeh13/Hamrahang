@@ -1,0 +1,374 @@
+package ir.hamrahang.app.ui.artist
+
+import android.os.Bundle
+import android.view.View
+import android.widget.Toast
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.LinearLayoutManager
+import com.bumptech.glide.Glide
+import ir.hamrahang.app.MainActivity
+import ir.hamrahang.app.R
+import ir.hamrahang.app.databinding.FragmentArtistBinding
+import ir.hamrahang.app.ui.home.CardAdapter
+import ir.hamrahang.app.ui.home.CardStyle
+import ir.hamrahang.app.ui.home.HomeCard
+import ir.hamrahang.app.ui.home.HomeSection
+import ir.hamrahang.app.ui.home.SongListAdapter
+import ir.hamrahang.app.ui.player.MoreSheetDialogFragment
+import ir.hamrahang.app.ui.player.PlaybackStarter
+import ir.hamrahang.tv.data.album.AlbumRepository
+import ir.hamrahang.tv.data.artist.ArtistRepository
+import ir.hamrahang.tv.data.local.ContentType
+import ir.hamrahang.tv.data.musicvideo.MusicVideoRepository
+import ir.hamrahang.tv.data.song.SongRepository
+import ir.hamrahang.tv.domain.album.Album
+import ir.hamrahang.tv.domain.artist.Artist
+import ir.hamrahang.tv.domain.song.Song
+import ir.hamrahang.tv.domain.video.Video
+import ir.hamrahang.tv.favorite.FavoriteManager
+import ir.hamrahang.tv.playback.PlaybackItem
+import ir.hamrahang.tv.playback.PlaybackManager
+import ir.hamrahang.tv.playback.PlaybackSession
+import ir.hamrahang.tv.playback.PlaybackSource
+import ir.hamrahang.tv.player.MediaType
+import ir.hamrahang.tv.util.displayTitle
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import java.text.NumberFormat
+
+class ArtistFragment : Fragment(R.layout.fragment_artist) {
+
+    private var _binding: FragmentArtistBinding? = null
+    private val binding get() = _binding!!
+
+    private var artist: Artist? = null
+    private var songs: List<Song> = emptyList()
+    private var followed = false
+    private var followerCount = 0L
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        _binding = FragmentArtistBinding.bind(view)
+
+        binding.backButton.setOnClickListener { parentFragmentManager.popBackStack() }
+        binding.scroll.setOnScrollChangeListener { _, scrollY, _, _, _ ->
+            val fadeRange = dp(360).toFloat().coerceAtLeast(1f)
+            binding.heroImage.alpha = (1f - scrollY / fadeRange).coerceIn(0f, 1f)
+        }
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
+            val top = insets.getInsets(
+                WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.displayCutout()
+            ).top
+            val params = binding.backButton.layoutParams as android.widget.FrameLayout.LayoutParams
+            params.topMargin = top + dp(8)
+            binding.backButton.layoutParams = params
+            insets
+        }
+        ViewCompat.requestApplyInsets(binding.root)
+
+        binding.playAll.setOnClickListener { playArtistSongs() }
+        binding.follow.setOnClickListener { toggleFollow() }
+
+        loadArtist()
+    }
+
+    private fun loadArtist() {
+        val id = requireArguments().getString(ARG_ARTIST_ID).orEmpty()
+        if (id.isBlank()) {
+            showError()
+            return
+        }
+
+        viewLifecycleOwner.lifecycleScope.launch {
+            binding.loading.visibility = View.VISIBLE
+            binding.scroll.visibility = View.INVISIBLE
+            binding.error.visibility = View.GONE
+
+            try {
+                val details = ArtistRepository().getArtist(id)
+                val loadedSongs = SongRepository().getByIds(details.songIds)
+                val albums = AlbumRepository().getByIds(details.albumIds)
+                val musicVideos = MusicVideoRepository().getByIds(details.musicVideoIds)
+
+                artist = details
+                songs = loadedSongs
+
+                bindArtist(details, loadedSongs, albums, musicVideos)
+                binding.loading.visibility = View.GONE
+                binding.scroll.visibility = View.VISIBLE
+
+                val mediaId = details.id.toLongOrNull()
+                if (mediaId != null) {
+                    followed = FavoriteManager.isFavorite(mediaId, ContentType.ARTIST)
+                    updateFollowButton()
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                showError()
+            }
+        }
+    }
+
+    private fun bindArtist(
+        details: Artist,
+        allSongs: List<Song>,
+        albums: List<Album>,
+        musicVideos: List<Video>
+    ) {
+        val name = details.displayTitle()
+        followerCount = details.meta?.flw ?: 0L
+
+        binding.artistName.text = name
+        updateStats(details, allSongs.size)
+        Glide.with(binding.heroImage)
+            .load(details.heroBackground ?: details.thumb)
+            .placeholder(R.drawable.bg_placeholder_artist)
+            .error(R.drawable.bg_placeholder_artist)
+            .centerCrop()
+            .into(binding.heroImage)
+
+        val topSongs = allSongs
+            .sortedWith(
+                compareByDescending<Song> { it.meta?.ncp ?: 0L }
+                    .thenByDescending { it.meta?.rls.orEmpty() }
+            )
+            .take(7)
+
+        val topSection = HomeSection(
+            id = "artist_top_${details.id}",
+            title = getString(R.string.artist_top_songs),
+            source = PlaybackSource.ARTIST,
+            style = CardStyle.SQUARE,
+            cards = topSongs.map { it.toArtistCard(showPlayCount = true) }
+        )
+        binding.topSongsSection.visibility = if (topSongs.isEmpty()) View.GONE else View.VISIBLE
+        binding.topSongs.layoutManager = LinearLayoutManager(requireContext())
+        binding.topSongs.adapter = SongListAdapter(
+            section = topSection,
+            onClick = { section, index ->
+                PlaybackStarter.open(requireContext(), section, index)
+            },
+            onMore = { section, index -> showSongMore(section, index) }
+        )
+        binding.topSongsMore.setOnClickListener { openAllSongs(details.id) }
+
+        val latestSection = HomeSection(
+            id = "artist_latest_${details.id}",
+            title = getString(R.string.artist_latest_songs),
+            source = PlaybackSource.ARTIST,
+            style = CardStyle.SQUARE,
+            cards = allSongs.map { it.toArtistCard() }
+        )
+        binding.latestSection.visibility = if (allSongs.isEmpty()) View.GONE else View.VISIBLE
+        bindHorizontal(binding.latestSongs, latestSection) { section, index ->
+            PlaybackStarter.open(requireContext(), section, index)
+        }
+        binding.latestMore.setOnClickListener { openAllSongs(details.id) }
+
+        val videoSection = HomeSection(
+            id = "artist_musicvideos_${details.id}",
+            title = getString(R.string.artist_music_videos),
+            source = PlaybackSource.ARTIST,
+            style = CardStyle.WIDE,
+            cards = musicVideos.map { video ->
+                HomeCard(
+                    id = video.id,
+                    title = video.displayTitle(),
+                    subtitle = video.artists.joinToString(" · ") { it.displayTitle() },
+                    image = video.thumb,
+                    contentType = ContentType.MUSICVIDEO,
+                    artists = video.artists,
+                    playCount = video.meta?.ncp
+                )
+            }
+        )
+        binding.musicVideosSection.visibility =
+            if (musicVideos.isEmpty()) View.GONE else View.VISIBLE
+        bindHorizontal(binding.musicVideos, videoSection) { section, index ->
+            PlaybackStarter.open(requireContext(), section, index)
+        }
+
+        val albumSection = HomeSection(
+            id = "artist_albums_${details.id}",
+            title = getString(R.string.artist_albums),
+            source = PlaybackSource.ARTIST,
+            style = CardStyle.SQUARE,
+            cards = albums.map { album ->
+                HomeCard(
+                    id = album.id,
+                    title = album.displayTitle(),
+                    subtitle = name,
+                    image = album.thumb,
+                    contentType = null
+                )
+            }
+        )
+        binding.albumsSection.visibility = if (albums.isEmpty()) View.GONE else View.VISIBLE
+        bindHorizontal(binding.albums, albumSection) { _, _ ->
+            Toast.makeText(requireContext(), R.string.coming_soon, Toast.LENGTH_SHORT).show()
+        }
+
+        val description = details.meta?.des.orEmpty().trim()
+        binding.aboutSection.visibility =
+            if (description.isNotEmpty() || !details.meta?.nat.isNullOrBlank() ||
+                !details.meta?.bd.isNullOrBlank()
+            ) View.VISIBLE else View.GONE
+        binding.aboutDescription.text = description
+        binding.aboutDescription.visibility = if (description.isNotEmpty()) View.VISIBLE else View.GONE
+
+        val aboutDetails = buildList {
+            details.meta?.nat?.takeIf { it.isNotBlank() }?.let {
+                add(getString(R.string.artist_country, it))
+            }
+            details.meta?.bd?.takeIf { it.isNotBlank() }?.let {
+                add(getString(R.string.artist_born, it))
+            }
+        }
+        binding.aboutDetails.text = aboutDetails.joinToString(" · ")
+        binding.aboutDetails.visibility = if (aboutDetails.isEmpty()) View.GONE else View.VISIBLE
+
+        binding.topSongsTitle.text = getString(R.string.artist_top_songs)
+        binding.latestTitle.text = getString(R.string.artist_latest_songs)
+        binding.musicVideosTitle.text = getString(R.string.artist_music_videos)
+        binding.albumsTitle.text = getString(R.string.artist_albums)
+        binding.aboutTitle.text = getString(R.string.artist_about)
+    }
+
+    private fun bindHorizontal(
+        recycler: androidx.recyclerview.widget.RecyclerView,
+        section: HomeSection,
+        onClick: (HomeSection, Int) -> Unit
+    ) {
+        recycler.layoutManager = LinearLayoutManager(
+            requireContext(),
+            LinearLayoutManager.HORIZONTAL,
+            false
+        )
+        val available = resources.displayMetrics.widthPixels - dp(28)
+        val divisor = if (section.style == CardStyle.WIDE) 1.65f else 2.3f
+        val cardWidth = (available / divisor).toInt().coerceAtLeast(dp(120))
+        recycler.adapter = CardAdapter(section, cardWidth, onClick)
+    }
+
+    private fun Song.toArtistCard(showPlayCount: Boolean = false): HomeCard {
+        val artistsText = artists.joinToString(" · ") { it.displayTitle() }
+        val playText = if (showPlayCount && meta?.ncp != null) {
+            NumberFormat.getIntegerInstance().format(meta.ncp) + " plays"
+        } else ""
+        val subtitle = listOf(artistsText, playText).filter { it.isNotBlank() }.joinToString(" · ")
+        return HomeCard(
+            id = id,
+            title = displayTitle(),
+            subtitle = subtitle,
+            image = thumb,
+            contentType = ContentType.SONG,
+            artists = artists,
+            playCount = meta?.ncp
+        )
+    }
+
+    private fun showSongMore(section: HomeSection, index: Int) {
+        val card = section.cards.getOrNull(index) ?: return
+        val type = card.contentType ?: return
+        MoreSheetDialogFragment.show(
+            parentFragmentManager,
+            PlaybackItem(
+                id = card.id,
+                title = card.title,
+                artwork = card.image,
+                artists = card.artists,
+                contentType = type,
+                playCount = card.playCount
+            )
+        )
+    }
+
+    private fun openAllSongs(id: String) {
+        (activity as? MainActivity)?.openArtistSongs(id)
+    }
+
+    private fun playArtistSongs() {
+        val details = artist ?: return
+        val items = songs.map { song ->
+            PlaybackItem(
+                id = song.id,
+                title = song.displayTitle(),
+                artwork = song.thumb,
+                artists = song.artists,
+                contentType = ContentType.SONG,
+                playCount = song.meta?.ncp
+            )
+        }
+        if (items.isEmpty()) {
+            Toast.makeText(requireContext(), R.string.artist_no_songs, Toast.LENGTH_SHORT).show()
+            return
+        }
+        PlaybackManager.start(
+            PlaybackSession(
+                id = details.id,
+                title = details.displayTitle(),
+                source = PlaybackSource.ARTIST,
+                items = items,
+                currentIndex = 0,
+                mediaType = MediaType.AUDIO
+            )
+        )
+    }
+
+    private fun toggleFollow() {
+        val id = artist?.id?.toLongOrNull() ?: return
+        viewLifecycleOwner.lifecycleScope.launch {
+            val nowFollowed = FavoriteManager.toggle(id, ContentType.ARTIST)
+            followed = nowFollowed
+            followerCount = (followerCount + if (nowFollowed) 1L else -1L).coerceAtLeast(0L)
+            updateFollowButton()
+            artist?.let { updateStats(it, songs.size) }
+        }
+    }
+
+    private fun updateFollowButton() {
+        binding.follow.text = getString(
+            if (followed) R.string.artist_following else R.string.artist_follow
+        )
+        binding.follow.setIconResource(
+            if (followed) R.drawable.ic_favorite_filled else R.drawable.ic_add_circle
+        )
+    }
+
+    private fun updateStats(details: Artist, songCount: Int) {
+        val count = details.meta?.ncs ?: songCount.toLong()
+        binding.artistStats.text = getString(
+            R.string.artist_stats,
+            NumberFormat.getIntegerInstance().format(followerCount),
+            NumberFormat.getIntegerInstance().format(count)
+        )
+    }
+
+    private fun showError() {
+        _binding?.let {
+            it.loading.visibility = View.GONE
+            it.scroll.visibility = View.GONE
+            it.error.visibility = View.VISIBLE
+        }
+    }
+
+    private fun dp(value: Int): Int =
+        (value * resources.displayMetrics.density).toInt()
+
+    override fun onDestroyView() {
+        _binding = null
+        super.onDestroyView()
+    }
+
+    companion object {
+        private const val ARG_ARTIST_ID = "artist_id"
+
+        fun newInstance(id: String) = ArtistFragment().apply {
+            arguments = Bundle().apply { putString(ARG_ARTIST_ID, id) }
+        }
+    }
+}

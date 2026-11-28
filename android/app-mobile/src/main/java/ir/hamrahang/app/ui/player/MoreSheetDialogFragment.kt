@@ -29,6 +29,7 @@ import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import ir.hamrahang.app.R
+import ir.hamrahang.app.MainActivity
 import ir.hamrahang.tv.data.local.ContentType
 import ir.hamrahang.tv.favorite.FavoriteManager
 import ir.hamrahang.tv.data.MediaSource
@@ -550,8 +551,9 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
             } else {
                 artists.forEach { artist ->
                     addActionRow(body, R.drawable.ic_artist, artist.displayTitle()) {
-                        val artistUrl = "https://hamrahang.ir/artist/" + artist.id + "/"
-                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(artistUrl)))
+                        val host = activity as? MainActivity
+                        dismiss()
+                        host?.window?.decorView?.post { host.openArtist(artist.id) }
                     }
                 }
             }

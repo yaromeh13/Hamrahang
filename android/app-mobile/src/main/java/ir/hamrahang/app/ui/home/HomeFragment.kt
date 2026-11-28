@@ -24,7 +24,13 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
         val binding = FragmentHomeBinding.bind(view)
         val sectionsAdapter = SectionAdapter(
             onCardClick = { section, index ->
-                PlaybackStarter.open(requireContext(), section, index)
+                if (section.style == CardStyle.CIRCLE) {
+                    section.cards.getOrNull(index)?.let { card ->
+                        (activity as? MainActivity)?.openArtist(card.id)
+                    }
+                } else {
+                    PlaybackStarter.open(requireContext(), section, index)
+                }
             },
             onSeeAll = { section -> (activity as? MainActivity)?.openSeeAll(section.id) }
         )

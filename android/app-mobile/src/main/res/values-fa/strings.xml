@@ -96,4 +96,17 @@
     <string name="more_action_failed">انجام این عملیات ممکن نشد</string>
 
     <string name="more_download_permission_denied">برای دانلود باید اجازهٔ دسترسی به حافظه را بدهید</string>
+    <string name="artist_play_all">پخش همه</string>
+    <string name="artist_follow">دنبال‌کردن</string>
+    <string name="artist_following">دنبال می‌کنید</string>
+    <string name="artist_stats">%1$s دنبال‌کننده · %2$s آهنگ</string>
+    <string name="artist_top_songs">آهنگ‌های برتر</string>
+    <string name="artist_latest_songs">آخرین آهنگ‌ها</string>
+    <string name="artist_music_videos">موزیک‌ویدیوها</string>
+    <string name="artist_albums">آلبوم‌ها</string>
+    <string name="artist_about">دربارهٔ هنرمند</string>
+    <string name="artist_country">کشور: %1$s</string>
+    <string name="artist_born">تاریخ تولد: %1$s</string>
+    <string name="artist_all_songs">%1$s · همهٔ آهنگ‌ها</string>
+    <string name="artist_no_songs">آهنگی برای این هنرمند پیدا نشد.</string>
 </resources>
