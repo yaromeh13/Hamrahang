@@ -35,7 +35,10 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
         val title: String,
         val artwork: String?,
         val artists: List<String>,
-        val type: String
+        val type: String,
+        val playCount: Long?,
+        val albumName: String?,
+        val release: String?
     )
 
     private var item: ItemData? = null
@@ -98,7 +101,11 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
         }
 
         val info = PlayerState.playbackInfo.value
-        val isCurrent = data.id == info.mediaId
+        val currentMediaId = PlayerManager.getCurrentMedia()?.id
+        val isCurrent = data.id == info.mediaId || data.id == currentMediaId
+        data.albumName?.let { addInfoRow(body, getString(R.string.more_album, it), null) }
+        data.release?.let { addInfoRow(body, getString(R.string.more_release, it), null) }
+        data.playCount?.let { addInfoRow(body, getString(R.string.more_play_count, it), null) }
         val sources = if (isCurrent) PlayerManager.getCurrentMedia()?.sources.orEmpty() else emptyList()
         addSectionTitle(body, getString(R.string.more_sources))
         if (sources.isEmpty()) {
@@ -168,7 +175,10 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
         title = bundle.getString(ARG_TITLE).orEmpty(),
         artwork = bundle.getString(ARG_ARTWORK),
         artists = bundle.getStringArrayList(ARG_ARTISTS).orEmpty(),
-        type = bundle.getString(ARG_TYPE).orEmpty()
+        type = bundle.getString(ARG_TYPE).orEmpty(),
+        playCount = bundle.getLong(ARG_PLAY_COUNT).takeIf { bundle.containsKey(ARG_PLAY_COUNT) },
+        albumName = bundle.getString(ARG_ALBUM),
+        release = bundle.getString(ARG_RELEASE)
     )
 
     private fun updateItem(next: ItemData) {
@@ -190,22 +200,35 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
         private const val ARG_ARTWORK = "item_artwork"
         private const val ARG_ARTISTS = "item_artists"
         private const val ARG_TYPE = "item_type"
+        private const val ARG_PLAY_COUNT = "item_play_count"
+        private const val ARG_ALBUM = "item_album"
+        private const val ARG_RELEASE = "item_release"
 
         private fun bundleFor(item: ItemData) = bundleOf(
             ARG_ID to item.id,
             ARG_TITLE to item.title,
             ARG_ARTWORK to item.artwork,
             ARG_ARTISTS to ArrayList(item.artists),
-            ARG_TYPE to item.type
+            ARG_TYPE to item.type,
+            ARG_PLAY_COUNT to item.playCount,
+            ARG_ALBUM to item.albumName,
+            ARG_RELEASE to item.release
         )
 
-        private fun from(item: PlaybackItem) = ItemData(
-            id = item.publicId ?: item.id,
-            title = item.title,
-            artwork = item.artwork?.toString(),
-            artists = item.artists.map { it.displayTitle() },
-            type = item.contentType.apiKey
-        )
+        private fun from(item: PlaybackItem): ItemData {
+            val info = PlayerState.playbackInfo.value
+            val isCurrent = item.id == info.mediaId || item.id == PlayerManager.getCurrentMedia()?.id
+            return ItemData(
+                id = item.publicId ?: item.id,
+                title = item.title,
+                artwork = item.artwork?.toString(),
+                artists = item.artists.map { it.displayTitle() },
+                type = item.contentType.apiKey,
+                playCount = item.playCount ?: if (isCurrent) info.metadata?.ncp else null,
+                albumName = if (isCurrent) info.album?.displayTitle() else null,
+                release = if (isCurrent) info.metadata?.rls else null
+            )
+        }
 
         fun show(manager: FragmentManager, item: PlaybackItem) {
             if (manager.isStateSaved) return
