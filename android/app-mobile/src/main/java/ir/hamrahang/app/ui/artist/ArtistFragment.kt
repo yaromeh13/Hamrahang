@@ -62,14 +62,13 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
         )
         binding.artistHeader.setBackgroundColor(ColorUtils.setAlphaComponent(surfaceColor, 0))
         binding.heroOverlay.alpha = 0f
-        binding.scroll.setOnScrollChangeListener { _, scrollY, _, _, _ ->
-            // Fade a surface-colored filter over the fixed hero. Also fade the hero
-            // layers themselves so no artwork can show through transparent scroll content.
+        // Parameters are (view, scrollX, scrollY, oldScrollX, oldScrollY).
+        binding.scroll.setOnScrollChangeListener { _, _, scrollY, _, _ ->
+            // Fade a surface-colored filter over the fixed hero. The hero layers stay
+            // opaque, so the image edge never shows through while fading.
             val overlayProgress = (scrollY.toFloat() / dp(350).coerceAtLeast(1))
                 .coerceIn(0f, 1f)
             binding.heroOverlay.alpha = overlayProgress
-            binding.heroImage.alpha = 1f - overlayProgress
-            binding.heroFade.alpha = 1f - overlayProgress
 
             val nameLocation = IntArray(2)
             val headerLocation = IntArray(2)
