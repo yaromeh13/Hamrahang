@@ -11,12 +11,19 @@ import android.widget.TextView
 import androidx.core.os.bundleOf
 import androidx.fragment.app.FragmentManager
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.Job
+import kotlinx.coroutines.launch
 import com.bumptech.glide.Glide
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import ir.hamrahang.app.R
 import ir.hamrahang.tv.data.local.ContentType
+import ir.hamrahang.tv.data.MediaSource
+import ir.hamrahang.tv.data.song.SongRepository
+import ir.hamrahang.tv.data.podcast.PodcastRepository
+import ir.hamrahang.tv.data.video.VideoRepository
+import ir.hamrahang.tv.data.musicvideo.MusicVideoRepository
 import ir.hamrahang.tv.playback.PlaybackItem
 import ir.hamrahang.tv.player.PlayerManager
 import ir.hamrahang.tv.player.PlayerState
@@ -43,11 +50,20 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
 
     private var item: ItemData? = null
     private var content: LinearLayout? = null
+    private var detailJob: Job? = null
+    private var loadedSources: List<MediaSource>? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         item = savedInstanceState?.getBundle(KEY_SAVED_ITEM)?.let(::readItem)
             ?: readItem(requireArguments())
+    }
+
+    override fun onDestroyView() {
+        detailJob?.cancel()
+        detailJob = null
+        content = null
+        super.onDestroyView()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -83,7 +99,7 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
         render(view)
     }
 
-    private fun render(root: View) {
+    private fun render(root: View, fetchDetails: Boolean = true) {
         val data = item ?: return
         root.findViewById<TextView>(R.id.moreSheetTitle).text = data.title
         root.findViewById<TextView>(R.id.moreSheetSubtitle).text =
@@ -112,7 +128,7 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
         data.albumName?.let { addInfoRow(body, getString(R.string.more_album, it), null) }
         data.release?.let { addInfoRow(body, getString(R.string.more_release, it), null) }
         data.playCount?.let { addInfoRow(body, getString(R.string.more_play_count, it), null) }
-        val sources = if (isCurrent) PlayerManager.getCurrentMedia()?.sources.orEmpty() else emptyList()
+        val sources = if (isCurrent) PlayerManager.getCurrentMedia()?.sources.orEmpty() else loadedSources.orEmpty()
         addSectionTitle(body, getString(R.string.more_sources))
         if (sources.isEmpty()) {
             addInfoRow(
@@ -145,6 +161,67 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
             .translationY(0f)
             .setDuration(220L)
             .start()
+
+        if (fetchDetails && !isCurrent && loadedSources == null) loadTrackDetails(data, root)
+    }
+
+    private data class LoadedDetails(
+        val artists: List<String>,
+        val sources: List<MediaSource>,
+        val playCount: Long?,
+        val release: String?
+    )
+
+    private fun loadTrackDetails(data: ItemData, root: View) {
+        detailJob?.cancel()
+        detailJob = viewLifecycleOwner.lifecycleScope.launch {
+            val details = runCatching {
+                when (data.type) {
+                    "song" -> SongRepository().getSong(data.id).let {
+                        LoadedDetails(
+                            it.artists.map { artist -> artist.displayTitle() },
+                            it.sources,
+                            it.meta?.ncp,
+                            it.meta?.rls
+                        )
+                    }
+                    "podcast" -> PodcastRepository().getPodcast(data.id).let {
+                        LoadedDetails(
+                            it.artists.map { artist -> artist.displayTitle() },
+                            it.sources,
+                            it.meta?.ncp,
+                            it.meta?.rls
+                        )
+                    }
+                    "musicvideo" -> MusicVideoRepository().getMusicVideo(data.id).let {
+                        LoadedDetails(
+                            it.artists.map { artist -> artist.displayTitle() },
+                            it.sources,
+                            it.meta?.ncp,
+                            it.meta?.rls
+                        )
+                    }
+                    "video" -> VideoRepository().getVideo(data.id).let {
+                        LoadedDetails(
+                            it.artists.map { artist -> artist.displayTitle() },
+                            it.sources,
+                            it.meta?.ncp,
+                            it.meta?.rls
+                        )
+                    }
+                    else -> null
+                }
+            }.getOrNull() ?: return@launch
+
+            if (item?.id != data.id || !isAdded || view == null) return@launch
+            loadedSources = details.sources
+            item = data.copy(
+                artists = details.artists.ifEmpty { data.artists },
+                playCount = data.playCount ?: details.playCount,
+                release = data.release ?: details.release
+            )
+            render(root, fetchDetails = false)
+        }
     }
 
     private fun addSectionTitle(parent: LinearLayout, title: String) {
@@ -189,6 +266,8 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
 
     private fun updateItem(next: ItemData) {
         item = next
+        loadedSources = null
+        detailJob?.cancel()
         view?.let { root ->
             val card = root.findViewById<View>(R.id.moreSheetCard)
             card.animate().cancel()
