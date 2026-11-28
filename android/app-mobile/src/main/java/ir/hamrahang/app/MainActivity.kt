@@ -8,6 +8,7 @@ import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Bundle
 import android.view.View
+import android.view.MotionEvent
 import android.view.animation.AccelerateInterpolator
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.LinearInterpolator
@@ -65,7 +66,28 @@ class MainActivity : AppCompatActivity() {
     private var miniPlayerWantsVisible = false
     private var playerUiOpen = false
     private var suppressNavCallback = false
+    private var playerDragConsumed = false
 
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        val player = supportFragmentManager.findFragmentByTag(TAG_NOW_PLAYING) as? NowPlayingFragment
+        if (playerDragConsumed) {
+            player?.handlePlayerDrag(event)
+            if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
+                playerDragConsumed = false
+            }
+            return true
+        }
+        val intercepted = player?.handlePlayerDrag(event) == true
+        if (intercepted) {
+            // Cancel the child click/scroll that received ACTION_DOWN before taking over the drag.
+            val cancel = MotionEvent.obtain(event).apply { action = MotionEvent.ACTION_CANCEL }
+            super.dispatchTouchEvent(cancel)
+            cancel.recycle()
+            playerDragConsumed = true
+            return true
+        }
+        return super.dispatchTouchEvent(event)
+    }
     override fun onCreate(savedInstanceState: Bundle?) {
         // Transparent system bars so status + device nav pick up the same
         // colorSurface drawn by the activity root (same trick Material apps use).
