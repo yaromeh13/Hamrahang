@@ -70,11 +70,16 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
     private lateinit var durationLand: TextView
     private lateinit var queueRvLand: RecyclerView
 
-    private val queueAdapter = QueueAdapter { item ->
-        val session = PlaybackManager.session.value ?: return@QueueAdapter
-        val index = session.items.indexOfFirst { it.id == item.id }
-        if (index >= 0) PlaybackManager.play(index)
-    }
+    private val queueAdapter = QueueAdapter(
+        onClick = { item ->
+            val session = PlaybackManager.session.value ?: return@QueueAdapter
+            val index = session.items.indexOfFirst { it.id == item.id }
+            if (index >= 0) PlaybackManager.play(index)
+        },
+        onMore = { item ->
+            MoreSheetDialogFragment.show(parentFragmentManager, item)
+        }
+    )
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         portraitRoot = view.findViewById(R.id.nowPlayingPortrait)
@@ -192,12 +197,19 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
         view.findViewById<ImageButton>(R.id.nowPlayingLyricsBtn).setOnClickListener { focusLyrics() }
         view.findViewById<ImageButton>(R.id.nowPlayingLyricsBtnLand).setOnClickListener { focusLyrics() }
 
-        // Cast / download / add-playlist / more: reserved for later features.
+        // More always describes the currently selected playback item.
+        view.findViewById<ImageButton>(R.id.nowPlayingMore).setOnClickListener {
+            MoreSheetDialogFragment.showCurrent(parentFragmentManager)
+        }
+        view.findViewById<ImageButton>(R.id.nowPlayingMoreLand).setOnClickListener {
+            MoreSheetDialogFragment.showCurrent(parentFragmentManager)
+        }
+
+        // Cast / download / add-playlist remain reserved for later features.
         listOf(
             R.id.nowPlayingCast, R.id.nowPlayingCastLand,
             R.id.nowPlayingDownload, R.id.nowPlayingDownloadLand,
-            R.id.nowPlayingAddPlaylist, R.id.nowPlayingAddPlaylistLand,
-            R.id.nowPlayingMore, R.id.nowPlayingMoreLand
+            R.id.nowPlayingAddPlaylist, R.id.nowPlayingAddPlaylistLand
         ).forEach { id ->
             view.findViewById<ImageButton>(id).setOnClickListener {
                 Toast.makeText(requireContext(), R.string.coming_soon, Toast.LENGTH_SHORT).show()
@@ -429,7 +441,8 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
     }
 
     private class QueueAdapter(
-        private val onClick: (PlaybackItem) -> Unit
+        private val onClick: (PlaybackItem) -> Unit,
+        private val onMore: (PlaybackItem) -> Unit
     ) : RecyclerView.Adapter<QueueAdapter.VH>() {
 
         private var items: List<PlaybackItem> = emptyList()
@@ -461,8 +474,7 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
                 .into(holder.thumb)
             holder.itemView.alpha = if (position == currentIndex) 1f else 0.75f
             holder.itemView.setOnClickListener { onClick(item) }
-            // more: no-op for now
-            holder.more.setOnClickListener { /* later */ }
+            holder.more.setOnClickListener { onMore(item) }
         }
 
         class VH(v: View) : RecyclerView.ViewHolder(v) {
