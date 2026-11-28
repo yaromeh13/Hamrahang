@@ -260,16 +260,8 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
         }
 
         if (isCurrent && media?.sources?.isNotEmpty() == true) {
-            addSectionTitle(body, getString(R.string.more_playback_sources))
-            media.sources.forEachIndexed { index, source ->
-                val selected = source.url == info.selectedSource?.url
-                val quality = source.bit?.takeIf { it.isNotBlank() } ?: source.type.orEmpty()
-                val label = (quality.ifBlank { getString(R.string.more_source_number, index + 1) }) +
-                    (source.owner?.name?.let { " · " + it } ?: "") + if (selected) "  ✓" else ""
-                addActionRow(body, R.drawable.ic_queue_music, label) {
-                    PlayerManager.switchToSource(source)
-                    dismiss()
-                }
+            addActionRow(body, R.drawable.ic_queue_music, getString(R.string.more_playback_sources)) {
+                showPlaybackSources(data, body)
             }
         }
 
@@ -321,6 +313,47 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
         return row
     }
 
+
+    private fun showPlaybackSources(data: ItemData, body: LinearLayout) {
+        body.removeAllViews()
+        addActionRow(body, R.drawable.ic_chevron_down, getString(R.string.more_back)) {
+            body.removeAllViews()
+            renderMenu(body, data)
+        }
+        addSectionTitle(body, getString(R.string.more_playback_sources))
+        val media = PlayerManager.getCurrentMedia()
+        val sources = media?.sources.orEmpty()
+        val selectedUrl = PlayerState.playbackInfo.value.selectedSource?.url
+        if (sources.isEmpty()) {
+            addInfoRow(body, getString(R.string.more_no_sources), null)
+            return
+        }
+        sources.forEachIndexed { index, source ->
+            val selected = source.url == selectedUrl
+            val owner = source.owner?.name?.takeIf { it.isNotBlank() }
+                ?: Uri.parse(source.url).host.orEmpty()
+            val bit = source.bit?.toIntOrNull() ?: 0
+            val video = media.type == MediaType.VIDEO
+            val quality = when {
+                bit <= 0 -> source.type ?: getString(R.string.more_source_number, index + 1)
+                video && bit >= 240 -> bit.toString() + "p"
+                else -> bit.toString() + "k"
+            }
+            val row = addActionRow(
+                body,
+                if (selected) R.drawable.ic_pause else R.drawable.ic_queue_music,
+                owner + " · " + quality + if (selected) "  ✓" else ""
+            ) {
+                if (!selected) {
+                    PlayerManager.switchToSource(source)
+                    body.removeAllViews()
+                    showPlaybackSources(data, body)
+                }
+            }
+            row.alpha = if (selected) 1f else 0.86f
+        }
+    }
+
     private fun showDownloadSources(data: ItemData, body: LinearLayout) {
         body.removeAllViews()
         addActionRow(body, R.drawable.ic_chevron_down, getString(R.string.more_back)) {
@@ -329,7 +362,9 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
         }
         addSectionTitle(body, getString(R.string.more_download_sources))
         viewLifecycleOwner.lifecycleScope.launch {
-            val sources = loadSources(data).sortedByDescending { it.bit?.toIntOrNull() ?: 0 }
+            val sources = runCatching { loadSources(data) }
+                .getOrDefault(emptyList())
+                .sortedByDescending { it.bit?.toIntOrNull() ?: 0 }
             if (item?.id != data.id || !isAdded) return@launch
             if (sources.isEmpty()) {
                 addInfoRow(body, getString(R.string.more_no_sources), null)
@@ -400,7 +435,7 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
             } else {
                 artists.forEach { artist ->
                     addActionRow(body, R.drawable.ic_artist, artist.displayTitle()) {
-                        val artistUrl = "https://hamrahang.ir/artist/" + artist.id + "/" + artist.url.orEmpty()
+                        val artistUrl = "https://hamrahang.ir/artist/" + artist.id + "/"
                         startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(artistUrl)))
                     }
                 }
