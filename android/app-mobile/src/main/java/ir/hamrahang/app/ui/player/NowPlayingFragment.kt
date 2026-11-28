@@ -65,7 +65,6 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
     private lateinit var artLand: ShapeableImageView
     private lateinit var titleLand: TextView
     private lateinit var subtitleLand: TextView
-    private lateinit var playPauseLand: ImageButton
     private lateinit var bookmarkLand: ImageButton
     private lateinit var seekLand: SeekBar
     private lateinit var positionLand: TextView
@@ -99,7 +98,6 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
         artLand = view.findViewById(R.id.nowPlayingArtLand)
         titleLand = view.findViewById(R.id.nowPlayingTitleLand)
         subtitleLand = view.findViewById(R.id.nowPlayingSubtitleLand)
-        playPauseLand = view.findViewById(R.id.nowPlayingPlayPauseLand)
         bookmarkLand = view.findViewById(R.id.nowPlayingBookmarkLand)
         seekLand = view.findViewById(R.id.nowPlayingSeekLand)
         positionLand = view.findViewById(R.id.nowPlayingPositionLand)
@@ -135,18 +133,11 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
         view.findViewById<ImageButton>(R.id.nowPlayingMinimizeLand).setOnClickListener { minimize() }
 
         playPause.setOnClickListener { PlayerManager.toggle() }
-        playPauseLand.setOnClickListener { PlayerManager.toggle() }
 
         view.findViewById<ImageButton>(R.id.nowPlayingPrev).setOnClickListener {
             PlaybackManager.previous()
         }
-        view.findViewById<ImageButton>(R.id.nowPlayingPrevLand).setOnClickListener {
-            PlaybackManager.previous()
-        }
         view.findViewById<ImageButton>(R.id.nowPlayingNext).setOnClickListener {
-            PlaybackManager.next()
-        }
-        view.findViewById<ImageButton>(R.id.nowPlayingNextLand).setOnClickListener {
             PlaybackManager.next()
         }
 
@@ -282,7 +273,6 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
                         val playing = state.playbackState == PlaybackState.PLAYING
                         val playIcon = if (playing) R.drawable.ic_pause else R.drawable.ic_play
                         playPause.setImageResource(playIcon)
-                        playPauseLand.setImageResource(playIcon)
 
                         if (!seekUserDragging) {
                             val duration = state.duration.coerceAtLeast(0L)
