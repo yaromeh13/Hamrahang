@@ -61,15 +61,14 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
             com.google.android.material.R.attr.colorSurface
         )
         binding.artistHeader.setBackgroundColor(ColorUtils.setAlphaComponent(surfaceColor, 0))
-        binding.artistContent.setBackgroundColor(ColorUtils.setAlphaComponent(surfaceColor, 0))
+        binding.heroOverlay.alpha = 0f
         binding.scroll.setOnScrollChangeListener { _, scrollY, _, _, _ ->
-            // The scrolling content sheet itself gradually becomes opaque and covers
-            // the fixed hero underneath it; the hero image is never faded or moved.
-            val contentProgress = (scrollY.toFloat() / dp(350).coerceAtLeast(1))
+            // A full-screen surface-colored overlay acts as a filter above the fixed hero.
+            // It gradually becomes opaque as the scroll content rises, without changing
+            // the hero image itself or relying on the content sheet's background.
+            val overlayProgress = (scrollY.toFloat() / dp(350).coerceAtLeast(1))
                 .coerceIn(0f, 1f)
-            binding.artistContent.setBackgroundColor(
-                ColorUtils.setAlphaComponent(surfaceColor, (contentProgress * 255).toInt())
-            )
+            binding.heroOverlay.alpha = overlayProgress
 
             val nameLocation = IntArray(2)
             val headerLocation = IntArray(2)
