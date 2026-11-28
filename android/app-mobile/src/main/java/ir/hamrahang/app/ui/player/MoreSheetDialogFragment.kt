@@ -79,6 +79,10 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
                     ?.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
                 sheet?.setBackgroundResource(R.drawable.bg_more_sheet)
                 sheet?.let {
+                    it.layoutParams = it.layoutParams.apply {
+                        height = (resources.displayMetrics.heightPixels * 0.86f).toInt()
+                    }
+                    it.requestLayout()
                     val behavior = BottomSheetBehavior.from(it)
                     behavior.isDraggable = true
                     behavior.isHideable = true
