@@ -61,15 +61,15 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
             com.google.android.material.R.attr.colorSurface
         )
         binding.artistHeader.setBackgroundColor(ColorUtils.setAlphaComponent(surfaceColor, 0))
-        binding.heroImage.alpha = 1f
-        binding.heroFade.alpha = 1f
-        binding.heroScrim.alpha = 0f
+        binding.artistContent.setBackgroundColor(ColorUtils.setAlphaComponent(surfaceColor, 0))
         binding.scroll.setOnScrollChangeListener { _, scrollY, _, _, _ ->
-            // Fade the fixed hero with a surface-colored overlay. This is independent
-            // of Glide's ImageView drawable lifecycle, so the artwork itself stays fixed.
-            val heroProgress = (scrollY.toFloat() / dp(350).coerceAtLeast(1))
+            // The scrolling content sheet itself gradually becomes opaque and covers
+            // the fixed hero underneath it; the hero image is never faded or moved.
+            val contentProgress = (scrollY.toFloat() / dp(350).coerceAtLeast(1))
                 .coerceIn(0f, 1f)
-            binding.heroScrim.alpha = heroProgress
+            binding.artistContent.setBackgroundColor(
+                ColorUtils.setAlphaComponent(surfaceColor, (contentProgress * 255).toInt())
+            )
 
             val nameLocation = IntArray(2)
             val headerLocation = IntArray(2)
