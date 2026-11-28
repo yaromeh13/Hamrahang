@@ -82,8 +82,8 @@
                         app:icon="@drawable/ic_play"
                         app:iconGravity="textStart"
                         app:iconTint="#FF101010"
-                        app:insetTop="0dp"
-                        app:insetBottom="0dp" />
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/follow"
@@ -98,8 +98,8 @@
                         app:icon="@drawable/ic_add_circle"
                         app:iconGravity="textStart"
                         app:iconTint="@android:color/white"
-                        app:insetTop="0dp"
-                        app:insetBottom="0dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
                         app:strokeColor="#66FFFFFF"
                         app:strokeWidth="1dp" />
                 </LinearLayout>
