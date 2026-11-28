@@ -17,7 +17,7 @@
     <string name="device_empty">موسیقی یا ویدیویی روی این دستگاه پیدا نشد.</string>
     <string name="device_permission">برای نمایش موسیقی و ویدیوهای داخل دستگاه اجازه دسترسی بدهید.</string>
     <string name="device_allow">اجازه</string>
-    <string name="see_all">مشاهده همه</string>
+    <string name="see_all">بیشتر</string>
     <string name="coming_soon">به‌زودی</string>
     <string name="retry">تلاش دوباره</string>
     <string name="home_empty">موردی برای نمایش نیست. اتصال اینترنت را بررسی کنید.</string>

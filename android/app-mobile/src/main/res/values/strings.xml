@@ -17,7 +17,7 @@
     <string name="device_empty">No music or videos were found on this device.</string>
     <string name="device_permission">Allow access to show music and videos stored on this device.</string>
     <string name="device_allow">Allow</string>
-    <string name="see_all">See all</string>
+    <string name="see_all">More</string>
     <string name="coming_soon">Coming soon</string>
     <string name="retry">Retry</string>
     <string name="home_empty">Nothing to show. Check your connection.</string>

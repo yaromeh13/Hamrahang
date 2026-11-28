@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Same Yekan family used by the Android TV app when UI language is Persian. -->
+    <style name="Theme.HamrahangMobile" parent="Theme.HamrahangMobile.Base">
+        <item name="android:fontFamily">@font/font_family</item>
+        <item name="fontFamily">@font/font_family</item>
+    </style>
+</resources>
