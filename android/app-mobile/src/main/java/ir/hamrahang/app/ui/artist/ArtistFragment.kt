@@ -3,6 +3,7 @@ package ir.hamrahang.app.ui.artist
 import android.os.Bundle
 import android.view.View
 import android.widget.Toast
+import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.fragment.app.Fragment
@@ -55,20 +56,34 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
 
         binding.backButton.setOnClickListener { parentFragmentManager.popBackStack() }
         binding.headerArtistName.visibility = View.GONE
-        binding.scroll.setOnScrollChangeListener { _, scrollY, _, _, _ ->
-            val fadeRange = dp(360).toFloat().coerceAtLeast(1f)
-            val heroAlpha = (1f - scrollY / fadeRange).coerceIn(0f, 1f)
-            binding.heroImage.alpha = heroAlpha
-            binding.heroFade.alpha = heroAlpha
-
+        val surfaceColor = com.google.android.material.color.MaterialColors.getColor(
+            binding.root,
+            com.google.android.material.R.attr.colorSurface
+        )
+        binding.artistHeader.setBackgroundColor(ColorUtils.setAlphaComponent(surfaceColor, 0))
+        binding.scroll.setOnScrollChangeListener { _, _, _, _, _ ->
             val nameLocation = IntArray(2)
             val headerLocation = IntArray(2)
             binding.artistName.getLocationOnScreen(nameLocation)
             binding.artistHeader.getLocationOnScreen(headerLocation)
+
             val headerBottom = headerLocation[1] + binding.artistHeader.height
-            val reachedHeader = nameLocation[1] <= headerBottom
-            binding.headerArtistName.visibility =
-                if (reachedHeader) View.VISIBLE else View.GONE
+            val fadeDistance = dp(110).toFloat().coerceAtLeast(1f)
+            val progress = (
+                (headerBottom + dp(110) - nameLocation[1]).toFloat() / fadeDistance
+            ).coerceIn(0f, 1f)
+
+            // The hero fades away as the large title approaches the sticky header.
+            val heroAlpha = 1f - progress
+            binding.heroImage.alpha = heroAlpha
+            binding.heroFade.alpha = heroAlpha
+
+            // The header surface and compact title fade in continuously with the sheet.
+            binding.artistHeader.setBackgroundColor(
+                ColorUtils.setAlphaComponent(surfaceColor, (progress * 255).toInt())
+            )
+            binding.headerArtistName.visibility = if (progress > 0f) View.VISIBLE else View.GONE
+            binding.headerArtistName.alpha = progress
         }
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
             val top = insets.getInsets(
