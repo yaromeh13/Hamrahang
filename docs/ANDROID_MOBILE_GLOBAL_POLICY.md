@@ -87,25 +87,36 @@ The Android API client currently uses the base URL `https://hamrahang.ir/` in:
 
 All Android API requests must use the main API host `https://hamrahang.ir`. Do not add another API host or automatic fallback domain without explicit approval. Image and media CDN URLs are a separate concern; preserve their existing verified behavior.
 
-## 2. Project structure and module boundaries
+## Project structure and module rules
 
-The Android project contains three Gradle modules:
+The Android project root is `android/`. Open this directory in Android Studio. It contains three Gradle modules that share one toolchain.
 
-| Module | Location | Responsibility |
-|---|---|---|
-| `:core` | `android/core/` | Shared data models, repositories, Room database, network/API client, account/session data, playback infrastructure, lyrics, settings, and shared utilities |
-| `:app-tv` | `android/app-tv/` | Android TV screens, Leanback, D-pad navigation, TV-specific layouts and presentation |
-| `:app-mobile` | `android/app-mobile/` | Mobile screens, touch UI, mobile navigation, mobile player UI, and mobile-specific presentation |
+| Module | Application ID / namespace |
+|---|---|
+| `:core` (`android/core/`) | `ir.hamrahang.core` (library) |
+| `:app-tv` (`android/app-tv/`) | `ir.hamrahang.tv` |
+| `:app-mobile` (`android/app-mobile/`) | namespace `ir.hamrahang.app`; application ID `app.hamrahang.ir` |
+
+This document governs `:app-mobile` and the shared behavior of `:core` as used by the mobile application. It does not define Android TV UI behavior.
 
 ### Module rules
 
-- `:core` must not depend on `:app-mobile` or `:app-tv`.
-- `:core` must not contain app-specific Activities, Fragments, Android View bindings, mobile layouts, or TV-only presentation components.
-- Mobile-specific UI and presentation models belong in `:app-mobile`.
-- Shared domain models, repositories, API access, database access, and playback state should remain in `:core` when they are genuinely shared.
-- Do not make `:app-mobile` depend on `:app-tv`.
-- A change in `:core` can affect both Android applications. Check the TV impact and build both app modules after shared-core changes.
-- Do not move or rename existing packages across modules as part of an unrelated feature change. Preserve established package/API compatibility unless a dedicated migration is approved.
+- `:core` must not depend on `:app-mobile` or `:app-tv`, or on their screens, widgets, Android Views, image-loading adapters, or resources. The applications depend on `:core`.
+- Shared image code in `:core` resolves artwork metadata to URLs only. Loading images into `ImageView` (or another UI component) and choosing UI placeholders belongs to the consuming application.
+- Shared repositories return domain/data models, never app-specific presentation models. Shared home-feed content groups belong in `:core`; TV row/adapter models belong in `:app-tv`, and mobile maps the shared feed to its own presentation model in `:app-mobile`.
+- Leanback, Hero, and D-pad/remote navigation stay in `:app-tv`. The mobile application is touch-first and must not use TV navigation components.
+- A change in `:core` affects both applications. Build both, and preserve existing TV behavior.
+- `:core` reaches application UI only through application-provided hooks and interfaces. Do not add direct dependencies from shared code to mobile Activities, Fragments, Views, or resources.
+- Kotlin packages in `:core` keep their existing `ir.hamrahang.tv.*` names even though the module is shared. Do not rename packages as part of unrelated mobile work.
+- Kotlin cannot smart-cast a public property declared in another module. Copy it to a local `val` or use safe calls.
+
+### Build
+
+From `android/` (Windows):
+
+```powershell
+.\\gradlew :app-mobile:assembleDebug :app-tv:assembleDebug
+```
 
 ## 3. Technical baseline and version catalog
 
