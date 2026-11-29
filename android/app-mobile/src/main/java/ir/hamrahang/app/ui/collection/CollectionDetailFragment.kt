@@ -22,6 +22,7 @@ import ir.hamrahang.tv.data.local.ContentType
 import ir.hamrahang.tv.data.playlist.PlaylistMedia
 import ir.hamrahang.tv.data.playlist.PlaylistRepository
 import ir.hamrahang.tv.data.song.SongRepository
+import ir.hamrahang.tv.domain.artist.Artist
 import ir.hamrahang.tv.favorite.FavoriteManager
 import ir.hamrahang.tv.playback.PlaybackItem
 import ir.hamrahang.tv.playback.PlaybackSource
@@ -39,6 +40,10 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
     private var collectionFavoriteId: Long? = null
     private var collectionFavoriteType: ContentType? = null
     private var bookmarked = false
+    private var collectionTitleText = ""
+    private var collectionArtworkUrl: String? = null
+    private var collectionArtists: List<Artist> = emptyList()
+    private var collectionType: ContentType? = null
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -46,6 +51,14 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
 
         binding.toolbar.setNavigationOnClickListener {
             parentFragmentManager.popBackStack()
+        }
+        binding.toolbar.setOnMenuItemClickListener { item ->
+            if (item.itemId == R.id.action_more) {
+                showCollectionMore()
+                true
+            } else {
+                false
+            }
         }
         binding.tracks.layoutManager = LinearLayoutManager(requireContext())
         binding.tracks.isNestedScrollingEnabled = false
@@ -91,6 +104,8 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
         val songs = SongRepository().getByIds(album.songs)
         val artists = ArtistRepository().getByIds(album.artists)
         val artistNames = artists.joinToString(" · ") { it.displayTitle() }
+        collectionArtists = artists
+        collectionType = ContentType.ALBUM
 
         bindHeader(
             title = album.displayTitle(),
@@ -158,6 +173,8 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
             }
         }
 
+        collectionArtists = emptyList()
+        collectionType = ContentType.PLAYLIST
         bindHeader(
             title = playlist.name,
             subtitle = "",
@@ -179,6 +196,8 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
     }
 
     private fun bindHeader(title: String, subtitle: String, artwork: String?, count: Int) {
+        collectionTitleText = title
+        collectionArtworkUrl = artwork
         binding.collectionTitle.text = title
         binding.collectionSubtitle.text = subtitle
         binding.collectionSubtitle.isVisible = subtitle.isNotBlank()
@@ -196,6 +215,24 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
 
         // Match the player: derive the whole screen's color atmosphere from its thumbnail.
         ArtworkAtmosphere.apply(requireView(), artwork)
+    }
+
+    private fun showCollectionMore() {
+        val id = collectionFavoriteId?.toString()
+            ?: requireArguments().getString(ARG_ID).orEmpty()
+        val type = collectionType ?: return
+        if (id.isBlank()) return
+
+        MoreSheetDialogFragment.show(
+            parentFragmentManager,
+            PlaybackItem(
+                id = id,
+                title = collectionTitleText,
+                artwork = collectionArtworkUrl,
+                artists = collectionArtists,
+                contentType = type
+            )
+        )
     }
 
     private suspend fun bindBookmark(id: Long?, type: ContentType) {
