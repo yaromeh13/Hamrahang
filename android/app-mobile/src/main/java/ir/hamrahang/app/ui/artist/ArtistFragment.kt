@@ -305,7 +305,8 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
         val description = details.meta?.des.orEmpty().trim()
         val bornRaw = details.meta?.bd?.trim().orEmpty()
         val born = formatDisplayDate(bornRaw, currentLocale())
-        val country = details.meta?.nat?.trim().orEmpty()
+        val country = details.meta?.nat?.trim()?.takeIf { it.isNotEmpty() }
+            ?: details.meta?.cc?.trim().orEmpty()
 
         binding.aboutBorn.text = born
         binding.aboutBornRow.visibility = if (bornRaw.isNotEmpty()) View.VISIBLE else View.GONE
