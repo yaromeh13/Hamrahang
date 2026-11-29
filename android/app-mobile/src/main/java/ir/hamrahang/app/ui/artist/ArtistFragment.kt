@@ -618,10 +618,7 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
 
         if (followerCount > 0L) {
             val followers = TextView(requireContext()).apply {
-                text = getString(
-                    R.string.artist_stats_followers,
-                    NumberFormat.getIntegerInstance(currentLocale()).format(followerCount)
-                )
+                text = "${NumberFormat.getIntegerInstance(currentLocale()).format(followerCount)} ${getString(R.string.artist_followers_label)}"
                 setTextColor(Color.WHITE)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
                 alpha = 0.78f
