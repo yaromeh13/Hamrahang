@@ -113,6 +113,7 @@
     <string name="artist_latest_songs">آخرین آهنگ‌ها</string>
     <string name="artist_music_videos">موزیک‌ویدیوها</string>
     <string name="artist_albums">آلبوم‌ها</string>
+    <string name="artist_type_label">هنرمند</string>
     <string name="artist_about">دربارهٔ هنرمند</string>
     <string name="artist_album_count">آلبوم‌ها</string>
     <string name="artist_also_known_as">نام‌های دیگر</string>
