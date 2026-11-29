@@ -327,6 +327,12 @@
                     </LinearLayout>
 
                     <LinearLayout
+                        android:id="@+id/aboutExtraRows"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical" />
+
+                    <LinearLayout
                         android:id="@+id/aboutDescriptionRow"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -354,6 +360,11 @@
                             android:textColor="@android:color/white"
                             android:textSize="18sp" />
                     </LinearLayout>
+                    <LinearLayout
+                        android:id="@+id/aboutSocialRows"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical" />
                 </LinearLayout>
             </LinearLayout>
         </FrameLayout>
