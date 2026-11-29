@@ -22,6 +22,7 @@ import ir.hamrahang.tv.data.local.ContentType
 import ir.hamrahang.tv.data.playlist.PlaylistMedia
 import ir.hamrahang.tv.data.playlist.PlaylistRepository
 import ir.hamrahang.tv.data.song.SongRepository
+import ir.hamrahang.tv.favorite.FavoriteManager
 import ir.hamrahang.tv.playback.PlaybackItem
 import ir.hamrahang.tv.playback.PlaybackSource
 import ir.hamrahang.tv.util.displayTitle
@@ -35,6 +36,9 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
     private var _binding: FragmentCollectionDetailBinding? = null
     private val binding get() = _binding!!
     private var section: HomeSection? = null
+    private var collectionFavoriteId: Long? = null
+    private var collectionFavoriteType: ContentType? = null
+    private var bookmarked = false
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -50,6 +54,7 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
             if (current.cards.isEmpty()) return@setOnClickListener
             PlaybackStarter.open(requireContext(), current, 0)
         }
+        binding.bookmark.setOnClickListener { toggleBookmark() }
 
         loadCollection()
     }
@@ -89,12 +94,11 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
 
         bindHeader(
             title = album.displayTitle(),
-            subtitle = artistNames.ifBlank {
-                getString(R.string.collection_track_count, songs.size)
-            },
+            subtitle = artistNames,
             artwork = album.thumb,
             count = songs.size
         )
+        bindBookmark(album.id.toLongOrNull(), ContentType.ALBUM)
 
         val cards = songs.map { song ->
             HomeCard(
@@ -156,10 +160,13 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
 
         bindHeader(
             title = playlist.name,
-            subtitle = getString(R.string.collection_track_count, audioItems.size),
+            subtitle = "",
             artwork = playlist.thumbnail,
             count = audioItems.size
         )
+        val favoriteId = playlist.remoteId?.toLongOrNull()
+            ?: playlist.localId.removePrefix("remote_").toLongOrNull()
+        bindBookmark(favoriteId, ContentType.PLAYLIST)
         bindTracks(
             HomeSection(
                 id = "playlist_${playlist.localId}",
@@ -174,6 +181,7 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
     private fun bindHeader(title: String, subtitle: String, artwork: String?, count: Int) {
         binding.collectionTitle.text = title
         binding.collectionSubtitle.text = subtitle
+        binding.collectionSubtitle.isVisible = subtitle.isNotBlank()
         binding.toolbar.title = title
         binding.trackCount.text = getString(
             R.string.collection_track_count,
@@ -188,6 +196,45 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
 
         // Match the player: derive the whole screen's color atmosphere from its thumbnail.
         ArtworkAtmosphere.apply(requireView(), artwork)
+    }
+
+    private suspend fun bindBookmark(id: Long?, type: ContentType) {
+        collectionFavoriteId = id
+        collectionFavoriteType = type
+        binding.bookmark.isVisible = id != null
+        if (id == null) return
+
+        bookmarked = FavoriteManager.isFavorite(id, type)
+        updateBookmarkButton()
+    }
+
+    private fun toggleBookmark() {
+        val id = collectionFavoriteId ?: return
+        val type = collectionFavoriteType ?: return
+        binding.bookmark.isEnabled = false
+        viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                bookmarked = FavoriteManager.toggle(id, type)
+                updateBookmarkButton()
+            } catch (error: Exception) {
+                android.util.Log.e("CollectionDetail", "Failed to update bookmark", error)
+            } finally {
+                _binding?.bookmark?.isEnabled = true
+            }
+        }
+    }
+
+    private fun updateBookmarkButton() {
+        _binding?.bookmark?.let { button ->
+            button.setText(
+                if (bookmarked) R.string.collection_bookmarked
+                else R.string.collection_bookmark
+            )
+            button.setIconResource(
+                if (bookmarked) R.drawable.ic_bookmark
+                else R.drawable.ic_bookmark_outline
+            )
+        }
     }
 
     private fun bindTracks(next: HomeSection) {
