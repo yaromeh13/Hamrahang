@@ -594,7 +594,7 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { marginEnd = dp(18) }
+                )).apply { marginEnd = 0 }
             }
             val icon = android.widget.ImageView(requireContext()).apply {
                 setImageResource(iconRes)
@@ -625,7 +625,7 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { marginEnd = dp(18) }
+                )).apply { marginEnd = 0 }
             }
             stats.addView(followers)
         }
@@ -649,8 +649,8 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
                     LinearLayout.LayoutParams.WRAP_CONTENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
                 ).apply {
-                    marginStart = dp(2)
-                    marginEnd = dp(2)
+                    marginStart = dp(5)
+                    marginEnd = dp(5)
                 }
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }
