@@ -294,23 +294,25 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
         }
 
         val description = details.meta?.des.orEmpty().trim()
-        binding.aboutSection.visibility =
-            if (description.isNotEmpty() || !details.meta?.nat.isNullOrBlank() ||
-                !details.meta?.bd.isNullOrBlank()
-            ) View.VISIBLE else View.GONE
-        binding.aboutDescription.text = description
-        binding.aboutDescription.visibility = if (description.isNotEmpty()) View.VISIBLE else View.GONE
+        val born = details.meta?.bd?.trim().orEmpty()
+        val country = details.meta?.nat?.trim().orEmpty()
 
-        val aboutDetails = buildList {
-            details.meta?.nat?.takeIf { it.isNotBlank() }?.let {
-                add(getString(R.string.artist_country, it))
+        binding.aboutBorn.text = born
+        binding.aboutBornRow.visibility = if (born.isNotEmpty()) View.VISIBLE else View.GONE
+
+        binding.aboutCountry.text = country
+        binding.aboutCountryRow.visibility = if (country.isNotEmpty()) View.VISIBLE else View.GONE
+
+        binding.aboutDescription.text = description
+        binding.aboutDescriptionRow.visibility =
+            if (description.isNotEmpty()) View.VISIBLE else View.GONE
+
+        binding.aboutSection.visibility =
+            if (description.isNotEmpty() || country.isNotEmpty() || born.isNotEmpty()) {
+                View.VISIBLE
+            } else {
+                View.GONE
             }
-            details.meta?.bd?.takeIf { it.isNotBlank() }?.let {
-                add(getString(R.string.artist_born, it))
-            }
-        }
-        binding.aboutDetails.text = aboutDetails.joinToString(" · ")
-        binding.aboutDetails.visibility = if (aboutDetails.isEmpty()) View.GONE else View.VISIBLE
 
         binding.topSongsTitle.text = getString(R.string.artist_top_songs)
         binding.latestTitle.text = getString(R.string.artist_latest_songs)
