@@ -475,7 +475,7 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
             if (followed) R.string.artist_following else R.string.artist_follow
         )
         binding.follow.setIconResource(
-            if (followed) R.drawable.ic_favorite_filled else R.drawable.ic_add_circle
+            if (followed) R.drawable.ic_favorite_filled else R.drawable.ic_favorite
         )
     }
 
