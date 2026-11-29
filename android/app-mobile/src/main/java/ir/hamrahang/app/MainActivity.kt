@@ -657,6 +657,7 @@ class MainActivity : AppCompatActivity() {
                             .error(R.drawable.bg_artwork_placeholder)
                             .centerCrop()
                             .into(binding.miniArtwork)
+                        ArtworkAtmosphere.applySolidColor(binding.miniPlayer, info.artwork.takeIf { info.visible })
                         if (isLandscape()) {
                             updateDiscArtwork(info.artwork, info.visible)
                         }
