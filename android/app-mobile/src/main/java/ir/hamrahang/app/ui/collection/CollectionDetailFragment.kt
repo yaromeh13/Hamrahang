@@ -8,7 +8,6 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.bumptech.glide.Glide
 import ir.hamrahang.app.R
-import ir.hamrahang.tv.data.GenreInfo
 import ir.hamrahang.app.databinding.FragmentCollectionDetailBinding
 import ir.hamrahang.app.ui.home.CardStyle
 import ir.hamrahang.app.ui.home.HomeCard
@@ -25,6 +24,7 @@ import ir.hamrahang.tv.data.playlist.PlaylistRepository
 import ir.hamrahang.tv.data.song.SongRepository
 import ir.hamrahang.tv.domain.artist.Artist
 import ir.hamrahang.tv.favorite.FavoriteManager
+import ir.hamrahang.tv.network.ApiClient
 import ir.hamrahang.tv.playback.PlaybackItem
 import ir.hamrahang.tv.playback.PlaybackSource
 import ir.hamrahang.tv.util.displayTitle
@@ -190,7 +190,10 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
         val favoriteId = playlist.remoteId?.toLongOrNull()
             ?: playlist.localId.removePrefix("remote_").toLongOrNull()
         bindBookmark(favoriteId, ContentType.PLAYLIST)
-        bindAbout(description = playlist.meta?.des)
+        val playlistDescription = playlist.remoteId?.let { remoteId ->
+            runCatching { ApiClient.api.getPlaylist(remoteId).playlist?.meta?.des }.getOrNull()
+        }
+        bindAbout(description = playlistDescription)
         bindTracks(
             HomeSection(
                 id = "playlist_${playlist.localId}",
