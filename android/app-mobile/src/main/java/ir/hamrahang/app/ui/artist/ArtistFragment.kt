@@ -1,9 +1,15 @@
 package ir.hamrahang.app.ui.artist
 
+import android.content.Intent
+import android.graphics.Color
+import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
+import android.widget.LinearLayout
+import android.widget.TextView
 import android.widget.Toast
+import android.util.TypedValue
 import androidx.core.graphics.ColorUtils
 import androidx.core.os.ConfigurationCompat
 import androidx.core.view.ViewCompat
@@ -307,12 +313,43 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
         binding.aboutCountry.text = country
         binding.aboutCountryRow.visibility = if (country.isNotEmpty()) View.VISIBLE else View.GONE
 
+        binding.aboutExtraRows.removeAllViews()
+        bindAboutField(binding.aboutExtraRows, R.string.artist_album_count, details.meta?.nca)
+        bindAboutField(binding.aboutExtraRows, R.string.artist_music_video_count, details.meta?.ncm)
+        bindAboutField(binding.aboutExtraRows, R.string.artist_video_count, details.meta?.ncv)
+        bindAboutField(binding.aboutExtraRows, R.string.artist_podcast_count, details.meta?.ncp)
+
         binding.aboutDescription.text = description
         binding.aboutDescriptionRow.visibility =
             if (description.isNotEmpty()) View.VISIBLE else View.GONE
 
+        binding.aboutSocialRows.removeAllViews()
+        val instagram = details.meta?.ins?.trim().orEmpty()
+        val telegram = details.meta?.tlg?.trim().orEmpty()
+        val youtubeMusic = details.meta?.ytm?.trim().orEmpty()
+        bindAboutField(
+            binding.aboutSocialRows,
+            R.string.artist_instagram,
+            instagram.removePrefix("@").takeIf { instagram.isNotEmpty() },
+            socialProfileUrl("https://www.instagram.com/", instagram)
+        )
+        bindAboutField(
+            binding.aboutSocialRows,
+            R.string.artist_telegram,
+            telegram.removePrefix("@").takeIf { telegram.isNotEmpty() },
+            socialProfileUrl("https://t.me/", telegram)
+        )
+        bindAboutField(
+            binding.aboutSocialRows,
+            R.string.artist_youtube_music,
+            youtubeMusic.takeIf { it.isNotEmpty() },
+            youtubeMusic.takeIf { it.startsWith("https://", true) || it.startsWith("http://", true) }
+        )
+
         binding.aboutSection.visibility =
-            if (description.isNotEmpty() || country.isNotEmpty() || bornRaw.isNotEmpty()) {
+            if (description.isNotEmpty() || country.isNotEmpty() || bornRaw.isNotEmpty() ||
+                binding.aboutExtraRows.childCount > 0 || binding.aboutSocialRows.childCount > 0
+            ) {
                 View.VISIBLE
             } else {
                 View.GONE
@@ -323,6 +360,60 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
         binding.musicVideosTitle.text = getString(R.string.artist_music_videos)
         binding.albumsTitle.text = getString(R.string.artist_albums)
         binding.aboutTitle.text = getString(R.string.artist_about)
+    }
+
+    private fun bindAboutField(
+        container: LinearLayout,
+        labelRes: Int,
+        rawValue: String?,
+        url: String? = null
+    ) {
+        val value = rawValue?.trim()?.takeIf { it.isNotEmpty() } ?: return
+        val row = LinearLayout(requireContext()).apply {
+            orientation = LinearLayout.VERTICAL
+            val topMargin = dp(22)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = topMargin }
+        }
+        val label = TextView(requireContext()).apply {
+            setText(labelRes)
+            setTextColor(Color.parseColor("#88878D"))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+        }
+        val content = TextView(requireContext()).apply {
+            text = value
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+            setPadding(0, dp(3), 0, 0)
+            if (!url.isNullOrBlank()) {
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { openExternalLink(url) }
+            }
+        }
+        row.addView(label)
+        row.addView(content)
+        container.addView(row)
+    }
+
+    private fun socialProfileUrl(base: String, rawValue: String): String? {
+        val value = rawValue.trim().removePrefix("@").trim('/')
+        if (value.isBlank()) return null
+        return if (value.startsWith("https://", true) || value.startsWith("http://", true)) {
+            value
+        } else {
+            base + value
+        }
+    }
+
+    private fun openExternalLink(url: String) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (error: Exception) {
+            android.util.Log.w("ArtistFragment", "No app can open link: $url", error)
+        }
     }
 
     private fun bindHorizontal(
