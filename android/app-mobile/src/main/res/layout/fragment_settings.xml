@@ -63,6 +63,7 @@
 
                     <com.google.android.material.radiobutton.MaterialRadioButton
                         android:id="@+id/languageEnRadio"
+                        android:saveEnabled="false"
                         android:layout_width="40dp"
                         android:layout_height="40dp"
                         android:clickable="false"
@@ -92,6 +93,7 @@
 
                     <com.google.android.material.radiobutton.MaterialRadioButton
                         android:id="@+id/languageFaRadio"
+                        android:saveEnabled="false"
                         android:layout_width="40dp"
                         android:layout_height="40dp"
                         android:clickable="false"
@@ -132,6 +134,7 @@
 
                     <com.google.android.material.radiobutton.MaterialRadioButton
                         android:id="@+id/themeDarkRadio"
+                        android:saveEnabled="false"
                         android:layout_width="40dp"
                         android:layout_height="40dp"
                         android:clickable="false"
@@ -153,6 +156,7 @@
 
                     <com.google.android.material.radiobutton.MaterialRadioButton
                         android:id="@+id/themeLightRadio"
+                        android:saveEnabled="false"
                         android:layout_width="40dp"
                         android:layout_height="40dp"
                         android:clickable="false"
@@ -261,6 +265,7 @@
 
                 <com.google.android.material.materialswitch.MaterialSwitch
                     android:id="@+id/audioAutoPlaySwitch"
+                    android:saveEnabled="false"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:clickable="false"
@@ -281,6 +286,7 @@
 
                 <com.google.android.material.materialswitch.MaterialSwitch
                     android:id="@+id/videoAutoPlaySwitch"
+                    android:saveEnabled="false"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:clickable="false"
@@ -305,6 +311,7 @@
 
                 <com.google.android.material.materialswitch.MaterialSwitch
                     android:id="@+id/receiveNotificationSwitch"
+                    android:saveEnabled="false"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:clickable="false"
@@ -325,6 +332,7 @@
 
                 <com.google.android.material.materialswitch.MaterialSwitch
                     android:id="@+id/notificationAlertSwitch"
+                    android:saveEnabled="false"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:clickable="false"
