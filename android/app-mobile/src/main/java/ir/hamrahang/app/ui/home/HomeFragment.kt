@@ -29,7 +29,17 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
                         (activity as? MainActivity)?.openArtist(card.id)
                     }
                 } else {
-                    PlaybackStarter.open(requireContext(), section, index)
+                    val card = section.cards.getOrNull(index)
+                    if (card?.contentType != null) {
+                        PlaybackStarter.open(requireContext(), section, index)
+                    } else if (card != null) {
+                        when {
+                            section.id.contains("album", ignoreCase = true) ->
+                                (activity as? MainActivity)?.openAlbum(card.id)
+                            section.id.contains("playlist", ignoreCase = true) ->
+                                (activity as? MainActivity)?.openPlaylist(card.id)
+                        }
+                    }
                 }
             },
             onSeeAll = { section -> (activity as? MainActivity)?.openSeeAll(section.id) }
