@@ -1,5 +1,6 @@
 package ir.hamrahang.app.ui.home
 
+import android.graphics.drawable.LayerDrawable
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.core.view.isVisible
@@ -58,11 +59,18 @@ class CardAdapter(
         binding.cardSubtitle.isVisible = section.style != CardStyle.CIRCLE
 
         val placeholder = CardPlaceholders.forCard(section, card)
+        val placeholderDrawable = requireNotNull(
+            binding.root.context.getDrawable(placeholder)
+        ).mutate()
+        if (placeholderDrawable is LayerDrawable && placeholderDrawable.numberOfLayers > 1) {
+            // Tint only the centered preview icon; keep the dark placeholder surface unchanged.
+            placeholderDrawable.getDrawable(1).mutate().setTint(0xFF9697A1.toInt())
+        }
         val request = Glide.with(binding.cardImage)
             .load(card.image?.takeIf { it.isNotBlank() })
-            .placeholder(placeholder)
-            .error(placeholder)
-            .fallback(placeholder)
+            .placeholder(placeholderDrawable)
+            .error(placeholderDrawable)
+            .fallback(placeholderDrawable)
         if (section.style == CardStyle.CIRCLE) {
             // Circle for cover, error, and empty state so the dark plate stays round.
             request.transform(CenterCrop(), CircleCrop()).into(binding.cardImage)
