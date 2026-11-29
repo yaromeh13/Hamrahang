@@ -390,13 +390,19 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
     ): LinearLayout {
         val row = LinearLayout(requireContext()).apply {
             orientation = LinearLayout.HORIZONTAL
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            layoutDirection = View.LAYOUT_DIRECTION_LOCALE
             gravity = android.view.Gravity.CENTER_VERTICAL
             isClickable = true
             isFocusable = true
             minimumHeight = dp(64)
-            setPadding(dp(12), dp(17), dp(12), dp(17))
+            setPaddingRelative(dp(12), dp(17), dp(12), dp(17))
             setBackgroundResource(android.R.drawable.list_selector_background)
+
+            addView(ImageView(context).apply {
+                setImageResource(iconRes)
+                setColorFilter(0xFF9697A1.toInt())
+                layoutParams = LinearLayout.LayoutParams(dp(26), dp(26))
+            })
 
             addView(TextView(context).apply {
                 text = label
@@ -404,16 +410,10 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
                 setTypeface(typeface, android.graphics.Typeface.BOLD)
                 setTextColor(0xFFF5F5F7.toInt())
                 gravity = android.view.Gravity.CENTER_VERTICAL or android.view.Gravity.START
-                setPadding(0, 0, dp(14), 0)
+                setPaddingRelative(dp(14), 0, 0, 0)
                 layoutParams = LinearLayout.LayoutParams(
                     0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
                 )
-            })
-
-            addView(ImageView(context).apply {
-                setImageResource(iconRes)
-                setColorFilter(0xFF9697A1.toInt())
-                layoutParams = LinearLayout.LayoutParams(dp(26), dp(26))
             })
         }
         row.setOnClickListener { onClick() }
