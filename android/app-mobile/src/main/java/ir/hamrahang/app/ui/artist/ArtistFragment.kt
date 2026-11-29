@@ -5,6 +5,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
 import androidx.core.graphics.ColorUtils
+import androidx.core.os.ConfigurationCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updateLayoutParams
@@ -39,9 +40,11 @@ import ir.hamrahang.tv.playback.PlaybackSession
 import ir.hamrahang.tv.playback.PlaybackSource
 import ir.hamrahang.tv.player.MediaType
 import ir.hamrahang.tv.util.displayTitle
+import ir.hamrahang.tv.util.formatDisplayDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
+import java.util.Locale
 
 class ArtistFragment : Fragment(R.layout.fragment_artist) {
 
@@ -294,11 +297,12 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
         }
 
         val description = details.meta?.des.orEmpty().trim()
-        val born = details.meta?.bd?.trim().orEmpty()
+        val bornRaw = details.meta?.bd?.trim().orEmpty()
+        val born = formatDisplayDate(bornRaw, currentLocale())
         val country = details.meta?.nat?.trim().orEmpty()
 
         binding.aboutBorn.text = born
-        binding.aboutBornRow.visibility = if (born.isNotEmpty()) View.VISIBLE else View.GONE
+        binding.aboutBornRow.visibility = if (bornRaw.isNotEmpty()) View.VISIBLE else View.GONE
 
         binding.aboutCountry.text = country
         binding.aboutCountryRow.visibility = if (country.isNotEmpty()) View.VISIBLE else View.GONE
@@ -308,7 +312,7 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
             if (description.isNotEmpty()) View.VISIBLE else View.GONE
 
         binding.aboutSection.visibility =
-            if (description.isNotEmpty() || country.isNotEmpty() || born.isNotEmpty()) {
+            if (description.isNotEmpty() || country.isNotEmpty() || bornRaw.isNotEmpty()) {
                 View.VISIBLE
             } else {
                 View.GONE
@@ -472,6 +476,9 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
             it.error.visibility = View.VISIBLE
         }
     }
+
+    private fun currentLocale(): Locale =
+        ConfigurationCompat.getLocales(resources.configuration)[0] ?: Locale.getDefault()
 
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density).toInt()
