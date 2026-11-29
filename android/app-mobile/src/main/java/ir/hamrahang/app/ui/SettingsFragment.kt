@@ -38,7 +38,7 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
 
         // Library boxes
         val shortcuts = LibraryShortcutsAdapter(showAllInPortrait = true) { category ->
-            (activity as? MainActivity)?.openLibraryCategory(category.key)
+            (activity as? MainActivity)?.openSection(category.sectionId)
         }
         shortcutsAdapter = shortcuts
         binding.libraryShortcuts.layoutManager = LinearLayoutManager(requireContext())
