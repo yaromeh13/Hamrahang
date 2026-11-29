@@ -303,9 +303,9 @@
             android:layout_height="44dp"
             android:background="@android:color/transparent"
             android:contentDescription="@string/back"
-            android:padding="2dp"
+            android:padding="10dp"
             android:scaleType="centerInside"
-            android:src="@drawable/ic_back_circle" />
+            android:src="@drawable/ic_back_chevron" />
 
         <TextView
             android:id="@+id/headerArtistName"
