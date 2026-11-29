@@ -43,6 +43,7 @@ import ir.hamrahang.app.ui.home.HomeFragment
 import ir.hamrahang.app.ui.home.SeeAllFragment
 import ir.hamrahang.app.ui.artist.ArtistFragment
 import ir.hamrahang.app.ui.artist.ArtistSongsFragment
+import ir.hamrahang.app.ui.collection.CollectionDetailFragment
 import ir.hamrahang.app.ui.live.LiveFragment
 import ir.hamrahang.app.ui.player.ArtworkAtmosphere
 import ir.hamrahang.app.ui.player.NowPlayingFragment
@@ -562,6 +563,27 @@ class MainActivity : AppCompatActivity() {
             .add(R.id.fragmentContainer, SeeAllFragment.newLibraryInstance(categoryKey))
             .addToBackStack(null)
             .commit()
+    }
+
+    fun openAlbum(albumId: String) {
+        openCollectionDetail(CollectionDetailFragment.newAlbum(albumId), "album_$albumId")
+    }
+
+    fun openPlaylist(playlistId: String) {
+        openCollectionDetail(CollectionDetailFragment.newPlaylist(playlistId), "playlist_$playlistId")
+    }
+
+    private fun openCollectionDetail(fragment: Fragment, tag: String) {
+        val current = supportFragmentManager.fragments.firstOrNull {
+            it.isVisible && it.id == R.id.fragmentContainer
+        } ?: return
+        supportFragmentManager.beginTransaction()
+            .setReorderingAllowed(true)
+            .hide(current)
+            .add(R.id.fragmentContainer, fragment, tag)
+            .addToBackStack(tag)
+            .commit()
+        binding.root.post { applyContentInsets() }
     }
 
     fun openArtist(artistId: String) {
