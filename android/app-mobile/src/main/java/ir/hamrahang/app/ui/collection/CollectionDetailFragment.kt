@@ -15,7 +15,7 @@ import ir.hamrahang.app.ui.home.HomeCard
 import ir.hamrahang.app.ui.home.HomeSection
 import ir.hamrahang.app.ui.home.SongListAdapter
 import ir.hamrahang.app.ui.player.ArtworkAtmosphere
-import ir.hamrahang.app.ui.player.MoreSheetDialogFragment
+import ir.hamrahang.app.ui.MoreSheetDialogFragment
 import ir.hamrahang.app.ui.player.PlaybackStarter
 import ir.hamrahang.tv.data.album.AlbumRepository
 import ir.hamrahang.tv.data.artist.ArtistRepository
