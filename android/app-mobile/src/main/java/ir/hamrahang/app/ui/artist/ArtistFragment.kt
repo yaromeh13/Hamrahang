@@ -458,12 +458,14 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
                 }
                 updateFollowButton()
                 artist?.let { updateStats(it, songs.size) }
+            } catch (error: CancellationException) {
+                throw error
             } catch (error: Exception) {
                 followed = wasFollowed
-                updateFollowButton()
+                _binding?.let { updateFollowButton() }
                 android.util.Log.e("ArtistFragment", "Failed to toggle artist follow", error)
             } finally {
-                binding.follow.isEnabled = true
+                _binding?.follow?.isEnabled = true
             }
         }
     }
