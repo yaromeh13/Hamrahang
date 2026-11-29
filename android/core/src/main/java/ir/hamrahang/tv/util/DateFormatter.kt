@@ -35,8 +35,8 @@ fun formatDisplayDate(
     }
 
     val parser = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
-        isLenient = false
         calendar = GregorianCalendar(UTC, Locale.US)
+        isLenient = false
         timeZone = UTC
     }
     val position = ParsePosition(0)
