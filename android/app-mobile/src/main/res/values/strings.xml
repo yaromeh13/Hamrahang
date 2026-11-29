@@ -153,6 +153,22 @@
     <string name="settings_notification">Notifications</string>
     <string name="settings_receive_notification">Receive notifications</string>
     <string name="settings_notification_alert">Notification alert</string>
+    <string name="settings_maintenance">Account &amp; data</string>
+    <string name="settings_sync">Sync</string>
+    <string name="settings_clear">Clear</string>
+    <string name="settings_reset">Reset</string>
+    <string name="settings_sync_sign_in">Sign in to sync your account data.</string>
+    <string name="settings_sync_success">Account data synced successfully.</string>
+    <string name="settings_sync_failed">Could not sync account data.</string>
+    <string name="settings_clear_title">Choose what to clear</string>
+    <string name="settings_clear_recent">Recently played</string>
+    <string name="settings_clear_search">Search history</string>
+    <string name="settings_clear_favorites">Favorites</string>
+    <string name="settings_clear_success">Local data cleared. Server data was not deleted.</string>
+    <string name="settings_clear_failed">Could not clear local data.</string>
+    <string name="settings_reset_title">Reset settings?</string>
+    <string name="settings_reset_message">All app settings will return to their default values. Your account and saved content will not be deleted.</string>
+    <string name="settings_reset_success">Settings restored to defaults.</string>
     <!-- Language names are always written in their own script. -->
     <string name="language_english" translatable="false">English</string>
     <string name="language_persian" translatable="false">فارسی</string>
