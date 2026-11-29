@@ -129,6 +129,7 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         content = view.findViewById(R.id.moreSheetContent)
+        setHeaderBackAction(null)
         render(view)
     }
 
@@ -148,6 +149,7 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
             .centerCrop()
             .into(root.findViewById(R.id.moreSheetArtwork))
 
+        setHeaderBackAction(null)
         val body = content ?: return
         body.removeAllViews()
 
@@ -317,6 +319,13 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
     }
 
 
+    private fun setHeaderBackAction(onClick: (() -> Unit)?) {
+        view?.findViewById<ImageView>(R.id.moreSheetBackButton)?.apply {
+            visibility = if (onClick == null) View.GONE else View.VISIBLE
+            setOnClickListener { onClick?.invoke() }
+        }
+    }
+
     private fun addSourceRow(
         parent: LinearLayout,
         source: MediaSource,
@@ -439,8 +448,9 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
 
     private fun showPlaybackSources(data: ItemData, body: LinearLayout) {
         body.removeAllViews()
-        addActionRow(body, R.drawable.ic_chevron_down, getString(R.string.more_back)) {
+        setHeaderBackAction {
             body.removeAllViews()
+            setHeaderBackAction(null)
             renderMenu(body, data)
         }
         addSectionTitle(body, getString(R.string.more_playback_sources))
@@ -475,8 +485,9 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
 
     private fun showDownloadSources(data: ItemData, body: LinearLayout) {
         body.removeAllViews()
-        addActionRow(body, R.drawable.ic_chevron_down, getString(R.string.more_back)) {
+        setHeaderBackAction {
             body.removeAllViews()
+            setHeaderBackAction(null)
             renderMenu(body, data)
         }
         addSectionTitle(body, getString(R.string.more_download_sources))
@@ -559,8 +570,9 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
 
     private fun showArtists(data: ItemData, body: LinearLayout) {
         body.removeAllViews()
-        addActionRow(body, R.drawable.ic_chevron_down, getString(R.string.more_back)) {
+        setHeaderBackAction {
             body.removeAllViews()
+            setHeaderBackAction(null)
             renderMenu(body, data)
         }
         addSectionTitle(body, getString(R.string.more_artists))
