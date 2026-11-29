@@ -1,0 +1,747 @@
+package ir.hamrahang.app.ui
+
+import android.Manifest
+import android.app.Dialog
+import android.app.DownloadManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Bundle
+import android.os.Build
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import androidx.core.os.bundleOf
+import androidx.fragment.app.FragmentManager
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
+import com.bumptech.glide.Glide
+import com.google.android.material.bottomsheet.BottomSheetBehavior
+import com.google.android.material.bottomsheet.BottomSheetDialog
+import com.google.android.material.bottomsheet.BottomSheetDialogFragment
+import ir.hamrahang.app.R
+import ir.hamrahang.app.MainActivity
+import ir.hamrahang.tv.data.local.ContentType
+import ir.hamrahang.tv.favorite.FavoriteManager
+import ir.hamrahang.tv.data.MediaSource
+import ir.hamrahang.tv.data.song.SongRepository
+import ir.hamrahang.tv.data.podcast.PodcastRepository
+import ir.hamrahang.tv.data.video.VideoRepository
+import ir.hamrahang.tv.data.musicvideo.MusicVideoRepository
+import ir.hamrahang.tv.data.artist.ArtistRepository
+import ir.hamrahang.tv.playback.PlaybackItem
+import ir.hamrahang.tv.player.PlayerManager
+import ir.hamrahang.tv.player.PlayerState
+import ir.hamrahang.tv.player.MediaType
+import ir.hamrahang.tv.playback.PlaybackManager
+import ir.hamrahang.tv.util.displayTitle
+import ir.hamrahang.tv.util.ImageResolver
+
+/**
+ * One shared More surface for list rows, queue entries and the now-playing screen.
+ * The Material bottom sheet owns drag-to-dismiss and its enter/exit motion.
+ */
+class MoreSheetDialogFragment : BottomSheetDialogFragment() {
+
+    private data class ItemData(
+        val id: String,
+        val title: String,
+        val artwork: String?,
+        val artists: List<String>,
+        val artistIds: List<String>,
+        val type: String,
+        val playCount: Long?,
+        val albumName: String?,
+        val release: String?
+    )
+
+    private var item: ItemData? = null
+    private var content: LinearLayout? = null
+    private var detailJob: Job? = null
+    private var loadedSources: List<MediaSource>? = null
+    private var pendingDownload: Triple<MediaSource, ItemData, Int>? = null
+
+    private val storagePermission = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val pending = pendingDownload
+        pendingDownload = null
+        if (granted && pending != null) {
+            enqueueDownload(pending.first, pending.second, pending.third)
+        } else if (pending != null) {
+            showMessage(getString(R.string.more_download_permission_denied))
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        item = savedInstanceState?.getBundle(KEY_SAVED_ITEM)?.let(::readItem)
+            ?: readItem(requireArguments())
+    }
+
+    override fun onDestroyView() {
+        detailJob?.cancel()
+        detailJob = null
+        content = null
+        super.onDestroyView()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        item?.let { outState.putBundle(KEY_SAVED_ITEM, bundleFor(it)) }
+        super.onSaveInstanceState(outState)
+    }
+
+    override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
+        return BottomSheetDialog(requireContext()).apply {
+            setOnShowListener { dialog ->
+                val sheet = (dialog as? BottomSheetDialog)
+                    ?.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
+                sheet?.setBackgroundResource(R.drawable.bg_more_sheet)
+                sheet?.let {
+                    it.layoutParams = it.layoutParams.apply {
+                        height = (resources.displayMetrics.heightPixels * 0.86f).toInt()
+                    }
+                    it.requestLayout()
+                    val behavior = BottomSheetBehavior.from(it)
+                    behavior.isDraggable = true
+                    behavior.isHideable = true
+                    behavior.skipCollapsed = true
+                    behavior.state = BottomSheetBehavior.STATE_EXPANDED
+                }
+            }
+        }
+    }
+
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View = inflater.inflate(R.layout.fragment_more_sheet, container, false)
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        content = view.findViewById(R.id.moreSheetContent)
+        render(view)
+    }
+
+    private fun render(root: View, fetchDetails: Boolean = true) {
+        val data = item ?: return
+        val currentMedia = PlayerManager.getCurrentMedia()
+        val isCurrent = data.id == PlayerState.playbackInfo.value.mediaId ||
+            data.id == currentMedia?.id
+        root.findViewById<TextView>(R.id.moreSheetTitle).text = data.title
+        root.findViewById<TextView>(R.id.moreSheetSubtitle).text =
+            data.artists.joinToString(" · ").ifBlank { data.type.replaceFirstChar { it.uppercase() } }
+
+        Glide.with(root.findViewById<ImageView>(R.id.moreSheetArtwork))
+            .load(data.artwork)
+            .placeholder(R.drawable.bg_placeholder_song)
+            .error(R.drawable.bg_placeholder_song)
+            .centerCrop()
+            .into(root.findViewById(R.id.moreSheetArtwork))
+
+        val body = content ?: return
+        body.removeAllViews()
+
+        renderMenu(body, data)
+
+        val contentView = root.findViewById<View>(R.id.moreSheetCard)
+        contentView.alpha = 0f
+        contentView.translationY = 18f * resources.displayMetrics.density
+        contentView.animate()
+            .alpha(1f)
+            .translationY(0f)
+            .setDuration(220L)
+            .start()
+
+        if (fetchDetails && !isCurrent && loadedSources == null) loadTrackDetails(data, root)
+    }
+
+    private data class LoadedDetails(
+        val artists: List<String>,
+        val artistIds: List<String>,
+        val sources: List<MediaSource>,
+        val playCount: Long?,
+        val release: String?
+    )
+
+    private fun loadTrackDetails(data: ItemData, root: View) {
+        detailJob?.cancel()
+        detailJob = viewLifecycleOwner.lifecycleScope.launch {
+            val details = try {
+                when (data.type) {
+                    "song" -> SongRepository().getSong(data.id).let {
+                        LoadedDetails(
+                            it.artists.map { artist -> artist.displayTitle() },
+                            it.artists.map { artist -> artist.id },
+                            it.sources,
+                            it.meta?.ncp,
+                            it.meta?.rls
+                        )
+                    }
+                    "podcast" -> PodcastRepository().getPodcast(data.id).let {
+                        LoadedDetails(
+                            it.artists.map { artist -> artist.displayTitle() },
+                            it.artists.map { artist -> artist.id },
+                            it.sources,
+                            it.meta?.ncp,
+                            it.meta?.rls
+                        )
+                    }
+                    "musicvideo" -> MusicVideoRepository().getMusicVideo(data.id).let {
+                        LoadedDetails(
+                            it.artists.map { artist -> artist.displayTitle() },
+                            it.artists.map { artist -> artist.id },
+                            it.sources,
+                            it.meta?.ncp,
+                            it.meta?.rls
+                        )
+                    }
+                    "video" -> VideoRepository().getVideo(data.id).let {
+                        LoadedDetails(
+                            it.artists.map { artist -> artist.displayTitle() },
+                            it.artists.map { artist -> artist.id },
+                            it.sources,
+                            it.meta?.ncp,
+                            it.meta?.rls
+                        )
+                    }
+                    else -> null
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                null
+            } ?: return@launch
+
+            if (item?.id != data.id || !isAdded || view == null) return@launch
+            loadedSources = details.sources
+            item = data.copy(
+                artists = details.artists.ifEmpty { data.artists },
+                artistIds = details.artistIds.ifEmpty { data.artistIds },
+                playCount = data.playCount ?: details.playCount,
+                release = data.release ?: details.release
+            )
+            render(root, fetchDetails = false)
+        }
+    }
+
+
+    private fun renderMenu(body: LinearLayout, data: ItemData) {
+        val info = PlayerState.playbackInfo.value
+        val media = PlayerManager.getCurrentMedia()
+        val isCurrent = data.id == info.mediaId || data.id == media?.id
+        val type = runCatching { ContentType.valueOf(data.type.uppercase()) }.getOrDefault(ContentType.SONG)
+        val mediaId = data.id.toLongOrNull()
+        val session = PlaybackManager.session.value
+        val queueIndex = session?.items?.indexOfFirst { it.id == data.id && it.contentType == type } ?: -1
+        val queued = queueIndex >= 0
+
+        val isArtist = type == ContentType.ARTIST
+        val likeText = if (isArtist) R.string.artist_follow else R.string.more_like
+        val unlikeText = if (isArtist) R.string.artist_following else R.string.more_unlike
+        val likeRow = addActionRow(body, R.drawable.ic_favorite, getString(likeText)) {
+            if (mediaId == null) return@addActionRow
+            viewLifecycleOwner.lifecycleScope.launch {
+                val added = FavoriteManager.toggle(mediaId, type)
+                if (isArtist) {
+                    parentFragmentManager.setFragmentResult(
+                        followResultKey(data.id),
+                        bundleOf(RESULT_FOLLOWED to added)
+                    )
+                }
+                showMessage(getString(if (added) R.string.more_liked else R.string.more_unliked))
+                body.removeAllViews()
+                renderMenu(body, item ?: data)
+            }
+        }
+        if (mediaId != null) {
+            viewLifecycleOwner.lifecycleScope.launch {
+                val liked = FavoriteManager.isFavorite(mediaId, type)
+                val icon = likeRow.getChildAt(0) as? ImageView
+                val label = likeRow.getChildAt(1) as? TextView
+                icon?.setImageResource(if (liked) R.drawable.ic_favorite_filled else R.drawable.ic_favorite)
+                label?.text = getString(if (liked) unlikeText else likeText)
+            }
+        }
+
+        if (type in setOf(ContentType.SONG, ContentType.PODCAST, ContentType.VIDEO, ContentType.MUSICVIDEO)) {
+            addActionRow(body, if (queued) android.R.drawable.ic_menu_delete else R.drawable.ic_add_circle,
+                getString(if (queued) R.string.more_remove_queue else R.string.more_add_queue)) {
+                if (queued) {
+                    PlaybackManager.remove(queueIndex)
+                    showMessage(getString(R.string.more_removed_queue))
+                    body.removeAllViews()
+                    renderMenu(body, item ?: data)
+                } else addItemToQueue(data, type)
+            }
+            addActionRow(body, R.drawable.ic_download, getString(R.string.more_download)) {
+                showDownloadSources(data, body)
+            }
+        }
+
+        if (data.artistIds.isNotEmpty() || data.artists.isNotEmpty()) {
+            addActionRow(body, R.drawable.ic_artist, getString(R.string.more_go_artists)) {
+                showArtists(data, body)
+            }
+        }
+
+        if (!isArtist && isCurrent && media?.sources?.isNotEmpty() == true) {
+            addActionRow(body, R.drawable.ic_queue_music, getString(R.string.more_playback_sources)) {
+                showPlaybackSources(data, body)
+            }
+        }
+
+        addActionRow(body, R.drawable.ic_share, getString(R.string.more_share)) {
+            val routeType = if (type == ContentType.MUSICVIDEO) "video" else data.type
+            val shareText = data.title + " — " + data.artists.joinToString(" · ") +
+                "\nhttps://hamrahang.ir/" + routeType + "/" + data.id
+            val send = Intent(Intent.ACTION_SEND).apply {
+                setType("text/plain")
+                putExtra(Intent.EXTRA_TEXT, shareText)
+            }
+            startActivity(Intent.createChooser(send, getString(R.string.more_share)))
+        }
+
+        addActionRow(body, android.R.drawable.ic_dialog_alert, getString(R.string.more_report)) {
+            showMessage(getString(R.string.more_report_unavailable))
+        }
+    }
+
+
+    private fun addSourceRow(
+        parent: LinearLayout,
+        source: MediaSource,
+        ownerName: String,
+        quality: String,
+        selected: Boolean,
+        actionIcon: Int,
+        onClick: () -> Unit
+    ): LinearLayout {
+        val row = LinearLayout(requireContext()).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            isClickable = true
+            isFocusable = true
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            setBackgroundResource(android.R.drawable.list_selector_background)
+        }
+        val avatar = ImageView(requireContext()).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(34), dp(34))
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            setBackgroundResource(R.drawable.bg_placeholder_artist)
+            clipToOutline = true
+        }
+        Glide.with(this)
+            .load(ImageResolver.owner(source.owner))
+            .placeholder(R.drawable.bg_placeholder_artist)
+            .error(R.drawable.bg_placeholder_artist)
+            .circleCrop()
+            .into(avatar)
+        row.addView(avatar)
+        row.addView(TextView(requireContext()).apply {
+            text = ownerName
+            textSize = 14f
+            setTextColor(0xFFF1F1F4.toInt())
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setPadding(dp(12), 0, dp(8), 0)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        row.addView(TextView(requireContext()).apply {
+            text = quality
+            textSize = 11f
+            setTextColor(0xFFE5E7EB.toInt())
+            setPadding(dp(8), dp(5), dp(8), dp(5))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                cornerRadius = dp(7).toFloat()
+                setColor(0x33FFFFFF)
+                setStroke(dp(1), 0x55FFFFFF)
+            }
+        })
+        row.addView(ImageView(requireContext()).apply {
+            setImageResource(if (selected) R.drawable.ic_more_check else actionIcon)
+            setColorFilter(if (selected) 0xFF80CBC4.toInt() else 0xFFBFC5CE.toInt())
+            layoutParams = LinearLayout.LayoutParams(dp(22), dp(22)).apply {
+                marginStart = dp(10)
+            }
+        })
+        row.setOnClickListener { onClick() }
+        parent.addView(row, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ))
+        return row
+    }
+
+    private fun addActionRow(
+        parent: LinearLayout,
+        iconRes: Int,
+        label: String,
+        onClick: () -> Unit
+    ): LinearLayout {
+        val row = LinearLayout(requireContext()).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutDirection = View.LAYOUT_DIRECTION_LOCALE
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            isClickable = true
+            isFocusable = true
+            minimumHeight = dp(64)
+            setPaddingRelative(dp(12), dp(17), dp(12), dp(17))
+            setBackgroundResource(android.R.drawable.list_selector_background)
+
+            addView(ImageView(context).apply {
+                setImageResource(iconRes)
+                setColorFilter(0xFF9697A1.toInt())
+                layoutParams = LinearLayout.LayoutParams(dp(26), dp(26))
+            })
+
+            addView(TextView(context).apply {
+                text = label
+                textSize = 17f
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                setTextColor(0xFFF5F5F7.toInt())
+                gravity = android.view.Gravity.CENTER_VERTICAL or android.view.Gravity.START
+                setPaddingRelative(dp(14), 0, 0, 0)
+                layoutParams = LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+                )
+            })
+        }
+        row.setOnClickListener { onClick() }
+        parent.addView(row, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ))
+        return row
+    }
+
+
+    private fun showPlaybackSources(data: ItemData, body: LinearLayout) {
+        body.removeAllViews()
+        addActionRow(body, R.drawable.ic_chevron_down, getString(R.string.more_back)) {
+            body.removeAllViews()
+            renderMenu(body, data)
+        }
+        addSectionTitle(body, getString(R.string.more_playback_sources))
+        val media = PlayerManager.getCurrentMedia()
+        val sources = media?.sources.orEmpty()
+        val selectedUrl = PlayerState.playbackInfo.value.selectedSource?.url
+        if (sources.isEmpty()) {
+            addInfoRow(body, getString(R.string.more_no_sources), null)
+            return
+        }
+        sources.forEachIndexed { index, source ->
+            val selected = source.url == selectedUrl
+            val owner = source.owner?.name?.takeIf { it.isNotBlank() }
+                ?: Uri.parse(source.url).host.orEmpty()
+            val bit = source.bit?.toIntOrNull() ?: 0
+            val video = media?.type == MediaType.VIDEO
+            val quality = when {
+                bit <= 0 -> source.type ?: getString(R.string.more_source_number, index + 1)
+                video && bit >= 240 -> bit.toString() + "p"
+                else -> bit.toString() + "k"
+            }
+            val row = addSourceRow(body, source, owner, quality, selected, R.drawable.ic_queue_music) {
+                if (!selected) {
+                    PlayerManager.switchToSource(source)
+                    body.removeAllViews()
+                    showPlaybackSources(data, body)
+                }
+            }
+            row.alpha = if (selected) 1f else 0.86f
+        }
+    }
+
+    private fun showDownloadSources(data: ItemData, body: LinearLayout) {
+        body.removeAllViews()
+        addActionRow(body, R.drawable.ic_chevron_down, getString(R.string.more_back)) {
+            body.removeAllViews()
+            renderMenu(body, data)
+        }
+        addSectionTitle(body, getString(R.string.more_download_sources))
+        viewLifecycleOwner.lifecycleScope.launch {
+            val sources = runCatching { loadSources(data) }
+                .getOrDefault(emptyList())
+                .sortedByDescending { it.bit?.toIntOrNull() ?: 0 }
+            if (item?.id != data.id || !isAdded) return@launch
+            if (sources.isEmpty()) {
+                addInfoRow(body, getString(R.string.more_no_sources), null)
+                return@launch
+            }
+            sources.forEachIndexed { index, source ->
+                val bit = source.bit?.toIntOrNull() ?: 0
+                val video = data.type == "video" || data.type == "musicvideo"
+                val quality = when {
+                    bit <= 0 -> source.type ?: getString(R.string.more_source_number, index + 1)
+                    video && bit >= 240 -> bit.toString() + "p"
+                    else -> bit.toString() + "k"
+                }
+                val owner = source.owner?.name?.takeIf { it.isNotBlank() }
+                    ?: Uri.parse(source.url).host.orEmpty()
+                addSourceRow(body, source, owner, quality, false, R.drawable.ic_download) {
+                    downloadSource(source, data, index)
+                }
+            }
+        }
+    }
+
+    private suspend fun loadSources(data: ItemData): List<MediaSource> {
+        return when (data.type) {
+            "song" -> SongRepository().getSong(data.id).sources
+            "podcast" -> PodcastRepository().getPodcast(data.id).sources
+            "video" -> VideoRepository().getVideo(data.id).sources
+            "musicvideo" -> MusicVideoRepository().getMusicVideo(data.id).sources
+            else -> emptyList()
+        }
+    }
+
+    private fun downloadSource(source: MediaSource, data: ItemData, index: Int) {
+        if (
+            Build.VERSION.SDK_INT <= 28 &&
+            ContextCompat.checkSelfPermission(
+                requireContext(),
+                Manifest.permission.WRITE_EXTERNAL_STORAGE
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            pendingDownload = Triple(source, data, index)
+            storagePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+            return
+        }
+        enqueueDownload(source, data, index)
+    }
+
+    private fun enqueueDownload(source: MediaSource, data: ItemData, index: Int) {
+        try {
+            val video = data.type == "video" || data.type == "musicvideo"
+            val base = data.title.ifBlank { "hamrahang-" + data.id }
+            val safeBase = base.filter { it.isLetterOrDigit() || it == ' ' || it == '-' || it == '_' }
+                .trim().ifBlank { "hamrahang-" + data.id }
+            val filename = safeBase + "-" + (source.bit ?: index.toString()) +
+                if (video) ".mp4" else ".mp3"
+            val request = DownloadManager.Request(Uri.parse(source.url))
+                .setTitle(base)
+                .setDescription(getString(R.string.more_download))
+                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                .setAllowedOverMetered(true)
+                .setDestinationInExternalPublicDir(
+                    android.os.Environment.DIRECTORY_DOWNLOADS,
+                    filename
+                )
+            val manager = requireContext().getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+            manager.enqueue(request)
+            showMessage(getString(R.string.more_download_started))
+            dismiss()
+        } catch (_: Exception) {
+            showMessage(getString(R.string.more_download_failed))
+        }
+    }
+
+    private fun showArtists(data: ItemData, body: LinearLayout) {
+        body.removeAllViews()
+        addActionRow(body, R.drawable.ic_chevron_down, getString(R.string.more_back)) {
+            body.removeAllViews()
+            renderMenu(body, data)
+        }
+        addSectionTitle(body, getString(R.string.more_artists))
+        viewLifecycleOwner.lifecycleScope.launch {
+            val artists = runCatching {
+                val ids = data.artistIds
+                val cached = ArtistRepository().getByIds(ids)
+                if (cached.isNotEmpty()) cached else when (data.type) {
+                    "song" -> SongRepository().getSong(data.id).artists
+                    "podcast" -> PodcastRepository().getPodcast(data.id).artists
+                    "video" -> VideoRepository().getVideo(data.id).artists
+                    "musicvideo" -> MusicVideoRepository().getMusicVideo(data.id).artists
+                    else -> emptyList()
+                }
+            }.getOrDefault(emptyList())
+            if (artists.isEmpty()) {
+                data.artists.forEach { addInfoRow(body, it, null) }
+            } else {
+                artists.forEach { artist ->
+                    addActionRow(body, R.drawable.ic_artist, artist.displayTitle()) {
+                        val host = activity as? MainActivity
+                        dismiss()
+                        host?.window?.decorView?.post { host.openArtist(artist.id) }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun addItemToQueue(data: ItemData, type: ContentType) {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val next = try {
+                when (type) {
+                    ContentType.SONG -> SongRepository().getSong(data.id).let {
+                        PlaybackItem(it.id, it.displayTitle(), it.thumb, it.artists, type)
+                    }
+                    ContentType.PODCAST -> PodcastRepository().getPodcast(data.id).let {
+                        PlaybackItem(it.id, it.displayTitle(), it.thumb, it.artists, type)
+                    }
+                    ContentType.VIDEO -> VideoRepository().getVideo(data.id).let {
+                        PlaybackItem(it.id, it.displayTitle(), it.thumb, it.artists, type)
+                    }
+                    ContentType.MUSICVIDEO -> MusicVideoRepository().getMusicVideo(data.id).let {
+                        PlaybackItem(it.id, it.displayTitle(), it.thumb, it.artists, type)
+                    }
+                    else -> return@launch
+                }
+            } catch (_: Exception) {
+                showMessage(getString(R.string.more_action_failed))
+                return@launch
+            }
+            if (PlaybackManager.addToQueue(next)) {
+                showMessage(getString(R.string.more_added_queue))
+                bodyRefresh()
+            } else showMessage(getString(R.string.more_queue_unavailable))
+        }
+    }
+
+    private fun bodyRefresh() {
+        val root = view ?: return
+        render(root)
+    }
+
+    private fun showMessage(message: String) {
+        Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun addSectionTitle(parent: LinearLayout, title: String) {
+        parent.addView(TextView(requireContext()).apply {
+            text = title
+            setTextColor(0x99FFFFFF.toInt())
+            textSize = 12f
+            setPadding(0, dp(14), 0, dp(6))
+        })
+    }
+
+    private fun addInfoRow(parent: LinearLayout, label: String, onClick: (() -> Unit)?) {
+        parent.addView(TextView(requireContext()).apply {
+            text = label
+            textSize = 14f
+            setTextColor(0xFFF5F5F7.toInt())
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            if (onClick != null) {
+                isClickable = true
+                setBackgroundResource(android.R.drawable.list_selector_background)
+                setOnClickListener { onClick() }
+            }
+        }, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        ))
+    }
+
+    private fun dp(value: Int): Int =
+        (value * resources.displayMetrics.density).toInt()
+
+    private fun readItem(bundle: Bundle): ItemData = ItemData(
+        id = bundle.getString(ARG_ID).orEmpty(),
+        title = bundle.getString(ARG_TITLE).orEmpty(),
+        artwork = bundle.getString(ARG_ARTWORK),
+        artists = bundle.getStringArrayList(ARG_ARTISTS).orEmpty(),
+        artistIds = bundle.getStringArrayList(ARG_ARTIST_IDS).orEmpty(),
+        type = bundle.getString(ARG_TYPE).orEmpty(),
+        playCount = (bundle.get(ARG_PLAY_COUNT) as? Number)?.toLong(),
+        albumName = bundle.getString(ARG_ALBUM),
+        release = bundle.getString(ARG_RELEASE)
+    )
+
+    private fun updateItem(next: ItemData) {
+        item = next
+        loadedSources = null
+        detailJob?.cancel()
+        view?.let { root ->
+            val card = root.findViewById<View>(R.id.moreSheetCard)
+            card.animate().cancel()
+            card.alpha = 0f
+            card.translationY = dp(12).toFloat()
+            render(root)
+        }
+    }
+
+    companion object {
+        private const val TAG = "hamrahang_more_sheet"
+        const val RESULT_FOLLOWED = "followed"
+
+        fun followResultKey(artistId: String) = "artist_follow_$artistId"
+        private const val KEY_SAVED_ITEM = "saved_more_item"
+        private const val ARG_ID = "item_id"
+        private const val ARG_TITLE = "item_title"
+        private const val ARG_ARTWORK = "item_artwork"
+        private const val ARG_ARTISTS = "item_artists"
+        private const val ARG_ARTIST_IDS = "item_artist_ids"
+        private const val ARG_TYPE = "item_type"
+        private const val ARG_PLAY_COUNT = "item_play_count"
+        private const val ARG_ALBUM = "item_album"
+        private const val ARG_RELEASE = "item_release"
+
+        private fun bundleFor(item: ItemData) = bundleOf(
+            ARG_ID to item.id,
+            ARG_TITLE to item.title,
+            ARG_ARTWORK to item.artwork,
+            ARG_ARTISTS to ArrayList(item.artists),
+            ARG_ARTIST_IDS to ArrayList(item.artistIds),
+            ARG_TYPE to item.type,
+            ARG_PLAY_COUNT to item.playCount,
+            ARG_ALBUM to item.albumName,
+            ARG_RELEASE to item.release
+        )
+
+        private fun from(item: PlaybackItem): ItemData {
+            val info = PlayerState.playbackInfo.value
+            val isCurrent = item.id == info.mediaId || item.id == PlayerManager.getCurrentMedia()?.id
+            return ItemData(
+                id = item.publicId ?: item.id,
+                title = item.title,
+                artwork = item.artwork?.toString(),
+                artists = item.artists.map { it.displayTitle() },
+                artistIds = item.artists.map { it.id },
+                type = item.contentType.apiKey,
+                playCount = item.playCount ?: if (isCurrent) info.metadata?.ncp else null,
+                albumName = if (isCurrent) info.album?.displayTitle() else null,
+                release = if (isCurrent) info.metadata?.rls else null
+            )
+        }
+
+        fun show(manager: FragmentManager, item: PlaybackItem) {
+            if (manager.isStateSaved) return
+            val next = from(item)
+            val current = manager.findFragmentByTag(TAG) as? MoreSheetDialogFragment
+            if (current != null && current.isAdded) {
+                current.updateItem(next)
+                return
+            }
+            MoreSheetDialogFragment().apply {
+                arguments = bundleFor(next)
+            }.show(manager, TAG)
+        }
+
+        fun showCurrent(manager: FragmentManager) {
+            val info = PlayerState.playbackInfo.value
+            val current = PlaybackManager.currentItem.value
+            val item = current ?: PlaybackItem(
+                id = info.mediaId ?: return,
+                publicId = info.mediaId,
+                title = info.title,
+                artwork = info.artwork,
+                artists = info.artists,
+                contentType = when (info.mediaType) {
+                    MediaType.VIDEO -> ContentType.VIDEO
+                    else -> ContentType.SONG
+                }
+            )
+            show(manager, item)
+        }
+
+    }
+}
