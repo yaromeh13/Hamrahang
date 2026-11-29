@@ -31,7 +31,7 @@ enum class LibraryCategory(
     ARTISTS("artists", R.string.library_artists, R.drawable.ic_artist, 0xFF315C58.toInt()),
     PLAYLISTS("playlists", R.string.library_playlists, R.drawable.ic_playlist, 0xFF514264.toInt()),
     // Keep these two last: portrait Home shows only the boxes before them.
-    ALBUMS("albums", R.string.library_albums, R.drawable.ic_album_disk, 0xFF6B5533.toInt()),
+    ALBUMS("albums", R.string.library_albums, R.drawable.ic_album, 0xFF6B5533.toInt()),
     CHANNELS("channels", R.string.library_channels, R.drawable.ic_nav_live, 0xFF6A3555.toInt());
 
     companion object {
