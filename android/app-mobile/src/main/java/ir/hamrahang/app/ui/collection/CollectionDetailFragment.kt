@@ -8,6 +8,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.bumptech.glide.Glide
 import ir.hamrahang.app.R
+import ir.hamrahang.tv.data.GenreInfo
 import ir.hamrahang.app.databinding.FragmentCollectionDetailBinding
 import ir.hamrahang.app.ui.home.CardStyle
 import ir.hamrahang.app.ui.home.HomeCard
@@ -114,6 +115,11 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
             count = songs.size
         )
         bindBookmark(album.id.toLongOrNull(), ContentType.ALBUM)
+        bindAbout(
+            releaseDate = album.meta?.rls,
+            genres = album.meta?.genres.orEmpty().mapNotNull { it.name?.trim()?.takeIf(String::isNotEmpty) },
+            description = album.meta?.des
+        )
 
         val cards = songs.map { song ->
             HomeCard(
@@ -184,6 +190,7 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
         val favoriteId = playlist.remoteId?.toLongOrNull()
             ?: playlist.localId.removePrefix("remote_").toLongOrNull()
         bindBookmark(favoriteId, ContentType.PLAYLIST)
+        bindAbout(description = playlist.meta?.des)
         bindTracks(
             HomeSection(
                 id = "playlist_${playlist.localId}",
@@ -215,6 +222,33 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
 
         // Match the player: derive the whole screen's color atmosphere from its thumbnail.
         ArtworkAtmosphere.apply(requireView(), artwork)
+    }
+
+    private fun bindAbout(
+        releaseDate: String? = null,
+        genres: List<String> = emptyList(),
+        description: String? = null
+    ) {
+        val release = releaseDate?.trim().orEmpty()
+        val genreText = genres.filter { it.isNotBlank() }.distinct().joinToString(" · ")
+        val details = description
+            ?.replace("\r\n", "\n")
+            ?.replace("\r", "\n")
+            ?.trim()
+            .orEmpty()
+
+        binding.aboutReleaseDate.text = release
+        binding.aboutReleaseRow.isVisible = release.isNotEmpty()
+
+        binding.aboutGenres.text = genreText
+        binding.aboutGenresRow.isVisible = genreText.isNotEmpty()
+
+        // TextView renders embedded newline characters as separate lines/paragraphs.
+        binding.aboutDescription.text = details
+        binding.aboutDescriptionRow.isVisible = details.isNotEmpty()
+
+        binding.aboutSection.isVisible =
+            release.isNotEmpty() || genreText.isNotEmpty() || details.isNotEmpty()
     }
 
     private fun showCollectionMore() {
