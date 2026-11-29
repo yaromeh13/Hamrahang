@@ -200,19 +200,21 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
                 PlaybackStarter.open(requireContext(), clicked, index)
             },
             onMore = { clicked, index ->
-                val card = clicked.cards.getOrNull(index) ?: return@SongListAdapter
-                val type = card.contentType ?: return@SongListAdapter
-                MoreSheetDialogFragment.show(
-                    parentFragmentManager,
-                    PlaybackItem(
-                        id = card.id,
-                        title = card.title,
-                        artwork = card.image,
-                        artists = card.artists,
-                        contentType = type,
-                        playCount = card.playCount
+                val card = clicked.cards.getOrNull(index)
+                val type = card?.contentType
+                if (card != null && type != null) {
+                    MoreSheetDialogFragment.show(
+                        parentFragmentManager,
+                        PlaybackItem(
+                            id = card.id,
+                            title = card.title,
+                            artwork = card.image,
+                            artists = card.artists,
+                            contentType = type,
+                            playCount = card.playCount
+                        )
                     )
-                )
+                }
             }
         )
         binding.loading.isVisible = false
