@@ -639,6 +639,24 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
         addStat(R.drawable.ic_podcast, details.meta?.ncp?.toLongOrNull() ?: 0L, getString(R.string.artist_podcast_count))
         addStat(R.drawable.ic_video, details.meta?.ncv?.toLongOrNull() ?: 0L, getString(R.string.artist_video_count))
 
+        for (index in 1 until stats.childCount) {
+            val separator = TextView(requireContext()).apply {
+                text = "·"
+                setTextColor(Color.WHITE)
+                alpha = 0.55f
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    marginStart = dp(2)
+                    marginEnd = dp(2)
+                }
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }
+            stats.addView(separator, index * 2 - 1)
+        }
+
         binding.artistStatsScroll.visibility =
             if (stats.childCount > 0) View.VISIBLE else View.GONE
     }
