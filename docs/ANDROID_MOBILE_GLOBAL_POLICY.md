@@ -1,0 +1,375 @@
+# Hamrahang Android Mobile — Global Behavior & Development Policy
+
+This document is the evolving, canonical policy for the Hamrahang Android mobile application.
+
+It records the mobile app's verified architecture, technical constraints, API dependencies, and user-approved behavior. New product rules should be added as separate sections so future changes can follow established decisions instead of relying on assumptions or chat history.
+
+## Document rules
+
+- This policy governs the Android mobile application in `android/app-mobile/`. It does not define Android TV UI behavior.
+- Treat explicitly approved product behavior in this document as normative.
+- Keep implementation notes separate from desired behavior. An implementation audit describes what the source currently does; it does not automatically define what the product should do.
+- Before changing behavior, reopen the current source files listed in the relevant section. Do not rely only on old snippets, previous commits, or conversation summaries.
+- Keep the app mobile-first: touch interaction, scrolling, and phone/tablet layouts. Do not introduce Android TV D-pad, Leanback, or remote-control behavior into the mobile module.
+- Respect the module boundaries described below. Mobile-specific screens and presentation code belong in `:app-mobile`; shared data and playback infrastructure belongs in `:core` where appropriate.
+- Use the existing Hamrahang API contract. Do not invent endpoints, request parameters, response fields, or alternate API hosts.
+- Prefer small, architecture-aligned changes. Preserve user data, navigation state, scroll position, current playback, queue, and active screen state unless the requested behavior explicitly requires otherwise.
+- Do not change Gradle, Android Gradle Plugin, Kotlin, JDK, SDK levels, or dependency versions without explicit approval.
+- Never commit API keys, access tokens, passwords, signing credentials, or other secrets to the repository. Server-side configuration and secrets must remain outside Android source and public documentation.
+
+## 1. Application identity and dependencies
+
+### 1.1 Android project location
+
+The Android project root is:
+
+```text
+android/
+```
+
+Open this directory in Android Studio.
+
+### 1.2 Mobile application module
+
+The Android mobile application is located at:
+
+```text
+android/app-mobile/
+```
+
+Current application identity:
+
+| Property | Current value |
+|---|---|
+| Gradle module | `:app-mobile` |
+| Namespace | `ir.hamrahang.app` |
+| Application ID | `app.hamrahang.ir` |
+| Minimum SDK | 23 |
+| Compile SDK | 36 |
+| Target SDK | 36 |
+| Java source/target | 17 |
+| Kotlin JVM target | 17 |
+| View binding | Enabled |
+
+### 1.3 Required project dependencies
+
+The mobile module depends directly on the shared project module:
+
+```kotlin
+implementation(project(":core"))
+```
+
+The dependency direction is:
+
+```text
+:app-mobile  ──────>  :core
+:app-tv      ──────>  :core
+```
+
+The mobile app must not copy shared repositories, database infrastructure, API clients, or playback ownership into its own module when those responsibilities already belong to `:core`.
+
+### 1.4 Backend/API dependency
+
+The mobile app depends on the Hamrahang backend API hosted at:
+
+```text
+https://hamrahang.ir
+```
+
+The server-side API implementation is maintained in the repository's root-level `h_api.php`. The web entry point `ha.php` includes that implementation. Android does not execute or bundle this PHP file; it communicates with the deployed backend through HTTP requests using the API routes and request contract implemented by the server.
+
+The Android API client currently uses the base URL `https://hamrahang.ir/` in:
+
+- `android/core/src/main/java/ir/hamrahang/tv/network/ApiClient.kt`
+- `android/core/src/main/java/ir/hamrahang/tv/network/ApiService.kt`
+
+**API contract rule:** before adding or changing an API call, inspect the corresponding behavior in `h_api.php` and, where relevant, the web caller in `ha.php` or `index.html`. Reuse the existing contract. Do not assume that a route or parameter exists just because it would be convenient for Android.
+
+All Android API requests must use the main API host `https://hamrahang.ir`. Do not add another API host or automatic fallback domain without explicit approval. Image and media CDN URLs are a separate concern; preserve their existing verified behavior.
+
+## 2. Project structure and module boundaries
+
+The Android project contains three Gradle modules:
+
+| Module | Location | Responsibility |
+|---|---|---|
+| `:core` | `android/core/` | Shared data models, repositories, Room database, network/API client, account/session data, playback infrastructure, lyrics, settings, and shared utilities |
+| `:app-tv` | `android/app-tv/` | Android TV screens, Leanback, D-pad navigation, TV-specific layouts and presentation |
+| `:app-mobile` | `android/app-mobile/` | Mobile screens, touch UI, mobile navigation, mobile player UI, and mobile-specific presentation |
+
+### Module rules
+
+- `:core` must not depend on `:app-mobile` or `:app-tv`.
+- `:core` must not contain app-specific Activities, Fragments, Android View bindings, mobile layouts, or TV-only presentation components.
+- Mobile-specific UI and presentation models belong in `:app-mobile`.
+- Shared domain models, repositories, API access, database access, and playback state should remain in `:core` when they are genuinely shared.
+- Do not make `:app-mobile` depend on `:app-tv`.
+- A change in `:core` can affect both Android applications. Check the TV impact and build both app modules after shared-core changes.
+- Do not move or rename existing packages across modules as part of an unrelated feature change. Preserve established package/API compatibility unless a dedicated migration is approved.
+
+## 3. Technical baseline and version catalog
+
+The following versions are the current repository baseline. The version catalog is authoritative; update this table whenever the catalog is deliberately changed.
+
+| Component | Current version / setting |
+|---|---|
+| Gradle wrapper | 8.11.1 |
+| Android Gradle Plugin | 8.9.1 |
+| Kotlin | 2.2.10 |
+| KSP | 2.2.10-2.0.2 |
+| JDK | 17 |
+| Mobile compile SDK | 36 |
+| Mobile min SDK | 23 |
+| Mobile target SDK | 36 |
+| Core compile SDK | 34 |
+| Core min SDK | 21 |
+| Media3 mobile artifacts | 1.11.1 |
+| Retrofit | 2.11.0 |
+| OkHttp | 4.12.0 |
+| Room | 2.7.2 |
+| Glide | 4.16.0 |
+| Material Components | 1.13.0 |
+| AndroidX Fragment | 1.8.8 |
+| AndroidX Lifecycle | 2.8.7 |
+| RecyclerView | 1.3.2 |
+
+Version sources:
+
+- `android/gradle/wrapper/gradle-wrapper.properties`
+- `android/gradle/libs.versions.toml`
+- `android/app-mobile/build.gradle.kts`
+- `android/core/build.gradle.kts`
+
+### Toolchain rules
+
+- Keep Java and Kotlin JVM targets at 17 unless explicitly approved.
+- Keep all mobile Media3 artifacts on the same version. Do not mix the mobile Media3 version with the separate version used by the TV/core playback stack.
+- Add dependencies through the version catalog where that is the established project convention.
+- Before adding a dependency, check its minSdk, compileSdk, Kotlin, AGP, and transitive dependency requirements against the current project baseline.
+- Do not raise minSdk or SDK levels merely to satisfy a newly added library without explicit approval.
+
+## 4. Application architecture
+
+### 4.1 Application initialization
+
+The mobile Application class is:
+
+`android/app-mobile/src/main/java/ir/hamrahang/app/App.kt`
+
+It currently initializes shared database access, network monitoring, settings, player notifications, and playback management.
+
+Keep process-wide initialization in the Application or the existing owning component. Do not initialize duplicate database, network, or playback singletons from individual Fragments or Activities.
+
+### 4.2 Main activity and navigation
+
+The main mobile activity is:
+
+`android/app-mobile/src/main/java/ir/hamrahang/app/MainActivity.kt`
+
+It owns the main mobile navigation and activity-level UI coordination, including the bottom navigation, orientation-dependent navigation presentation, fragment container, and mini-player integration.
+
+Rules:
+
+- Keep screen-specific content inside its screen/Fragment.
+- Keep activity-wide navigation and shared chrome in the existing activity/navigation layer.
+- Preserve back-stack behavior when changing tabs, opening detail screens, or handling orientation changes.
+- Do not recreate the whole activity or replace the current screen to perform a small data refresh.
+- Preserve current navigation state and scroll position when a change does not require resetting them.
+
+### 4.3 Shared data and persistence
+
+Room, shared repositories, API models, and domain-level data are owned by `:core`.
+
+- Reuse existing repositories and DAOs before adding new data-access paths.
+- Keep API DTOs, database entities, and domain models distinct where the existing architecture separates them.
+- Keep mobile-only display formatting and presentation mapping in `:app-mobile`.
+- Do not put Android View or Fragment references into shared repositories.
+
+## 5. API and network policy
+
+### 5.1 API ownership and contract
+
+- The production API host is `https://hamrahang.ir`.
+- The backend implementation is root-level `h_api.php`; `ha.php` includes it.
+- Android's Retrofit interface is `ApiService.kt`; its client and base URL are in `ApiClient.kt`.
+- Existing routes include content, search, artist, album, song, video, live, playlist, owner, favorite, and account-related operations. The exact route, HTTP method, query parameters, request body, authentication requirements, and response shape must be verified in the current server implementation before use.
+- Preserve existing query conventions such as `_qjs` where the current endpoint requires them.
+- Do not create a parallel API implementation in the mobile module.
+- Do not silently change server response expectations or database-backed field meanings.
+
+### 5.2 Network connectivity versus API availability
+
+The shared `NetworkMonitor` reports device network connectivity. A connected Wi-Fi/mobile network does not prove that the Hamrahang API is reachable.
+
+The shared `NetworkEvents` distinguishes device-network events from API-availability events. Preserve that distinction:
+
+- Network available is not the same as API available.
+- API availability must be based on a real HTTP response from the main API host.
+- A failed individual request must be handled in the context of that request; do not automatically treat every request failure as proof that the entire device is offline.
+
+### 5.3 Offline and recovery behavior
+
+The shared data layer may provide locally stored data when remote requests fail. Mobile screens should use the existing repository behavior rather than adding independent network fallbacks.
+
+General requirements:
+
+- Do not clear Room data because a request failed.
+- Do not block the entire app because the API is temporarily unavailable.
+- Keep locally available content usable where the relevant repository supports it.
+- Do not reload the application or force navigation after connectivity returns.
+- Refresh only the data needed by the current screen, using existing repository and UI state mechanisms.
+- Do not interrupt playback for metadata refresh, network status changes, or image-cache completion.
+- Avoid adding periodic health-check loops or duplicate requests without a verified product requirement.
+
+The exact mobile startup, offline-entry, and recovery UX should be documented as a dedicated scenario after it is reviewed and approved. Do not assume that every Android TV startup-screen rule automatically applies to mobile.
+
+## 6. Mobile UI and interaction principles
+
+- The mobile application is touch-first. Use normal touch targets, taps, scrolling, and mobile navigation.
+- Do not introduce Leanback widgets, TV focus navigation, remote-key handling, or D-pad-only interaction into this module.
+- Keep touch feedback consistent with the existing Material theme and selectable/ripple backgrounds.
+- Keep clickable rows and controls accessible, with meaningful content descriptions for icon-only actions.
+- Avoid making non-interactive text or decorative images focusable/clickable.
+- Preserve existing RTL/LTR behavior. Use start/end-aware layout attributes and margins instead of hard-coded left/right assumptions where possible.
+- Do not make global theme, typography, spacing, or color changes to solve a problem that belongs to one screen or component.
+- Prefer local layout or component changes over broad styling changes.
+- Keep phone layouts responsive to portrait and landscape sizes. Do not assume that every mobile screen has a fixed width or height.
+- When handling configuration changes, preserve the current screen, playback, and meaningful scroll/navigation state.
+
+## 7. Playback policy
+
+### 7.1 Ownership
+
+Mobile background playback is provided by:
+
+`android/app-mobile/src/main/java/ir/hamrahang/app/playback/MobilePlaybackService.kt`
+
+The service is a Media3 `MediaSessionService`. It obtains the shared player from `PlayerManager` and exposes it through a `MediaSession`.
+
+The shared `PlaybackManager` remains the owner of playback queue behavior, including queue navigation, repeat, and shuffle. Do not create a second independent queue or competing player owner in a screen.
+
+### 7.2 Playback continuity
+
+- Playback must continue when the user navigates between mobile screens.
+- Closing or replacing a Fragment must not release the shared player.
+- Keep player ownership in the existing service/player architecture.
+- Do not prepare, stop, clear, or replace the current media item for unrelated UI refreshes.
+- Preserve current item, playback position, play/pause state, queue, queue index, repeat/shuffle state, and selected source unless the user's action explicitly changes them.
+- Connect UI controls to the existing MediaController/player state rather than maintaining a conflicting UI-only playback state.
+- Release the MediaSession and player only through their existing lifecycle owner.
+
+### 7.3 Mini-player and full player
+
+The mini-player is part of the activity-level mobile chrome. The full player is a separate screen/presentation layer.
+
+- Keep mini-player state synchronized with the shared player.
+- Opening or closing the full player must not create a second playback engine.
+- Preserve the active item and playback position while switching between mini-player and full-player presentation.
+- A UI visibility change must not be treated as a playback command.
+
+## 8. Images and media artwork
+
+- Shared image URL resolution belongs in `:core`; loading images into Views and selecting UI placeholders belong in `:app-mobile`.
+- Reuse the existing image resolver and metadata priority rules. Do not duplicate URL construction in individual screens.
+- Keep image loading asynchronous and lifecycle-aware through the existing image-loading library.
+- Use placeholders and error states without changing the underlying content identity.
+- Do not let a failed artwork request block content metadata, navigation, or playback.
+- Do not change the image/media CDN host or URL format without verifying the existing contract and obtaining approval.
+
+## 9. Localization and layout direction
+
+The mobile app currently supports Persian and English language selection.
+
+- Use Android string resources for user-visible text. Do not hard-code new UI strings in Kotlin when a resource is appropriate.
+- Keep translations in the corresponding resource directories and preserve matching resource keys across supported languages.
+- Use locale-aware formatting for dates, numbers, and other localized values.
+- Use start/end layout attributes so the UI adapts correctly to RTL and LTR.
+- Do not force the entire application into one layout direction to fix a local alignment issue.
+- When adding a new user-visible feature, include its required translations before considering the feature complete.
+
+## 10. Permissions, privacy, and security
+
+- Request only permissions required by an implemented feature.
+- Preserve the existing media/storage permission strategy and Android-version-specific behavior.
+- Do not request broad storage access as a shortcut when a narrower platform API is available.
+- Do not log passwords, authorization headers, access tokens, private account data, or other secrets.
+- Do not store credentials in source code, resources, BuildConfig literals committed to Git, or this policy document.
+- Keep authentication and account operations aligned with the existing shared session and API implementation.
+- Do not weaken manifest component export rules or permission requirements without a clear security review.
+
+## 11. Build and verification
+
+From the Android project root `android/`, build the mobile app with:
+
+```powershell
+.\gradlew :app-mobile:assembleDebug
+```
+
+When a change affects `:core`, build both applications:
+
+```powershell
+.\gradlew :app-mobile:assembleDebug :app-tv:assembleDebug
+```
+
+Verification requirements:
+
+- Report whether the build actually ran and whether it passed.
+- Do not claim device/emulator testing unless it was performed.
+- For UI changes, verify relevant portrait and landscape layouts when practical.
+- For navigation changes, verify back-stack and tab behavior.
+- For playback changes, verify navigation during active playback, background playback, and return to the app.
+- For API changes, verify the request against the existing server contract and test success, error, and offline behavior where practical.
+- A successful compile does not prove correct runtime behavior.
+
+## 12. Mandatory development workflow
+
+Before implementing a mobile feature or changing existing behavior:
+
+1. Read this policy and identify the relevant product scenario.
+2. Re-fetch the current source files and inspect the actual implementation.
+3. For API work, inspect `h_api.php`, the relevant web caller (`ha.php` or `index.html`), and the Android `ApiService` contract before changing requests or response models.
+4. For shared data or playback work, inspect the corresponding `:core` implementation before adding mobile-specific duplicates.
+5. Identify whether the change belongs in `:app-mobile` or `:core`; avoid modifying `:app-tv` unless the shared behavior or an explicitly requested TV feature requires it.
+6. Make the smallest architecture-aligned change that satisfies the approved requirement.
+7. Preserve existing navigation, local data, playback, and user state unless the requested behavior explicitly changes them.
+8. Build the affected module(s), and test the relevant behavior when the environment permits.
+9. Report exact repository-relative file paths, the behavior changed, the commit (if committed), and what was or was not tested.
+
+For substantial behavior or architecture changes that go beyond the explicit request, describe the observed behavior, proposed change, affected files, and risks before editing, then wait for approval.
+
+## 13. Code reference index
+
+| Area | Current source |
+|---|---|
+| Mobile Gradle configuration | `android/app-mobile/build.gradle.kts` |
+| Shared module configuration | `android/core/build.gradle.kts` |
+| Version catalog | `android/gradle/libs.versions.toml` |
+| Gradle wrapper | `android/gradle/wrapper/gradle-wrapper.properties` |
+| Mobile manifest | `android/app-mobile/src/main/AndroidManifest.xml` |
+| Application initialization | `android/app-mobile/src/main/java/ir/hamrahang/app/App.kt` |
+| Main activity/navigation | `android/app-mobile/src/main/java/ir/hamrahang/app/MainActivity.kt` |
+| API client | `android/core/src/main/java/ir/hamrahang/tv/network/ApiClient.kt` |
+| API interface | `android/core/src/main/java/ir/hamrahang/tv/network/ApiService.kt` |
+| Network monitor | `android/core/src/main/java/ir/hamrahang/tv/network/NetworkMonitor.kt` |
+| Network events | `android/core/src/main/java/ir/hamrahang/tv/network/NetworkEvents.kt` |
+| Mobile playback service | `android/app-mobile/src/main/java/ir/hamrahang/app/playback/MobilePlaybackService.kt` |
+| Server API implementation | `h_api.php` |
+| Web entry point | `ha.php` |
+| Web client/reference | `index.html` |
+
+## 14. Future policy sections
+
+Add verified, user-approved scenarios here as the mobile application evolves. Potential topics include:
+
+- Startup flow and first-run experience.
+- Detailed offline mode and runtime API recovery UX.
+- Home feed loading, refresh, and pagination.
+- Search behavior and search history.
+- Library, favorites, and account synchronization.
+- Download behavior and local media management.
+- Player controls, queue editing, lyrics, and audio focus.
+- Video playback and orientation behavior.
+- Accessibility and tablet-specific layouts.
+- Error, empty, loading, and retry states.
+
+Do not fill these sections with assumed behavior. Document each scenario after reviewing the current implementation and confirming the intended product behavior.
