@@ -384,11 +384,11 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
         val value = rawValue?.trim()?.takeIf { it.isNotEmpty() } ?: return
         val row = LinearLayout(requireContext()).apply {
             orientation = LinearLayout.VERTICAL
-            val topMargin = dp(22)
+            val topMarginPx = dp(22)
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = topMargin }
+            ).apply { topMargin = topMarginPx }
         }
         val label = TextView(requireContext()).apply {
             setText(labelRes)
