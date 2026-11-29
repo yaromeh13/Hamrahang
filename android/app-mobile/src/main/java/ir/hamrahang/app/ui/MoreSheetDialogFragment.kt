@@ -402,7 +402,10 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
             addView(ImageView(context).apply {
                 setImageResource(iconRes)
                 setColorFilter(0xFF9697A1.toInt())
-                layoutParams = LinearLayout.LayoutParams(dp(26), dp(26))
+                layoutParams = LinearLayout.LayoutParams(dp(26), dp(26)).apply {
+                    // Keep the icon-to-label gap on the logical end side in both RTL and LTR.
+                    marginEnd = dp(14)
+                }
             })
 
             addView(TextView(context).apply {
@@ -411,7 +414,6 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
                 setTypeface(typeface, android.graphics.Typeface.BOLD)
                 setTextColor(0xFFF5F5F7.toInt())
                 gravity = android.view.Gravity.CENTER_VERTICAL or android.view.Gravity.START
-                setPaddingRelative(dp(14), 0, 0, 0)
                 layoutParams = LinearLayout.LayoutParams(
                     0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
                 )
