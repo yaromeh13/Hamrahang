@@ -142,7 +142,7 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
         root.findViewById<TextView>(R.id.moreSheetSubtitle).text =
             data.artists.joinToString(" · ").ifBlank {
                 if (data.type.equals("artist", ignoreCase = true)) {
-                    getString(R.string.section_artists)
+                    getString(R.string.artist_type_label)
                 } else {
                     data.type.replaceFirstChar { it.uppercase() }
                 }
