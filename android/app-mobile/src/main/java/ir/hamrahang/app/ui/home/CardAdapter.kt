@@ -1,6 +1,7 @@
 package ir.hamrahang.app.ui.home
 
 import android.graphics.drawable.LayerDrawable
+import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.core.view.isVisible
@@ -55,6 +56,11 @@ class CardAdapter(
         val card = section.cards[position]
         val binding = holder.binding
         binding.cardTitle.text = card.title
+        binding.cardTitle.gravity = if (section.style == CardStyle.CIRCLE) {
+            Gravity.CENTER
+        } else {
+            Gravity.START
+        }
         binding.cardSubtitle.text = card.subtitle
         binding.cardSubtitle.isVisible = section.style != CardStyle.CIRCLE
 
