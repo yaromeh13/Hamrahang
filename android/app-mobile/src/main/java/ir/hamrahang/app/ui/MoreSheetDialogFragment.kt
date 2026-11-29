@@ -140,7 +140,13 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
             data.id == currentMedia?.id
         root.findViewById<TextView>(R.id.moreSheetTitle).text = data.title
         root.findViewById<TextView>(R.id.moreSheetSubtitle).text =
-            data.artists.joinToString(" · ").ifBlank { data.type.replaceFirstChar { it.uppercase() } }
+            data.artists.joinToString(" · ").ifBlank {
+                if (data.type.equals("artist", ignoreCase = true)) {
+                    getString(R.string.section_artists)
+                } else {
+                    data.type.replaceFirstChar { it.uppercase() }
+                }
+            }
 
         Glide.with(root.findViewById<ImageView>(R.id.moreSheetArtwork))
             .load(data.artwork)
