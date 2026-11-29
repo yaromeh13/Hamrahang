@@ -44,10 +44,10 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
                     }
                 }
             },
-            onSeeAll = { section -> (activity as? MainActivity)?.openSeeAll(section.id) }
+            onSeeAll = { section -> (activity as? MainActivity)?.openSection(section.id) }
         )
         val shortcutsAdapter = LibraryShortcutsAdapter { category ->
-            (activity as? MainActivity)?.openLibraryCategory(category.key)
+            (activity as? MainActivity)?.openSection(category.sectionId)
         }
         this.shortcutsAdapter = shortcutsAdapter
         binding.sections.layoutManager = LinearLayoutManager(requireContext())
@@ -57,7 +57,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.data.collect { data ->
-                    sectionsAdapter.submit(data.toUi(requireContext()))
+                    sectionsAdapter.submit(data.toHomePreview(requireContext()))
                     binding.loading.isVisible = data.loading && data.isEmpty
                     binding.empty.isVisible = false
                 }
