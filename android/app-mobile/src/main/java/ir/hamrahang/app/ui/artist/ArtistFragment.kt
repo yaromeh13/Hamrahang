@@ -594,7 +594,7 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
-                )).apply { marginEnd = 0 }
+                ).apply { marginEnd = 0 }
             }
             val icon = android.widget.ImageView(requireContext()).apply {
                 setImageResource(iconRes)
