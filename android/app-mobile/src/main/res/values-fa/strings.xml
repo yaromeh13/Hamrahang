@@ -114,6 +114,8 @@
     <string name="artist_about">دربارهٔ هنرمند</string>
     <string name="artist_country">کشور: %1$s</string>
     <string name="artist_born">تاریخ تولد: %1$s</string>
+    <string name="artist_born_label">متولد</string>
+    <string name="artist_country_label">زادگاه</string>
     <string name="artist_all_songs">%1$s · همهٔ آهنگ‌ها</string>
     <string name="artist_no_songs">آهنگی برای این هنرمند پیدا نشد.</string>
     <string name="settings_theme">پوسته</string>
