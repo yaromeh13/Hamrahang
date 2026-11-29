@@ -107,6 +107,7 @@
     <string name="artist_latest_songs">Latest releases</string>
     <string name="artist_music_videos">Music videos</string>
     <string name="artist_albums">Albums</string>
+    <string name="artist_type_label">Artist</string>
     <string name="artist_about">About</string>
     <string name="artist_album_count">Albums</string>
     <string name="artist_also_known_as">Also known as</string>
