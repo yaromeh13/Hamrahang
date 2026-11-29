@@ -2,5 +2,7 @@
 <resources>
     <!-- Landscape-only device tab; not part of the 5-item BottomNavigationView menu. -->
     <item name="nav_device" type="id" />
+    <!-- Landscape-only Library slot; not part of the portrait bottom navigation. -->
+    <item name="nav_library" type="id" />
     <item name="tag_atmosphere_color" type="id" />
 </resources>
