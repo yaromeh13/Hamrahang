@@ -56,35 +56,38 @@ data class HomeSection(
 )
 
 fun HomeData.toUi(context: Context): List<HomeSection> = buildList {
-    sections.forEach { add(it.toUi(context)) }
+    sections
+        .filterNot { row -> LibraryCategory.entries.any { it.sectionId == row.sessionId } }
+        .forEach { add(it.toUi(context)) }
     playlistSection(context, "home_playlists", R.string.your_playlists, playlists)?.let(::add)
-    playlistSection(
-        context,
-        LibraryCategory.PLAYLISTS.sectionId,
-        R.string.bookmarked_playlists,
-        favoritePlaylists
-    )?.let(::add)
-    liveChannelSection(context, liveChannels)?.let(::add)
+    LibraryCategory.entries.forEach { category ->
+        add(librarySection(category, context))
+    }
 }
 
-/** Home shows the newest 20 items from each Library collection; See All uses [toUi] unchanged. */
+/** Home shows at most 20 cards per saved collection; See All receives the full sections. */
 fun HomeData.toHomePreview(context: Context): List<HomeSection> =
-    toUi(context).map { section ->
+    toUi(context).mapNotNull { section ->
         if (LibraryCategory.entries.any { it.sectionId == section.id }) {
-            section.copy(cards = section.cards.take(20))
+            section.takeIf { it.cards.isNotEmpty() }
+                ?.copy(cards = it.cards.take(20))
         } else {
             section
         }
     }
 
-private fun liveChannelSection(context: Context, items: List<LiveItem>): HomeSection? {
-    if (items.isEmpty()) return null
-    return HomeSection(
-        id = LibraryCategory.CHANNELS.sectionId,
-        title = context.getString(R.string.section_followed_channels),
-        source = PlaybackSource.HOME,
-        style = CardStyle.SQUARE,
-        cards = items.map {
+private fun HomeData.librarySection(
+    category: LibraryCategory,
+    context: Context
+): HomeSection {
+    val feedSection = sections.firstOrNull { it.sessionId == category.sectionId }
+    if (feedSection != null) return feedSection.toUi(context)
+
+    val cards = when (category) {
+        LibraryCategory.PLAYLISTS -> favoritePlaylists.map {
+            HomeCard(it.localId, it.name, "", it.thumbnail, null)
+        }
+        LibraryCategory.CHANNELS -> liveChannels.map {
             HomeCard(
                 it.id,
                 it.title,
@@ -93,6 +96,29 @@ private fun liveChannelSection(context: Context, items: List<LiveItem>): HomeSec
                 ContentType.LIVE
             )
         }
+        else -> emptyList()
+    }
+    val titleRes = when (category) {
+        LibraryCategory.SONGS -> R.string.section_favorite_songs
+        LibraryCategory.PODCASTS -> R.string.section_favorite_podcasts
+        LibraryCategory.MUSIC_VIDEOS -> R.string.section_favorite_musicvideos
+        LibraryCategory.VIDEOS -> R.string.section_favorite_videos
+        LibraryCategory.ARTISTS -> R.string.section_favorite_artists
+        LibraryCategory.ALBUMS -> R.string.section_favorite_albums
+        LibraryCategory.PLAYLISTS -> R.string.bookmarked_playlists
+        LibraryCategory.CHANNELS -> R.string.section_followed_channels
+    }
+    val style = when (category) {
+        LibraryCategory.MUSIC_VIDEOS, LibraryCategory.VIDEOS -> CardStyle.WIDE
+        LibraryCategory.ARTISTS -> CardStyle.CIRCLE
+        else -> CardStyle.SQUARE
+    }
+    return HomeSection(
+        id = category.sectionId,
+        title = context.getString(titleRes),
+        source = PlaybackSource.HOME,
+        style = style,
+        cards = cards.distinctBy { it.id }
     )
 }
 
