@@ -145,7 +145,7 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:gravity="end"
+                    android:gravity="start"
                     android:paddingBottom="2dp"
                     android:text="@string/collection_about"
                     android:textColor="#FFFFFF"
@@ -157,14 +157,14 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="30dp"
-                    android:gravity="end"
+                    android:gravity="start"
                     android:orientation="vertical"
                     android:visibility="gone">
 
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:gravity="end"
+                        android:gravity="start"
                         android:text="@string/collection_release_date"
                         android:textColor="#88878D"
                         android:textSize="16sp" />
@@ -174,7 +174,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="3dp"
-                        android:gravity="end"
+                        android:gravity="start"
                         android:textColor="#FFFFFF"
                         android:textSize="18sp" />
                 </LinearLayout>
@@ -183,14 +183,14 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="30dp"
-                    android:gravity="end"
+                    android:gravity="start"
                     android:orientation="vertical"
                     android:visibility="gone">
 
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:gravity="end"
+                        android:gravity="start"
                         android:text="@string/collection_genres"
                         android:textColor="#88878D"
                         android:textSize="16sp" />
@@ -200,7 +200,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="3dp"
-                        android:gravity="end"
+                        android:gravity="start"
                         android:textColor="#FFFFFF"
                         android:textSize="18sp" />
                 </LinearLayout>
@@ -209,14 +209,14 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="30dp"
-                    android:gravity="end"
+                    android:gravity="start"
                     android:orientation="vertical"
                     android:visibility="gone">
 
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:gravity="end"
+                        android:gravity="start"
                         android:text="@string/collection_description"
                         android:textColor="#88878D"
                         android:textSize="16sp" />
@@ -226,7 +226,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="3dp"
-                        android:gravity="end"
+                        android:gravity="start"
                         android:textColor="#FFFFFF"
                         android:textSize="18sp"
                         android:breakStrategy="high_quality"
