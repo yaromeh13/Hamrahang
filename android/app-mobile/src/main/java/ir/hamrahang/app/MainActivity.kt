@@ -309,12 +309,6 @@ class MainActivity : AppCompatActivity() {
             syncDiscRotation(PlayerState.uiState.value.playbackState)
             setMiniPlayerVisible(false, animateMini)
         } else {
-            // Leaving landscape-only device tab; keep any back-stack screen (See All) intact
-            // when the user was already on a normal tab.
-            if (currentTab == R.id.nav_device) {
-                currentTab = R.id.nav_home
-                showTab(R.id.nav_home)
-            }
             if (binding.bottomNav.menu.findItem(currentTab) != null) {
                 suppressNavCallback = true
                 if (binding.bottomNav.selectedItemId != currentTab) {
