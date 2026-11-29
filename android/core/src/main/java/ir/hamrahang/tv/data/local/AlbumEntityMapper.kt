@@ -16,12 +16,15 @@ object AlbumEntityMapper {
         names = gson.toJson(dto.names ?: emptyMap<String, String>()),
         artistIds = gson.toJson(dto.artists?.map { it.id } ?: emptyList<String>()),
         songIds = gson.toJson(dto.songs?.map { it.id } ?: emptyList<String>()),
-        meta = gson.toJson(dto.meta), isFull = isFull, updatedAt = System.currentTimeMillis()
+        meta = gson.toJson(dto.meta?.copy(genres = dto.genres ?: dto.meta.genres)
+            ?: dto.genres?.let { MediaMeta(genres = it) }),
+        isFull = isFull, updatedAt = System.currentTimeMillis()
     )
 
     fun merge(old: AlbumEntity, dto: AlbumDto, isFull: Boolean): AlbumEntity {
         val oldMeta = jsonToMeta(old.meta)
-        val newMeta = dto.meta
+        val newMeta = dto.meta?.copy(genres = dto.genres ?: dto.meta.genres)
+            ?: dto.genres?.let { MediaMeta(genres = it) }
         val mergedMeta = if (newMeta == null) oldMeta else newMeta.copy(
             type = newMeta.type ?: oldMeta?.type, act = newMeta.act ?: oldMeta?.act,
             tmb = newMeta.tmb ?: oldMeta?.tmb, art = newMeta.art ?: oldMeta?.art,
@@ -30,7 +33,8 @@ object AlbumEntityMapper {
             rls = newMeta.rls ?: oldMeta?.rls, lik = newMeta.lik ?: oldMeta?.lik,
             ncp = newMeta.ncp ?: oldMeta?.ncp, dur = newMeta.dur ?: oldMeta?.dur,
             tmv = newMeta.tmv ?: oldMeta?.tmv, cvr = newMeta.cvr ?: oldMeta?.cvr,
-            gal = newMeta.gal ?: oldMeta?.gal
+            gal = newMeta.gal ?: oldMeta?.gal,
+            genres = newMeta.genres ?: oldMeta?.genres
         )
         return old.copy(
             name = dto.name ?: old.name,
