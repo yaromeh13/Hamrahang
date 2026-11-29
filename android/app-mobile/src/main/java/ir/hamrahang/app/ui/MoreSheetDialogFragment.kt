@@ -330,9 +330,9 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
             orientation = LinearLayout.HORIZONTAL
             gravity = android.view.Gravity.CENTER_VERTICAL
             isClickable = true
-            isFocusable = true
+            minimumHeight = dp(56)
             setPadding(dp(10), dp(10), dp(10), dp(10))
-            setBackgroundResource(android.R.drawable.list_selector_background)
+            applyTouchRipple(this)
         }
         val avatar = ImageView(requireContext()).apply {
             layoutParams = LinearLayout.LayoutParams(dp(34), dp(34))
@@ -378,7 +378,9 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
         row.setOnClickListener { onClick() }
         parent.addView(row, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        ))
+        ).apply {
+            bottomMargin = dp(4)
+        })
         return row
     }
 
@@ -393,10 +395,9 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
             layoutDirection = View.LAYOUT_DIRECTION_LOCALE
             gravity = android.view.Gravity.CENTER_VERTICAL
             isClickable = true
-            isFocusable = true
             minimumHeight = dp(64)
             setPaddingRelative(dp(12), dp(17), dp(12), dp(17))
-            setBackgroundResource(android.R.drawable.list_selector_background)
+            applyTouchRipple(this)
 
             addView(ImageView(context).apply {
                 setImageResource(iconRes)
@@ -419,10 +420,20 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
         row.setOnClickListener { onClick() }
         parent.addView(row, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        ))
+        ).apply {
+            bottomMargin = dp(4)
+        })
         return row
     }
 
+    private fun applyTouchRipple(view: View) {
+        val attributes = requireContext().obtainStyledAttributes(
+            intArrayOf(android.R.attr.selectableItemBackground)
+        )
+        val ripple = attributes.getDrawable(0)
+        attributes.recycle()
+        view.background = ripple
+    }
 
     private fun showPlaybackSources(data: ItemData, body: LinearLayout) {
         body.removeAllViews()
@@ -632,7 +643,7 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
             setPadding(dp(12), dp(12), dp(12), dp(12))
             if (onClick != null) {
                 isClickable = true
-                setBackgroundResource(android.R.drawable.list_selector_background)
+                applyTouchRipple(this)
                 setOnClickListener { onClick() }
             }
         }, LinearLayout.LayoutParams(
