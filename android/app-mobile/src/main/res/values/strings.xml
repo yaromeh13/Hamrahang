@@ -155,4 +155,6 @@
     <!-- Language names are always written in their own script. -->
     <string name="language_english" translatable="false">English</string>
     <string name="language_persian" translatable="false">فارسی</string>
+    <string name="library_albums">Albums</string>
+    <string name="library_channels">Live</string>
 </resources>

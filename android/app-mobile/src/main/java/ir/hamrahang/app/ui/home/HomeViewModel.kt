@@ -4,6 +4,8 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import ir.hamrahang.tv.data.home.HomeRepository
+import ir.hamrahang.tv.data.live.LiveItem
+import ir.hamrahang.tv.data.live.LiveRepository
 import ir.hamrahang.tv.data.local.ContentType
 import ir.hamrahang.tv.data.local.entity.PlaylistEntity
 import ir.hamrahang.tv.data.playlist.PlaylistRepository
@@ -26,7 +28,8 @@ data class HomeData(
     val loading: Boolean = true,
     val sections: List<HomeFeedSection> = emptyList(),
     val playlists: List<PlaylistEntity> = emptyList(),
-    val favoritePlaylists: List<PlaylistEntity> = emptyList()
+    val favoritePlaylists: List<PlaylistEntity> = emptyList(),
+    val liveChannels: List<LiveItem> = emptyList()
 ) {
     val isEmpty: Boolean
         get() = sections.isEmpty() && playlists.isEmpty() && favoritePlaylists.isEmpty()
@@ -36,6 +39,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = HomeRepository()
     private val playlistRepository = PlaylistRepository(application)
+    private val liveRepository = LiveRepository()
 
     private val _data = MutableStateFlow(HomeData())
     val data = _data.asStateFlow()
@@ -84,14 +88,36 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 .onStart { emit(emptyList()) }
                 .catch { emit(emptyList()) }
 
-            combine(sections, playlists, favoritePlaylists) { results, own, favorites ->
+            // Followed live channels (used by the Library box only).
+            val liveChannels = FavoriteManager
+                .observeFavorites(ContentType.LIVE)
+                .map { favorites -> followedLives(favorites.map { it.mediaId.toString() }) }
+                .onStart { emit(emptyList()) }
+                .catch { emit(emptyList()) }
+
+            combine(sections, playlists, favoritePlaylists, liveChannels) { results, own, favorites, lives ->
                 HomeData(
                     loading = results.any { it.pending },
                     sections = results.mapNotNull { it.section },
                     playlists = own,
-                    favoritePlaylists = favorites
+                    favoritePlaylists = favorites,
+                    liveChannels = lives
                 )
             }.collect { _data.value = it }
+        }
+    }
+
+    /** Reads from the cache and asks the server only when a followed channel is missing. */
+    private suspend fun followedLives(ids: List<String>): List<LiveItem> {
+        val cached = liveRepository.getByIds(ids)
+        if (cached.size == ids.size) return cached
+        return try {
+            liveRepository.refresh()
+            liveRepository.getByIds(ids)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            cached
         }
     }
 

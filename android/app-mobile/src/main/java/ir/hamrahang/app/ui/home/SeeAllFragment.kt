@@ -15,12 +15,13 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import ir.hamrahang.app.R
 import ir.hamrahang.app.MainActivity
 import ir.hamrahang.app.databinding.FragmentSeeAllBinding
+import ir.hamrahang.app.ui.live.LivePlayback
 import ir.hamrahang.app.ui.player.PlaybackStarter
 import ir.hamrahang.app.ui.MoreSheetDialogFragment
 import ir.hamrahang.tv.playback.PlaybackItem
 import kotlinx.coroutines.launch
 
-/** Shared layout for Home's More destinations and the six Library categories. */
+/** Shared layout for Home's More destinations and the Library categories. */
 class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
 
     private val viewModel: HomeViewModel by activityViewModels()
@@ -108,7 +109,12 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
             section = section,
             cardWidth = cellWidth,
             onClick = { clicked, index ->
-                if (clicked.style == CardStyle.CIRCLE) {
+                if (clicked.id == "library_${LibraryCategory.CHANNELS.key}") {
+                    val channels = viewModel.data.value.liveChannels
+                    channels.firstOrNull { it.id == clicked.cards.getOrNull(index)?.id }?.let {
+                        LivePlayback.play(requireContext(), it, channels)
+                    }
+                } else if (clicked.style == CardStyle.CIRCLE) {
                     clicked.cards.getOrNull(index)?.let { card ->
                         (activity as? MainActivity)?.openArtist(card.id)
                     }

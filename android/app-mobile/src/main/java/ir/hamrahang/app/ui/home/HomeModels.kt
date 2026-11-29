@@ -3,6 +3,7 @@ package ir.hamrahang.app.ui.home
 import android.content.Context
 import androidx.annotation.StringRes
 import ir.hamrahang.app.R
+import ir.hamrahang.tv.data.live.LiveItem
 import ir.hamrahang.tv.data.local.ContentType
 import ir.hamrahang.tv.data.local.entity.PlaylistEntity
 import ir.hamrahang.tv.domain.artist.Artist
@@ -28,7 +29,10 @@ enum class LibraryCategory(
     MUSIC_VIDEOS("music_videos", R.string.library_music_videos, R.drawable.ic_video, 0xFF704044.toInt()),
     VIDEOS("videos", R.string.library_videos, R.drawable.ic_fullscreen, 0xFF40536D.toInt()),
     ARTISTS("artists", R.string.library_artists, R.drawable.ic_artist, 0xFF315C58.toInt()),
-    PLAYLISTS("playlists", R.string.library_playlists, R.drawable.ic_playlist, 0xFF514264.toInt());
+    PLAYLISTS("playlists", R.string.library_playlists, R.drawable.ic_playlist, 0xFF514264.toInt()),
+    // Keep these two last: portrait Home shows only the boxes before them.
+    ALBUMS("albums", R.string.library_albums, R.drawable.ic_album_disk, 0xFF6B5533.toInt()),
+    CHANNELS("channels", R.string.library_channels, R.drawable.ic_nav_live, 0xFF6A3555.toInt());
 
     companion object {
         fun fromKey(key: String?): LibraryCategory? = entries.firstOrNull { it.key == key }
@@ -73,12 +77,20 @@ fun HomeData.toLibrarySection(category: LibraryCategory, context: Context): Home
         LibraryCategory.MUSIC_VIDEOS -> "home_favorite_musicvideos"
         LibraryCategory.VIDEOS -> "home_favorite_videos"
         LibraryCategory.ARTISTS -> "home_favorite_artists"
-        LibraryCategory.PLAYLISTS -> null
+        LibraryCategory.ALBUMS -> "home_favorite_albums"
+        LibraryCategory.PLAYLISTS, LibraryCategory.CHANNELS -> null
     }
 
     val cards = if (category == LibraryCategory.PLAYLISTS) {
         favoritePlaylists.map {
             HomeCard(it.localId, it.name, "", it.thumbnail, null)
+        }
+    } else if (category == LibraryCategory.CHANNELS) {
+        liveChannels.map {
+            HomeCard(
+                it.id, it.title, it.owner?.name.orEmpty(),
+                it.thumb.takeIf { thumb -> thumb.isNotBlank() }, ContentType.LIVE
+            )
         }
     } else {
         sections.firstOrNull { it.sessionId == favoriteSectionId }

@@ -1,5 +1,6 @@
 package ir.hamrahang.app.ui.home
 
+import android.content.res.Configuration
 import android.os.Bundle
 import android.view.View
 import androidx.core.view.isVisible
@@ -19,6 +20,7 @@ import kotlinx.coroutines.launch
 class HomeFragment : Fragment(R.layout.fragment_home) {
 
     private val viewModel: HomeViewModel by activityViewModels()
+    private var shortcutsAdapter: LibraryShortcutsAdapter? = null
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         val binding = FragmentHomeBinding.bind(view)
@@ -47,6 +49,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
         val shortcutsAdapter = LibraryShortcutsAdapter { category ->
             (activity as? MainActivity)?.openLibraryCategory(category.key)
         }
+        this.shortcutsAdapter = shortcutsAdapter
         binding.sections.layoutManager = LinearLayoutManager(requireContext())
         binding.sections.adapter = ConcatAdapter(shortcutsAdapter, sectionsAdapter)
         binding.retry.setOnClickListener { viewModel.refresh() }
@@ -61,5 +64,14 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
             }
         }
     }
-}
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        shortcutsAdapter?.updateOrientation()
+    }
+
+    override fun onDestroyView() {
+        shortcutsAdapter = null
+        super.onDestroyView()
+    }
+}

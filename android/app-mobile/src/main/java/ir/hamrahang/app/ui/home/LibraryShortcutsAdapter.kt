@@ -9,10 +9,10 @@ import ir.hamrahang.app.databinding.ItemLibraryShortcutsBinding
 import ir.hamrahang.app.databinding.ItemLibraryShortcutBinding
 
 class LibraryShortcutsAdapter(
+    /** Settings shows every box in portrait too; Home keeps the extra ones for landscape. */
+    private val showAllInPortrait: Boolean = false,
     private val onClick: (LibraryCategory) -> Unit
 ) : RecyclerView.Adapter<LibraryShortcutsAdapter.Holder>() {
-
-    private var shortcutsGrid: RecyclerView? = null
 
     class Holder(val binding: ItemLibraryShortcutsBinding) :
         RecyclerView.ViewHolder(binding.root)
@@ -21,30 +21,32 @@ class LibraryShortcutsAdapter(
         val binding = ItemLibraryShortcutsBinding.inflate(
             LayoutInflater.from(parent.context), parent, false
         )
-        val columns = if (
-            parent.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-        ) 3 else 2
-        binding.shortcuts.layoutManager = GridLayoutManager(parent.context, columns)
         binding.shortcuts.isNestedScrollingEnabled = false
-        shortcutsGrid = binding.shortcuts
         return Holder(binding)
     }
 
     override fun getItemCount(): Int = 1
 
     override fun onBindViewHolder(holder: Holder, position: Int) {
-        holder.binding.shortcuts.adapter = ShortcutItemsAdapter(onClick)
+        val landscape = holder.itemView.resources.configuration.orientation ==
+            Configuration.ORIENTATION_LANDSCAPE
+        val categories = if (landscape || showAllInPortrait) {
+            LibraryCategory.entries.toList()
+        } else {
+            LibraryCategory.entries.filter { it < LibraryCategory.ALBUMS }
+        }
+        holder.binding.shortcuts.layoutManager =
+            GridLayoutManager(holder.itemView.context, if (landscape) 4 else 2)
+        holder.binding.shortcuts.adapter = ShortcutItemsAdapter(categories, onClick)
     }
 
-    /** Keep the six cards at 2x3 in portrait and 3x2 in landscape. */
-    fun updateOrientation(configuration: Configuration) {
-        val columns = if (configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) 3 else 2
-        (shortcutsGrid?.layoutManager as? GridLayoutManager)?.let { manager ->
-            if (manager.spanCount != columns) manager.spanCount = columns
-        }
+    /** 2 columns in portrait and 4 in landscape; call after a rotation. */
+    fun updateOrientation() {
+        notifyItemChanged(0)
     }
 
     private class ShortcutItemsAdapter(
+        private val categories: List<LibraryCategory>,
         private val onClick: (LibraryCategory) -> Unit
     ) : RecyclerView.Adapter<ShortcutItemsAdapter.ItemHolder>() {
 
@@ -58,10 +60,10 @@ class LibraryShortcutsAdapter(
             return ItemHolder(binding)
         }
 
-        override fun getItemCount(): Int = LibraryCategory.entries.size
+        override fun getItemCount(): Int = categories.size
 
         override fun onBindViewHolder(holder: ItemHolder, position: Int) {
-            val category = LibraryCategory.entries[position]
+            val category = categories[position]
             val binding = holder.binding
             binding.title.setText(category.titleRes)
             binding.icon.setImageResource(category.iconRes)

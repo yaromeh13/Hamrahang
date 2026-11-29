@@ -148,4 +148,6 @@
     <string name="settings_notification">اعلان‌ها</string>
     <string name="settings_receive_notification">دریافت اعلان‌ها</string>
     <string name="settings_notification_alert">هشدار اعلان</string>
+    <string name="library_albums">آلبوم‌ها</string>
+    <string name="library_channels">کانال‌ها</string>
 </resources>

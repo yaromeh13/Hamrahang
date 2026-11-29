@@ -11,16 +11,9 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import ir.hamrahang.app.R
-import ir.hamrahang.app.ui.player.VideoActivity
 import ir.hamrahang.tv.data.live.LiveItem
 import ir.hamrahang.tv.data.live.LiveRepository
-import ir.hamrahang.tv.data.local.ContentType
 import ir.hamrahang.tv.player.MediaType
-import ir.hamrahang.tv.player.PlayerMedia
-import ir.hamrahang.tv.playback.PlaybackItem
-import ir.hamrahang.tv.playback.PlaybackManager
-import ir.hamrahang.tv.playback.PlaybackSession
-import ir.hamrahang.tv.playback.PlaybackSource
 import ir.hamrahang.tv.util.ImageResolver
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -48,7 +41,9 @@ class LiveFragment : Fragment(R.layout.fragment_live_mobile) {
         val retry = view.findViewById<Button>(R.id.liveRetry)
         val refresh = view.findViewById<TextView>(R.id.liveRefresh)
 
-        rowsAdapter = LiveRowsAdapter(::playLive)
+        rowsAdapter = LiveRowsAdapter { selected, items ->
+            LivePlayback.play(requireContext(), selected, items)
+        }
         recycler.layoutManager = LinearLayoutManager(requireContext())
         recycler.adapter = rowsAdapter
 
@@ -156,54 +151,6 @@ class LiveFragment : Fragment(R.layout.fragment_live_mobile) {
                 audios,
                 isSystem
             )
-        }
-    }
-
-    private fun playLive(selected: LiveItem, ownerItems: List<LiveItem>) {
-        val mediaType = if (selected.isVideo) MediaType.VIDEO else MediaType.AUDIO
-        val queueItems = ownerItems.filter { it.isVideo == selected.isVideo }.mapNotNull { live ->
-            val sources = live.sources.filter { it.url.isNotBlank() }
-            if (sources.isEmpty()) return@mapNotNull null
-            val artwork = live.thumb.takeIf { it.isNotBlank() }
-            val media = PlayerMedia(
-                id = "live_${live.id}",
-                title = live.title,
-                artist = live.owner?.name ?: getString(R.string.live_title),
-                artwork = artwork,
-                sources = sources,
-                type = mediaType,
-                contentType = ContentType.LIVE
-            )
-            PlaybackItem(
-                id = media.id ?: return@mapNotNull null,
-                title = live.title,
-                artwork = artwork,
-                artists = emptyList(),
-                contentType = ContentType.LIVE,
-                liveMedia = media,
-                publicId = live.id
-            )
-        }
-        if (queueItems.isEmpty()) return
-
-        val selectedId = "live_${selected.id}"
-        val selectedIndex = queueItems.indexOfFirst { it.id == selectedId }.coerceAtLeast(0)
-        val ownerName = selected.owner?.name?.takeIf { it.isNotBlank() }
-            ?: getString(if (selected.isVideo) R.string.live_video else R.string.live_audio)
-
-        PlaybackManager.start(
-            PlaybackSession(
-                id = "live_${selected.owner?.id ?: "system"}_${mediaType.name.lowercase()}",
-                title = ownerName,
-                source = PlaybackSource.LIVE,
-                items = queueItems,
-                currentIndex = selectedIndex,
-                mediaType = mediaType
-            )
-        )
-
-        if (selected.isVideo) {
-            startActivity(android.content.Intent(requireContext(), VideoActivity::class.java))
         }
     }
 

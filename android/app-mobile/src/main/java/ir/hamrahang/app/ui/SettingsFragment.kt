@@ -28,7 +28,7 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
         binding.settingsBack.setOnClickListener { (activity as? MainActivity)?.openHomeTab() }
 
         // Library boxes
-        val shortcuts = LibraryShortcutsAdapter { category ->
+        val shortcuts = LibraryShortcutsAdapter(showAllInPortrait = true) { category ->
             (activity as? MainActivity)?.openLibraryCategory(category.key)
         }
         shortcutsAdapter = shortcuts
@@ -86,7 +86,7 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        shortcutsAdapter?.updateOrientation(newConfig)
+        shortcutsAdapter?.updateOrientation()
     }
 
     override fun onDestroyView() {
