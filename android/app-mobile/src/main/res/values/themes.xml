@@ -37,4 +37,11 @@
         <item name="cornerFamily">rounded</item>
         <item name="cornerSize">8dp</item>
     </style>
+
+    <!-- Text content follows the app locale for alignment, regardless of script. -->
+    <style name="TextAppearance.Hamrahang.LocaleAligned">
+        <item name="android:textDirection">locale</item>
+        <item name="android:textAlignment">viewStart</item>
+    </style>
+
 </resources>
