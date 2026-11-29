@@ -141,6 +141,7 @@
         android:layout_height="?attr/actionBarSize"
         android:layout_gravity="top"
         android:background="#121212"
+        app:menu="@menu/menu_collection_detail"
         app:navigationContentDescription="@string/back"
         app:navigationIcon="@drawable/ic_back_chevron"
         app:titleTextColor="#FFFFFF" />
