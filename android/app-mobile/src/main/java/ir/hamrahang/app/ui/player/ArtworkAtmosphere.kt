@@ -54,6 +54,39 @@ object ArtworkAtmosphere {
             })
     }
 
+    /** Extract one muted color from the cover and apply it as a flat background. */
+    fun applySolidColor(
+        target: View,
+        artwork: Any?,
+        fallbackColor: Int = Color.parseColor("#1A1A1A")
+    ) {
+        if (!target.isAttachedToWindow || artwork == null) {
+            target.setBackgroundColor(fallbackColor)
+            return
+        }
+        Glide.with(target)
+            .asBitmap()
+            .load(artwork)
+            .override(64, 64)
+            .into(object : CustomTarget<Bitmap>() {
+                override fun onResourceReady(resource: Bitmap, transition: Transition<in Bitmap>?) {
+                    if (!target.isAttachedToWindow) return
+                    Palette.from(resource).clearFilters().generate { palette ->
+                        if (!target.isAttachedToWindow) return@generate
+                        target.setBackgroundColor(pickColor(palette, fallbackColor))
+                    }
+                }
+
+                override fun onLoadCleared(placeholder: android.graphics.drawable.Drawable?) {
+                    if (target.isAttachedToWindow) target.setBackgroundColor(fallbackColor)
+                }
+
+                override fun onLoadFailed(errorDrawable: android.graphics.drawable.Drawable?) {
+                    if (target.isAttachedToWindow) target.setBackgroundColor(fallbackColor)
+                }
+            })
+    }
+
     /** Soft vertical wash: slightly lifted at the top, deeper at the bottom. */
     private fun wash(base: Int): GradientDrawable {
         val muted = ColorUtils.blendARGB(base, Color.BLACK, 0.35f)
