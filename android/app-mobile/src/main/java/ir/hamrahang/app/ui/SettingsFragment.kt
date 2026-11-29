@@ -1,22 +1,31 @@
 package ir.hamrahang.app.ui
 
 import android.content.res.Configuration
+import androidx.appcompat.app.AlertDialog
 import android.os.Bundle
 import android.view.View
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import ir.hamrahang.app.MainActivity
 import ir.hamrahang.app.R
 import ir.hamrahang.app.databinding.FragmentSettingsBinding
 import ir.hamrahang.app.ui.home.LibraryShortcutsAdapter
 import ir.hamrahang.tv.player.MediaType
+import ir.hamrahang.tv.data.auth.AuthSessionManager
+import ir.hamrahang.tv.data.auth.AuthSessionStore
+import ir.hamrahang.tv.data.favorite.AccountSyncRepository
+import ir.hamrahang.tv.data.local.DatabaseProvider
+import ir.hamrahang.tv.data.local.SearchHistoryStore
+import ir.hamrahang.tv.data.local.playback.PlaybackHistoryRepository
 import ir.hamrahang.tv.settings.PlaybackQualityManager
 import ir.hamrahang.tv.settings.QualityLevel
 import ir.hamrahang.tv.settings.SettingsManager
 import ir.hamrahang.tv.utils.AppState
+import kotlinx.coroutines.launch
 
 class SettingsFragment : Fragment(R.layout.fragment_settings) {
 
@@ -71,6 +80,10 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
         binding.audioAutoPlaySwitch.isChecked = true
         binding.videoAutoPlaySwitch.isChecked = true
 
+        binding.syncAction.setOnClickListener { syncAccountData() }
+        binding.clearAction.setOnClickListener { showClearOptions() }
+        binding.resetAction.setOnClickListener { confirmResetSettings() }
+
         // Not supported yet.
         listOf(
             binding.themeLight,
@@ -109,6 +122,83 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
                 select(level)
             }
         }
+    }
+
+    private fun syncAccountData() {
+        val context = requireContext()
+        if (!AuthSessionStore.isLoggedIn(context)) {
+            Toast.makeText(context, R.string.settings_sync_sign_in, Toast.LENGTH_SHORT).show()
+            return
+        }
+        bindingSafeSync()
+    }
+
+    private fun bindingSafeSync() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val context = requireContext()
+            val token = AuthSessionManager.refreshSession(context, force = true)
+            val success = !token.isNullOrBlank() && runCatching {
+                AccountSyncRepository(context).syncLocalData(token)
+            }.getOrDefault(false)
+            if (!isAdded) return@launch
+            Toast.makeText(
+                requireContext(),
+                if (success) R.string.settings_sync_success else R.string.settings_sync_failed,
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+
+    private fun showClearOptions() {
+        val labels = arrayOf(
+            getString(R.string.settings_clear_recent),
+            getString(R.string.settings_clear_search),
+            getString(R.string.settings_clear_favorites)
+        )
+        AlertDialog.Builder(requireContext())
+            .setTitle(R.string.settings_clear_title)
+            .setItems(labels) { _, which ->
+                viewLifecycleOwner.lifecycleScope.launch {
+                    val success = runCatching {
+                        when (which) {
+                            0 -> PlaybackHistoryRepository(
+                                DatabaseProvider.database().playbackHistoryDao()
+                            ).clear()
+                            1 -> SearchHistoryStore.clear(requireContext())
+                            2 -> DatabaseProvider.database().favoriteDao().clearAll()
+                        }
+                    }.isSuccess
+                    if (!isAdded) return@launch
+                    Toast.makeText(
+                        requireContext(),
+                        if (success) R.string.settings_clear_success else R.string.settings_clear_failed,
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun confirmResetSettings() {
+        AlertDialog.Builder(requireContext())
+            .setTitle(R.string.settings_reset_title)
+            .setMessage(R.string.settings_reset_message)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.settings_reset) { _, _ ->
+                SettingsManager.resetToDefaults()
+                PlaybackQualityManager.clearSessionQuality(MediaType.AUDIO)
+                PlaybackQualityManager.clearSessionQuality(MediaType.VIDEO)
+                AppCompatDelegate.setApplicationLocales(
+                    LocaleListCompat.forLanguageTags(AppState.language)
+                )
+                Toast.makeText(
+                    requireContext(),
+                    R.string.settings_reset_success,
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+            .show()
     }
 
     private fun showComingSoon() {
