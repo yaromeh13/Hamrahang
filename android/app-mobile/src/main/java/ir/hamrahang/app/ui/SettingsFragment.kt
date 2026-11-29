@@ -28,7 +28,11 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
         binding.settingsBack.setOnClickListener { (activity as? MainActivity)?.openHomeTab() }
 
         // Library boxes
-        val shortcuts = LibraryShortcutsAdapter(showAllInPortrait = true) { category ->
+        val shortcuts = LibraryShortcutsAdapter(
+            showAllInPortrait = true,
+            // 3dp plus the 5dp card margin matches the 8dp edge of the settings rows.
+            sidePaddingDp = 3
+        ) { category ->
             (activity as? MainActivity)?.openLibraryCategory(category.key)
         }
         shortcutsAdapter = shortcuts

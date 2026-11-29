@@ -11,6 +11,8 @@ import ir.hamrahang.app.databinding.ItemLibraryShortcutBinding
 class LibraryShortcutsAdapter(
     /** Settings shows every box in portrait too; Home keeps the extra ones for landscape. */
     private val showAllInPortrait: Boolean = false,
+    /** Side padding around the grid; null keeps the Home value from the layout. */
+    private val sidePaddingDp: Int? = null,
     private val onClick: (LibraryCategory) -> Unit
 ) : RecyclerView.Adapter<LibraryShortcutsAdapter.Holder>() {
 
@@ -22,6 +24,11 @@ class LibraryShortcutsAdapter(
             LayoutInflater.from(parent.context), parent, false
         )
         binding.shortcuts.isNestedScrollingEnabled = false
+        sidePaddingDp?.let { dp ->
+            val side = (dp * parent.resources.displayMetrics.density).toInt()
+            val root = binding.root
+            root.setPaddingRelative(side, root.paddingTop, side, root.paddingBottom)
+        }
         return Holder(binding)
     }
 
