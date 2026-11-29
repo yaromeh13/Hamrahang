@@ -246,8 +246,10 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
             }
         )
         binding.albumsSection.visibility = if (albums.isEmpty()) View.GONE else View.VISIBLE
-        bindHorizontal(binding.albums, albumSection) { _, _ ->
-            Toast.makeText(requireContext(), R.string.coming_soon, Toast.LENGTH_SHORT).show()
+        bindHorizontal(binding.albums, albumSection) { clicked, index ->
+            clicked.cards.getOrNull(index)?.let { card ->
+                (activity as? MainActivity)?.openAlbum(card.id)
+            }
         }
 
         val description = details.meta?.des.orEmpty().trim()
