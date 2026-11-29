@@ -2,10 +2,13 @@ package ir.hamrahang.app.ui.artist
 
 import android.os.Bundle
 import android.view.View
+import android.view.ViewGroup
 import android.widget.Toast
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updateLayoutParams
+import androidx.core.widget.NestedScrollView
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -49,6 +52,8 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
     private var songs: List<Song> = emptyList()
     private var followed = false
     private var followerCount = 0L
+    private var surfaceColor = 0
+    private var contentTop = 0
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -56,37 +61,22 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
 
         binding.backButton.setOnClickListener { parentFragmentManager.popBackStack() }
         binding.headerArtistName.visibility = View.INVISIBLE
-        val surfaceColor = com.google.android.material.color.MaterialColors.getColor(
+        surfaceColor = com.google.android.material.color.MaterialColors.getColor(
             binding.root,
             com.google.android.material.R.attr.colorSurface
         )
         binding.artistHeader.setBackgroundColor(ColorUtils.setAlphaComponent(surfaceColor, 0))
         binding.heroOverlay.alpha = 0f
-        // Parameters are (view, scrollX, scrollY, oldScrollX, oldScrollY).
-        binding.scroll.setOnScrollChangeListener { _, _, scrollY, _, _ ->
-            // Fade a surface-colored filter over the fixed hero. The hero layers stay
-            // opaque, so the image edge never shows through while fading.
-            val overlayProgress = (scrollY.toFloat() / dp(350).coerceAtLeast(1))
-                .coerceIn(0f, 1f)
-            binding.heroOverlay.alpha = overlayProgress
-
-            val nameLocation = IntArray(2)
-            val headerLocation = IntArray(2)
-            binding.artistName.getLocationOnScreen(nameLocation)
-            binding.artistHeader.getLocationOnScreen(headerLocation)
-
-            val headerBottom = headerLocation[1] + binding.artistHeader.height
-            val fadeDistance = dp(110).toFloat().coerceAtLeast(1f)
-            val progress = (
-                (headerBottom + dp(110) - nameLocation[1]).toFloat() / fadeDistance
-            ).coerceIn(0f, 1f)
-
-            // The header surface and compact title fade in continuously with the sheet.
-            binding.artistHeader.setBackgroundColor(
-                ColorUtils.setAlphaComponent(surfaceColor, (progress * 255).toInt())
-            )
-            binding.headerArtistName.visibility = if (progress > 0f) View.VISIBLE else View.INVISIBLE
-            binding.headerArtistName.alpha = progress
+        contentTop = dp(350)
+        binding.scroll.setOnScrollChangeListener(
+            NestedScrollView.OnScrollChangeListener { _, _, _, _, _ -> updateScrollEffects() }
+        )
+        // The activity handles rotation itself, so resize the hero when the page size changes.
+        binding.root.addOnLayoutChangeListener { root, left, top, right, bottom,
+                                                 oldLeft, oldTop, oldRight, oldBottom ->
+            if (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop) {
+                root.post { applyHeroSize() }
+            }
         }
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
             val top = insets.getInsets(
@@ -109,6 +99,63 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
         listenForFollowChanges()
 
         loadArtist()
+    }
+
+    /** Portrait uses the full-size hero; landscape keeps the name inside the first screen. */
+    private fun applyHeroSize() {
+        val page = _binding ?: return
+        val width = page.root.width
+        val height = page.root.height
+        if (width == 0 || height == 0) return
+
+        val landscape = width > height
+        contentTop = if (landscape) {
+            (height * 0.4f).toInt().coerceIn(dp(100), dp(350))
+        } else {
+            dp(350)
+        }
+        val heroHeight = if (landscape) minOf(contentTop + dp(170), height) else dp(520)
+        val fadeTop = contentTop - dp(40)
+
+        page.heroImage.updateLayoutParams { this.height = heroHeight }
+        page.heroFade.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+            topMargin = fadeTop
+            this.height = heroHeight - fadeTop
+        }
+        page.artistContent.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+            topMargin = contentTop
+        }
+        page.scroll.post { updateScrollEffects() }
+    }
+
+    private fun updateScrollEffects() {
+        val page = _binding ?: return
+        if (page.scroll.visibility != View.VISIBLE) return
+
+        // Fade a surface-colored filter over the fixed hero. The hero layers stay
+        // opaque, so the image edge never shows through while fading.
+        page.heroOverlay.alpha =
+            (page.scroll.scrollY.toFloat() / contentTop.coerceAtLeast(1)).coerceIn(0f, 1f)
+
+        val nameLocation = IntArray(2)
+        val headerLocation = IntArray(2)
+        page.artistName.getLocationOnScreen(nameLocation)
+        page.artistHeader.getLocationOnScreen(headerLocation)
+
+        val headerBottom = headerLocation[1] + page.artistHeader.height
+        // Never longer than the resting gap, so the header stays clear before scrolling.
+        val restingGap = contentTop + dp(28) - page.artistHeader.height
+        val fadeDistance = minOf(dp(110), restingGap).coerceAtLeast(1)
+        val progress = (
+            (headerBottom + fadeDistance - nameLocation[1]).toFloat() / fadeDistance
+        ).coerceIn(0f, 1f)
+
+        // The header surface and compact title fade in continuously with the sheet.
+        page.artistHeader.setBackgroundColor(
+            ColorUtils.setAlphaComponent(surfaceColor, (progress * 255).toInt())
+        )
+        page.headerArtistName.visibility = if (progress > 0f) View.VISIBLE else View.INVISIBLE
+        page.headerArtistName.alpha = progress
     }
 
     private fun loadArtist() {
