@@ -24,7 +24,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="?attr/actionBarSize"
                 app:navigationContentDescription="@string/back"
-                app:navigationIcon="?attr/homeAsUpIndicator"
+                app:navigationIcon="@drawable/ic_back_circle"
                 app:titleTextColor="#FFFFFF" />
 
             <LinearLayout
