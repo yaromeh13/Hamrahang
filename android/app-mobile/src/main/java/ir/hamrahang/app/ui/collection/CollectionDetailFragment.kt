@@ -1,0 +1,254 @@
+package ir.hamrahang.app.ui.collection
+
+import android.os.Bundle
+import android.view.View
+import android.widget.Toast
+import androidx.core.view.isVisible
+import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.LinearLayoutManager
+import com.bumptech.glide.Glide
+import ir.hamrahang.app.R
+import ir.hamrahang.app.MainActivity
+import ir.hamrahang.app.databinding.FragmentCollectionDetailBinding
+import ir.hamrahang.app.ui.home.CardStyle
+import ir.hamrahang.app.ui.home.HomeCard
+import ir.hamrahang.app.ui.home.HomeSection
+import ir.hamrahang.app.ui.home.SongListAdapter
+import ir.hamrahang.app.ui.player.ArtworkAtmosphere
+import ir.hamrahang.app.ui.player.MoreSheetDialogFragment
+import ir.hamrahang.app.ui.player.PlaybackStarter
+import ir.hamrahang.tv.data.album.AlbumRepository
+import ir.hamrahang.tv.data.artist.ArtistRepository
+import ir.hamrahang.tv.data.local.ContentType
+import ir.hamrahang.tv.data.playlist.PlaylistMedia
+import ir.hamrahang.tv.data.playlist.PlaylistRepository
+import ir.hamrahang.tv.data.song.SongRepository
+import ir.hamrahang.tv.playback.PlaybackItem
+import ir.hamrahang.tv.playback.PlaybackSource
+import ir.hamrahang.tv.util.displayTitle
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import java.text.NumberFormat
+
+/** Shared detail surface for album and playlist collections. */
+class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
+
+    private var _binding: FragmentCollectionDetailBinding? = null
+    private val binding get() = _binding!!
+    private var section: HomeSection? = null
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        _binding = FragmentCollectionDetailBinding.bind(view)
+
+        binding.toolbar.setNavigationOnClickListener {
+            parentFragmentManager.popBackStack()
+        }
+        binding.tracks.layoutManager = LinearLayoutManager(requireContext())
+        binding.tracks.isNestedScrollingEnabled = false
+        binding.playAll.setOnClickListener {
+            val current = section ?: return@setOnClickListener
+            if (current.cards.isEmpty()) return@setOnClickListener
+            PlaybackStarter.open(requireContext(), current, 0)
+        }
+
+        loadCollection()
+    }
+
+    private fun loadCollection() {
+        val id = requireArguments().getString(ARG_ID).orEmpty()
+        val kind = requireArguments().getString(ARG_KIND).orEmpty()
+        if (id.isBlank()) {
+            showError()
+            return
+        }
+
+        viewLifecycleOwner.lifecycleScope.launch {
+            binding.loading.isVisible = true
+            binding.content.isVisible = false
+            binding.error.isVisible = false
+            try {
+                when (kind) {
+                    KIND_ALBUM -> loadAlbum(id)
+                    KIND_PLAYLIST -> loadPlaylist(id)
+                    else -> showError()
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                android.util.Log.e("CollectionDetail", "Failed to load $kind id=$id", error)
+                showError()
+            }
+        }
+    }
+
+    private suspend fun loadAlbum(id: String) {
+        val album = AlbumRepository().getAlbum(id)
+        val songs = SongRepository().getByIds(album.songs)
+        val artists = ArtistRepository().getByIds(album.artists)
+        val artistNames = artists.joinToString(" · ") { it.displayTitle() }
+
+        bindHeader(
+            title = album.displayTitle(),
+            subtitle = artistNames.ifBlank {
+                getString(R.string.collection_track_count, songs.size)
+            },
+            artwork = album.thumb,
+            count = songs.size
+        )
+
+        val cards = songs.map { song ->
+            HomeCard(
+                id = song.id,
+                title = song.displayTitle(),
+                subtitle = song.artists.joinToString(" · ") { it.displayTitle() },
+                image = song.thumb,
+                contentType = ContentType.SONG,
+                artists = song.artists,
+                playCount = song.meta?.ncp
+            )
+        }
+        bindTracks(
+            HomeSection(
+                id = "album_$id",
+                title = album.displayTitle(),
+                source = PlaybackSource.ALBUM,
+                style = CardStyle.SQUARE,
+                cards = cards
+            )
+        )
+    }
+
+    private suspend fun loadPlaylist(id: String) {
+        val repository = PlaylistRepository(requireContext())
+        val playlist = repository.getPlaylist(id)
+            ?: repository.getFavoritePlaylists(listOf(id.removePrefix("remote_"))).firstOrNull()
+            ?: error("Playlist not found")
+
+        val audioItems = repository.getPlaylistContent(playlist.localId).mapNotNull { media ->
+            when (media) {
+                is PlaylistMedia.SongItem -> {
+                    val song = media.value
+                    HomeCard(
+                        id = song.id,
+                        title = song.displayTitle(),
+                        subtitle = song.artists.joinToString(" · ") { it.displayTitle() },
+                        image = song.thumb,
+                        contentType = ContentType.SONG,
+                        artists = song.artists,
+                        playCount = song.meta?.ncp
+                    )
+                }
+                is PlaylistMedia.PodcastItem -> {
+                    val podcast = media.value
+                    HomeCard(
+                        id = podcast.id,
+                        title = podcast.displayTitle(),
+                        subtitle = podcast.artists.joinToString(" · ") { it.displayTitle() },
+                        image = podcast.thumb,
+                        contentType = ContentType.PODCAST,
+                        artists = podcast.artists,
+                        playCount = podcast.meta?.ncp
+                    )
+                }
+                else -> null
+            }
+        }
+
+        bindHeader(
+            title = playlist.name,
+            subtitle = getString(R.string.collection_track_count, audioItems.size),
+            artwork = playlist.thumbnail,
+            count = audioItems.size
+        )
+        bindTracks(
+            HomeSection(
+                id = "playlist_${playlist.localId}",
+                title = playlist.name,
+                source = PlaybackSource.PLAYLIST,
+                style = CardStyle.SQUARE,
+                cards = audioItems
+            )
+        )
+    }
+
+    private fun bindHeader(title: String, subtitle: String, artwork: String?, count: Int) {
+        binding.collectionTitle.text = title
+        binding.collectionSubtitle.text = subtitle
+        binding.toolbar.title = title
+        binding.trackCount.text = getString(
+            R.string.collection_track_count,
+            NumberFormat.getIntegerInstance().format(count)
+        )
+        Glide.with(binding.collectionArtwork)
+            .load(artwork?.takeIf { it.isNotBlank() })
+            .placeholder(R.drawable.bg_artwork_placeholder)
+            .error(R.drawable.bg_artwork_placeholder)
+            .centerCrop()
+            .into(binding.collectionArtwork)
+
+        // Match the player: derive the whole screen's color atmosphere from its thumbnail.
+        ArtworkAtmosphere.apply(requireView(), artwork)
+    }
+
+    private fun bindTracks(next: HomeSection) {
+        section = next
+        binding.tracks.adapter = SongListAdapter(
+            section = next,
+            onClick = { clicked, index ->
+                PlaybackStarter.open(requireContext(), clicked, index)
+            },
+            onMore = { clicked, index ->
+                val card = clicked.cards.getOrNull(index) ?: return@SongListAdapter
+                val type = card.contentType ?: return@SongListAdapter
+                MoreSheetDialogFragment.show(
+                    parentFragmentManager,
+                    PlaybackItem(
+                        id = card.id,
+                        title = card.title,
+                        artwork = card.image,
+                        artists = card.artists,
+                        contentType = type,
+                        playCount = card.playCount
+                    )
+                )
+            }
+        )
+        binding.loading.isVisible = false
+        binding.content.isVisible = true
+        binding.error.isVisible = next.cards.isEmpty()
+        binding.empty.isVisible = next.cards.isEmpty()
+        binding.playAll.isEnabled = next.cards.isNotEmpty()
+    }
+
+    private fun showError() {
+        _binding?.let {
+            it.loading.isVisible = false
+            it.content.isVisible = false
+            it.error.isVisible = true
+        }
+    }
+
+    override fun onDestroyView() {
+        _binding = null
+        super.onDestroyView()
+    }
+
+    companion object {
+        private const val ARG_KIND = "collection_kind"
+        private const val ARG_ID = "collection_id"
+        private const val KIND_ALBUM = "album"
+        private const val KIND_PLAYLIST = "playlist"
+
+        fun newAlbum(id: String) = newInstance(KIND_ALBUM, id)
+        fun newPlaylist(id: String) = newInstance(KIND_PLAYLIST, id)
+
+        private fun newInstance(kind: String, id: String) = CollectionDetailFragment().apply {
+            arguments = Bundle().apply {
+                putString(ARG_KIND, kind)
+                putString(ARG_ID, id)
+            }
+        }
+    }
+}
