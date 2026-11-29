@@ -314,10 +314,17 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
         binding.aboutCountryRow.visibility = if (country.isNotEmpty()) View.VISIBLE else View.GONE
 
         binding.aboutExtraRows.removeAllViews()
-        bindAboutField(binding.aboutExtraRows, R.string.artist_album_count, details.meta?.nca)
-        bindAboutField(binding.aboutExtraRows, R.string.artist_music_video_count, details.meta?.ncm)
-        bindAboutField(binding.aboutExtraRows, R.string.artist_video_count, details.meta?.ncv)
-        bindAboutField(binding.aboutExtraRows, R.string.artist_podcast_count, details.meta?.ncp)
+        bindAboutField(binding.aboutExtraRows, R.string.artist_album_count, formatCount(details.meta?.nca))
+        bindAboutField(binding.aboutExtraRows, R.string.artist_music_video_count, formatCount(details.meta?.ncm))
+        bindAboutField(binding.aboutExtraRows, R.string.artist_video_count, formatCount(details.meta?.ncv))
+        bindAboutField(binding.aboutExtraRows, R.string.artist_podcast_count, formatCount(details.meta?.ncp))
+        val alternateNames = details.names.values.map { it.trim() }.filter { it.isNotEmpty() }
+            .distinct().joinToString(" · ")
+        bindAboutField(
+            binding.aboutExtraRows,
+            R.string.artist_also_known_as,
+            alternateNames
+        )
 
         binding.aboutDescription.text = description
         binding.aboutDescriptionRow.visibility =
@@ -360,6 +367,11 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
         binding.musicVideosTitle.text = getString(R.string.artist_music_videos)
         binding.albumsTitle.text = getString(R.string.artist_albums)
         binding.aboutTitle.text = getString(R.string.artist_about)
+    }
+
+    private fun formatCount(raw: String?): String? {
+        val count = raw?.toLongOrNull() ?: return raw?.takeIf { it.isNotBlank() }
+        return NumberFormat.getIntegerInstance(currentLocale()).format(count)
     }
 
     private fun bindAboutField(
