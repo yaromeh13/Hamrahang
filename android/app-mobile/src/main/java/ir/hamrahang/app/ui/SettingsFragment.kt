@@ -192,14 +192,15 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
 
                 // Refresh the visible selections immediately, including when the locale
                 // was already Persian and AppCompat does not recreate this screen.
-                binding.audioLow.isSelected = false
-                binding.audioMedium.isSelected = true
-                binding.audioHigh.isSelected = false
-                binding.videoLow.isSelected = false
-                binding.videoMedium.isSelected = true
-                binding.videoHigh.isSelected = false
-                binding.languageEnRadio.isChecked = false
-                binding.languageFaRadio.isChecked = true
+                val currentBinding = FragmentSettingsBinding.bind(requireView())
+                currentBinding.audioLow.isSelected = false
+                currentBinding.audioMedium.isSelected = true
+                currentBinding.audioHigh.isSelected = false
+                currentBinding.videoLow.isSelected = false
+                currentBinding.videoMedium.isSelected = true
+                currentBinding.videoHigh.isSelected = false
+                currentBinding.languageEnRadio.isChecked = false
+                currentBinding.languageFaRadio.isChecked = true
 
                 AppCompatDelegate.setApplicationLocales(
                     LocaleListCompat.forLanguageTags(AppState.language)
