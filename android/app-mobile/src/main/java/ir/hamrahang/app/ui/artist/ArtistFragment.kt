@@ -625,7 +625,7 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
-                )).apply { marginEnd = 0 }
+                ).apply { marginEnd = 0 }
             }
             stats.addView(followers)
         }
