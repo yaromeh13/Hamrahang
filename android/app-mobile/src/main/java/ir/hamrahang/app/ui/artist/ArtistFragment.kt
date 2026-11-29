@@ -600,7 +600,7 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
                 setImageResource(iconRes)
                 setColorFilter(Color.WHITE)
                 layoutParams = LinearLayout.LayoutParams(dp(17), dp(17)).apply {
-                    marginEnd = dp(6)
+                    marginStart = dp(6)
                 }
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }
@@ -611,12 +611,27 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
                 alpha = 0.78f
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }
-            item.addView(icon)
             item.addView(value)
+            item.addView(icon)
             stats.addView(item)
         }
 
-        addStat(R.drawable.ic_artist, followerCount, getString(R.string.artist_followers_label))
+        if (followerCount > 0L) {
+            val followers = TextView(requireContext()).apply {
+                text = getString(
+                    R.string.artist_stats_followers,
+                    NumberFormat.getIntegerInstance(currentLocale()).format(followerCount)
+                )
+                setTextColor(Color.WHITE)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+                alpha = 0.78f
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { marginEnd = dp(18) }
+            }
+            stats.addView(followers)
+        }
         addStat(
             R.drawable.ic_song,
             details.meta?.ncs?.toLongOrNull() ?: songCount.toLong(),
