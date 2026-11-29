@@ -54,7 +54,7 @@
                 android:paddingBottom="28dp">
 
                 <TextView
-                    style="@style/TextAppearance.Hamrahang.LocaleAligned"
+                    style="@style/HamrahangLocaleAlignedText"
                     android:id="@+id/artistName"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -66,7 +66,7 @@
                     android:textStyle="bold" />
 
                 <TextView
-                    style="@style/TextAppearance.Hamrahang.LocaleAligned"
+                    style="@style/HamrahangLocaleAlignedText"
                     android:id="@+id/artistStats"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -266,7 +266,7 @@
                     android:orientation="vertical">
 
                     <TextView
-            style="@style/TextAppearance.Hamrahang.LocaleAligned"
+            style="@style/HamrahangLocaleAlignedText"
                         android:id="@+id/aboutTitle"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -284,7 +284,7 @@
                         android:orientation="vertical">
 
                         <TextView
-            style="@style/TextAppearance.Hamrahang.LocaleAligned"
+            style="@style/HamrahangLocaleAlignedText"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:gravity="start"
@@ -293,7 +293,7 @@
                             android:textSize="16sp" />
 
                         <TextView
-            style="@style/TextAppearance.Hamrahang.LocaleAligned"
+            style="@style/HamrahangLocaleAlignedText"
                             android:id="@+id/aboutBorn"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
@@ -312,7 +312,7 @@
                         android:orientation="vertical">
 
                         <TextView
-            style="@style/TextAppearance.Hamrahang.LocaleAligned"
+            style="@style/HamrahangLocaleAlignedText"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:gravity="start"
@@ -321,7 +321,7 @@
                             android:textSize="16sp" />
 
                         <TextView
-            style="@style/TextAppearance.Hamrahang.LocaleAligned"
+            style="@style/HamrahangLocaleAlignedText"
                             android:id="@+id/aboutCountry"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
@@ -340,7 +340,7 @@
                         android:orientation="vertical">
 
                         <TextView
-            style="@style/TextAppearance.Hamrahang.LocaleAligned"
+            style="@style/HamrahangLocaleAlignedText"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:gravity="start"
@@ -349,7 +349,7 @@
                             android:textSize="16sp" />
 
                         <TextView
-            style="@style/TextAppearance.Hamrahang.LocaleAligned"
+            style="@style/HamrahangLocaleAlignedText"
                             android:id="@+id/aboutDescription"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
