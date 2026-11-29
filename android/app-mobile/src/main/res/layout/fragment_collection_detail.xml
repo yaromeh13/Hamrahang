@@ -136,7 +136,7 @@
                 android:id="@+id/aboutSection"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="24dp"
+                android:layout_marginTop="30dp"
                 android:orientation="vertical"
                 android:paddingStart="16dp"
                 android:paddingEnd="16dp"
@@ -145,85 +145,93 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:paddingBottom="14dp"
+                    android:gravity="end"
+                    android:paddingBottom="2dp"
                     android:text="@string/collection_about"
                     android:textColor="#FFFFFF"
-                    android:textSize="19sp"
+                    android:textSize="20sp"
                     android:textStyle="bold" />
 
                 <LinearLayout
                     android:id="@+id/aboutReleaseRow"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:layout_marginTop="30dp"
+                    android:gravity="end"
                     android:orientation="vertical"
-                    android:paddingBottom="12dp"
                     android:visibility="gone">
 
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:gravity="end"
                         android:text="@string/collection_release_date"
-                        android:textColor="#99FFFFFF"
-                        android:textSize="12sp" />
+                        android:textColor="#88878D"
+                        android:textSize="16sp" />
 
                     <TextView
                         android:id="@+id/aboutReleaseDate"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="3dp"
+                        android:gravity="end"
                         android:textColor="#FFFFFF"
-                        android:textSize="14sp" />
+                        android:textSize="18sp" />
                 </LinearLayout>
-
                 <LinearLayout
                     android:id="@+id/aboutGenresRow"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:layout_marginTop="30dp"
+                    android:gravity="end"
                     android:orientation="vertical"
-                    android:paddingBottom="12dp"
                     android:visibility="gone">
 
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:gravity="end"
                         android:text="@string/collection_genres"
-                        android:textColor="#99FFFFFF"
-                        android:textSize="12sp" />
+                        android:textColor="#88878D"
+                        android:textSize="16sp" />
 
                     <TextView
                         android:id="@+id/aboutGenres"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="3dp"
+                        android:gravity="end"
                         android:textColor="#FFFFFF"
-                        android:textSize="14sp" />
+                        android:textSize="18sp" />
                 </LinearLayout>
-
                 <LinearLayout
                     android:id="@+id/aboutDescriptionRow"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:layout_marginTop="30dp"
+                    android:gravity="end"
                     android:orientation="vertical"
                     android:visibility="gone">
 
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:paddingBottom="3dp"
+                        android:gravity="end"
                         android:text="@string/collection_description"
-                        android:textColor="#99FFFFFF"
-                        android:textSize="12sp" />
+                        android:textColor="#88878D"
+                        android:textSize="16sp" />
 
                     <TextView
                         android:id="@+id/aboutDescription"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:gravity="end"
+                        android:textColor="#FFFFFF"
+                        android:textSize="18sp"
                         android:breakStrategy="high_quality"
                         android:hyphenationFrequency="none"
-                        android:lineSpacingMultiplier="1.15"
-                        android:singleLine="false"
-                        android:textColor="#FFFFFF"
-                        android:textSize="14sp" />
+                        android:lineSpacingMultiplier="1.15" />
                 </LinearLayout>
             </LinearLayout>
         </LinearLayout>
