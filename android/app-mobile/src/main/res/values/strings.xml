@@ -108,6 +108,8 @@
     <string name="artist_about">About</string>
     <string name="artist_country">Country: %1$s</string>
     <string name="artist_born">Born: %1$s</string>
+    <string name="artist_born_label">Born</string>
+    <string name="artist_country_label">Country</string>
     <string name="artist_all_songs">%1$s · All songs</string>
     <string name="artist_no_songs">No songs available for this artist.</string>
     <string name="collection_play_all">Play all</string>
