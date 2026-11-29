@@ -25,7 +25,6 @@
         android:orientation="vertical">
 
         <TextView
-                    style="@style/HamrahangLocaleAlignedText"
             android:id="@+id/title"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -36,7 +35,6 @@
             android:textStyle="bold" />
 
         <TextView
-                    style="@style/HamrahangLocaleAlignedText"
             android:id="@+id/subtitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
