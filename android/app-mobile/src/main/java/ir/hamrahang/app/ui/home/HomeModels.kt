@@ -24,7 +24,7 @@ enum class LibraryCategory(
     val accentColor: Int
 ) {
     SONGS("songs", R.string.library_songs, R.drawable.ic_song, 0xFF315C75.toInt()),
-    PODCASTS("podcasts", R.string.library_podcasts, R.drawable.ic_queue_music, 0xFF315B50.toInt()),
+    PODCASTS("podcasts", R.string.library_podcasts, R.drawable.ic_podcast, 0xFF315B50.toInt()),
     MUSIC_VIDEOS("music_videos", R.string.library_music_videos, R.drawable.ic_video, 0xFF704044.toInt()),
     VIDEOS("videos", R.string.library_videos, R.drawable.ic_fullscreen, 0xFF40536D.toInt()),
     ARTISTS("artists", R.string.library_artists, R.drawable.ic_artist, 0xFF315C58.toInt()),
