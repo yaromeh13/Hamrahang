@@ -315,10 +315,6 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
         binding.aboutCountryRow.visibility = if (country.isNotEmpty()) View.VISIBLE else View.GONE
 
         binding.aboutExtraRows.removeAllViews()
-        bindAboutField(binding.aboutExtraRows, R.string.artist_album_count, formatCount(details.meta?.nca))
-        bindAboutField(binding.aboutExtraRows, R.string.artist_music_video_count, formatCount(details.meta?.ncm))
-        bindAboutField(binding.aboutExtraRows, R.string.artist_video_count, formatCount(details.meta?.ncv))
-        bindAboutField(binding.aboutExtraRows, R.string.artist_podcast_count, formatCount(details.meta?.ncp))
         val alternateNames = details.names.values.map { it.trim() }.filter { it.isNotEmpty() }
             .distinct().joinToString(" · ")
         bindAboutField(
@@ -584,12 +580,55 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
     }
 
     private fun updateStats(details: Artist, songCount: Int) {
-        val count = details.meta?.ncs?.toLongOrNull() ?: songCount.toLong()
-        binding.artistStats.text = getString(
-            R.string.artist_stats,
-            NumberFormat.getIntegerInstance().format(followerCount),
-            NumberFormat.getIntegerInstance().format(count)
+        val stats = binding.artistStats
+        stats.removeAllViews()
+
+        fun addStat(iconRes: Int, count: Long, label: String) {
+            if (count <= 0L) return
+
+            val item = LinearLayout(requireContext()).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                contentDescription = "$label: ${NumberFormat.getIntegerInstance(currentLocale()).format(count)}"
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { marginEnd = dp(18) }
+            }
+            val icon = android.widget.ImageView(requireContext()).apply {
+                setImageResource(iconRes)
+                setColorFilter(Color.WHITE)
+                layoutParams = LinearLayout.LayoutParams(dp(17), dp(17)).apply {
+                    marginEnd = dp(6)
+                }
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }
+            val value = TextView(requireContext()).apply {
+                text = NumberFormat.getIntegerInstance(currentLocale()).format(count)
+                setTextColor(Color.WHITE)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+                alpha = 0.78f
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }
+            item.addView(icon)
+            item.addView(value)
+            stats.addView(item)
+        }
+
+        addStat(R.drawable.ic_artist, followerCount, getString(R.string.artist_followers_label))
+        addStat(
+            R.drawable.ic_song,
+            details.meta?.ncs?.toLongOrNull() ?: songCount.toLong(),
+            getString(R.string.artist_songs_label)
         )
+        addStat(R.drawable.ic_album_disk, details.meta?.nca?.toLongOrNull() ?: 0L, getString(R.string.artist_album_count))
+        addStat(R.drawable.ic_queue_music, details.meta?.ncm?.toLongOrNull() ?: 0L, getString(R.string.artist_music_video_count))
+        addStat(R.drawable.ic_podcast, details.meta?.ncp?.toLongOrNull() ?: 0L, getString(R.string.artist_podcast_count))
+        addStat(R.drawable.ic_video, details.meta?.ncv?.toLongOrNull() ?: 0L, getString(R.string.artist_video_count))
+
+        binding.artistStatsScroll.visibility =
+            if (stats.childCount > 0) View.VISIBLE else View.GONE
     }
 
     private fun showError(message: String? = null) {
