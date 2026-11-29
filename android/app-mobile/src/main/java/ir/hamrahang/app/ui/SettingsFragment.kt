@@ -2,20 +2,98 @@ package ir.hamrahang.app.ui
 
 import android.os.Bundle
 import android.view.View
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
 import androidx.fragment.app.Fragment
+import ir.hamrahang.app.MainActivity
 import ir.hamrahang.app.R
+import ir.hamrahang.app.databinding.FragmentSettingsBinding
+import ir.hamrahang.tv.player.MediaType
+import ir.hamrahang.tv.settings.PlaybackQualityManager
+import ir.hamrahang.tv.settings.QualityLevel
 import ir.hamrahang.tv.settings.SettingsManager
+import ir.hamrahang.tv.utils.AppState
 
 class SettingsFragment : Fragment(R.layout.fragment_settings) {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        view.findViewById<View>(R.id.languageFa).setOnClickListener { setLanguage("fa") }
-        view.findViewById<View>(R.id.languageEn).setOnClickListener { setLanguage("en") }
+        val binding = FragmentSettingsBinding.bind(view)
+
+        binding.settingsBack.setOnClickListener { (activity as? MainActivity)?.openHomeTab() }
+
+        // Language
+        binding.languageEnRadio.isChecked = !AppState.isPersian()
+        binding.languageFaRadio.isChecked = AppState.isPersian()
+        binding.languageEn.setOnClickListener { setLanguage("en") }
+        binding.languageFa.setOnClickListener { setLanguage("fa") }
+
+        // Streaming quality
+        bindQuality(
+            mapOf(
+                QualityLevel.LOW to binding.audioLow,
+                QualityLevel.MEDIUM to binding.audioMedium,
+                QualityLevel.HIGH to binding.audioHigh
+            ),
+            current = AppState.audioQuality
+        ) { quality ->
+            SettingsManager.saveAudioQuality(quality)
+            PlaybackQualityManager.clearSessionQuality(MediaType.AUDIO)
+        }
+        bindQuality(
+            mapOf(
+                QualityLevel.LOW to binding.videoLow,
+                QualityLevel.MEDIUM to binding.videoMedium,
+                QualityLevel.HIGH to binding.videoHigh
+            ),
+            current = AppState.videoQuality
+        ) { quality ->
+            SettingsManager.saveVideoQuality(quality)
+            PlaybackQualityManager.clearSessionQuality(MediaType.VIDEO)
+        }
+
+        // Only the dark theme exists on mobile for now.
+        binding.themeDarkRadio.isChecked = true
+        // Queues advance automatically; there is no setting to turn that off yet.
+        binding.audioAutoPlaySwitch.isChecked = true
+        binding.videoAutoPlaySwitch.isChecked = true
+
+        // Not supported yet.
+        listOf(
+            binding.themeLight,
+            binding.downloadLow,
+            binding.downloadMedium,
+            binding.downloadHigh,
+            binding.audioAutoPlay,
+            binding.videoAutoPlay,
+            binding.receiveNotification,
+            binding.notificationAlert
+        ).forEach { it.setOnClickListener { showComingSoon() } }
+    }
+
+    private fun bindQuality(
+        options: Map<QualityLevel, View>,
+        current: QualityLevel,
+        save: (QualityLevel) -> Unit
+    ) {
+        fun select(quality: QualityLevel) {
+            options.forEach { (level, option) -> option.isSelected = level == quality }
+        }
+        select(current)
+        options.forEach { (level, option) ->
+            option.setOnClickListener {
+                save(level)
+                select(level)
+            }
+        }
+    }
+
+    private fun showComingSoon() {
+        Toast.makeText(requireContext(), R.string.coming_soon, Toast.LENGTH_SHORT).show()
     }
 
     private fun setLanguage(language: String) {
+        if (language == AppState.language) return
         // Saved first: content titles read AppState.language.
         SettingsManager.saveLanguage(language)
         AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(language))

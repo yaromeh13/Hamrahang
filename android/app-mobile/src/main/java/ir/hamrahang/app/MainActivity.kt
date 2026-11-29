@@ -282,6 +282,11 @@ class MainActivity : AppCompatActivity() {
         selectTab(tab)
     }
 
+    /** Used by the Back button of tab screens. */
+    fun openHomeTab() {
+        selectTab(R.id.nav_home)
+    }
+
     private fun selectTab(tabId: Int) {
         currentTab = tabId
         showTab(tabId)

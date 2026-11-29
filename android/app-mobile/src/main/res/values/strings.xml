@@ -114,4 +114,26 @@
     <string name="collection_tracks">Tracks</string>
     <string name="collection_track_count">%1$s tracks</string>
     <string name="collection_empty">No playable audio tracks in this collection.</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_streaming_quality">Streaming quality</string>
+    <string name="settings_download_quality">Download quality</string>
+    <string name="settings_audio_quality">Audio quality</string>
+    <string name="settings_video_quality">Video quality</string>
+    <string name="settings_audio_low">LQ</string>
+    <string name="settings_audio_medium">MQ</string>
+    <string name="settings_audio_high">HQ</string>
+    <string name="settings_video_480">480P</string>
+    <string name="settings_video_720">720P</string>
+    <string name="settings_video_1080">1080P</string>
+    <string name="settings_auto_play">Auto-play</string>
+    <string name="settings_audio_auto_play">Audio auto-play</string>
+    <string name="settings_video_auto_play">Video auto-play</string>
+    <string name="settings_notification">Notifications</string>
+    <string name="settings_receive_notification">Receive notifications</string>
+    <string name="settings_notification_alert">Notification alert</string>
+    <!-- Language names are always written in their own script. -->
+    <string name="language_english" translatable="false">English</string>
+    <string name="language_persian" translatable="false">فارسی</string>
 </resources>

@@ -110,4 +110,23 @@
     <string name="artist_born">تاریخ تولد: %1$s</string>
     <string name="artist_all_songs">%1$s · همهٔ آهنگ‌ها</string>
     <string name="artist_no_songs">آهنگی برای این هنرمند پیدا نشد.</string>
+    <string name="settings_theme">پوسته</string>
+    <string name="settings_theme_dark">تیره</string>
+    <string name="settings_theme_light">روشن</string>
+    <string name="settings_streaming_quality">کیفیت پخش آنلاین</string>
+    <string name="settings_download_quality">کیفیت دانلود</string>
+    <string name="settings_audio_quality">کیفیت صدا</string>
+    <string name="settings_video_quality">کیفیت ویدیو</string>
+    <string name="settings_audio_low">کم</string>
+    <string name="settings_audio_medium">متوسط</string>
+    <string name="settings_audio_high">زیاد</string>
+    <string name="settings_video_480">۴۸۰p</string>
+    <string name="settings_video_720">۷۲۰p</string>
+    <string name="settings_video_1080">۱۰۸۰p</string>
+    <string name="settings_auto_play">پخش خودکار</string>
+    <string name="settings_audio_auto_play">پخش خودکار صدا</string>
+    <string name="settings_video_auto_play">پخش خودکار ویدیو</string>
+    <string name="settings_notification">اعلان‌ها</string>
+    <string name="settings_receive_notification">دریافت اعلان‌ها</string>
+    <string name="settings_notification_alert">هشدار اعلان</string>
 </resources>
