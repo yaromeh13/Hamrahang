@@ -369,7 +369,7 @@
                     android:orientation="horizontal"
                     android:baselineAligned="false">
 
-                    <TextView
+                    <LinearLayout
                         android:id="@+id/syncAction"
                         style="@style/SettingsSegment"
                         android:layout_width="0dp"
@@ -378,15 +378,27 @@
                         android:layout_marginEnd="6dp"
                         android:minWidth="0dp"
                         android:background="@drawable/bg_settings_card"
-                        android:drawableStart="@drawable/ic_action_sync"
-                        android:drawablePadding="8dp"
                         android:gravity="center"
+                        android:orientation="vertical"
                         android:focusable="true"
-                        android:clickable="true"
-                        android:text="@string/settings_sync"
-                        android:textSize="14sp" />
+                        android:clickable="true">
 
-                    <TextView
+                        <ImageView
+                            android:layout_width="20dp"
+                            android:layout_height="20dp"
+                            android:src="@drawable/ic_action_sync"
+                            android:contentDescription="@null" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="3dp"
+                            android:gravity="center"
+                            android:text="@string/settings_sync"
+                            android:textSize="14sp" />
+                    </LinearLayout>
+
+                    <LinearLayout
                         android:id="@+id/clearAction"
                         style="@style/SettingsSegment"
                         android:layout_width="0dp"
@@ -395,15 +407,27 @@
                         android:layout_marginEnd="6dp"
                         android:minWidth="0dp"
                         android:background="@drawable/bg_settings_card"
-                        android:drawableStart="@drawable/ic_action_clear"
-                        android:drawablePadding="8dp"
                         android:gravity="center"
+                        android:orientation="vertical"
                         android:focusable="true"
-                        android:clickable="true"
-                        android:text="@string/settings_clear"
-                        android:textSize="14sp" />
+                        android:clickable="true">
 
-                    <TextView
+                        <ImageView
+                            android:layout_width="20dp"
+                            android:layout_height="20dp"
+                            android:src="@drawable/ic_action_clear"
+                            android:contentDescription="@null" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="3dp"
+                            android:gravity="center"
+                            android:text="@string/settings_clear"
+                            android:textSize="14sp" />
+                    </LinearLayout>
+
+                    <LinearLayout
                         android:id="@+id/resetAction"
                         style="@style/SettingsSegment"
                         android:layout_width="0dp"
@@ -412,13 +436,25 @@
                         android:layout_marginEnd="6dp"
                         android:minWidth="0dp"
                         android:background="@drawable/bg_settings_card"
-                        android:drawableStart="@drawable/ic_action_reset"
-                        android:drawablePadding="8dp"
                         android:gravity="center"
+                        android:orientation="vertical"
                         android:focusable="true"
-                        android:clickable="true"
-                        android:text="@string/settings_reset"
-                        android:textSize="14sp" />
+                        android:clickable="true">
+
+                        <ImageView
+                            android:layout_width="20dp"
+                            android:layout_height="20dp"
+                            android:src="@drawable/ic_action_reset"
+                            android:contentDescription="@null" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="3dp"
+                            android:gravity="center"
+                            android:text="@string/settings_reset"
+                            android:textSize="14sp" />
+                    </LinearLayout>
                 </LinearLayout>
 
             </LinearLayout>
