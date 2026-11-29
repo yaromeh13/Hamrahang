@@ -1,5 +1,7 @@
 package ir.hamrahang.app.ui.player
 
+import ir.hamrahang.app.ui.MoreSheetDialogFragment
+
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
