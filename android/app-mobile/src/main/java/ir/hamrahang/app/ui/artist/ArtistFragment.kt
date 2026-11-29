@@ -440,12 +440,31 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
 
     private fun toggleFollow() {
         val id = artist?.id?.toLongOrNull() ?: return
+        val wasFollowed = followed
+
+        // Update the button immediately; reconcile with the database result below.
+        followed = !wasFollowed
+        updateFollowButton()
+        binding.follow.isEnabled = false
+
         viewLifecycleOwner.lifecycleScope.launch {
-            val nowFollowed = FavoriteManager.toggle(id, ContentType.ARTIST)
-            followed = nowFollowed
-            followerCount = (followerCount + if (nowFollowed) 1L else -1L).coerceAtLeast(0L)
-            updateFollowButton()
-            artist?.let { updateStats(it, songs.size) }
+            try {
+                val nowFollowed = FavoriteManager.toggle(id, ContentType.ARTIST)
+                followed = nowFollowed
+                if (nowFollowed != wasFollowed) {
+                    followerCount = (
+                        followerCount + if (nowFollowed) 1L else -1L
+                    ).coerceAtLeast(0L)
+                }
+                updateFollowButton()
+                artist?.let { updateStats(it, songs.size) }
+            } catch (error: Exception) {
+                followed = wasFollowed
+                updateFollowButton()
+                android.util.Log.e("ArtistFragment", "Failed to toggle artist follow", error)
+            } finally {
+                binding.follow.isEnabled = true
+            }
         }
     }
 
