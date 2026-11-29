@@ -355,6 +355,52 @@
                     app:trackDecorationTint="@android:color/transparent"
                     app:trackTint="@color/settings_switch_track" />
             </LinearLayout>
+
+            <TextView
+                style="@style/SettingsSectionTitle"
+                android:text="@string/settings_maintenance" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:baselineAligned="false">
+
+                <TextView
+                    android:id="@+id/syncAction"
+                    style="@style/SettingsSegment"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:padding="12dp"
+                    android:focusable="true"
+                    android:clickable="true"
+                    android:text="@string/settings_sync" />
+
+                <TextView
+                    android:id="@+id/clearAction"
+                    style="@style/SettingsSegment"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:layout_marginStart="8dp"
+                    android:gravity="center"
+                    android:padding="12dp"
+                    android:focusable="true"
+                    android:clickable="true"
+                    android:text="@string/settings_clear" />
+
+                <TextView
+                    android:id="@+id/resetAction"
+                    style="@style/SettingsSegment"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:layout_marginStart="8dp"
+                    android:gravity="center"
+                    android:padding="12dp"
+                    android:focusable="true"
+                    android:clickable="true"
+                    android:text="@string/settings_reset" />
+            </LinearLayout>
             </LinearLayout>
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
