@@ -91,11 +91,10 @@ All Android API requests must use the main API host `https://hamrahang.ir`. Do n
 
 The Android project root is `android/`. Open this directory in Android Studio. It contains three Gradle modules that share one toolchain.
 
-| Module | Application ID / namespace |
-|---|---|
-| `:core` (`android/core/`) | `ir.hamrahang.core` (library) |
-| `:app-tv` (`android/app-tv/`) | `ir.hamrahang.tv` |
-| `:app-mobile` (`android/app-mobile/`) | namespace `ir.hamrahang.app`; application ID `app.hamrahang.ir` |
+| Module | Application ID / namespace | Contents |
+|---|---|---|
+| `:core` (`android/core/`) | namespace `ir.hamrahang.core` (library) | Shared data models, repositories, Room database, account session, network, ExoPlayer ownership, playback queue, source selection, lyrics parsing and sync, settings and image URL resolution. |
+| `:app-mobile` (`android/app-mobile/`) | namespace `ir.hamrahang.app`; application ID `app.hamrahang.ir` | The phone application: bottom navigation (Home, Live, Search, Library, Settings), Home feed with "See all", a mini player, a basic video screen and fa/en language selection. Live, Search and Library are placeholders. |
 
 This document governs `:app-mobile` and the shared behavior of `:core` as used by the mobile application. It does not define Android TV UI behavior.
 
