@@ -267,27 +267,91 @@
                         android:id="@+id/aboutTitle"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:gravity="end"
                         android:textColor="@android:color/white"
                         android:textSize="20sp"
                         android:textStyle="bold" />
 
-                    <TextView
-                        android:id="@+id/aboutDescription"
+                    <LinearLayout
+                        android:id="@+id/aboutBornRow"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
-                        android:lineSpacingExtra="4dp"
-                        android:textColor="#D9FFFFFF"
-                        android:textSize="14sp" />
+                        android:layout_marginTop="30dp"
+                        android:gravity="end"
+                        android:orientation="vertical">
 
-                    <TextView
-                        android:id="@+id/aboutDetails"
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="end"
+                            android:text="@string/artist_born_label"
+                            android:textColor="#88878D"
+                            android:textSize="16sp" />
+
+                        <TextView
+                            android:id="@+id/aboutBorn"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="3dp"
+                            android:gravity="end"
+                            android:textColor="@android:color/white"
+                            android:textSize="18sp" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/aboutCountryRow"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
-                        android:alpha="0.65"
-                        android:textColor="@android:color/white"
-                        android:textSize="12sp" />
+                        android:layout_marginTop="30dp"
+                        android:gravity="end"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="end"
+                            android:text="@string/artist_country_label"
+                            android:textColor="#88878D"
+                            android:textSize="16sp" />
+
+                        <TextView
+                            android:id="@+id/aboutCountry"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="3dp"
+                            android:gravity="end"
+                            android:textColor="@android:color/white"
+                            android:textSize="18sp" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/aboutDescriptionRow"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="30dp"
+                        android:gravity="end"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="end"
+                            android:text="@string/collection_description"
+                            android:textColor="#88878D"
+                            android:textSize="16sp" />
+
+                        <TextView
+                            android:id="@+id/aboutDescription"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="3dp"
+                            android:gravity="end"
+                            android:lineSpacingMultiplier="1.15"
+                            android:breakStrategy="high_quality"
+                            android:hyphenationFrequency="none"
+                            android:textColor="@android:color/white"
+                            android:textSize="18sp" />
+                    </LinearLayout>
                 </LinearLayout>
             </LinearLayout>
         </FrameLayout>
