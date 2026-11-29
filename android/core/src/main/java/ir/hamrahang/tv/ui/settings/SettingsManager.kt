@@ -69,6 +69,11 @@ object SettingsManager {
 
     }
 
+    fun resetToDefaults() {
+        prefs.edit().clear().apply()
+        load()
+    }
+
     fun saveLanguage(value: String) {
 
         prefs.edit().putString(KEY_LANGUAGE, value).apply()
