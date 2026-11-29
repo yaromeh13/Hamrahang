@@ -189,6 +189,18 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
                 SettingsManager.resetToDefaults()
                 PlaybackQualityManager.clearSessionQuality(MediaType.AUDIO)
                 PlaybackQualityManager.clearSessionQuality(MediaType.VIDEO)
+
+                // Refresh the visible selections immediately, including when the locale
+                // was already Persian and AppCompat does not recreate this screen.
+                binding.audioLow.isSelected = false
+                binding.audioMedium.isSelected = true
+                binding.audioHigh.isSelected = false
+                binding.videoLow.isSelected = false
+                binding.videoMedium.isSelected = true
+                binding.videoHigh.isSelected = false
+                binding.languageEnRadio.isChecked = false
+                binding.languageFaRadio.isChecked = true
+
                 AppCompatDelegate.setApplicationLocales(
                     LocaleListCompat.forLanguageTags(AppState.language)
                 )
