@@ -69,8 +69,8 @@ fun HomeData.toUi(context: Context): List<HomeSection> = buildList {
 fun HomeData.toHomePreview(context: Context): List<HomeSection> =
     toUi(context).mapNotNull { section ->
         if (LibraryCategory.entries.any { it.sectionId == section.id }) {
-            section.takeIf { it.cards.isNotEmpty() }
-                ?.copy(cards = it.cards.take(20))
+            section.copy(cards = section.cards.take(20))
+                .takeIf { it.cards.isNotEmpty() }
         } else {
             section
         }
