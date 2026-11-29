@@ -101,6 +101,8 @@
     <string name="artist_follow">Follow</string>
     <string name="artist_following">Following</string>
     <string name="artist_stats">%1$s followers · %2$s songs</string>
+    <string name="artist_followers_label">Followers</string>
+    <string name="artist_songs_label">Songs</string>
     <string name="artist_top_songs">Popular tracks</string>
     <string name="artist_latest_songs">Latest releases</string>
     <string name="artist_music_videos">Music videos</string>
