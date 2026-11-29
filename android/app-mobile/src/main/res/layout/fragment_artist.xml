@@ -107,13 +107,13 @@
                         android:textColor="@android:color/white"
                         app:backgroundTint="#00121212"
                         app:cornerRadius="24dp"
-                        app:icon="@drawable/ic_add_circle"
+                        app:icon="@drawable/ic_favorite"
                         app:iconGravity="textStart"
                         app:iconPadding="8dp"
-                        app:iconTint="?attr/colorPrimary"
+                        app:iconTint="@android:color/white"
                         android:insetTop="0dp"
                         android:insetBottom="0dp"
-                        app:strokeColor="?attr/colorPrimary"
+                        app:strokeColor="#66FFFFFF"
                         app:strokeWidth="1dp" />
                 </LinearLayout>
 
@@ -402,7 +402,7 @@
             android:padding="10dp"
             android:scaleType="centerInside"
             android:src="@drawable/ic_more"
-            android:tint="?attr/colorPrimary" />
+            android:tint="@android:color/white" />
     </LinearLayout>
 
     <ProgressBar
