@@ -25,6 +25,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
 import com.google.android.material.imageview.ShapeableImageView
 import ir.hamrahang.app.R
+import ir.hamrahang.app.ui.device.DeviceQueue
 import ir.hamrahang.tv.data.local.ContentType
 import ir.hamrahang.tv.favorite.FavoriteManager
 import ir.hamrahang.tv.lyrics.LyricsEngine
@@ -355,7 +356,11 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
                         title.text = info.title
                         titleLand.text = info.title
                         val artistLine = info.artists.joinToString(" · ") { it.displayTitle() }
-                            .ifBlank { info.mediaId.orEmpty() }
+                            .ifBlank {
+                                // Live channels and device files carry their own subtitle.
+                                PlaybackManager.currentItem.value?.liveMedia?.artist
+                                    ?: info.mediaId.orEmpty()
+                            }
                         subtitle.text = artistLine
 
                         loadArt(art, info.artwork)
@@ -440,6 +445,8 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
 
     private fun resolveMediaId(raw: String?): Long? {
         if (raw.isNullOrBlank()) return null
+        // A file on the phone has no server id; its digits must not match an online item.
+        if (DeviceQueue.isDeviceId(raw)) return null
         return raw.toLongOrNull()
             ?: raw.substringAfterLast(':').toLongOrNull()
             ?: raw.filter { it.isDigit() }.toLongOrNull()
@@ -466,6 +473,10 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
 
     private fun toggleFavorite() {
         val info = PlayerState.playbackInfo.value
+        if (DeviceQueue.isDeviceId(info.mediaId)) {
+            Toast.makeText(requireContext(), R.string.device_no_bookmark, Toast.LENGTH_SHORT).show()
+            return
+        }
         val idLong = resolveMediaId(info.mediaId) ?: return
         val type = currentContentType()
         viewLifecycleOwner.lifecycleScope.launch {

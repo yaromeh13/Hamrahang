@@ -157,4 +157,15 @@
     <string name="language_persian" translatable="false">فارسی</string>
     <string name="library_albums">Albums</string>
     <string name="library_channels">Live</string>
+    <string name="device_view_grid">Grid view</string>
+    <string name="device_view_list">List view</string>
+    <string name="device_play_next">Play next</string>
+    <string name="device_play_next_done">Will play next</string>
+    <string name="device_file_info">File details</string>
+    <string name="device_info_name">File name</string>
+    <string name="device_info_size">Size</string>
+    <string name="device_info_format">Format</string>
+    <string name="device_info_duration">Duration</string>
+    <string name="device_info_line">%1$s: %2$s</string>
+    <string name="device_no_bookmark">Not available for files on this device</string>
 </resources>

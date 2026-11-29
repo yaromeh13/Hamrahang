@@ -150,4 +150,15 @@
     <string name="settings_notification_alert">هشدار اعلان</string>
     <string name="library_albums">آلبوم‌ها</string>
     <string name="library_channels">کانال‌ها</string>
+    <string name="device_view_grid">نمایش کارتی</string>
+    <string name="device_view_list">نمایش لیستی</string>
+    <string name="device_play_next">پخش بعدی</string>
+    <string name="device_play_next_done">بعد از آیتم فعلی پخش می‌شود</string>
+    <string name="device_file_info">مشخصات فایل</string>
+    <string name="device_info_name">نام فایل</string>
+    <string name="device_info_size">حجم</string>
+    <string name="device_info_format">قالب</string>
+    <string name="device_info_duration">مدت</string>
+    <string name="device_info_line">%1$s: %2$s</string>
+    <string name="device_no_bookmark">برای فایل‌های دستگاه در دسترس نیست</string>
 </resources>

@@ -382,7 +382,7 @@ object PlaybackManager {
         // Live has no meaningful restart point: Previous must navigate the queue.
         // For finite media, preserve the usual 3-second restart behavior.
         if (
-            currentItem.liveMedia == null &&
+            currentItem.contentType != ContentType.LIVE &&
             !isPendingLoad &&
             PlayerManager.getCurrentPosition() > 3_000L
         ) {
@@ -474,11 +474,16 @@ object PlaybackManager {
         val playableSources = media.sources.mapNotNull { source ->
             val rawUrl = source.url.trim()
             if (rawUrl.isEmpty()) return@mapNotNull null
-            val url = android.net.Uri.parse(rawUrl)
-                .buildUpon()
-                .appendQueryParameter("dt", System.currentTimeMillis().toString())
-                .build()
-                .toString()
+            val uri = android.net.Uri.parse(rawUrl)
+            // Files on the device are played as they are; only streams get the cache buster.
+            val url = if (uri.scheme == "content" || uri.scheme == "file") {
+                rawUrl
+            } else {
+                uri.buildUpon()
+                    .appendQueryParameter("dt", System.currentTimeMillis().toString())
+                    .build()
+                    .toString()
+            }
             source.copy(url = url)
         }
         if (playableSources.isEmpty()) return

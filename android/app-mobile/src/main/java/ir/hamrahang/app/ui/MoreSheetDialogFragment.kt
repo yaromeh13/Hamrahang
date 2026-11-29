@@ -30,6 +30,8 @@ import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import ir.hamrahang.app.R
 import ir.hamrahang.app.MainActivity
+import ir.hamrahang.app.ui.device.DeviceMoreSheet
+import ir.hamrahang.app.ui.device.DeviceQueue
 import ir.hamrahang.tv.data.local.ContentType
 import ir.hamrahang.tv.favorite.FavoriteManager
 import ir.hamrahang.tv.data.MediaSource
@@ -746,6 +748,11 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
 
         fun show(manager: FragmentManager, item: PlaybackItem) {
             if (manager.isStateSaved) return
+            // Files on the phone have their own menu.
+            if (DeviceQueue.isDeviceId(item.id)) {
+                DeviceMoreSheet.show(manager, item)
+                return
+            }
             val next = from(item)
             val current = manager.findFragmentByTag(TAG) as? MoreSheetDialogFragment
             if (current != null && current.isAdded) {

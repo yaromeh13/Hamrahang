@@ -5,7 +5,11 @@ import android.content.Intent
 import android.net.Uri
 import ir.hamrahang.app.ui.player.VideoActivity
 import ir.hamrahang.tv.data.MediaSource
+import ir.hamrahang.tv.data.local.ContentType
+import ir.hamrahang.tv.playback.PlaybackItem
 import ir.hamrahang.tv.playback.PlaybackManager
+import ir.hamrahang.tv.playback.PlaybackSession
+import ir.hamrahang.tv.playback.PlaybackSource
 import ir.hamrahang.tv.player.MediaType
 import ir.hamrahang.tv.player.PlayerManager
 import ir.hamrahang.tv.player.PlayerMedia
@@ -13,61 +17,67 @@ import ir.hamrahang.tv.player.PlayerMedia
 data class DeviceTrack(
     val uri: Uri,
     val title: String,
-    val subtitle: String,
-    val video: Boolean
+    /** Artist for music, folder for videos. */
+    val detail: String,
+    val video: Boolean,
+    val durationMs: Long,
+    /** Last modification time; a changed file gets a new thumbnail. */
+    val modified: Long
 )
 
-/** Queue for files stored on the phone. Online playback keeps using PlaybackManager. */
+/**
+ * Files stored on the phone play through the same PlaybackManager queue as online media,
+ * so next, previous, repeat, shuffle and the notification behave the same.
+ */
 object DeviceQueue {
 
-    private var tracks: List<DeviceTrack> = emptyList()
-    private var index: Int = -1
+    private const val ID_PREFIX = "device:"
 
-    fun isActive(): Boolean =
-        PlayerManager.getCurrentMedia()?.id?.startsWith(ID_PREFIX) == true
+    fun isDeviceId(id: String?): Boolean = id?.startsWith(ID_PREFIX) == true
 
-    fun play(context: Context, items: List<DeviceTrack>, start: Int) {
-        if (start !in items.indices) return
-        tracks = items
-        index = start
-        val track = items[start]
-        PlayerManager.play(
-            context,
-            PlayerMedia(
-                id = ID_PREFIX + track.uri,
-                title = track.title,
-                artist = track.subtitle,
-                artwork = null,
-                sources = listOf(MediaSource(url = track.uri.toString())),
-                type = if (track.video) MediaType.VIDEO else MediaType.AUDIO
+    fun id(uri: Uri): String = ID_PREFIX + uri
+
+    fun item(uri: Uri, title: String, detail: String, video: Boolean, artwork: String?): PlaybackItem {
+        val type = if (video) ContentType.VIDEO else ContentType.SONG
+        val media = PlayerMedia(
+            id = id(uri),
+            title = title,
+            artist = detail,
+            artwork = artwork,
+            sources = listOf(MediaSource(url = uri.toString())),
+            type = if (video) MediaType.VIDEO else MediaType.AUDIO,
+            contentType = type
+        )
+        // liveMedia carries ready-made stream data, so nothing is requested from the server.
+        return PlaybackItem(
+            id = id(uri),
+            title = title,
+            artwork = artwork,
+            artists = emptyList(),
+            contentType = type,
+            liveMedia = media
+        )
+    }
+
+    /** Plays the chosen file with the rest of the visible list as the queue. */
+    fun play(context: Context, tracks: List<DeviceTrack>, start: Int) {
+        val track = tracks.getOrNull(start) ?: return
+        val items = tracks.map {
+            item(it.uri, it.title, it.detail, it.video, DeviceArtwork.cached(context, it))
+        }
+        // The manager does not restart the item that is already loaded; resume it instead.
+        val alreadyLoaded = PlayerManager.getCurrentMedia()?.id == items[start].id
+        PlaybackManager.start(
+            PlaybackSession(
+                id = if (track.video) "device_videos" else "device_music",
+                title = track.detail,
+                source = PlaybackSource.HOME,
+                items = items,
+                currentIndex = start,
+                mediaType = if (track.video) MediaType.VIDEO else MediaType.AUDIO
             )
         )
-        if (track.video) {
-            context.startActivity(Intent(context, VideoActivity::class.java))
-        }
+        if (alreadyLoaded) PlayerManager.resume()
+        if (track.video) context.startActivity(Intent(context, VideoActivity::class.java))
     }
-
-    fun next(context: Context) {
-        if (!isActive()) {
-            PlaybackManager.next()
-            return
-        }
-        val next = index + 1
-        if (next <= tracks.lastIndex) play(context, tracks, next)
-    }
-
-    fun previous(context: Context) {
-        if (!isActive()) {
-            PlaybackManager.previous()
-            return
-        }
-        if (PlayerManager.getCurrentPosition() > 3_000L) {
-            PlayerManager.restartCurrent()
-            return
-        }
-        val previous = index - 1
-        if (previous >= 0) play(context, tracks, previous) else PlayerManager.restartCurrent()
-    }
-
-    private const val ID_PREFIX = "device:"
 }

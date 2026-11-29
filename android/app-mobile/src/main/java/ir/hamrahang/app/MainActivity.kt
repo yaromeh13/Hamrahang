@@ -38,7 +38,6 @@ import ir.hamrahang.app.playback.MobilePlaybackService
 import ir.hamrahang.app.ui.PlaceholderFragments
 import ir.hamrahang.app.ui.SettingsFragment
 import ir.hamrahang.app.ui.device.DeviceLibraryFragment
-import ir.hamrahang.app.ui.device.DeviceQueue
 import ir.hamrahang.app.ui.home.HomeFragment
 import ir.hamrahang.app.ui.home.SeeAllFragment
 import ir.hamrahang.app.ui.artist.ArtistFragment
@@ -264,9 +263,9 @@ class MainActivity : AppCompatActivity() {
         if (playerMenu) {
             when (slot) {
                 1 -> PlaybackManager.toggleRepeat()
-                2 -> DeviceQueue.previous(this)
+                2 -> PlaybackManager.previous()
                 3 -> togglePlayback()
-                4 -> DeviceQueue.next(this)
+                4 -> PlaybackManager.next()
                 5 -> PlaybackManager.toggleShuffle()
             }
             refreshLandscapeIcons()
