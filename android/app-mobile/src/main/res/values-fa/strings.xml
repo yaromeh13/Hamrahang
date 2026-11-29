@@ -113,6 +113,7 @@
     <string name="artist_albums">آلبوم‌ها</string>
     <string name="artist_about">دربارهٔ هنرمند</string>
     <string name="artist_album_count">آلبوم‌ها</string>
+    <string name="artist_also_known_as">نام‌های دیگر</string>
     <string name="artist_music_video_count">موزیک‌ویدیوها</string>
     <string name="artist_video_count">ویدیوها</string>
     <string name="artist_podcast_count">پادکست‌ها</string>
