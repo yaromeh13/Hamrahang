@@ -114,6 +114,10 @@
     <string name="collection_bookmark">Bookmark</string>
     <string name="collection_bookmarked">Bookmarked</string>
     <string name="collection_tracks">Tracks</string>
+    <string name="collection_about">About</string>
+    <string name="collection_release_date">Release date</string>
+    <string name="collection_genres">Genres</string>
+    <string name="collection_description">Description</string>
     <string name="collection_track_count">%1$s tracks</string>
     <string name="collection_empty">No playable audio tracks in this collection.</string>
     <string name="settings_theme">Theme</string>
