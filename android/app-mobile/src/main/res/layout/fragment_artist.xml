@@ -401,7 +401,8 @@
             android:contentDescription="@string/artist_more"
             android:padding="10dp"
             android:scaleType="centerInside"
-            android:src="@drawable/ic_more" />
+            android:src="@drawable/ic_more"
+            android:tint="?attr/colorPrimary" />
     </LinearLayout>
 
     <ProgressBar
