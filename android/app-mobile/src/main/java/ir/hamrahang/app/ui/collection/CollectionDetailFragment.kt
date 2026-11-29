@@ -2,6 +2,7 @@ package ir.hamrahang.app.ui.collection
 
 import android.os.Bundle
 import android.view.View
+import androidx.core.os.ConfigurationCompat
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
@@ -28,9 +29,11 @@ import ir.hamrahang.tv.network.ApiClient
 import ir.hamrahang.tv.playback.PlaybackItem
 import ir.hamrahang.tv.playback.PlaybackSource
 import ir.hamrahang.tv.util.displayTitle
+import ir.hamrahang.tv.util.formatDisplayDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
+import java.util.Locale
 
 /** Shared detail surface for album and playlist collections. */
 class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
@@ -232,7 +235,8 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
         genres: List<String> = emptyList(),
         description: String? = null
     ) {
-        val release = releaseDate?.trim().orEmpty()
+        val releaseRaw = releaseDate?.trim().orEmpty()
+        val release = formatDisplayDate(releaseRaw, currentLocale())
         val genreText = genres.filter { it.isNotBlank() }.distinct().joinToString(" · ")
         val details = description
             ?.replace("\r\n", "\n")
@@ -241,7 +245,7 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
             .orEmpty()
 
         binding.aboutReleaseDate.text = release
-        binding.aboutReleaseRow.isVisible = release.isNotEmpty()
+        binding.aboutReleaseRow.isVisible = releaseRaw.isNotEmpty()
 
         binding.aboutGenres.text = genreText
         binding.aboutGenresRow.isVisible = genreText.isNotEmpty()
@@ -251,7 +255,7 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
         binding.aboutDescriptionRow.isVisible = details.isNotEmpty()
 
         binding.aboutSection.isVisible =
-            release.isNotEmpty() || genreText.isNotEmpty() || details.isNotEmpty()
+            releaseRaw.isNotEmpty() || genreText.isNotEmpty() || details.isNotEmpty()
     }
 
     private fun showCollectionMore() {
@@ -342,6 +346,9 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
         binding.empty.isVisible = next.cards.isEmpty()
         binding.playAll.isEnabled = next.cards.isNotEmpty()
     }
+
+    private fun currentLocale(): Locale =
+        ConfigurationCompat.getLocales(resources.configuration)[0] ?: Locale.getDefault()
 
     private fun showError() {
         _binding?.let {
