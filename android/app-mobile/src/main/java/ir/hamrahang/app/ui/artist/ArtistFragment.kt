@@ -101,20 +101,14 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
         loadArtist()
     }
 
-    /** Portrait uses the full-size hero; landscape keeps the name inside the first screen. */
+    /** Content starts at 40% of the page height in both orientations. */
     private fun applyHeroSize() {
         val page = _binding ?: return
-        val width = page.root.width
         val height = page.root.height
-        if (width == 0 || height == 0) return
+        if (height == 0) return
 
-        val landscape = width > height
-        contentTop = if (landscape) {
-            (height * 0.4f).toInt().coerceIn(dp(100), dp(350))
-        } else {
-            dp(350)
-        }
-        val heroHeight = if (landscape) minOf(contentTop + dp(170), height) else dp(520)
+        contentTop = (height * 0.4f).toInt().coerceIn(dp(100), dp(350))
+        val heroHeight = minOf(contentTop + dp(170), height)
         val fadeTop = contentTop - dp(40)
 
         page.heroImage.updateLayoutParams { this.height = heroHeight }
