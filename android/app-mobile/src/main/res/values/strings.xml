@@ -111,6 +111,8 @@
     <string name="artist_all_songs">%1$s · All songs</string>
     <string name="artist_no_songs">No songs available for this artist.</string>
     <string name="collection_play_all">Play all</string>
+    <string name="collection_bookmark">Bookmark</string>
+    <string name="collection_bookmarked">Bookmarked</string>
     <string name="collection_tracks">Tracks</string>
     <string name="collection_track_count">%1$s tracks</string>
     <string name="collection_empty">No playable audio tracks in this collection.</string>
