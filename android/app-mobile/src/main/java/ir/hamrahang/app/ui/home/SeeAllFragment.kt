@@ -113,7 +113,17 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
                         (activity as? MainActivity)?.openArtist(card.id)
                     }
                 } else {
-                    PlaybackStarter.open(requireContext(), clicked, index)
+                    val card = clicked.cards.getOrNull(index)
+                    if (card?.contentType != null) {
+                        PlaybackStarter.open(requireContext(), clicked, index)
+                    } else if (card != null) {
+                        when {
+                            clicked.id.contains("album", ignoreCase = true) ->
+                                (activity as? MainActivity)?.openAlbum(card.id)
+                            clicked.id.contains("playlist", ignoreCase = true) ->
+                                (activity as? MainActivity)?.openPlaylist(card.id)
+                        }
+                    }
                 }
             },
             fillCell = true
