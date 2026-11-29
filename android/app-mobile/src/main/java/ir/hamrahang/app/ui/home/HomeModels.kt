@@ -19,21 +19,20 @@ enum class CardStyle(val heightRatio: Float) {
 }
 
 enum class LibraryCategory(
-    val key: String,
     val sectionId: String,
     @StringRes val titleRes: Int,
     val iconRes: Int,
     val accentColor: Int
 ) {
-    SONGS("songs", "home_favorite_songs", R.string.library_songs, R.drawable.ic_song, 0xFF315C75.toInt()),
-    PODCASTS("podcasts", "home_favorite_podcasts", R.string.library_podcasts, R.drawable.ic_podcast, 0xFF315B50.toInt()),
-    MUSIC_VIDEOS("music_videos", "home_favorite_musicvideos", R.string.library_music_videos, R.drawable.ic_video, 0xFF704044.toInt()),
-    VIDEOS("videos", "home_favorite_videos", R.string.library_videos, R.drawable.ic_video, 0xFF40536D.toInt()),
-    ARTISTS("artists", "home_favorite_artists", R.string.library_artists, R.drawable.ic_artist, 0xFF315C58.toInt()),
-    PLAYLISTS("playlists", "home_favorite_playlists", R.string.library_playlists, R.drawable.ic_playlist, 0xFF514264.toInt()),
+    SONGS("home_favorite_songs", R.string.library_songs, R.drawable.ic_song, 0xFF315C75.toInt()),
+    PODCASTS("home_favorite_podcasts", R.string.library_podcasts, R.drawable.ic_podcast, 0xFF315B50.toInt()),
+    MUSIC_VIDEOS("home_favorite_musicvideos", R.string.library_music_videos, R.drawable.ic_video, 0xFF704044.toInt()),
+    VIDEOS("home_favorite_videos", R.string.library_videos, R.drawable.ic_video, 0xFF40536D.toInt()),
+    ARTISTS("home_favorite_artists", R.string.library_artists, R.drawable.ic_artist, 0xFF315C58.toInt()),
+    PLAYLISTS("home_favorite_playlists", R.string.library_playlists, R.drawable.ic_playlist, 0xFF514264.toInt()),
     // Keep these two last: portrait Home shows only the boxes before them.
-    ALBUMS("albums", "home_favorite_albums", R.string.library_albums, R.drawable.ic_album, 0xFF6B5533.toInt()),
-    CHANNELS("channels", "home_favorite_channels", R.string.library_channels, R.drawable.ic_nav_live, 0xFF6A3555.toInt())
+    ALBUMS("home_favorite_albums", R.string.library_albums, R.drawable.ic_album, 0xFF6B5533.toInt()),
+    CHANNELS("home_favorite_channels", R.string.library_channels, R.drawable.ic_nav_live, 0xFF6A3555.toInt())
 }
 
 data class HomeCard(
