@@ -16,7 +16,7 @@ import ir.hamrahang.app.R
 import ir.hamrahang.app.MainActivity
 import ir.hamrahang.app.databinding.FragmentSeeAllBinding
 import ir.hamrahang.app.ui.player.PlaybackStarter
-import ir.hamrahang.app.ui.player.MoreSheetDialogFragment
+import ir.hamrahang.app.ui.MoreSheetDialogFragment
 import ir.hamrahang.tv.playback.PlaybackItem
 import kotlinx.coroutines.launch
 
