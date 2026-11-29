@@ -1,14 +1,17 @@
 package ir.hamrahang.app.ui
 
+import android.content.res.Configuration
 import android.os.Bundle
 import android.view.View
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
 import androidx.fragment.app.Fragment
+import androidx.recyclerview.widget.LinearLayoutManager
 import ir.hamrahang.app.MainActivity
 import ir.hamrahang.app.R
 import ir.hamrahang.app.databinding.FragmentSettingsBinding
+import ir.hamrahang.app.ui.home.LibraryShortcutsAdapter
 import ir.hamrahang.tv.player.MediaType
 import ir.hamrahang.tv.settings.PlaybackQualityManager
 import ir.hamrahang.tv.settings.QualityLevel
@@ -17,10 +20,20 @@ import ir.hamrahang.tv.utils.AppState
 
 class SettingsFragment : Fragment(R.layout.fragment_settings) {
 
+    private var shortcutsAdapter: LibraryShortcutsAdapter? = null
+
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         val binding = FragmentSettingsBinding.bind(view)
 
         binding.settingsBack.setOnClickListener { (activity as? MainActivity)?.openHomeTab() }
+
+        // Library boxes
+        val shortcuts = LibraryShortcutsAdapter { category ->
+            (activity as? MainActivity)?.openLibraryCategory(category.key)
+        }
+        shortcutsAdapter = shortcuts
+        binding.libraryShortcuts.layoutManager = LinearLayoutManager(requireContext())
+        binding.libraryShortcuts.adapter = shortcuts
 
         // Language
         binding.languageEnRadio.isChecked = !AppState.isPersian()
@@ -69,6 +82,16 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
             binding.receiveNotification,
             binding.notificationAlert
         ).forEach { it.setOnClickListener { showComingSoon() } }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        shortcutsAdapter?.updateOrientation(newConfig)
+    }
+
+    override fun onDestroyView() {
+        shortcutsAdapter = null
+        super.onDestroyView()
     }
 
     private fun bindQuality(
