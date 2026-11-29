@@ -107,6 +107,8 @@
     <string name="collection_description">توضیحات</string>
     <string name="collection_bookmarked">نشان‌شده</string>
     <string name="artist_stats">%1$s دنبال‌کننده · %2$s آهنگ</string>
+    <string name="artist_followers_label">دنبال‌کننده</string>
+    <string name="artist_songs_label">آهنگ</string>
     <string name="artist_top_songs">آهنگ‌های برتر</string>
     <string name="artist_latest_songs">آخرین آهنگ‌ها</string>
     <string name="artist_music_videos">موزیک‌ویدیوها</string>
