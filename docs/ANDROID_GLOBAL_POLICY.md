@@ -532,3 +532,15 @@ Do not fill these sections with assumed behavior. Document each scenario after r
 15. Device rows show a type-appropriate icon, label, type, IP, and last-active time. The current installation is marked Current and has no revoke action.
 16. Other device rows offer Sign out, which confirms and calls authenticated `revoke_device`; successful revocation removes only that device from the displayed list. The current installation can only be logged out through Settings > Logout.
 17. Refresh devices re-requests the list from the server. API errors show a retryable error state and do not change the account session or local data.
+
+### 20.8 Signed-in device management (Android Mobile)
+
+- Device management is a mobile Settings feature and is available only while an authenticated account session is active. Place the **Devices** action immediately above **Logout**; do not show it in guest mode.
+- Open the existing `MoreSheetDialogFragment` in its dedicated Devices mode. Do not create a separate Activity, route, or unrelated dialog for this feature.
+- Load the signed-in account's device sessions from the existing authenticated `_qjs=ual` action `list_devices`. Send the persistent installation ID from `AuthSessionStore.deviceId(context)` as `did` together with the authenticated session. The backend derives the account from the access token.
+- Render each returned device with a type-appropriate icon and its available `device_label`, `device_type`, IP address, and last-active timestamp. Missing optional values need safe fallbacks; never fabricate device metadata.
+- The backend's `is_current` value is authoritative for the Current badge. The current installation must never show a Sign out/revoke action. It can be signed out only through Settings > Logout on that installation.
+- Other devices may expose **Sign out**. Require confirmation, then call authenticated `revoke_device` with that row's `did`. Remove the row only after server-confirmed success. On failure, retain the row and show a recoverable error.
+- Provide **Refresh devices** at the bottom of the sheet. It re-requests `list_devices`, keeps the panel open, and supports loading, empty, and retryable error states without clearing the session or local data.
+- Revoking another device removes only that device's server-side `user_devices` session. It must not log out this installation, clear Room data, alter local favorites/history, or change the persistent local `did`.
+- Keep this implementation mobile-specific. Do not impose its bottom-sheet presentation or touch interaction on Android TV; shared API/DTO changes must preserve the TV app's independent device-management UX.

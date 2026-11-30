@@ -182,6 +182,18 @@ Logout removes `ha_rftk` and `ha_user`. It does not wipe `ha_profile`, `ha_setti
 - Do not refetch an entity that is already `full` in `SN` unless the caller passed an explicit refresh.
 - Optional `meta` fields (`tmb`, `tmv`, `cvr`, `art`, `dur`, `des`, `rls`, `ncp`) must be checked before use.
 
+### 5.5 Signed-in device management (Web App)
+
+- The Web App exposes device management under the Settings accordion at `/setting/devices`. This is a browser-Web-App feature; do not copy Android's More bottom sheet or mobile row layout into the Web App.
+- The Devices view is available only for an authenticated account. Load the current account's device sessions through the existing authenticated `_qjs=ual` action `list_devices`, using `gjl`/the established authorized request path and the stable browser installation ID from `GetOrCreateDeviceId()` as `did`. The backend identifies the account from the Bearer access token, not a user ID in the request body.
+- Render the server-returned device list using `device_label`, `device_type`, `ip`, `created_at`, and `last_active` where available. Use a suitable device-type icon and safe fallbacks for missing optional fields; do not invent names, IP addresses, or activity times.
+- Use the backend-provided `is_current` flag to identify the browser installation associated with the current `did`. Mark it **Current** and never offer a revoke/Sign out action for that row. The current browser session is ended through the Web App's normal account Logout flow, not from the device list.
+- Other device rows may offer **Sign out**. Confirm the action, then send the target row's `did` to the authenticated `revoke_device` action. Remove a row only after the server confirms success; on failure, retain it and show a recoverable error.
+- Provide a **Refresh** control in the Devices view that re-requests `list_devices` from the server and updates the same view. Preserve the page/accordion context and show loading, empty, and retryable error states.
+- `list_devices` returns the account's `user_devices` records ordered by `last_active_at` descending. The current-device marker is computed by comparing each stored `device_token` with the submitted `did`. `revoke_device` deletes only the target `device_token` belonging to the authenticated account; it must not allow one account to revoke another account's device.
+- Revoking another device must not clear this browser's `ha_profile`, `ha_settings`, `ha_owner`, `did`, or local playback state. Device revocation and local Clear are separate operations.
+- Keep this Web App policy independent from Android Mobile and legacy Web TV. A shared backend contract does not make their screens, navigation, storage, or interaction patterns interchangeable.
+
 ### 5.4 Accounts (short)
 
 - Email login, register, verify, forgot-password, and change-password are API actions. Confirmation mail is plain English text.
