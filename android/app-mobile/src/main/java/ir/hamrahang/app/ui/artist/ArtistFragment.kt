@@ -35,6 +35,8 @@ import ir.hamrahang.app.ui.home.HomeCard
 import ir.hamrahang.app.ui.home.HomeSection
 import ir.hamrahang.app.ui.home.SongListAdapter
 import ir.hamrahang.app.ui.MoreSheetDialogFragment
+import ir.hamrahang.app.ui.AudioAutoPlayPreferences
+import ir.hamrahang.app.ui.VideoAutoPlayPreferences
 import ir.hamrahang.app.ui.player.PlaybackStarter
 import ir.hamrahang.tv.data.album.AlbumRepository
 import ir.hamrahang.tv.data.artist.ArtistRepository
@@ -264,7 +266,7 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
         binding.topSongs.adapter = SongListAdapter(
             section = topSection,
             onClick = { section, index ->
-                PlaybackStarter.open(requireContext(), section, index)
+                openArtistCard(section, index)
             },
             onMore = { section, index -> showSongMore(section, index) }
         )
@@ -279,7 +281,7 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
         )
         binding.latestSection.visibility = if (allSongs.isEmpty()) View.GONE else View.VISIBLE
         bindHorizontal(binding.latestSongs, latestSection) { section, index ->
-            PlaybackStarter.open(requireContext(), section, index)
+            openArtistCard(section, index)
         }
         binding.latestMore.setOnClickListener { openAllSongs(details.id) }
 
@@ -303,7 +305,7 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
         binding.musicVideosSection.visibility =
             if (musicVideos.isEmpty()) View.GONE else View.VISIBLE
         bindHorizontal(binding.musicVideos, videoSection) { section, index ->
-            PlaybackStarter.open(requireContext(), section, index)
+            openArtistCard(section, index)
         }
 
         val albumSection = HomeSection(
@@ -488,6 +490,36 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
             artists = artists,
             playCount = playCount
         )
+    }
+
+    /**
+     * Artist-page cards follow the same mobile auto-play preferences as Home.
+     * Disabled auto-play opens the matching detail screen; explicit Play there
+     * remains available and is not blocked by this preference.
+     */
+    private fun openArtistCard(section: HomeSection, index: Int) {
+        val card = section.cards.getOrNull(index) ?: return
+        val type = card.contentType ?: return
+        val context = requireContext()
+        when {
+            type == ContentType.SONG || type == ContentType.PODCAST -> {
+                if (!AudioAutoPlayPreferences.isEnabled(context)) {
+                    (activity as? MainActivity)?.openAudioDetail(card.id, type)
+                } else {
+                    PlaybackStarter.open(context, section, index)
+                }
+            }
+            type == ContentType.VIDEO || type == ContentType.MUSICVIDEO -> {
+                if (!VideoAutoPlayPreferences.isEnabled(context)) {
+                    (activity as? MainActivity)?.openVideoDetail(
+                        card.id, card.title, card.subtitle, card.image, type
+                    )
+                } else {
+                    PlaybackStarter.open(context, section, index)
+                }
+            }
+            else -> PlaybackStarter.open(context, section, index)
+        }
     }
 
     private fun showSongMore(section: HomeSection, index: Int) {
