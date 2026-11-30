@@ -189,6 +189,13 @@ class MainActivity : AppCompatActivity() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         applyOrientationUi(animateMini = true)
+
+        // MainActivity handles configChanges itself, so forward orientation updates
+        // to screens that need to switch between layout/ and layout-land resources.
+        supportFragmentManager.fragments
+            .filterIsInstance<ArtistFragment>()
+            .filter { it.isVisible }
+            .forEach { it.onHostConfigurationChanged(newConfig) }
     }
 
     override fun onResume() {
