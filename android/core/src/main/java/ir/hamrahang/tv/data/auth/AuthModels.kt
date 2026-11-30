@@ -28,13 +28,24 @@ data class AuthResponse(
     val pair_url: String? = null,
     val ok: Boolean? = null,
     val pending_verify: Boolean? = null,
-    val mail_sent: Boolean? = null
+    val mail_sent: Boolean? = null,
+    val devices: List<AuthDevice>? = null
 ) {
     fun displayName(): String =
         listOfNotNull(first_name?.takeIf { it.isNotBlank() }, last_name?.takeIf { it.isNotBlank() })
             .joinToString(" ")
             .ifBlank { user_name ?: email.orEmpty() }
 }
+
+data class AuthDevice(
+    val did: String? = null,
+    val device_type: String? = null,
+    val device_label: String? = null,
+    val ip: String? = null,
+    val created_at: Long? = null,
+    val last_active: Long? = null,
+    val is_current: Boolean = false
+)
 
 data class HistorySyncItem(
     val id: Long,

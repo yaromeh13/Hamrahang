@@ -135,6 +135,13 @@ interface ApiService {
     ): AuthResponse
 
     @POST("/")
+    suspend fun deviceAction(
+        @Query("_qjs") qjs: String = "ual",
+        @Header("Authorization") authorization: String,
+        @Body body: AuthRequest
+    ): AuthResponse
+
+    @POST("/")
     suspend fun favoriteAccountAction(
         @Query("_qjs") qjs: String = "uac",
         @Header("Authorization") authorization: String,

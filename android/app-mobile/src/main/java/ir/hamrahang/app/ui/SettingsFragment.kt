@@ -38,6 +38,9 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
 
         binding.settingsBack.setOnClickListener { (activity as? MainActivity)?.openHomeTab() }
         binding.loginAction.setOnClickListener { (activity as? MainActivity)?.openLogin() }
+        binding.devicesAction.setOnClickListener {
+            MoreSheetDialogFragment.showDevices(parentFragmentManager)
+        }
         binding.logoutAction.setOnClickListener { confirmLogout() }
         renderAccountState(binding)
 
@@ -125,6 +128,7 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
         val loggedIn = AuthSessionStore.isLoggedIn(context)
         binding.loginAction.visibility = if (loggedIn) View.GONE else View.VISIBLE
         binding.accountInfo.visibility = if (loggedIn) View.VISIBLE else View.GONE
+        binding.devicesAction.visibility = if (loggedIn) View.VISIBLE else View.GONE
         binding.logoutAction.visibility = if (loggedIn) View.VISIBLE else View.GONE
 
         if (loggedIn) {

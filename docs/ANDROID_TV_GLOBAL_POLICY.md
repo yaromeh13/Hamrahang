@@ -846,7 +846,8 @@ Planned topics are placeholders only; they do not authorize new behavior:
 ## 5.1 Shared authentication DTO compatibility
 
 - The shared `AuthRequest` and `AuthResponse` models may expose additive fields needed by another client, including registration email and registration-result metadata.
-- Keep Android TV's existing password-login and QR device-pairing flows unchanged when adding fields. Do not move mobile-only login screens or touch navigation into `:app-tv`.
+- Keep Android TV's existing password-login and QR device-pairing flows unchanged when adding fields or API methods. Do not move mobile-only login screens or touch navigation into `:app-tv`.
+- Shared device DTO/API additions for the mobile Devices panel are additive; they must not alter TV authentication, session, or profile behavior.
 
 
 ## 5.2 Authentication, guest use, TV QR pairing and account synchronization
@@ -914,7 +915,7 @@ The native Android TV Profile screen supports two login methods:
 | `android/core/src/main/java/ir/hamrahang/tv/data/favorite/AccountSyncRepository.kt` | Account favorites/history/playlist pull and synchronization. |
 | `android/core/src/main/java/ir/hamrahang/tv/data/favorite/FavoriteSyncRepository.kt` | Add-only favorite synchronization. |
 | `android/core/src/main/java/ir/hamrahang/tv/data/playlist/PlaylistRepository.kt` | Account-owned playlist persistence/sync. |
-| `android/core/src/main/java/ir/hamrahang/tv/network/ApiService.kt` | Existing authentication/account API declarations. |
+| `android/core/src/main/java/ir/hamrahang/tv/network/ApiService.kt` | Existing authentication/account API declarations; additive authenticated device-list/revocation method is shared and must not alter TV login/QR behavior. |
 | `h_api.php` | Backend actions: `login_password`, `request_code`, `check_code`, `confirm_device`, `logout`, `IssueSessionForDevice()`, favorites/history sync. |
 | `ha.php` | Web pairing route and login/registration UI used to confirm the TV code. |
 

@@ -499,7 +499,8 @@ Do not fill these sections with assumed behavior. Document each scenario after r
 |---|---|
 | `android/app-mobile/src/main/java/ir/hamrahang/app/ui/LoginFragment.kt` | Mobile password login, email registration, validation, session save, and post-login sync prompt. |
 | `android/app-mobile/src/main/java/ir/hamrahang/app/ui/SettingsFragment.kt` | Signed-in/signed-out account presentation, logout confirmation, API logout, local session clearing, and data-retention explanation. |
-| `android/app-mobile/src/main/res/layout/fragment_settings.xml` | Account summary card and conditional Login/Logout actions in Settings. |
+| `android/app-mobile/src/main/res/layout/fragment_settings.xml` | Account summary card and conditional Login/Devices/Logout actions in Settings. |
+| `android/app-mobile/src/main/java/ir/hamrahang/app/ui/MoreSheetDialogFragment.kt` | Shared More bottom sheet's Devices mode, authenticated device list/refresh, current-device badge, and revocation of other devices. |
 | `android/core/src/main/java/ir/hamrahang/tv/data/auth/AuthModels.kt` | Shared authentication request/response DTOs. |
 | `android/core/src/main/java/ir/hamrahang/tv/data/auth/AuthSessionStore.kt` | Persistent per-install device ID and account session/profile storage. |
 | `android/core/src/main/java/ir/hamrahang/tv/data/auth/AuthSessionManager.kt` | Refresh-token rotation and session recovery. |
@@ -508,7 +509,7 @@ Do not fill these sections with assumed behavior. Document each scenario after r
 | `android/core/src/main/java/ir/hamrahang/tv/data/favorite/AccountSyncRepository.kt` | Account favorites/history/playlist pull, merge, and sync. |
 | `android/core/src/main/java/ir/hamrahang/tv/data/favorite/FavoriteSyncRepository.kt` | Add-only favorite pull/merge/push. |
 | `android/core/src/main/java/ir/hamrahang/tv/data/playlist/PlaylistRepository.kt` | Account-owned playlist persistence and synchronization. |
-| `android/core/src/main/java/ir/hamrahang/tv/network/ApiService.kt` | Existing authentication and account API declarations. |
+| `android/core/src/main/java/ir/hamrahang/tv/network/ApiService.kt` | Existing authentication/account API declarations plus authenticated `list_devices` and `revoke_device` actions used by mobile Devices panel. |
 | `h_api.php` | Backend contract for `login_password`, `register_email`, `IssueSessionForDevice()`, favorites/history sync, and `logout`. |
 | `ha.php` | Web reference for login, registration, local-first data, and post-login sync. |
 
@@ -527,3 +528,7 @@ Do not fill these sections with assumed behavior. Document each scenario after r
 11. After mobile login, Settings shows the account name/email and Logout instead of Login; returning to Settings refreshes this state.
 12. Logout requires confirmation, attempts server revocation, clears only account credentials/token locally, and preserves the device ID and Room data.
 13. The post-logout message explicitly directs users to Data & local storage > Clear for deliberate local cleanup.
+14. When signed in, Settings shows Devices immediately above Logout. Devices opens the existing More bottom sheet and loads the current account's device list using authenticated `list_devices` with the persistent installation `did`.
+15. Device rows show a type-appropriate icon, label, type, IP, and last-active time. The current installation is marked Current and has no revoke action.
+16. Other device rows offer Sign out, which confirms and calls authenticated `revoke_device`; successful revocation removes only that device from the displayed list. The current installation can only be logged out through Settings > Logout.
+17. Refresh devices re-requests the list from the server. API errors show a retryable error state and do not change the account session or local data.

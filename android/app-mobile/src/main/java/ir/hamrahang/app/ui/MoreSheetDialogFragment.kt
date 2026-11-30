@@ -37,6 +37,14 @@ import ir.hamrahang.tv.data.local.DatabaseProvider
 import ir.hamrahang.tv.data.local.SearchHistoryStore
 import ir.hamrahang.tv.data.local.playback.PlaybackHistoryRepository
 import ir.hamrahang.tv.favorite.FavoriteManager
+import ir.hamrahang.tv.data.auth.AuthDevice
+import ir.hamrahang.tv.data.auth.AuthRequest
+import ir.hamrahang.tv.data.auth.AuthSessionManager
+import ir.hamrahang.tv.data.auth.AuthSessionStore
+import ir.hamrahang.tv.network.ApiClient
+import androidx.appcompat.app.AlertDialog
+import java.text.DateFormat
+import java.util.Date
 import ir.hamrahang.tv.data.MediaSource
 import ir.hamrahang.tv.data.song.SongRepository
 import ir.hamrahang.tv.data.podcast.PodcastRepository
@@ -71,6 +79,10 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
 
     private var item: ItemData? = null
     private var clearOptionsMode = false
+    private var devicesMode = false
+    private var devices: List<AuthDevice> = emptyList()
+    private var devicesList: LinearLayout? = null
+    private var devicesRefreshButton: TextView? = null
     private var content: LinearLayout? = null
     private var detailJob: Job? = null
     private var loadedSources: List<MediaSource>? = null
@@ -92,20 +104,25 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
         super.onCreate(savedInstanceState)
         clearOptionsMode = savedInstanceState?.getBoolean(KEY_CLEAR_OPTIONS)
             ?: requireArguments().getBoolean(ARG_CLEAR_OPTIONS)
+        devicesMode = savedInstanceState?.getBoolean(KEY_DEVICES)
+            ?: requireArguments().getBoolean(ARG_DEVICES)
         item = savedInstanceState?.getBundle(KEY_SAVED_ITEM)?.let(::readItem)
-            ?: if (clearOptionsMode) null else readItem(requireArguments())
+            ?: if (clearOptionsMode || devicesMode) null else readItem(requireArguments())
     }
 
     override fun onDestroyView() {
         detailJob?.cancel()
         detailJob = null
         content = null
+        devicesList = null
+        devicesRefreshButton = null
         super.onDestroyView()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         item?.let { outState.putBundle(KEY_SAVED_ITEM, bundleFor(it)) }
         outState.putBoolean(KEY_CLEAR_OPTIONS, clearOptionsMode)
+        outState.putBoolean(KEY_DEVICES, devicesMode)
         super.onSaveInstanceState(outState)
     }
 
@@ -139,7 +156,11 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         content = view.findViewById(R.id.moreSheetContent)
         setHeaderBackAction(null)
-        if (clearOptionsMode) renderClearOptions(view) else render(view)
+        when {
+            clearOptionsMode -> renderClearOptions(view)
+            devicesMode -> renderDevices(view)
+            else -> render(view)
+        }
     }
 
     private fun renderClearOptions(root: View) {
@@ -166,6 +187,241 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
         }
         addActionRow(body, R.drawable.ic_favorite, getString(R.string.settings_clear_favorites)) {
             clearLocalData(2)
+        }
+    }
+
+    private fun switchToDevices() {
+        devicesMode = true
+        clearOptionsMode = false
+        item = null
+        loadedSources = null
+        detailJob?.cancel()
+        view?.let(::renderDevices)
+    }
+
+    private fun renderDevices(root: View) {
+        root.findViewById<ImageView>(R.id.moreSheetArtwork).visibility = View.GONE
+        root.findViewById<TextView>(R.id.moreSheetSubtitle).visibility = View.GONE
+        root.findViewById<TextView>(R.id.moreSheetTitle).apply {
+            text = getString(R.string.settings_devices_title)
+            (parent as? View)?.let { header ->
+                (header.layoutParams as? ViewGroup.MarginLayoutParams)?.let {
+                    it.marginStart = 0
+                    header.layoutParams = it
+                }
+            }
+        }
+        setHeaderBackAction(null)
+        val body = content ?: return
+        body.removeAllViews()
+        devicesList = LinearLayout(requireContext()).apply { orientation = LinearLayout.VERTICAL }
+        body.addView(devicesList, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ))
+        devicesRefreshButton = TextView(requireContext()).apply {
+            text = getString(R.string.settings_devices_refresh)
+            textSize = 14f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setTextColor(0xFFF5F5F7.toInt())
+            gravity = android.view.Gravity.CENTER
+            minHeight = dp(48)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = dp(10).toFloat()
+                setColor(0xFF30313A.toInt())
+                setStroke(dp(1), 0x44FFFFFF)
+            }
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { loadDevices() }
+        }
+        body.addView(devicesRefreshButton, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(48)
+        ).apply { topMargin = dp(14) })
+        renderDeviceRows()
+        loadDevices()
+    }
+
+    private fun renderDeviceRows(message: String? = null) {
+        val list = devicesList ?: return
+        list.removeAllViews()
+        if (message != null || devices.isEmpty()) {
+            list.addView(TextView(requireContext()).apply {
+                text = message ?: getString(R.string.settings_devices_empty)
+                textSize = 14f
+                setTextColor(0xFFBFC0C8.toInt())
+                setPadding(dp(8), dp(18), dp(8), dp(18))
+                gravity = android.view.Gravity.CENTER
+            })
+            return
+        }
+        val currentDid = AuthSessionStore.deviceId(requireContext())
+        devices.forEach { device ->
+            val isCurrent = device.is_current || device.did == currentDid
+            val row = LinearLayout(requireContext()).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                setPadding(dp(12), dp(12), dp(12), dp(12))
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    cornerRadius = dp(12).toFloat()
+                    setColor(if (isCurrent) 0x1429B765 else 0x0AFFFFFF)
+                    setStroke(dp(1), if (isCurrent) 0x6629B765 else 0x22FFFFFF)
+                }
+            }
+            val type = (device.device_type ?: device.device_label.orEmpty()).lowercase()
+            val iconRes = when {
+                type.contains("tv") || type.contains("smart") || type.contains("webos") ||
+                    type.contains("tizen") -> R.drawable.ic_device_tv
+                type.contains("web") || type.contains("desktop") || type.contains("browser") ||
+                    type.contains("pc") -> R.drawable.ic_device_desktop
+                else -> R.drawable.ic_device_phone
+            }
+            row.addView(ImageView(requireContext()).apply {
+                setImageResource(iconRes)
+                setColorFilter(0xFFD0D2DA.toInt())
+                layoutParams = LinearLayout.LayoutParams(dp(28), dp(28)).apply {
+                    marginEnd = dp(12)
+                }
+            })
+            val info = LinearLayout(requireContext()).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            info.addView(TextView(requireContext()).apply {
+                text = buildString {
+                    append(device.device_label?.takeIf { it.isNotBlank() }
+                        ?: device.device_type?.takeIf { it.isNotBlank() }
+                        ?: getString(R.string.settings_devices))
+                    if (isCurrent) append(" · ").append(getString(R.string.settings_device_this_device))
+                }
+                textSize = 14f
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                setTextColor(0xFFF1F1F4.toInt())
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            })
+            val metaParts = mutableListOf<String>()
+            device.device_type?.takeIf { it.isNotBlank() }?.let(metaParts::add)
+            device.ip?.takeIf { it.isNotBlank() }?.let {
+                metaParts.add(getString(R.string.settings_device_ip, it))
+            }
+            device.last_active?.takeIf { it > 0L }?.let {
+                val date = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
+                    .format(Date(it * 1000L))
+                metaParts.add(getString(R.string.settings_device_last_active, date))
+            }
+            info.addView(TextView(requireContext()).apply {
+                text = metaParts.joinToString(" · ")
+                textSize = 11f
+                setTextColor(0xFF9B9DA8.toInt())
+                maxLines = 2
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                setPadding(0, dp(4), 0, 0)
+            })
+            row.addView(info)
+            if (isCurrent) {
+                row.addView(TextView(requireContext()).apply {
+                    text = getString(R.string.settings_device_current)
+                    textSize = 11f
+                    setTypeface(typeface, android.graphics.Typeface.BOLD)
+                    setTextColor(0xFF39C978.toInt())
+                    setPadding(dp(10), dp(6), dp(10), dp(6))
+                    background = android.graphics.drawable.GradientDrawable().apply {
+                        shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                        cornerRadius = dp(30).toFloat()
+                        setColor(0x2229B765)
+                        setStroke(dp(1), 0x6639C978)
+                    }
+                })
+            } else {
+                row.addView(TextView(requireContext()).apply {
+                    text = getString(R.string.settings_device_sign_out)
+                    textSize = 12f
+                    setTypeface(typeface, android.graphics.Typeface.BOLD)
+                    setTextColor(0xFFFFD6D6.toInt())
+                    gravity = android.view.Gravity.CENTER
+                    setPadding(dp(10), dp(8), dp(10), dp(8))
+                    background = android.graphics.drawable.GradientDrawable().apply {
+                        cornerRadius = dp(8).toFloat()
+                        setColor(0x447F1D1D)
+                        setStroke(dp(1), 0x887F1D1D.toInt())
+                    }
+                    isClickable = true
+                    isFocusable = true
+                    setOnClickListener { confirmRevokeDevice(device) }
+                })
+            }
+            list.addView(row, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(9) })
+        }
+    }
+
+    private fun loadDevices() {
+        val context = context ?: return
+        devicesRefreshButton?.apply {
+            isEnabled = false
+            alpha = 0.55f
+            text = getString(R.string.settings_devices_loading)
+        }
+        renderDeviceRows(getString(R.string.settings_devices_loading))
+        viewLifecycleOwner.lifecycleScope.launch {
+            val token = AuthSessionManager.refreshSession(context)
+            val response = if (token.isNullOrBlank()) null else runCatching {
+                ApiClient.api.deviceAction(
+                    authorization = "Bearer $token",
+                    body = AuthRequest(
+                        a = "list_devices",
+                        did = AuthSessionStore.deviceId(context)
+                    )
+                )
+            }.getOrNull()
+            if (!isAdded || !devicesMode) return@launch
+            devicesRefreshButton?.apply {
+                isEnabled = true
+                alpha = 1f
+                text = getString(R.string.settings_devices_refresh)
+            }
+            if (response != null && response.error.isNullOrBlank() && response.devices != null) {
+                devices = response.devices
+                renderDeviceRows()
+            } else {
+                renderDeviceRows(getString(R.string.settings_devices_failed))
+            }
+        }
+    }
+
+    private fun confirmRevokeDevice(device: AuthDevice) {
+        val targetDid = device.did?.takeIf { it.isNotBlank() } ?: return
+        if (targetDid == AuthSessionStore.deviceId(requireContext()) || device.is_current) return
+        AlertDialog.Builder(requireContext())
+            .setTitle(R.string.settings_device_sign_out_title)
+            .setMessage(R.string.settings_device_sign_out_message)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.settings_device_sign_out) { _, _ ->
+                revokeDevice(targetDid)
+            }
+            .show()
+    }
+
+    private fun revokeDevice(targetDid: String) {
+        val context = context ?: return
+        if (targetDid == AuthSessionStore.deviceId(context)) return
+        viewLifecycleOwner.lifecycleScope.launch {
+            val token = AuthSessionManager.refreshSession(context)
+            val response = if (token.isNullOrBlank()) null else runCatching {
+                ApiClient.api.deviceAction(
+                    authorization = "Bearer $token",
+                    body = AuthRequest(a = "revoke_device", did = targetDid)
+                )
+            }.getOrNull()
+            if (!isAdded || !devicesMode) return@launch
+            if (response?.ok == true) {
+                devices = devices.filterNot { it.did == targetDid }
+                renderDeviceRows()
+                Toast.makeText(context, R.string.settings_device_signed_out, Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(context, R.string.settings_device_sign_out_failed, Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
@@ -771,7 +1027,9 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
         fun followResultKey(artistId: String) = "artist_follow_$artistId"
         private const val KEY_SAVED_ITEM = "saved_more_item"
         private const val KEY_CLEAR_OPTIONS = "saved_clear_options"
+        private const val KEY_DEVICES = "saved_devices_mode"
         private const val ARG_CLEAR_OPTIONS = "clear_options"
+        private const val ARG_DEVICES = "devices_mode"
         private const val ARG_ID = "item_id"
         private const val ARG_TITLE = "item_title"
         private const val ARG_ARTWORK = "item_artwork"
@@ -837,6 +1095,18 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
             }
             MoreSheetDialogFragment().apply {
                 arguments = bundleOf(ARG_CLEAR_OPTIONS to true)
+            }.show(manager, TAG)
+        }
+
+        fun showDevices(manager: FragmentManager) {
+            if (manager.isStateSaved) return
+            val current = manager.findFragmentByTag(TAG) as? MoreSheetDialogFragment
+            if (current != null && current.isAdded) {
+                current.switchToDevices()
+                return
+            }
+            MoreSheetDialogFragment().apply {
+                arguments = bundleOf(ARG_DEVICES to true)
             }.show(manager, TAG)
         }
 
