@@ -137,7 +137,6 @@
     <string name="settings_theme_dark">تیره</string>
     <string name="settings_theme_light">روشن</string>
     <string name="settings_streaming_quality">کیفیت پخش آنلاین</string>
-    <string name="settings_download_quality">کیفیت دانلود</string>
     <string name="settings_audio_quality">کیفیت صدا</string>
     <string name="settings_video_quality">کیفیت ویدیو</string>
     <string name="settings_audio_low">کم</string>

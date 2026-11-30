@@ -378,6 +378,11 @@ For substantial behavior or architecture changes that go beyond the explicit req
 | Web entry point | `ha.php` |
 | Web client/reference | `index.html` |
 
+## 14.1 Download flow and Settings
+
+- Downloading is a separate user flow from streaming playback. Do not expose a download-quality preference in the mobile Settings screen.
+- Any download-specific choices and behavior belong to the dedicated download flow and must be implemented there, not by reusing the audio/video streaming-quality controls.
+
 ## 14. Future policy sections
 
 Add verified, user-approved scenarios here as the mobile application evolves. Potential topics include:

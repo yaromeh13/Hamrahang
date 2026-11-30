@@ -141,7 +141,6 @@
     <string name="settings_theme_dark">Dark</string>
     <string name="settings_theme_light">Light</string>
     <string name="settings_streaming_quality">Streaming quality</string>
-    <string name="settings_download_quality">Download quality</string>
     <string name="settings_audio_quality">Audio quality</string>
     <string name="settings_video_quality">Video quality</string>
     <string name="settings_audio_low">LQ</string>

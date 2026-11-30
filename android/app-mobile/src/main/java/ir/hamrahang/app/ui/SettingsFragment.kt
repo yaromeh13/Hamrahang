@@ -87,9 +87,6 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
         // Not supported yet.
         listOf(
             binding.themeLight,
-            binding.downloadLow,
-            binding.downloadMedium,
-            binding.downloadHigh,
             binding.audioAutoPlay,
             binding.videoAutoPlay,
             binding.receiveNotification,

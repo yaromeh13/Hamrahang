@@ -241,34 +241,6 @@
 
             <TextView
                 style="@style/SettingsSectionTitle"
-                android:text="@string/settings_download_quality" />
-
-            <LinearLayout
-                android:id="@+id/downloadQualityRow"
-                style="@style/SettingsRow">
-
-                <TextView
-                    style="@style/SettingsRowLabel"
-                    android:text="@string/settings_video_quality" />
-
-                <TextView
-                    android:id="@+id/downloadLow"
-                    style="@style/SettingsSegment"
-                    android:text="@string/settings_video_480" />
-
-                <TextView
-                    android:id="@+id/downloadMedium"
-                    style="@style/SettingsSegment"
-                    android:text="@string/settings_video_720" />
-
-                <TextView
-                    android:id="@+id/downloadHigh"
-                    style="@style/SettingsSegment"
-                    android:text="@string/settings_video_1080" />
-            </LinearLayout>
-
-            <TextView
-                style="@style/SettingsSectionTitle"
                 android:text="@string/settings_auto_play" />
 
             <LinearLayout
