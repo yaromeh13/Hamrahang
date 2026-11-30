@@ -194,8 +194,10 @@ class MainActivity : AppCompatActivity() {
         // to screens that need to switch between layout/ and layout-land resources.
         supportFragmentManager.fragments
             .filterIsInstance<ArtistFragment>()
-            .filter { it.isVisible }
-            .forEach { it.onHostConfigurationChanged(newConfig) }
+            .filter { it.isAdded && !it.isHidden }
+            .forEach { artist ->
+                artist.onHostConfigurationChanged(newConfig)
+            }
     }
 
     override fun onResume() {
