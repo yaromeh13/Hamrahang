@@ -74,7 +74,8 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
         val type: String,
         val playCount: Long?,
         val albumName: String?,
-        val release: String?
+        val release: String?,
+        val liveIsVideo: Boolean = false
     )
 
     private var item: ItemData? = null
@@ -919,12 +920,12 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
                     data.id, data.title, data.artists.joinToString(" · "), data.artwork, type
                 )
                 ContentType.LIVE -> {
-                    if (data.id.startsWith("live_")) {
+                    if (data.liveIsVideo) {
                         host.openVideoDetail(
                             data.id, data.title, data.artists.joinToString(" · "), data.artwork, ContentType.LIVE
                         )
                     } else {
-                        host.openLiveDetail(data.id)
+                        host.openLiveDetail(data.id.removePrefix("live_"))
                     }
                 }
                 ContentType.ALBUM -> host.openAlbum(data.id)
@@ -1044,7 +1045,8 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
         type = bundle.getString(ARG_TYPE).orEmpty(),
         playCount = (bundle.get(ARG_PLAY_COUNT) as? Number)?.toLong(),
         albumName = bundle.getString(ARG_ALBUM),
-        release = bundle.getString(ARG_RELEASE)
+        release = bundle.getString(ARG_RELEASE),
+        liveIsVideo = bundle.getBoolean(ARG_LIVE_IS_VIDEO)
     )
 
     private fun updateItem(next: ItemData) {
@@ -1079,6 +1081,7 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
         private const val ARG_PLAY_COUNT = "item_play_count"
         private const val ARG_ALBUM = "item_album"
         private const val ARG_RELEASE = "item_release"
+        private const val ARG_LIVE_IS_VIDEO = "item_live_is_video"
 
         private fun bundleFor(item: ItemData) = bundleOf(
             ARG_ID to item.id,
@@ -1089,7 +1092,8 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
             ARG_TYPE to item.type,
             ARG_PLAY_COUNT to item.playCount,
             ARG_ALBUM to item.albumName,
-            ARG_RELEASE to item.release
+            ARG_RELEASE to item.release,
+            ARG_LIVE_IS_VIDEO to item.liveIsVideo
         )
 
         private fun from(item: PlaybackItem): ItemData {
@@ -1104,7 +1108,8 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
                 type = item.contentType.apiKey,
                 playCount = item.playCount ?: if (isCurrent) info.metadata?.ncp else null,
                 albumName = if (isCurrent) info.album?.displayTitle() else null,
-                release = if (isCurrent) info.metadata?.rls else null
+                release = if (isCurrent) info.metadata?.rls else null,
+                liveIsVideo = item.liveMedia?.type == MediaType.VIDEO
             )
         }
 
