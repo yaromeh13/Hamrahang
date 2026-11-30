@@ -34,6 +34,7 @@ import ir.hamrahang.tv.ui.rows.ContentRowsAdapter
 import ir.hamrahang.tv.lyrics.LyricsParser
 import ir.hamrahang.tv.lyrics.LyricsEngine
 import ir.hamrahang.tv.lyrics.LyricsScope
+import ir.hamrahang.tv.util.TvImageLoader
 import ir.hamrahang.tv.util.displayTitle
 import ir.hamrahang.tv.ui.message.MessageManager
 import kotlinx.coroutines.launch
