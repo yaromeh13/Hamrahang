@@ -552,7 +552,7 @@ Do not fill these sections with assumed behavior. Document each scenario after r
 - Default is enabled. Persist the preference in :app-mobile only; do not change shared :core settings or Android TV.
 - Enabled: use the existing PlaybackStarter path and the current section queue. Disabled: open the selected item's detail page without starting or replacing playback.
 - The Audio auto-play row is functional and toggles/persists the switch. Reset settings restores the default enabled state.
-- Do not change Video auto-play, video card behavior, or automatic queue advancement.
+- Keep Video auto-play independent from Audio auto-play; its behavior is defined in section 23. Do not change automatic queue advancement.
 
 ### 21.2 Song and Podcast detail
 - Reuse the mobile collection-detail visual surface as a single-media detail page: artwork, title, artist names, Play, bookmark, More, and available release date, genres, and description.
@@ -587,5 +587,16 @@ Acceptance:
 - The existing mobile Settings > Auto-play > Audio auto-play preference also controls Live audio/radio cards.
 - When enabled, tapping an audio Live card starts the selected station immediately using the existing `LivePlayback` queue for sibling audio stations from the same owner.
 - When disabled, tapping an audio Live card opens a dedicated channel detail screen. The screen shows the station artwork, localized name, owner, and available description/genre/language metadata; its Play action starts that station through the same `LivePlayback` path and sibling queue.
-- The preference applies only to audio Live cards. Live video cards always retain their existing immediate-play and `VideoActivity` behavior; do not route them through the audio detail screen.
+- The preference applies only to audio Live cards. Live video uses the independent Video auto-play preference defined in section 23; never route Live video through the audio detail screen.
 - Keep this behavior mobile-only. Do not change shared `:core` playback, API/data contracts, or Android TV.
+
+## 23. Video auto-play and inline video playback
+
+- The mobile Video auto-play preference is independent of Audio auto-play, defaults to enabled, persists in `:app-mobile`, and resets to enabled with Settings reset.
+- The preference applies to Music Video and Video cards in Home and See All, and Live video cards in Home favorites, See All live favorites, and the Live screen.
+- When enabled, tapping a video card starts the selected video through the existing playback session and opens `VideoActivity` fullscreen.
+- When disabled, tapping a video card starts the same playback session and opens an inline video detail surface in the mobile fragment container. Do not create a second ExoPlayer or replace the active queue.
+- The inline surface displays the selected artwork as the initial poster at the top edge of its video frame, then reveals the attached MediaSession video surface when video dimensions are available. Playback/pause, Settings/source selection, and Fullscreen actions are provided.
+- Fullscreen opens `VideoActivity` on the same MediaSession item and position. Returning from fullscreen must not pause or restart playback; leaving the app normally may still pause according to the existing VideoActivity lifecycle.
+- Live video retains its sibling-channel queue. Audio cards and Live radio remain controlled only by Audio auto-play.
+- This is mobile-only. Do not change `:core` playback APIs or Android TV behavior.

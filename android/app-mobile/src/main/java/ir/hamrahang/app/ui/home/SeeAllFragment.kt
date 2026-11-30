@@ -17,6 +17,7 @@ import ir.hamrahang.app.MainActivity
 import ir.hamrahang.app.databinding.FragmentSeeAllBinding
 import ir.hamrahang.app.ui.live.LivePlayback
 import ir.hamrahang.app.ui.AudioAutoPlayPreferences
+import ir.hamrahang.app.ui.VideoAutoPlayPreferences
 import ir.hamrahang.app.ui.player.PlaybackStarter
 import ir.hamrahang.app.ui.MoreSheetDialogFragment
 import ir.hamrahang.tv.data.local.ContentType
@@ -161,9 +162,12 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
                     clicked.id == FAVORITE_LIVE_RADIO_SECTION_ID
                 ) {
                     val channels = viewModel.data.value.liveChannels
-                    channels.firstOrNull { it.id == clicked.cards.getOrNull(index)?.id }?.let {
-                        LivePlayback.play(requireContext(), it, channels)
-                    }
+                    channels.firstOrNull { it.id == clicked.cards.getOrNull(index)?.id }?.let { live ->
+                            if (live.isVideo && !VideoAutoPlayPreferences.isEnabled(requireContext())) {
+                                LivePlayback.play(requireContext(), live, channels, launchFullscreen = false)
+                                (activity as? MainActivity)?.openVideoDetail("live_${live.id}", live.title, live.owner?.name.orEmpty(), live.thumb)
+                            } else LivePlayback.play(requireContext(), live, channels)
+                        }
                 } else if (clicked.style == CardStyle.CIRCLE) {
                     clicked.cards.getOrNull(index)?.let { card ->
                         (activity as? MainActivity)?.openArtist(card.id)
@@ -172,12 +176,17 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
                     val card = clicked.cards.getOrNull(index)
                     val type = card?.contentType
                     if (card != null && type != null) {
-                        val openDetail = !AudioAutoPlayPreferences.isEnabled(requireContext()) &&
+                        val openAudioDetail = !AudioAutoPlayPreferences.isEnabled(requireContext()) &&
                             (type == ContentType.SONG || type == ContentType.PODCAST)
-                        if (openDetail) {
-                            (activity as? MainActivity)?.openAudioDetail(card.id, type)
-                        } else {
-                            PlaybackStarter.open(requireContext(), clicked, index)
+                        val openVideoInline = !VideoAutoPlayPreferences.isEnabled(requireContext()) &&
+                            (type == ContentType.VIDEO || type == ContentType.MUSICVIDEO)
+                        when {
+                            openAudioDetail -> (activity as? MainActivity)?.openAudioDetail(card.id, type)
+                            openVideoInline -> {
+                                PlaybackStarter.open(requireContext(), clicked, index, launchVideoActivity = false)
+                                (activity as? MainActivity)?.openVideoDetail(card.id, card.title, card.subtitle, card.image)
+                            }
+                            else -> PlaybackStarter.open(requireContext(), clicked, index)
                         }
                     } else if (card != null) {
                         when {

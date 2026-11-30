@@ -101,6 +101,9 @@ class LiveRowsAdapter(
                 cardWidth,
                 ViewGroup.LayoutParams.WRAP_CONTENT
             )
+            if (row.mediaType == MediaType.VIDEO) {
+                view.setPadding(view.paddingLeft, 0, view.paddingRight, view.paddingBottom)
+            }
             val imageWidth = cardWidth - view.paddingLeft - view.paddingRight
             val ratio = if (row.mediaType == MediaType.VIDEO) 9f / 16f else 1f
             view.findViewById<ImageView>(R.id.liveCardArtwork).layoutParams =

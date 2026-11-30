@@ -51,11 +51,18 @@ class VideoActivity : AppCompatActivity() {
     }
 
     override fun onStop() {
-        if (!isChangingConfigurations) mediaController?.pause()
+        val returningToInline = intent.getBooleanExtra(EXTRA_RETURN_TO_INLINE, false)
+        if (!isChangingConfigurations && !(returningToInline && isFinishing)) {
+            mediaController?.pause()
+        }
         binding.playerView.player = null
         controllerFuture?.let { MediaController.releaseFuture(it) }
         controllerFuture = null
         mediaController = null
         super.onStop()
+    }
+
+    companion object {
+        const val EXTRA_RETURN_TO_INLINE = "return_to_inline"
     }
 }

@@ -15,6 +15,7 @@ import ir.hamrahang.app.MainActivity
 import ir.hamrahang.app.R
 import ir.hamrahang.app.databinding.FragmentSettingsBinding
 import ir.hamrahang.app.ui.home.LibraryShortcutsAdapter
+import ir.hamrahang.app.ui.VideoAutoPlayPreferences
 import ir.hamrahang.tv.player.MediaType
 import ir.hamrahang.tv.data.auth.AuthSessionManager
 import ir.hamrahang.tv.data.auth.AuthSessionStore
@@ -85,12 +86,18 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
         // Only the dark theme exists on mobile for now.
         binding.themeDarkRadio.isChecked = true
         binding.audioAutoPlaySwitch.isChecked = AudioAutoPlayPreferences.isEnabled(requireContext())
-        binding.videoAutoPlaySwitch.isChecked = true
+        binding.videoAutoPlaySwitch.isChecked = VideoAutoPlayPreferences.isEnabled(requireContext())
         binding.audioAutoPlaySwitch.setOnCheckedChangeListener { _, enabled ->
             AudioAutoPlayPreferences.setEnabled(requireContext(), enabled)
         }
         binding.audioAutoPlay.setOnClickListener {
             binding.audioAutoPlaySwitch.isChecked = !binding.audioAutoPlaySwitch.isChecked
+        }
+        binding.videoAutoPlaySwitch.setOnCheckedChangeListener { _, enabled ->
+            VideoAutoPlayPreferences.setEnabled(requireContext(), enabled)
+        }
+        binding.videoAutoPlay.setOnClickListener {
+            binding.videoAutoPlaySwitch.isChecked = !binding.videoAutoPlaySwitch.isChecked
         }
 
         binding.syncAction.setOnClickListener { syncAccountData() }
@@ -102,7 +109,6 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
         // Not supported yet.
         listOf(
             binding.themeLight,
-            binding.videoAutoPlay,
             binding.receiveNotification,
             binding.notificationAlert
         ).forEach { it.setOnClickListener { showComingSoon() } }
@@ -260,6 +266,7 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
             .setPositiveButton(R.string.settings_reset) { _, _ ->
                 SettingsManager.resetToDefaults()
                 AudioAutoPlayPreferences.reset(requireContext())
+                VideoAutoPlayPreferences.reset(requireContext())
                 PlaybackQualityManager.clearSessionQuality(MediaType.AUDIO)
                 PlaybackQualityManager.clearSessionQuality(MediaType.VIDEO)
 
@@ -275,6 +282,7 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
                 currentBinding.languageEnRadio.isChecked = false
                 currentBinding.languageFaRadio.isChecked = true
                 currentBinding.audioAutoPlaySwitch.isChecked = true
+                currentBinding.videoAutoPlaySwitch.isChecked = true
 
                 AppCompatDelegate.setApplicationLocales(
                     LocaleListCompat.forLanguageTags(AppState.language)

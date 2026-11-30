@@ -25,6 +25,9 @@ class CardAdapter(
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
         val binding = ItemCardBinding.inflate(LayoutInflater.from(parent.context), parent, false)
         val width = if (fillCell) ViewGroup.LayoutParams.MATCH_PARENT else cardWidth
+        if (section.style == CardStyle.WIDE) {
+            binding.root.setPadding(binding.root.paddingLeft, 0, binding.root.paddingRight, binding.root.paddingBottom)
+        }
         binding.root.layoutParams = RecyclerView.LayoutParams(
             width,
             ViewGroup.LayoutParams.WRAP_CONTENT

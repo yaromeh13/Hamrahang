@@ -51,6 +51,7 @@ import ir.hamrahang.app.ui.live.LiveFragment
 import ir.hamrahang.app.ui.live.LiveDetailFragment
 import ir.hamrahang.app.ui.player.ArtworkAtmosphere
 import ir.hamrahang.app.ui.player.NowPlayingFragment
+import ir.hamrahang.app.ui.player.VideoDetailFragment
 import ir.hamrahang.app.ui.player.VideoActivity
 import ir.hamrahang.tv.playback.PlaybackManager
 import ir.hamrahang.tv.data.local.ContentType
@@ -598,6 +599,12 @@ class MainActivity : AppCompatActivity() {
         val id = liveId.trim()
         if (id.isEmpty()) return
         openCollectionDetail(LiveDetailFragment.newInstance(id), "live_$id")
+    }
+
+    fun openVideoDetail(mediaId: String, title: String, subtitle: String, artwork: String?) {
+        val id = mediaId.trim()
+        if (id.isEmpty()) return
+        openCollectionDetail(VideoDetailFragment.newInstance(id, title, subtitle, artwork), "video_inline_$id")
     }
 
     private fun openCollectionDetail(fragment: Fragment, tag: String) {

@@ -153,6 +153,10 @@
     <string name="settings_audio_auto_play">پخش خودکار صدا</string>
     <string name="media_play">پخش</string>
     <string name="settings_video_auto_play">پخش خودکار ویدیو</string>
+    <string name="video_detail_settings">تنظیمات</string>
+    <string name="video_detail_fullscreen">تمام‌صفحه</string>
+    <string name="video_detail_play_pause">پخش یا توقف ویدیو</string>
+    <string name="video_detail_no_sources">منبع ویدیویی جایگزین در دسترس نیست</string>
     <string name="settings_notification">اعلان‌ها</string>
     <string name="settings_receive_notification">دریافت اعلان‌ها</string>
     <string name="settings_notification_alert">هشدار اعلان</string>
