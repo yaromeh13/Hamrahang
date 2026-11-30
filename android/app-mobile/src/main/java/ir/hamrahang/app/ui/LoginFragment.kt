@@ -142,8 +142,9 @@ class LoginFragment : Fragment(R.layout.fragment_login) {
                     )
                 )
                 if (!isAdded) return@launch
-                if (!response.error.isNullOrBlank()) {
-                    showError(root, registerErrorResource(response.error))
+                val registrationError = response.error
+                if (!registrationError.isNullOrBlank()) {
+                    showError(root, registerErrorResource(registrationError.orEmpty()))
                     return@launch
                 }
                 val message = if (response.mail_sent == false) {
