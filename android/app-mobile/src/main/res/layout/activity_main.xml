@@ -69,6 +69,12 @@
         android:progressBackgroundTint="#33FFFFFF"
         android:progressTint="#E57373" />
 
+    <View
+        android:id="@+id/bottomNavDivider"
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="?attr/colorOutlineVariant" />
+
     <com.google.android.material.bottomnavigation.BottomNavigationView
         android:id="@+id/bottomNav"
         style="@style/Widget.Hamrahang.BottomNav"

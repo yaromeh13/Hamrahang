@@ -738,3 +738,9 @@ Acceptance:
 - The 10-line lyrics preview on Song/Podcast detail and Video/Music Video detail must use the same opaque Material 3 `?attr/colorSurface` as the mobile screen root, navigation chrome, and standard Back headers.
 - Preserve the existing rounded `bg_lyrics_box` shape; apply `?attr/colorSurface` as its background tint without adding alpha, dimming, or a translucent overlay.
 - This rule applies to the two detail-page preview boxes only. Keep the compact Now Playing lyrics box's existing presentation unchanged unless separately requested.
+
+## 31. Mobile bottom navigation top divider
+
+- Separate the portrait bottom navigation from the content above it with a subtle 1dp top divider using the Material 3 `?attr/colorOutlineVariant` color.
+- Keep the BottomNavigationView surface itself on `?attr/colorSurface`; do not add alpha overlays, elevation shadows, or change the independent playback progress strip.
+- This divider belongs directly above the portrait BottomNavigationView and does not alter the landscape navigation bar.
