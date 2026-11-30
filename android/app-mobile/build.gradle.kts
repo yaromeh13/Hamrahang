@@ -58,5 +58,6 @@ dependencies {
     implementation(libs.androidx.media3.ui.mobile)
     implementation(libs.androidx.media3.session.mobile)
     implementation(libs.glide)
+    implementation(libs.glide.transform)
     implementation(libs.androidx.palette)
 }
