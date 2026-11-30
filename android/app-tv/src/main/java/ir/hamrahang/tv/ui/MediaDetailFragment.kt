@@ -14,6 +14,7 @@ import ir.hamrahang.tv.R
 import ir.hamrahang.tv.data.LyricsEntry
 import ir.hamrahang.tv.data.album.AlbumRepository
 import ir.hamrahang.tv.data.local.ContentType
+import ir.hamrahang.tv.data.live.LiveRepository
 import ir.hamrahang.tv.favorite.FavoriteManager
 import ir.hamrahang.tv.data.musicvideo.MusicVideoRepository
 import ir.hamrahang.tv.data.podcast.PodcastRepository
@@ -156,6 +157,7 @@ class MediaDetailFragment : Fragment(R.layout.fragment_media_detail) {
                     ContentType.PODCAST -> loadPodcast()
                     ContentType.VIDEO -> loadVideo(false)
                     ContentType.MUSICVIDEO -> loadVideo(true)
+                    ContentType.LIVE -> loadLive()
                     else -> Unit
                 }
             } catch (error: Exception) {
@@ -220,6 +222,42 @@ class MediaDetailFragment : Fragment(R.layout.fragment_media_detail) {
         podcast = item
         bindBookmarkState()
         showSingle(HeroContent.PodcastHero(item), item.heroBackground, item.lyrics)
+    }
+
+    private suspend fun loadLive() {
+        val session = pendingPlaybackSession ?: return
+        val selectedItem = session.items.getOrNull(session.currentIndex) ?: return
+        val liveId = selectedItem.publicId ?: contentId
+        val item = LiveRepository().getCached().firstOrNull { it.id == liveId }
+        if (item == null) {
+            Toast.makeText(requireContext(), "Unable to load live details", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        bindBookmarkState()
+        BackgroundManager.set(item.thumb.takeIf { it.isNotBlank() })
+
+        val heroRoot = view?.findViewById<View>(R.id.heroRoot) ?: return
+        heroRoot.findViewById<View>(R.id.musicVideoHero)?.visibility = View.GONE
+        heroRoot.findViewById<View>(R.id.artistHero)?.visibility = View.GONE
+        heroRoot.findViewById<View>(R.id.itemHero)?.visibility = View.VISIBLE
+
+        heroRoot.findViewById<TextView>(R.id.itemTitle).text = item.title
+        heroRoot.findViewById<TextView>(R.id.itemSubTitle).apply {
+            text = item.owner?.name.orEmpty()
+            visibility = if (text.isNullOrBlank()) View.GONE else View.VISIBLE
+        }
+        val cover = heroRoot.findViewById<android.widget.ImageView>(R.id.itemCover)
+        TvImageLoader.request(cover, item.thumb, R.drawable.ic_live)
+            .centerCrop()
+            .into(cover)
+
+        rows.visibility = View.GONE
+        actions.visibility = View.VISIBLE
+        bookmarkButton.visibility = if (contentId.toLongOrNull() != null) View.VISIBLE else View.GONE
+        moreButton.visibility = View.GONE
+        lyricsView.visibility = View.GONE
+        playButton.post { playButton.requestFocus() }
     }
 
     private suspend fun loadVideo(isMusicVideo: Boolean) {
@@ -324,7 +362,15 @@ class MediaDetailFragment : Fragment(R.layout.fragment_media_detail) {
                     else -> return@launch
                 }
             }
-            UiNavigator.openPlayback()
+            val mediaType = rowSession?.mediaType ?: when (contentType) {
+                ContentType.VIDEO, ContentType.MUSICVIDEO -> MediaType.VIDEO
+                else -> MediaType.AUDIO
+            }
+            if (mediaType == MediaType.VIDEO) {
+                UiNavigator.openFullscreenPlayer()
+            } else {
+                UiNavigator.openPlayback()
+            }
         }
     }
 
