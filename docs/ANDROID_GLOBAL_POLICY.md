@@ -737,7 +737,7 @@ Acceptance:
 
 - The 10-line lyrics preview on Song/Podcast detail and Video/Music Video detail must use the same opaque Material 3 `?attr/colorSurface` as the mobile screen root, navigation chrome, and standard Back headers.
 - Preserve the existing rounded `bg_lyrics_box` shape; apply `?attr/colorSurface` as its background tint without adding alpha, dimming, or a translucent overlay.
-- This rule applies to the two detail-page preview boxes only. Keep the compact Now Playing lyrics box's existing presentation unchanged unless separately requested.
+- Apply the same opaque `?attr/colorSurface` tint to the compact Now Playing lyrics box as well, preserving the shared rounded `bg_lyrics_box` shape. All three mobile lyric boxes (Song/Podcast preview, Video/Music Video preview, and compact Now Playing) must follow this one surface-color rule.
 
 ## 31. Mobile bottom navigation top divider
 
