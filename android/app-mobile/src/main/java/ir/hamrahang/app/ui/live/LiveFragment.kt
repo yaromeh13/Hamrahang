@@ -49,8 +49,13 @@ class LiveFragment : Fragment(R.layout.fragment_live_mobile) {
                 !selected.isVideo && !AudioAutoPlayPreferences.isEnabled(requireContext()) ->
                     (activity as? MainActivity)?.openLiveDetail(selected.id)
                 selected.isVideo && !VideoAutoPlayPreferences.isEnabled(requireContext()) -> {
-                    LivePlayback.play(requireContext(), selected, items, launchFullscreen = false)
-                    (activity as? MainActivity)?.openVideoDetail("live_${selected.id}", selected.title, selected.owner?.name.orEmpty(), selected.thumb)
+                    (activity as? MainActivity)?.openVideoDetail(
+                        "live_${selected.id}",
+                        selected.title,
+                        selected.owner?.name.orEmpty(),
+                        selected.thumb,
+                        ContentType.LIVE
+                    )
                 }
                 else -> LivePlayback.play(requireContext(), selected, items)
             }

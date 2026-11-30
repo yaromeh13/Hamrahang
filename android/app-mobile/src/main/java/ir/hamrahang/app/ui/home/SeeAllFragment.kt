@@ -164,8 +164,7 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
                     val channels = viewModel.data.value.liveChannels
                     channels.firstOrNull { it.id == clicked.cards.getOrNull(index)?.id }?.let { live ->
                             if (live.isVideo && !VideoAutoPlayPreferences.isEnabled(requireContext())) {
-                                LivePlayback.play(requireContext(), live, channels, launchFullscreen = false, autoPlay = false)
-                                (activity as? MainActivity)?.openVideoDetail("live_${live.id}", live.title, live.owner?.name.orEmpty(), live.thumb)
+                                (activity as? MainActivity)?.openVideoDetail("live_${live.id}", live.title, live.owner?.name.orEmpty(), live.thumb, ContentType.LIVE)
                             } else LivePlayback.play(requireContext(), live, channels)
                         }
                 } else if (clicked.style == CardStyle.CIRCLE) {
@@ -183,8 +182,7 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
                         when {
                             openAudioDetail -> (activity as? MainActivity)?.openAudioDetail(card.id, type)
                             openVideoInline -> {
-                                PlaybackStarter.open(requireContext(), clicked, index, launchVideoActivity = false, autoPlay = false)
-                                (activity as? MainActivity)?.openVideoDetail(card.id, card.title, card.subtitle, card.image)
+                                (activity as? MainActivity)?.openVideoDetail(card.id, card.title, card.subtitle, card.image, type)
                             }
                             else -> PlaybackStarter.open(requireContext(), clicked, index)
                         }

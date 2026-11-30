@@ -12,6 +12,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.core.os.ConfigurationCompat
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
+import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
@@ -24,12 +25,21 @@ import com.google.common.util.concurrent.ListenableFuture
 import ir.hamrahang.app.R
 import ir.hamrahang.app.playback.MobilePlaybackService
 import ir.hamrahang.app.ui.MoreSheetDialogFragment
+import ir.hamrahang.app.ui.home.CardStyle
+import ir.hamrahang.app.ui.home.HomeCard
+import ir.hamrahang.app.ui.home.HomeSection
+import ir.hamrahang.app.ui.home.HomeViewModel
+import ir.hamrahang.app.ui.home.toUi
+import ir.hamrahang.app.ui.live.LivePlayback
+import ir.hamrahang.app.ui.player.PlaybackStarter
 import ir.hamrahang.tv.data.local.ContentType
+import ir.hamrahang.tv.data.live.LiveItem
 import ir.hamrahang.tv.data.live.LiveRepository
 import ir.hamrahang.tv.data.musicvideo.MusicVideoRepository
 import ir.hamrahang.tv.data.video.VideoRepository
 import ir.hamrahang.tv.favorite.FavoriteManager
 import ir.hamrahang.tv.playback.PlaybackItem
+import ir.hamrahang.tv.playback.PlaybackSource
 import ir.hamrahang.tv.player.PlayerManager
 import ir.hamrahang.tv.util.displayTitle
 import ir.hamrahang.tv.util.formatDisplayDate
@@ -40,6 +50,8 @@ import java.util.concurrent.Executor
 
 /** Inline video detail page sharing the active mobile MediaSession player. */
 class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
+    private val homeViewModel: HomeViewModel by activityViewModels()
+    private var liveChannels: List<LiveItem> = emptyList()
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var mediaController: MediaController? = null
     private val directExecutor = Executor { command -> command.run() }
@@ -55,15 +67,14 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
     private var artists = emptyList<ir.hamrahang.tv.domain.artist.Artist>()
 
     private val playerListener = object : Player.Listener {
-        override fun onIsPlayingChanged(isPlaying: Boolean) = updatePlayPauseIcon()
+        override fun onIsPlayingChanged(isPlaying: Boolean) = updatePlayerSurface()
 
-        override fun onPlaybackStateChanged(playbackState: Int) {
-            updatePosterVisibility()
-            updatePlayPauseIcon()
-        }
+        override fun onPlaybackStateChanged(playbackState: Int) = updatePlayerSurface()
 
-        override fun onVideoSizeChanged(videoSize: VideoSize) {
-            updatePosterVisibility()
+        override fun onVideoSizeChanged(videoSize: VideoSize) = updatePlayerSurface()
+
+        override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) {
+            updatePlayerSurface()
         }
     }
 
@@ -105,24 +116,28 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
                 .centerCrop().into(poster)
         }
         view.findViewById<MaterialButton>(R.id.videoDetailPlay).setOnClickListener {
-            val controller = mediaController
-            if (controller?.isPlaying == true) {
-                controller.pause()
+            if (isSelectedMediaCurrent()) {
+                if (mediaController?.isPlaying == true) mediaController?.pause()
+                else mediaController?.play()
             } else {
-                // Preparing a paused session must not replace its poster. Only an explicit
-                // Play action allows the attached video surface to become visible.
-                hasUserRequestedPlayback = true
-                updatePosterVisibility()
-                if (controller == null) PlayerManager.toggle() else controller.play()
+                startSelectedPlayback()
             }
         }
         view.findViewById<MaterialButton>(R.id.videoDetailBookmark).setOnClickListener {
             toggleBookmark()
         }
-        view.findViewById<ImageButton>(R.id.videoDetailSettings).setOnClickListener { showSourceSettings() }
-        view.findViewById<ImageButton>(R.id.videoDetailFullscreen).setOnClickListener {
-            startActivity(Intent(requireContext(), VideoActivity::class.java)
-                .putExtra(VideoActivity.EXTRA_RETURN_TO_INLINE, true))
+        view.findViewById<ImageButton>(R.id.videoDetailSettings).apply {
+            isEnabled = false
+            setOnClickListener { showSourceSettings() }
+        }
+        view.findViewById<ImageButton>(R.id.videoDetailFullscreen).apply {
+            isEnabled = false
+            setOnClickListener {
+                if (hasUserRequestedPlayback && isSelectedMediaCurrent()) {
+                    startActivity(Intent(requireContext(), VideoActivity::class.java)
+                        .putExtra(VideoActivity.EXTRA_RETURN_TO_INLINE, true))
+                }
+            }
         }
         loadMediaDetails()
     }
@@ -133,7 +148,8 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
                 when (mediaType) {
                     ContentType.LIVE -> {
                         val id = mediaId.removePrefix("live_")
-                        val live = LiveRepository().getCached().firstOrNull { it.id == id }
+                        liveChannels = LiveRepository().getCached()
+                        val live = liveChannels.firstOrNull { it.id == id }
                         if (live != null) {
                             mediaTitle = live.displayTitle()
                             mediaSubtitle = live.owner?.name.orEmpty()
@@ -280,16 +296,13 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
                 runCatching { future.get() }.onSuccess { controller ->
                     mediaController = controller
                     controller.addListener(playerListener)
+                    // Connecting to the existing session is passive: do not attach its
+                    // video surface or change its playback until this detail's Play is pressed.
                     view?.findViewById<androidx.media3.ui.PlayerView>(R.id.videoDetailPlayer)?.apply {
                         useController = false
                         keepScreenOn = true
-                        player = controller
                     }
-                    if (controller.isPlaying || controller.currentPosition > 0L) {
-                        hasUserRequestedPlayback = true
-                    }
-                    updatePosterVisibility()
-                    updatePlayPauseIcon()
+                    updatePlayerSurface()
                 }
             }
         }, directExecutor)
@@ -304,18 +317,87 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
         super.onStop()
     }
 
-    private fun updatePlayPauseIcon() {
-        view?.findViewById<MaterialButton>(R.id.videoDetailPlay)?.setIconResource(
-            if (mediaController?.isPlaying == true) R.drawable.ic_pause else R.drawable.ic_play
-        )
+    private fun isSelectedMediaCurrent(): Boolean {
+        val current = PlayerManager.getCurrentMedia() ?: return false
+        return current.id == mediaId && current.contentType == mediaType
     }
 
-    private fun updatePosterVisibility() {
+    private fun updatePlayerSurface() {
         val controller = mediaController
-        val hasReadyVideoFrame = controller?.playbackState == Player.STATE_READY &&
+        val playerView = view?.findViewById<androidx.media3.ui.PlayerView>(R.id.videoDetailPlayer)
+        val selectedIsCurrent = hasUserRequestedPlayback && isSelectedMediaCurrent()
+        if (selectedIsCurrent && controller != null) {
+            if (playerView?.player !== controller) playerView?.player = controller
+        } else if (playerView?.player != null) {
+            playerView.player = null
+        }
+
+        val hasReadyVideoFrame = selectedIsCurrent &&
+            controller?.playbackState == Player.STATE_READY &&
             (controller.videoSize.width > 0 || controller.videoSize.height > 0)
-        view?.findViewById<ImageView>(R.id.videoDetailPoster)?.isVisible =
-            !(hasUserRequestedPlayback && hasReadyVideoFrame)
+        view?.findViewById<ImageView>(R.id.videoDetailPoster)?.isVisible = !hasReadyVideoFrame
+        view?.findViewById<MaterialButton>(R.id.videoDetailPlay)?.setIconResource(
+            if (selectedIsCurrent && controller?.isPlaying == true) R.drawable.ic_pause else R.drawable.ic_play
+        )
+        view?.findViewById<ImageButton>(R.id.videoDetailSettings)?.isEnabled = selectedIsCurrent
+        view?.findViewById<ImageButton>(R.id.videoDetailFullscreen)?.isEnabled = selectedIsCurrent
+    }
+
+    private fun startSelectedPlayback() {
+        val context = context ?: return
+        if (mediaType == ContentType.LIVE) {
+            val selected = liveChannels.firstOrNull {
+                it.id == mediaId.removePrefix("live_") && it.isVideo
+            }
+            if (selected == null) {
+                Toast.makeText(context, R.string.coming_soon, Toast.LENGTH_SHORT).show()
+                return
+            }
+            hasUserRequestedPlayback = true
+            LivePlayback.play(
+                context,
+                selected,
+                liveChannels,
+                launchFullscreen = false,
+                autoPlay = true
+            )
+        } else {
+            val data = homeViewModel.data.value
+            val match = data.toUi(context).firstNotNullOfOrNull { section ->
+                val index = section.cards.indexOfFirst {
+                    it.id == mediaId && it.contentType == mediaType
+                }
+                if (index >= 0) section to index else null
+            }
+            val (section, index) = match ?: run {
+                val fallback = HomeSection(
+                    id = "video_detail_$mediaId",
+                    title = mediaTitle,
+                    source = PlaybackSource.HOME,
+                    style = CardStyle.WIDE,
+                    cards = listOf(
+                        HomeCard(
+                            id = mediaId,
+                            title = mediaTitle,
+                            subtitle = mediaSubtitle,
+                            image = artworkUrl,
+                            contentType = mediaType,
+                            artists = artists
+                        )
+                    )
+                )
+                fallback to 0
+            }
+            hasUserRequestedPlayback = true
+            PlaybackStarter.open(
+                context,
+                section,
+                index,
+                launchVideoActivity = false,
+                autoPlay = true
+            )
+        }
+        updatePlayerSurface()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
