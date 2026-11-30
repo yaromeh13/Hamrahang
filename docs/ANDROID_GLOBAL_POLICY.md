@@ -596,7 +596,7 @@ Acceptance:
 - The preference applies to Music Video and Video cards in Home and See All, and Live video cards in Home favorites, See All live favorites, and the Live screen.
 - When enabled, tapping a video card starts the selected video through the existing playback session and opens `VideoActivity` fullscreen.
 - When disabled, tapping a video card starts the same playback session and opens an inline video detail surface in the mobile fragment container. Do not create a second ExoPlayer or replace the active queue.
-- The inline surface displays the selected artwork as the initial poster at the top edge of its video frame, then reveals the attached MediaSession video surface when video dimensions are available. Playback/pause, Settings/source selection, and Fullscreen actions are provided.
+- The inline surface displays the selected artwork as the initial poster at the top edge of its video frame, then reveals the attached MediaSession video surface when video dimensions are available. It uses the same detail-page structure as Song: a top app header with back and More actions, a Play/Pause action beside Bookmark, and an About section populated from available video or Live metadata. Playback/pause, Settings/source selection, and Fullscreen actions are provided.
 - Fullscreen opens `VideoActivity` on the same MediaSession item and position. Returning from fullscreen must not pause or restart playback; leaving the app normally may still pause according to the existing VideoActivity lifecycle.
 - Live video retains its sibling-channel queue. Audio cards and Live radio remain controlled only by Audio auto-play.
 - This is mobile-only. Do not change `:core` playback APIs or Android TV behavior.
