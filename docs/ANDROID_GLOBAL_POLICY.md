@@ -727,3 +727,8 @@ Acceptance:
 - Apply this to the Collection/Song/Podcast detail, Live detail, Video detail, full Lyrics page, See All (also reused by Artist Songs), Settings, and Login headers.
 - Keep this rule limited to the header surface. Do not recolor content artwork, video surfaces, cards, or other screen-specific backgrounds.
 - The Artist detail header is intentionally transparent over its hero artwork and transitions to the existing `colorSurface` overlay as the page scrolls; preserve that behavior.
+
+## 29. Mobile screen root surface color
+
+- The root container of the Collection detail, Video detail, full Lyrics detail, and Now Playing screens must use the Material 3 `?attr/colorSurface`, matching the activity navigation chrome and standard mobile Back headers.
+- Keep this rule limited to each screen's root background. Preserve intentional child surfaces such as video playback black areas, artwork, lyric boxes, cards, controls, and other component-specific backgrounds.

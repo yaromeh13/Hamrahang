@@ -4,7 +4,7 @@
     android:id="@+id/nowPlayingRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#121212">
+    android:background="?attr/colorSurface">
 
     <!-- ===================== PORTRAIT ===================== -->
     <androidx.core.widget.NestedScrollView
