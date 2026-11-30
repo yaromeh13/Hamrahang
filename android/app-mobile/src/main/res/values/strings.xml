@@ -190,6 +190,9 @@
 
     <string name="settings_login">Login</string>
     <string name="settings_account">Hamrahang account</string>
+    <string name="auth_username_value">Username: %1$s</string>
+    <string name="auth_user_id_value">User ID: %1$s</string>
+    <string name="auth_user_avatar">Account profile photo</string>
     <string name="settings_logout">Log out</string>
     <string name="settings_logout_title">Log out of this device?</string>
     <string name="settings_logout_confirm">Are you sure you want to log out of your account on this device?</string>

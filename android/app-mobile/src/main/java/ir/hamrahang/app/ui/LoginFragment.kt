@@ -98,6 +98,12 @@ class LoginFragment : Fragment(R.layout.fragment_login) {
                 }.getOrDefault(false)
 
                 parentFragmentManager.popBackStackImmediate()
+                // MainActivity hides Settings while Login is shown, so Settings may not
+                // receive a new onResume callback when this back-stack entry is popped.
+                (host.supportFragmentManager.fragments
+                    .filterIsInstance<SettingsFragment>()
+                    .firstOrNull())
+                    ?.refreshAccountState()
                 if (hasLocalData) showSyncPrompt(host, repository, accessToken)
             } catch (_: Exception) {
                 if (isAdded) showError(root, R.string.auth_network_error)

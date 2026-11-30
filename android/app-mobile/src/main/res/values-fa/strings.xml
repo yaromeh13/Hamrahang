@@ -183,6 +183,9 @@
 
     <string name="settings_login">ورود</string>
     <string name="settings_account">حساب همراهنگ</string>
+    <string name="auth_username_value">نام کاربری: %1$s</string>
+    <string name="auth_user_id_value">شناسه کاربر: %1$s</string>
+    <string name="auth_user_avatar">تصویر پروفایل حساب</string>
     <string name="settings_logout">خروج از حساب</string>
     <string name="settings_logout_title">از حساب خارج می‌شوید؟</string>
     <string name="settings_logout_confirm">آیا مطمئن هستید که می‌خواهید از حساب خود در این دستگاه خارج شوید؟</string>

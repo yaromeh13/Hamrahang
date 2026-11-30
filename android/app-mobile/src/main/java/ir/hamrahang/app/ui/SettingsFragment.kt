@@ -10,6 +10,7 @@ import androidx.core.os.LocaleListCompat
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
+import com.bumptech.glide.Glide
 import ir.hamrahang.app.MainActivity
 import ir.hamrahang.app.R
 import ir.hamrahang.app.databinding.FragmentSettingsBinding
@@ -102,6 +103,10 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
 
     override fun onResume() {
         super.onResume()
+        refreshAccountState()
+    }
+
+    fun refreshAccountState() {
         view?.let { renderAccountState(FragmentSettingsBinding.bind(it)) }
     }
 
@@ -128,6 +133,28 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
             binding.accountEmail.text = AuthSessionStore.email(context)
             binding.accountEmail.visibility =
                 if (binding.accountEmail.text.isNullOrBlank()) View.GONE else View.VISIBLE
+            binding.accountUsername.text = getString(
+                R.string.auth_username_value,
+                AuthSessionStore.username(context).ifBlank { "—" }
+            )
+            binding.accountId.text = getString(
+                R.string.auth_user_id_value,
+                AuthSessionStore.userId(context).ifBlank { "—" }
+            )
+
+            val avatarUrl = AuthSessionStore.avatarUrl(context)
+            if (avatarUrl.isNullOrBlank()) {
+                binding.accountAvatar.setImageResource(R.drawable.ic_profile)
+                binding.accountAvatar.scaleType = android.widget.ImageView.ScaleType.CENTER_INSIDE
+            } else {
+                binding.accountAvatar.scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
+                Glide.with(binding.accountAvatar)
+                    .load(avatarUrl)
+                    .circleCrop()
+                    .placeholder(R.drawable.ic_profile)
+                    .error(R.drawable.ic_profile)
+                    .into(binding.accountAvatar)
+            }
         }
     }
 
