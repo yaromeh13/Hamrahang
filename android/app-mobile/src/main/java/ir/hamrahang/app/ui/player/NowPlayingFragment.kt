@@ -219,10 +219,15 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
             MoreSheetDialogFragment.showCurrent(parentFragmentManager)
         }
 
-        // Cast / download / add-playlist remain reserved for later features.
+        listOf(R.id.nowPlayingDownload, R.id.nowPlayingDownloadLand).forEach { id ->
+            view.findViewById<ImageButton>(id).setOnClickListener {
+                MoreSheetDialogFragment.showDownloadCurrent(parentFragmentManager)
+            }
+        }
+
+        // Cast and add-to-playlist remain reserved for later features.
         listOf(
             R.id.nowPlayingCast, R.id.nowPlayingCastLand,
-            R.id.nowPlayingDownload, R.id.nowPlayingDownloadLand,
             R.id.nowPlayingAddPlaylist, R.id.nowPlayingAddPlaylistLand
         ).forEach { id ->
             view.findViewById<ImageButton>(id).setOnClickListener {

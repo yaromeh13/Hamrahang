@@ -82,6 +82,7 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
     private var item: ItemData? = null
     private var clearOptionsMode = false
     private var devicesMode = false
+    private var downloadMode = false
     private var devices: List<AuthDevice> = emptyList()
     private var devicesList: LinearLayout? = null
     private var devicesRefreshButton: TextView? = null
@@ -108,6 +109,8 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
             ?: requireArguments().getBoolean(ARG_CLEAR_OPTIONS)
         devicesMode = savedInstanceState?.getBoolean(KEY_DEVICES)
             ?: requireArguments().getBoolean(ARG_DEVICES)
+        downloadMode = savedInstanceState?.getBoolean(KEY_DOWNLOAD)
+            ?: requireArguments().getBoolean(ARG_DOWNLOAD)
         item = savedInstanceState?.getBundle(KEY_SAVED_ITEM)?.let(::readItem)
             ?: if (clearOptionsMode || devicesMode) null else readItem(requireArguments())
     }
@@ -125,6 +128,7 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
         item?.let { outState.putBundle(KEY_SAVED_ITEM, bundleFor(it)) }
         outState.putBoolean(KEY_CLEAR_OPTIONS, clearOptionsMode)
         outState.putBoolean(KEY_DEVICES, devicesMode)
+        outState.putBoolean(KEY_DOWNLOAD, downloadMode)
         super.onSaveInstanceState(outState)
     }
 
@@ -161,8 +165,16 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
         when {
             clearOptionsMode -> renderClearOptions(view)
             devicesMode -> renderDevices(view)
+            downloadMode -> renderDownload(view)
             else -> render(view)
         }
+    }
+
+    private fun renderDownload(root: View) {
+        val data = item ?: return
+        render(root, fetchDetails = false)
+        val body = content ?: return
+        showDownloadSources(data, body)
     }
 
     private fun renderClearOptions(root: View) {
@@ -1069,6 +1081,16 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
         liveIsVideo = bundle.getBoolean(ARG_LIVE_IS_VIDEO)
     )
 
+    private fun updateItemForDownload(next: ItemData) {
+        item = next
+        downloadMode = true
+        clearOptionsMode = false
+        devicesMode = false
+        loadedSources = null
+        detailJob?.cancel()
+        view?.let(::renderDownload)
+    }
+
     private fun updateItem(next: ItemData) {
         item = next
         loadedSources = null
@@ -1090,8 +1112,10 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
         private const val KEY_SAVED_ITEM = "saved_more_item"
         private const val KEY_CLEAR_OPTIONS = "saved_clear_options"
         private const val KEY_DEVICES = "saved_devices_mode"
+        private const val KEY_DOWNLOAD = "saved_download_mode"
         private const val ARG_CLEAR_OPTIONS = "clear_options"
         private const val ARG_DEVICES = "devices_mode"
+        private const val ARG_DOWNLOAD = "download_mode"
         private const val ARG_ID = "item_id"
         private const val ARG_TITLE = "item_title"
         private const val ARG_ARTWORK = "item_artwork"
@@ -1190,6 +1214,33 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
                 }
             )
             show(manager, item)
+        }
+
+        fun showDownloadCurrent(manager: FragmentManager) {
+            if (manager.isStateSaved) return
+            val info = PlayerState.playbackInfo.value
+            val current = PlaybackManager.currentItem.value
+            val playbackItem = current ?: PlaybackItem(
+                id = info.mediaId ?: return,
+                publicId = info.mediaId,
+                title = info.title,
+                artwork = info.artwork,
+                artists = info.artists,
+                contentType = if (info.mediaType == MediaType.VIDEO) ContentType.VIDEO else ContentType.SONG
+            )
+            if (DeviceQueue.isDeviceId(playbackItem.id)) {
+                DeviceMoreSheet.show(manager, playbackItem)
+                return
+            }
+            val next = from(playbackItem)
+            val existing = manager.findFragmentByTag(TAG) as? MoreSheetDialogFragment
+            if (existing != null && existing.isAdded) {
+                existing.updateItemForDownload(next)
+            } else {
+                MoreSheetDialogFragment().apply {
+                    arguments = bundleFor(next).apply { putBoolean(ARG_DOWNLOAD, true) }
+                }.show(manager, TAG)
+            }
         }
 
     }
