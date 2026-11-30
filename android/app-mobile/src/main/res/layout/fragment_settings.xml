@@ -62,7 +62,7 @@
                     android:layout_width="20dp"
                     android:layout_height="20dp"
                     android:contentDescription="@null"
-                    android:src="@drawable/ic_profile"
+                    android:src="@drawable/ic_login"
                     app:tint="@android:color/white" />
 
                 <TextView
