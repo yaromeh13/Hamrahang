@@ -84,9 +84,14 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
 
         // Only the dark theme exists on mobile for now.
         binding.themeDarkRadio.isChecked = true
-        // Queues advance automatically; there is no setting to turn that off yet.
-        binding.audioAutoPlaySwitch.isChecked = true
+        binding.audioAutoPlaySwitch.isChecked = AudioAutoPlayPreferences.isEnabled(requireContext())
         binding.videoAutoPlaySwitch.isChecked = true
+        binding.audioAutoPlaySwitch.setOnCheckedChangeListener { _, enabled ->
+            AudioAutoPlayPreferences.setEnabled(requireContext(), enabled)
+        }
+        binding.audioAutoPlay.setOnClickListener {
+            binding.audioAutoPlaySwitch.isChecked = !binding.audioAutoPlaySwitch.isChecked
+        }
 
         binding.syncAction.setOnClickListener { syncAccountData() }
         binding.clearAction.setOnClickListener {
@@ -97,7 +102,6 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
         // Not supported yet.
         listOf(
             binding.themeLight,
-            binding.audioAutoPlay,
             binding.videoAutoPlay,
             binding.receiveNotification,
             binding.notificationAlert
@@ -255,6 +259,7 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
             .setNegativeButton(android.R.string.cancel, null)
             .setPositiveButton(R.string.settings_reset) { _, _ ->
                 SettingsManager.resetToDefaults()
+                AudioAutoPlayPreferences.reset(requireContext())
                 PlaybackQualityManager.clearSessionQuality(MediaType.AUDIO)
                 PlaybackQualityManager.clearSessionQuality(MediaType.VIDEO)
 
@@ -269,6 +274,7 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
                 currentBinding.videoHigh.isSelected = false
                 currentBinding.languageEnRadio.isChecked = false
                 currentBinding.languageFaRadio.isChecked = true
+                currentBinding.audioAutoPlaySwitch.isChecked = true
 
                 AppCompatDelegate.setApplicationLocales(
                     LocaleListCompat.forLanguageTags(AppState.language)

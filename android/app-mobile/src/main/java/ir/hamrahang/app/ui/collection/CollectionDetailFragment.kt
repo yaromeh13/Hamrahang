@@ -22,6 +22,7 @@ import ir.hamrahang.tv.data.artist.ArtistRepository
 import ir.hamrahang.tv.data.local.ContentType
 import ir.hamrahang.tv.data.playlist.PlaylistMedia
 import ir.hamrahang.tv.data.playlist.PlaylistRepository
+import ir.hamrahang.tv.data.podcast.PodcastRepository
 import ir.hamrahang.tv.data.song.SongRepository
 import ir.hamrahang.tv.domain.artist.Artist
 import ir.hamrahang.tv.favorite.FavoriteManager
@@ -92,6 +93,8 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
                 when (kind) {
                     KIND_ALBUM -> loadAlbum(id)
                     KIND_PLAYLIST -> loadPlaylist(id)
+                    KIND_SONG -> loadSong(id)
+                    KIND_PODCAST -> loadPodcast(id)
                     else -> showError()
                 }
             } catch (error: CancellationException) {
@@ -144,6 +147,41 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
                 cards = cards
             )
         )
+    }
+
+    private suspend fun loadSong(id: String) {
+        val item = SongRepository().getSong(id)
+        bindSingleMedia(item.id, item.displayTitle(), item.artists, item.thumb, ContentType.SONG, item.meta?.ncp, item.meta?.rls, item.meta?.genres.orEmpty().mapNotNull { it.name?.trim()?.takeIf(String::isNotEmpty) }, item.meta?.des)
+    }
+
+    private suspend fun loadPodcast(id: String) {
+        val item = PodcastRepository().getPodcast(id)
+        bindSingleMedia(item.id, item.displayTitle(), item.artists, item.thumb, ContentType.PODCAST, item.meta?.ncp, item.meta?.rls, item.meta?.genres.orEmpty().mapNotNull { it.name?.trim()?.takeIf(String::isNotEmpty) }, item.meta?.des)
+    }
+
+    private suspend fun bindSingleMedia(
+        id: String, title: String, artists: List<Artist>, artwork: String?, type: ContentType,
+        playCount: Long?, releaseDate: String?, genres: List<String>, description: String?
+    ) {
+        val subtitle = artists.joinToString(" · ") { it.displayTitle() }
+        collectionArtists = artists
+        collectionType = type
+        bindHeader(title, subtitle, artwork, count = 0, showCount = false)
+        bindBookmark(id.toLongOrNull(), type)
+        bindAbout(releaseDate = releaseDate, genres = genres, description = description)
+        section = HomeSection(
+            id = "${type.name.lowercase()}_$id", title = title, source = PlaybackSource.HOME,
+            style = CardStyle.SQUARE,
+            cards = listOf(HomeCard(id, title, subtitle, artwork, type, artists, playCount))
+        )
+        binding.playAll.contentDescription = getString(R.string.media_play)
+        binding.tracksTitle.isVisible = false
+        binding.tracks.isVisible = false
+        binding.empty.isVisible = false
+        binding.loading.isVisible = false
+        binding.content.isVisible = true
+        binding.error.isVisible = false
+        binding.playAll.isEnabled = true
     }
 
     private suspend fun loadPlaylist(id: String) {
@@ -208,7 +246,7 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
         )
     }
 
-    private fun bindHeader(title: String, subtitle: String, artwork: String?, count: Int) {
+    private fun bindHeader(title: String, subtitle: String, artwork: String?, count: Int, showCount: Boolean = true) {
         collectionTitleText = title
         collectionArtworkUrl = artwork
         binding.collectionTitle.text = title
@@ -219,6 +257,7 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
             R.string.collection_track_count,
             NumberFormat.getIntegerInstance().format(count)
         )
+        binding.trackCount.isVisible = showCount
         Glide.with(binding.collectionArtwork)
             .load(artwork?.takeIf { it.isNotBlank() })
             .placeholder(R.drawable.bg_artwork_placeholder)
@@ -317,6 +356,9 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
 
     private fun bindTracks(next: HomeSection) {
         section = next
+        binding.playAll.contentDescription = getString(R.string.collection_play_all)
+        binding.tracksTitle.isVisible = true
+        binding.tracks.isVisible = true
         binding.tracks.adapter = SongListAdapter(
             section = next,
             onClick = { clicked, index ->
@@ -368,9 +410,13 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
         private const val ARG_ID = "collection_id"
         private const val KIND_ALBUM = "album"
         private const val KIND_PLAYLIST = "playlist"
+        private const val KIND_SONG = "song"
+        private const val KIND_PODCAST = "podcast"
 
         fun newAlbum(id: String) = newInstance(KIND_ALBUM, id)
         fun newPlaylist(id: String) = newInstance(KIND_PLAYLIST, id)
+        fun newSong(id: String) = newInstance(KIND_SONG, id)
+        fun newPodcast(id: String) = newInstance(KIND_PODCAST, id)
 
         private fun newInstance(kind: String, id: String) = CollectionDetailFragment().apply {
             arguments = Bundle().apply {

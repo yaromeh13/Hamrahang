@@ -52,6 +52,7 @@ import ir.hamrahang.app.ui.player.ArtworkAtmosphere
 import ir.hamrahang.app.ui.player.NowPlayingFragment
 import ir.hamrahang.app.ui.player.VideoActivity
 import ir.hamrahang.tv.playback.PlaybackManager
+import ir.hamrahang.tv.data.local.ContentType
 import ir.hamrahang.tv.player.MediaType
 import ir.hamrahang.tv.player.PlaybackInfoState
 import ir.hamrahang.tv.player.PlaybackState
@@ -578,6 +579,18 @@ class MainActivity : AppCompatActivity() {
 
     fun openPlaylist(playlistId: String) {
         openCollectionDetail(CollectionDetailFragment.newPlaylist(playlistId), "playlist_$playlistId")
+    }
+
+    fun openAudioDetail(mediaId: String, type: ContentType) {
+        val id = mediaId.trim()
+        if (id.isEmpty()) return
+        val fragment = when (type) {
+            ContentType.SONG -> CollectionDetailFragment.newSong(id)
+            ContentType.PODCAST -> CollectionDetailFragment.newPodcast(id)
+            else -> return
+        }
+        val tag = if (type == ContentType.SONG) "song_$id" else "podcast_$id"
+        openCollectionDetail(fragment, tag)
     }
 
     private fun openCollectionDetail(fragment: Fragment, tag: String) {

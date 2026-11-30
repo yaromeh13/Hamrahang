@@ -15,7 +15,9 @@ import ir.hamrahang.app.MainActivity
 import ir.hamrahang.app.R
 import ir.hamrahang.app.databinding.FragmentHomeBinding
 import ir.hamrahang.app.ui.live.LivePlayback
+import ir.hamrahang.app.ui.AudioAutoPlayPreferences
 import ir.hamrahang.app.ui.player.PlaybackStarter
+import ir.hamrahang.tv.data.local.ContentType
 import kotlinx.coroutines.launch
 
 class HomeFragment : Fragment(R.layout.fragment_home) {
@@ -40,8 +42,15 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
                     }
                 } else {
                     val card = section.cards.getOrNull(index)
-                    if (card?.contentType != null) {
-                        PlaybackStarter.open(requireContext(), section, index)
+                    val type = card?.contentType
+                    if (card != null && type != null) {
+                        val openDetail = !AudioAutoPlayPreferences.isEnabled(requireContext()) &&
+                            (type == ContentType.SONG || type == ContentType.PODCAST)
+                        if (openDetail) {
+                            (activity as? MainActivity)?.openAudioDetail(card.id, type)
+                        } else {
+                            PlaybackStarter.open(requireContext(), section, index)
+                        }
                     } else if (card != null) {
                         when {
                             section.id.contains("album", ignoreCase = true) ->

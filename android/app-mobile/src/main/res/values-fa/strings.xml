@@ -147,6 +147,7 @@
     <string name="settings_video_1080">۱۰۸۰p</string>
     <string name="settings_auto_play">پخش خودکار</string>
     <string name="settings_audio_auto_play">پخش خودکار صدا</string>
+    <string name="media_play">پخش</string>
     <string name="settings_video_auto_play">پخش خودکار ویدیو</string>
     <string name="settings_notification">اعلان‌ها</string>
     <string name="settings_receive_notification">دریافت اعلان‌ها</string>

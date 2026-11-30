@@ -544,3 +544,38 @@ Do not fill these sections with assumed behavior. Document each scenario after r
 - Provide **Refresh devices** at the bottom of the sheet. It re-requests `list_devices`, keeps the panel open, and supports loading, empty, and retryable error states without clearing the session or local data.
 - Revoking another device removes only that device's server-side `user_devices` session. It must not log out this installation, clear Room data, alter local favorites/history, or change the persistent local `did`.
 - Keep this implementation mobile-specific. Do not impose its bottom-sheet presentation or touch interaction on Android TV; shared API/DTO changes must preserve the TV app's independent device-management UX.
+
+## 21. Song & Podcast detail pages and Audio auto-play
+
+### 21.1 Audio auto-play
+- The mobile Settings > Auto-play > Audio auto-play switch controls taps on Song and Podcast cards in the Home feed.
+- Default is enabled. Persist the preference in :app-mobile only; do not change shared :core settings or Android TV.
+- Enabled: use the existing PlaybackStarter path and Home-section queue. Disabled: open the selected item's detail page without starting or replacing playback.
+- The Audio auto-play row is functional and toggles/persists the switch. Reset settings restores the default enabled state.
+- Do not change Video auto-play, video card behavior, or automatic queue advancement.
+
+### 21.2 Song and Podcast detail
+- Reuse the mobile collection-detail visual surface as a single-media detail page: artwork, title, artist names, Play, bookmark, More, and available release date, genres, and description.
+- Do not show track count, Tracks heading, or track list for Song/Podcast. Play starts a one-item session through existing PlaybackStarter/PlaybackManager.
+- Load through SongRepository.getSong(id) and PodcastRepository.getPodcast(id), preserving cache/offline behavior.
+- Keep Album and Playlist pages, their track lists and Play all behavior unchanged. This initial rule applies to Home Song/Podcast cards, not track rows inside Album/Playlist.
+
+### 21.3 Source map and acceptance
+| Source | Responsibility |
+|---|---|
+| `android/app-mobile/src/main/java/ir/hamrahang/app/ui/AudioAutoPlayPreferences.kt` | Mobile-only persisted audio autoplay preference. |
+| `android/app-mobile/src/main/java/ir/hamrahang/app/ui/SettingsFragment.kt` | Audio autoplay switch and reset behavior. |
+| `android/app-mobile/src/main/java/ir/hamrahang/app/ui/home/HomeFragment.kt` | Home Song/Podcast card routing. |
+| `android/app-mobile/src/main/java/ir/hamrahang/app/MainActivity.kt` | Song/Podcast detail navigation. |
+| `android/app-mobile/src/main/java/ir/hamrahang/app/ui/collection/CollectionDetailFragment.kt` | Single Song/Podcast detail rendering. |
+
+Acceptance:
+1. Fresh install defaults Audio auto-play to enabled.
+2. The setting persists after leaving and reopening Settings.
+3. Enabled cards play using the existing section queue.
+4. Disabled cards open detail without starting or replacing playback.
+5. Detail shows Play and available metadata/bookmark/More, with no count or track list.
+6. Play starts only the selected Song/Podcast through the existing player.
+7. Album/Playlist and video behavior remains unchanged.
+8. Reset restores Audio auto-play to enabled.
+9. No shared :core or Android TV behavior changes.
