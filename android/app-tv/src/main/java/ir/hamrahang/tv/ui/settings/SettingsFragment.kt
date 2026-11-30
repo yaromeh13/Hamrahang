@@ -569,6 +569,12 @@ class SettingsFragment : Fragment(R.layout.fragment_settings), ir.hamrahang.tv.c
         optionAdapter.submit(
             listOf(
                 SettingOption(
+                    "audio_auto_play",
+                    getString(R.string.settings_audio_auto_play),
+                    SettingsManager.isAudioAutoPlayEnabled(),
+                    isToggle = true
+                ),
+                SettingOption(
                     "audio_high",
                     getString(R.string.quality_high),
                     AppState.audioQuality == QualityLevel.HIGH
@@ -583,12 +589,7 @@ class SettingsFragment : Fragment(R.layout.fragment_settings), ir.hamrahang.tv.c
                     getString(R.string.quality_low),
                     AppState.audioQuality == QualityLevel.LOW
                 ),
-                SettingOption(
-                    "audio_auto_play",
-                    getString(R.string.settings_audio_auto_play),
-                    SettingsManager.isAudioAutoPlayEnabled(),
-                    isToggle = true
-                )
+
             )
         )
     }
@@ -597,6 +598,12 @@ class SettingsFragment : Fragment(R.layout.fragment_settings), ir.hamrahang.tv.c
         optionAdapter.submit(
 
             listOf(
+                SettingOption(
+                    "video_auto_play",
+                    getString(R.string.settings_video_auto_play),
+                    SettingsManager.isVideoAutoPlayEnabled(),
+                    isToggle = true
+                ),
 
                 SettingOption(
                     "video_high",
@@ -615,12 +622,7 @@ class SettingsFragment : Fragment(R.layout.fragment_settings), ir.hamrahang.tv.c
                     getString(R.string.quality_low),
                     AppState.videoQuality == QualityLevel.LOW
                 ),
-                SettingOption(
-                    "video_auto_play",
-                    getString(R.string.settings_video_auto_play),
-                    SettingsManager.isVideoAutoPlayEnabled(),
-                    isToggle = true
-                )
+
 
             )
 
