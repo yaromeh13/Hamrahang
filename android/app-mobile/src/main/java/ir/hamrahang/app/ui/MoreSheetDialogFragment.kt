@@ -43,6 +43,7 @@ import ir.hamrahang.tv.data.auth.AuthSessionManager
 import ir.hamrahang.tv.data.auth.AuthSessionStore
 import ir.hamrahang.tv.network.ApiClient
 import androidx.appcompat.app.AlertDialog
+import android.graphics.Color
 import java.text.DateFormat
 import java.util.Date
 import ir.hamrahang.tv.data.MediaSource
@@ -401,14 +402,17 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
     private fun confirmRevokeDevice(device: AuthDevice) {
         val targetDid = device.did?.takeIf { it.isNotBlank() } ?: return
         if (targetDid == AuthSessionStore.deviceId(requireContext()) || device.is_current) return
-        AlertDialog.Builder(requireContext())
+        val context = requireContext()
+        val dialog = AlertDialog.Builder(context)
             .setTitle(R.string.settings_device_sign_out_title)
             .setMessage(R.string.settings_device_sign_out_message)
             .setNegativeButton(android.R.string.cancel, null)
             .setPositiveButton(R.string.settings_device_sign_out) { _, _ ->
                 revokeDevice(targetDid)
             }
-            .show()
+            .create()
+        AppDialogStyle.apply(dialog, context, Color.parseColor("#B3261E"))
+        dialog.show()
     }
 
     private fun revokeDevice(targetDid: String) {
