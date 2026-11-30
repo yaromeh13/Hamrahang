@@ -4,6 +4,7 @@
         <item name="colorPrimary">#FFFFFF</item>
         <item name="colorOnSurface">#FFFFFF</item>
         <item name="colorOnSurfaceVariant">#FFFFFF</item>
+        <item name="android:colorBackground">#1E1E1E</item>
         <item name="android:indeterminateTint">#FFFFFF</item>
         <item name="bottomNavigationStyle">@style/Widget.Hamrahang.BottomNav</item>
     </style>
