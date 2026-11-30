@@ -111,6 +111,9 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
             if (controller == null) PlayerManager.toggle()
             else if (controller.isPlaying) controller.pause() else controller.play()
         }
+        view.findViewById<MaterialButton>(R.id.videoDetailBookmark).setOnClickListener {
+            toggleBookmark()
+        }
         view.findViewById<ImageButton>(R.id.videoDetailSettings).setOnClickListener { showSourceSettings() }
         view.findViewById<ImageButton>(R.id.videoDetailFullscreen).setOnClickListener {
             startActivity(Intent(requireContext(), VideoActivity::class.java)
@@ -315,10 +318,6 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
         AlertDialog.Builder(requireContext()).setTitle(R.string.video_detail_settings)
             .setItems(labels) { _, which -> PlayerManager.switchToSource(sources[which]) }
             .setNegativeButton(android.R.string.cancel, null).show()
-    }
-
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        super.onViewCreated(view, savedInstanceState)
     }
 
     companion object {
