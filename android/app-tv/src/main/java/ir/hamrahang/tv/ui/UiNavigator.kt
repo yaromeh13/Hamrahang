@@ -12,6 +12,7 @@ import ir.hamrahang.tv.playback.PlaybackFragment
 import ir.hamrahang.tv.playback.PlaybackManager
 import ir.hamrahang.tv.playback.PlaybackSession
 import ir.hamrahang.tv.player.*
+import ir.hamrahang.tv.settings.SettingsManager
 import kotlinx.coroutines.launch
 
 object UiNavigator {
@@ -76,6 +77,17 @@ object UiNavigator {
         session: PlaybackSession? = null
     ) {
         val act = activity ?: return
+        val autoPlayEnabled = when (type) {
+            ContentType.SONG, ContentType.PODCAST -> SettingsManager.isAudioAutoPlayEnabled()
+            ContentType.VIDEO, ContentType.MUSICVIDEO -> SettingsManager.isVideoAutoPlayEnabled()
+            else -> false
+        }
+        if (autoPlayEnabled && session != null) {
+            pendingDetailSession = null
+            PlaybackManager.start(session)
+            openPlayback()
+            return
+        }
         pendingDetailSession = session
         act.supportFragmentManager.beginTransaction()
             .replace(
