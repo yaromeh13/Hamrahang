@@ -289,6 +289,63 @@ The mini-player is part of the activity-level mobile chrome. The full player is 
 - Preserve the active item and playback position while switching between mini-player and full-player presentation.
 - A UI visibility change must not be treated as a playback command.
 
+
+### 7.4 Playback preferences and initial source selection
+
+- Playback behavior must follow the user's currently saved choices in the mobile Settings screen. Do not silently substitute hard-coded defaults when a saved preference exists.
+- Before preparing a new item for playback, resolve the applicable player/playback mode and initial media source from the current Settings preferences and the sources actually provided for that item.
+- The initial source must be selected only from the selected item's available, usable sources. Never fabricate a source URL, infer that every item has the same source set, or reuse a source belonging to the previously playing item.
+- Apply the user's configured source-selection preference consistently to the playback entry points that support that media type, including Home cards, See All cards, detail-page Play, Live playback, and queue-driven starts. A screen must not implement a competing source-selection rule.
+- Keep source selection distinct from the Auto Play preference: Auto Play decides whether a card tap starts playback; source preferences decide how a playback request is resolved once playback is actually requested.
+- A detail-page visit while Auto Play is disabled is browsing, not a playback request. It must not resolve/prepare a playback source, create a playback session, or change the current item's selected source.
+- If the configured source preference cannot be satisfied by the selected item's available sources, use only an explicitly defined existing fallback policy. Do not silently choose an unrelated source or alter the current playback. Report unavailable choices clearly where the UI exposes source selection.
+
+### 7.5 Manual source and quality changes
+
+- The user may change playback quality/source from the choices available for the current media item. The options shown must come from that item's actual source list and metadata; do not show unsupported quality levels or invent source variants.
+- A manual choice applies to the currently selected/playing item only. Do not change the source of a different item merely because it was playing before the current detail page was opened.
+- Changing quality/source is a playback reconfiguration of the same media item, not a request to navigate to another item. Preserve the current media identity, queue and queue index, repeat/shuffle settings, and the user's play/pause intent.
+- Where the selected source supports it, preserve the current playback position across the source switch. Do not restart from the beginning unless the source/stream makes position restoration impossible; handle that limitation without changing the queue or selected content.
+- If a requested source is unavailable or fails to load, keep the current item and provide a recoverable error/fallback according to the existing source policy. Never clear the queue or stop unrelated playback as a side effect of browsing source options.
+- The selected source/quality shown in the UI must reflect the source actually active in the player, not merely the last option tapped. Keep the displayed selection synchronized with player state and source-switch success/failure.
+
+### 7.6 Auto Play: shared card-tap contract
+
+- Audio auto-play and Video auto-play are independent mobile Settings preferences. Their defaults, persistence, reset behavior, and content scope are specified in sections 21–23. Do not couple the two switches.
+- Apply the relevant preference when a user taps a playable card. The same content type must have consistent behavior across Home, See All, favorites, and the corresponding Live entry points.
+- With Auto Play enabled, a card tap is an explicit playback request: start the selected item through the existing playback owner/session and the appropriate content queue, using the configured initial source. Open the appropriate playback presentation for that media type.
+- With Auto Play disabled, a card tap is navigation/browsing only: open the correct detail page for the selected content type, show its artwork/poster and metadata, and leave the currently playing item completely undisturbed.
+- In the disabled state, do not call playback-start helpers with an `autoPlay = false` argument as a substitute for browsing. Do not create or replace a PlaybackSession, prepare a media item, mutate the queue/index, select or prepare a source for the newly viewed item, attach a detail PlayerView/MediaSession output, or change the existing player's play/pause state, position, source, or output attachment.
+- The no-side-effects rule applies whether the current item is audio or video and whether the newly opened card is audio or video. For example, while item A is playing, tapping item B with its applicable Auto Play disabled must leave A playing exactly as before while B's detail page is displayed.
+- The detail page's explicit Play action is the boundary between browsing and playback. Only then may the app start/replace the current item with the selected detail item, create/update the normal session and queue, apply the configured initial source, and connect the appropriate player output.
+- For video, keep the selected poster visible until the selected item is confirmed as current and its video frame is ready. Do not expose a stale frame from the previously playing video. For audio, do not restart or replace the current audio until explicit Play.
+- A detail page must always be bound to the content selected by the user, not inferred from the current player item. Settings, source/quality selection, Play/Pause, and Fullscreen actions must target that selected detail item only after it has become the active playback item.
+- Non-playback UI operations (opening/closing details, loading metadata/artwork, refreshing a screen, returning from another screen, or showing source choices) must not issue playback commands.
+
+### 7.7 Auto Play: enabled/disabled scenarios by media type
+
+| Selected card type | Auto Play enabled | Auto Play disabled |
+|---|---|---|
+| Song / Podcast | Start the selected item immediately through the existing audio playback path and applicable section queue. | Open its single-item detail page; keep any current audio or video playing unchanged. Detail Play starts the selected item. |
+| Live audio / radio | Start the selected station through the existing Live audio path and sibling-station queue. | Open the audio channel detail page; do not start or replace playback. Detail Play starts the selected station. |
+| Video / Music Video | Start the selected video through the existing video playback path and open the defined video playback presentation. | Open inline video detail with its poster only; do not prepare or attach the new video. Detail Play starts it, then connects the video output after it is confirmed current. |
+| Live video | Start the selected channel through the Live video path and its sibling-channel queue, using the video presentation. | Open the Live video detail/poster only; preserve any current audio/video playback. Detail Play starts the selected channel. |
+
+- When Auto Play is enabled, tapping a card is the user's explicit instruction to replace the current item; the existing playback owner remains authoritative and must perform the replacement. Do not create a second player or parallel queue.
+- When Auto Play is disabled, opening a detail page must not pause an existing item, even if the existing item has the same content type as the newly selected card. If the selected item is already the active item, browsing it still must not toggle playback or alter its position.
+- After explicit Play, use the normal playback path for the selected type and the queue rules defined for that type. Do not accidentally inherit the previous item's queue or Live/audio/video mode.
+- Returning from fullscreen or recreating a detail view must preserve the active item and playback state. A presentation/lifecycle transition alone is not a new card tap or Play command.
+
+### 7.8 Playback policy source map
+
+The detailed mobile preference and screen rules are maintained in:
+- Section 21: Song/Podcast detail and Audio auto-play.
+- Section 22: Live audio auto-play and channel detail.
+- Section 23: Video auto-play and inline video playback.
+- Section 24: More-menu content navigation.
+
+When implementation details in a source file appear to conflict with these approved behavior rules, treat the policy as the intended product behavior and inspect/update the implementation deliberately. Do not weaken the no-side-effects browsing contract to accommodate an implementation shortcut.
+
 ## 8. Images and media artwork
 
 - Shared image URL resolution belongs in `:core`; loading images into Views and selecting UI placeholders belong in `:app-mobile`.
