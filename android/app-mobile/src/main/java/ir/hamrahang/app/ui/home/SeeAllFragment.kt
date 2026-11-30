@@ -16,6 +16,7 @@ import ir.hamrahang.app.R
 import ir.hamrahang.app.MainActivity
 import ir.hamrahang.app.databinding.FragmentSeeAllBinding
 import ir.hamrahang.app.ui.live.LivePlayback
+import ir.hamrahang.app.ui.AudioAutoPlayPreferences
 import ir.hamrahang.app.ui.player.PlaybackStarter
 import ir.hamrahang.app.ui.MoreSheetDialogFragment
 import ir.hamrahang.tv.data.local.ContentType
@@ -109,7 +110,18 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
             list.adapter = SongListAdapter(
                 section = section,
                 onClick = { clicked, index ->
-                    PlaybackStarter.open(requireContext(), clicked, index)
+                    val card = clicked.cards.getOrNull(index)
+                    val type = card?.contentType
+                    if (
+                        card != null &&
+                        type != null &&
+                        !AudioAutoPlayPreferences.isEnabled(requireContext()) &&
+                        (type == ContentType.SONG || type == ContentType.PODCAST)
+                    ) {
+                        (activity as? MainActivity)?.openAudioDetail(card.id, type)
+                    } else {
+                        PlaybackStarter.open(requireContext(), clicked, index)
+                    }
                 },
                 onMore = { clicked, index ->
                     val card = clicked.cards.getOrNull(index)
@@ -158,8 +170,15 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
                     }
                 } else {
                     val card = clicked.cards.getOrNull(index)
-                    if (card?.contentType != null) {
-                        PlaybackStarter.open(requireContext(), clicked, index)
+                    val type = card?.contentType
+                    if (card != null && type != null) {
+                        val openDetail = !AudioAutoPlayPreferences.isEnabled(requireContext()) &&
+                            (type == ContentType.SONG || type == ContentType.PODCAST)
+                        if (openDetail) {
+                            (activity as? MainActivity)?.openAudioDetail(card.id, type)
+                        } else {
+                            PlaybackStarter.open(requireContext(), clicked, index)
+                        }
                     } else if (card != null) {
                         when {
                             clicked.id.contains("album", ignoreCase = true) ->
