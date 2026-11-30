@@ -381,8 +381,9 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
                 alpha = 1f
                 text = getString(R.string.settings_devices_refresh)
             }
-            if (response != null && response.error.isNullOrBlank() && response.devices != null) {
-                devices = response.devices
+            val responseDevices = response?.devices
+            if (response != null && response.error.isNullOrBlank() && responseDevices != null) {
+                devices = responseDevices
                 renderDeviceRows()
             } else {
                 renderDeviceRows(getString(R.string.settings_devices_failed))
