@@ -1,14 +1,20 @@
 package ir.hamrahang.app.ui.collection
 
 import android.os.Bundle
+import android.content.ComponentName
 import android.view.View
 import androidx.core.os.ConfigurationCompat
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
+import androidx.media3.common.Player
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.bumptech.glide.Glide
+import com.google.common.util.concurrent.ListenableFuture
 import ir.hamrahang.app.R
+import ir.hamrahang.app.playback.MobilePlaybackService
 import ir.hamrahang.app.databinding.FragmentCollectionDetailBinding
 import ir.hamrahang.app.ui.home.CardStyle
 import ir.hamrahang.app.ui.home.HomeCard
@@ -29,12 +35,14 @@ import ir.hamrahang.tv.favorite.FavoriteManager
 import ir.hamrahang.tv.network.ApiClient
 import ir.hamrahang.tv.playback.PlaybackItem
 import ir.hamrahang.tv.playback.PlaybackSource
+import ir.hamrahang.tv.player.PlayerManager
 import ir.hamrahang.tv.util.displayTitle
 import ir.hamrahang.tv.util.formatDisplayDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.util.Locale
+import java.util.concurrent.Executor
 
 /** Shared detail surface for album and playlist collections. */
 class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
@@ -49,6 +57,16 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
     private var collectionArtworkUrl: String? = null
     private var collectionArtists: List<Artist> = emptyList()
     private var collectionType: ContentType? = null
+    private var controllerFuture: ListenableFuture<MediaController>? = null
+    private var mediaController: MediaController? = null
+    private val directExecutor = Executor { command -> command.run() }
+
+    private val playerListener = object : Player.Listener {
+        override fun onIsPlayingChanged(isPlaying: Boolean) = updateSingleMediaPlayButton()
+        override fun onPlaybackStateChanged(playbackState: Int) = updateSingleMediaPlayButton()
+        override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) =
+            updateSingleMediaPlayButton()
+    }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -70,7 +88,23 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
         binding.playAll.setOnClickListener {
             val current = section ?: return@setOnClickListener
             if (current.cards.isEmpty()) return@setOnClickListener
-            PlaybackStarter.open(requireContext(), current, 0)
+            val type = collectionType
+            val selectedId = current.cards.firstOrNull()?.id
+            if ((type == ContentType.SONG || type == ContentType.PODCAST) && selectedId != null) {
+                if (isSelectedAudioCurrent(selectedId, type)) {
+                    val controller = mediaController
+                    if (controller != null) {
+                        if (controller.isPlaying) controller.pause() else controller.play()
+                    } else {
+                        PlayerManager.toggle()
+                    }
+                } else {
+                    PlaybackStarter.open(requireContext(), current, 0)
+                }
+                updateSingleMediaPlayButton()
+            } else {
+                PlaybackStarter.open(requireContext(), current, 0)
+            }
         }
         binding.bookmark.setOnClickListener { toggleBookmark() }
 
@@ -182,6 +216,7 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
         binding.content.isVisible = true
         binding.error.isVisible = false
         binding.playAll.isEnabled = true
+        updateSingleMediaPlayButton()
     }
 
     private suspend fun loadPlaylist(id: String) {
@@ -387,6 +422,50 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
         binding.error.isVisible = false
         binding.empty.isVisible = next.cards.isEmpty()
         binding.playAll.isEnabled = next.cards.isNotEmpty()
+        updateSingleMediaPlayButton()
+    }
+
+    private fun isSelectedAudioCurrent(id: String, type: ContentType): Boolean {
+        val current = PlayerManager.getCurrentMedia() ?: return false
+        return current.id == id && current.contentType == type
+    }
+
+    private fun updateSingleMediaPlayButton() {
+        val button = _binding?.playAll ?: return
+        val type = collectionType
+        val id = section?.cards?.firstOrNull()?.id
+        val isSingleAudio = type == ContentType.SONG || type == ContentType.PODCAST
+        val isCurrent = isSingleAudio && id != null && isSelectedAudioCurrent(id, type!!)
+        val isPlaying = isCurrent && (mediaController?.isPlaying ?: PlayerManager.isPlaying())
+        button.setIconResource(if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play)
+        button.contentDescription = getString(if (isPlaying) R.string.media_pause else R.string.media_play)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        val token = SessionToken(
+            requireContext(),
+            ComponentName(requireContext(), MobilePlaybackService::class.java)
+        )
+        val future = MediaController.Builder(requireContext(), token).buildAsync()
+        controllerFuture = future
+        future.addListener({
+            if (controllerFuture === future && isAdded) {
+                runCatching { future.get() }.onSuccess { controller ->
+                    mediaController = controller
+                    controller.addListener(playerListener)
+                    updateSingleMediaPlayButton()
+                }
+            }
+        }, directExecutor)
+    }
+
+    override fun onStop() {
+        mediaController?.removeListener(playerListener)
+        controllerFuture?.let { MediaController.releaseFuture(it) }
+        controllerFuture = null
+        mediaController = null
+        super.onStop()
     }
 
     private fun currentLocale(): Locale =
