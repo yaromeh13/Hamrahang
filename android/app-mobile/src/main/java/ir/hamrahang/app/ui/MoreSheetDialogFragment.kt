@@ -260,8 +260,9 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
             val isCurrent = device.is_current || device.did == currentDid
             val row = LinearLayout(requireContext()).apply {
                 orientation = LinearLayout.HORIZONTAL
+                layoutDirection = View.LAYOUT_DIRECTION_LOCALE
                 gravity = android.view.Gravity.CENTER_VERTICAL
-                setPadding(dp(12), dp(12), dp(12), dp(12))
+                setPaddingRelative(dp(12), dp(12), dp(12), dp(12))
                 background = android.graphics.drawable.GradientDrawable().apply {
                     cornerRadius = dp(12).toFloat()
                     setColor(if (isCurrent) 0x1429B765 else 0x0AFFFFFF)
@@ -285,6 +286,7 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
             })
             val info = LinearLayout(requireContext()).apply {
                 orientation = LinearLayout.VERTICAL
+                layoutDirection = View.LAYOUT_DIRECTION_LOCALE
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             }
             info.addView(TextView(requireContext()).apply {
@@ -299,6 +301,8 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
                 setTextColor(0xFFF1F1F4.toInt())
                 maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
+                textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+                gravity = android.view.Gravity.CENTER_VERTICAL or android.view.Gravity.START
             })
             val metaParts = mutableListOf<String>()
             device.device_type?.takeIf { it.isNotBlank() }?.let(metaParts::add)
@@ -316,7 +320,9 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
                 setTextColor(0xFF9B9DA8.toInt())
                 maxLines = 2
                 ellipsize = android.text.TextUtils.TruncateAt.END
-                setPadding(0, dp(4), 0, 0)
+                textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+                gravity = android.view.Gravity.START
+                setPaddingRelative(0, dp(4), 0, 0)
             })
             row.addView(info)
             if (isCurrent) {
