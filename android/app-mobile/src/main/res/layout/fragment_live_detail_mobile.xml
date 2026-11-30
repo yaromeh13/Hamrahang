@@ -10,6 +10,7 @@
         android:id="@+id/liveDetailToolbar"
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
+        android:background="?attr/colorSurface"
         app:navigationIcon="@drawable/ic_back_chevron"
         app:title="@string/live_detail_title" />
 

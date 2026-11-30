@@ -13,6 +13,7 @@
             android:id="@+id/toolbar"
             android:layout_width="match_parent"
             android:layout_height="?attr/actionBarSize"
+            android:background="?attr/colorSurface"
             app:navigationContentDescription="@string/back"
             app:navigationIcon="@drawable/ic_back_chevron" />
 

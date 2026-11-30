@@ -719,3 +719,11 @@ Acceptance:
 - Apply the same rule to the full lyrics page, the compact lyrics display in Now Playing, and the 10-line previews on Song/Podcast and Video/Music Video detail pages. Keep active-line emphasis (bold) without changing the selected script family.
 - Detail-page lyric preview TextViews use a modest 4dp lineSpacingExtra to improve readability without making the 10-line box excessively tall.
 - Do not change the app-wide theme typography or unrelated UI text to solve lyric-specific font rendering.
+
+
+## 28. Mobile back-header surface color
+
+- The background of standard mobile page headers that expose a Back action must use the same Material 3 `?attr/colorSurface` as the activity navigation chrome.
+- Apply this to the Collection/Song/Podcast detail, Live detail, Video detail, full Lyrics page, See All (also reused by Artist Songs), Settings, and Login headers.
+- Keep this rule limited to the header surface. Do not recolor content artwork, video surfaces, cards, or other screen-specific backgrounds.
+- The Artist detail header is intentionally transparent over its hero artwork and transitions to the existing `colorSurface` overlay as the page scrolls; preserve that behavior.

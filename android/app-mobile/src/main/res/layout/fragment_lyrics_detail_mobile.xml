@@ -10,7 +10,7 @@
         android:id="@+id/lyricsDetailToolbar"
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
-        android:background="#121212"
+        android:background="?attr/colorSurface"
         app:navigationContentDescription="@string/back"
         app:navigationIcon="@drawable/ic_back_chevron"
         app:titleTextColor="#FFFFFF" />
