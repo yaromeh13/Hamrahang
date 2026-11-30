@@ -1,7 +1,6 @@
 package ir.hamrahang.app.ui.player
 
 import android.graphics.Color
-import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
@@ -46,7 +45,6 @@ class LyricsDetailAdapter(
             minHeight = (52 * density).toInt()
             setTextColor(Color.WHITE)
             textSize = 18f
-            typeface = Typeface.DEFAULT
         }
         return LineHolder(text)
     }
@@ -58,7 +56,7 @@ class LyricsDetailAdapter(
         val active = position == activeIndex
         holder.text.apply {
             text = line.text
-            setTypeface(Typeface.DEFAULT, if (active) Typeface.BOLD else Typeface.NORMAL)
+            typeface = LyricsTypography.forText(context, line.text, bold = active)
             alpha = if (playerMode && activeIndex >= 0 && !active) 0.62f else 1f
             isClickable = playerMode && line.timeMs != null
             setOnClickListener {

@@ -557,11 +557,14 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
             lyricsPrev.text = ""
             lyricsActive.text = frame.lines.getOrNull(0)?.text.orEmpty()
             lyricsNext.text = frame.lines.getOrNull(1)?.text.orEmpty()
-            return
+        } else {
+            lyricsPrev.text = frame.lines.getOrNull(idx - 1)?.text.orEmpty()
+            lyricsActive.text = frame.lines.getOrNull(idx)?.text.orEmpty()
+            lyricsNext.text = frame.lines.getOrNull(idx + 1)?.text.orEmpty()
         }
-        lyricsPrev.text = frame.lines.getOrNull(idx - 1)?.text.orEmpty()
-        lyricsActive.text = frame.lines.getOrNull(idx)?.text.orEmpty()
-        lyricsNext.text = frame.lines.getOrNull(idx + 1)?.text.orEmpty()
+        lyricsPrev.typeface = LyricsTypography.forText(requireContext(), lyricsPrev.text)
+        lyricsActive.typeface = LyricsTypography.forText(requireContext(), lyricsActive.text, bold = true)
+        lyricsNext.typeface = LyricsTypography.forText(requireContext(), lyricsNext.text)
     }
 
     private fun setBookmarkFilled(filled: Boolean) {

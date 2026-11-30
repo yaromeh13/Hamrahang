@@ -709,3 +709,12 @@ Acceptance:
 6. Back returns to the previous screen without interrupting playback or changing the queue.
 7. Existing Audio/Video autoplay and detail browsing behavior remain unchanged.
 8. Build `:app-mobile` and test portrait/landscape, static scrolling, player synchronization and line seeking.
+
+## 27. Lyrics typography on Android Mobile
+
+- All mobile lyric and subtitle text must use script-aware typography rather than forcing the default typeface.
+- For Arabic-script text, including Persian, use the app's bundled Yekan font family (the font resource @font/font_family) so lyric typography matches the Persian UI.
+- For other scripts, use Android's native sans-serif family. Android's font fallback handles glyphs not present in the selected family; do not force Yekan for Latin, Cyrillic, CJK, or other non-Arabic scripts.
+- For mixed Arabic-script and Latin text on the same lyric line, prefer Yekan for visual consistency; system fallback supplies any missing glyphs.
+- Apply the same rule to the full lyrics page and the compact lyrics display in Now Playing. Keep active-line emphasis (bold) without changing the selected script family.
+- Do not change the app-wide theme typography or unrelated UI text to solve lyric-specific font rendering.
