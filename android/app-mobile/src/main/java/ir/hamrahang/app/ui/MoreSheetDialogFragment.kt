@@ -33,6 +33,9 @@ import ir.hamrahang.app.MainActivity
 import ir.hamrahang.app.ui.device.DeviceMoreSheet
 import ir.hamrahang.app.ui.device.DeviceQueue
 import ir.hamrahang.tv.data.local.ContentType
+import ir.hamrahang.tv.data.local.DatabaseProvider
+import ir.hamrahang.tv.data.local.SearchHistoryStore
+import ir.hamrahang.tv.data.local.playback.PlaybackHistoryRepository
 import ir.hamrahang.tv.favorite.FavoriteManager
 import ir.hamrahang.tv.data.MediaSource
 import ir.hamrahang.tv.data.song.SongRepository
@@ -67,6 +70,7 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
     )
 
     private var item: ItemData? = null
+    private var clearOptionsMode = false
     private var content: LinearLayout? = null
     private var detailJob: Job? = null
     private var loadedSources: List<MediaSource>? = null
@@ -86,8 +90,10 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        clearOptionsMode = savedInstanceState?.getBoolean(KEY_CLEAR_OPTIONS)
+            ?: requireArguments().getBoolean(ARG_CLEAR_OPTIONS)
         item = savedInstanceState?.getBundle(KEY_SAVED_ITEM)?.let(::readItem)
-            ?: readItem(requireArguments())
+            ?: if (clearOptionsMode) null else readItem(requireArguments())
     }
 
     override fun onDestroyView() {
@@ -99,6 +105,7 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         item?.let { outState.putBundle(KEY_SAVED_ITEM, bundleFor(it)) }
+        outState.putBoolean(KEY_CLEAR_OPTIONS, clearOptionsMode)
         super.onSaveInstanceState(outState)
     }
 
@@ -132,7 +139,62 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         content = view.findViewById(R.id.moreSheetContent)
         setHeaderBackAction(null)
-        render(view)
+        if (clearOptionsMode) renderClearOptions(view) else render(view)
+    }
+
+    private fun renderClearOptions(root: View) {
+        root.findViewById<ImageView>(R.id.moreSheetArtwork).visibility = View.GONE
+        root.findViewById<TextView>(R.id.moreSheetSubtitle).visibility = View.GONE
+        root.findViewById<TextView>(R.id.moreSheetTitle).apply {
+            text = getString(R.string.settings_clear_title)
+            (parent as? View)?.let { header ->
+                (header.layoutParams as? ViewGroup.MarginLayoutParams)?.let {
+                    it.marginStart = 0
+                    header.layoutParams = it
+                }
+            }
+        }
+        setHeaderBackAction(null)
+        val body = content ?: return
+        body.removeAllViews()
+
+        addActionRow(body, R.drawable.ic_action_clear, getString(R.string.settings_clear_recent)) {
+            clearLocalData(0)
+        }
+        addActionRow(body, R.drawable.ic_nav_search, getString(R.string.settings_clear_search)) {
+            clearLocalData(1)
+        }
+        addActionRow(body, R.drawable.ic_favorite, getString(R.string.settings_clear_favorites)) {
+            clearLocalData(2)
+        }
+    }
+
+    private fun clearLocalData(action: Int) {
+        val context = requireContext()
+        viewLifecycleOwner.lifecycleScope.launch {
+            val success = runCatching {
+                when (action) {
+                    0 -> PlaybackHistoryRepository(
+                        DatabaseProvider.database().playbackHistoryDao()
+                    ).clear()
+                    1 -> SearchHistoryStore.clear(context)
+                    2 -> DatabaseProvider.database().favoriteDao().clearAll()
+                }
+            }.isSuccess
+            if (!isAdded) return@launch
+            showMessage(
+                getString(if (success) R.string.settings_clear_success else R.string.settings_clear_failed)
+            )
+            dismiss()
+        }
+    }
+
+    private fun switchToClearOptions() {
+        clearOptionsMode = true
+        item = null
+        loadedSources = null
+        detailJob?.cancel()
+        view?.let(::renderClearOptions)
     }
 
     private fun render(root: View, fetchDetails: Boolean = true) {
@@ -708,6 +770,8 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
 
         fun followResultKey(artistId: String) = "artist_follow_$artistId"
         private const val KEY_SAVED_ITEM = "saved_more_item"
+        private const val KEY_CLEAR_OPTIONS = "saved_clear_options"
+        private const val ARG_CLEAR_OPTIONS = "clear_options"
         private const val ARG_ID = "item_id"
         private const val ARG_TITLE = "item_title"
         private const val ARG_ARTWORK = "item_artwork"
@@ -761,6 +825,18 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
             }
             MoreSheetDialogFragment().apply {
                 arguments = bundleFor(next)
+            }.show(manager, TAG)
+        }
+
+        fun showClearOptions(manager: FragmentManager) {
+            if (manager.isStateSaved) return
+            val current = manager.findFragmentByTag(TAG) as? MoreSheetDialogFragment
+            if (current != null && current.isAdded) {
+                current.switchToClearOptions()
+                return
+            }
+            MoreSheetDialogFragment().apply {
+                arguments = bundleOf(ARG_CLEAR_OPTIONS to true)
             }.show(manager, TAG)
         }
 

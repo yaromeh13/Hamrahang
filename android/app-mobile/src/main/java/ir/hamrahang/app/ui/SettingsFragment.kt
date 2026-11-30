@@ -18,9 +18,6 @@ import ir.hamrahang.tv.player.MediaType
 import ir.hamrahang.tv.data.auth.AuthSessionManager
 import ir.hamrahang.tv.data.auth.AuthSessionStore
 import ir.hamrahang.tv.data.favorite.AccountSyncRepository
-import ir.hamrahang.tv.data.local.DatabaseProvider
-import ir.hamrahang.tv.data.local.SearchHistoryStore
-import ir.hamrahang.tv.data.local.playback.PlaybackHistoryRepository
 import ir.hamrahang.tv.settings.PlaybackQualityManager
 import ir.hamrahang.tv.settings.QualityLevel
 import ir.hamrahang.tv.settings.SettingsManager
@@ -81,7 +78,9 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
         binding.videoAutoPlaySwitch.isChecked = true
 
         binding.syncAction.setOnClickListener { syncAccountData() }
-        binding.clearAction.setOnClickListener { showClearOptions() }
+        binding.clearAction.setOnClickListener {
+            MoreSheetDialogFragment.showClearOptions(parentFragmentManager)
+        }
         binding.resetAction.setOnClickListener { confirmResetSettings() }
 
         // Not supported yet.
@@ -146,36 +145,6 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
         }
     }
 
-    private fun showClearOptions() {
-        val labels = arrayOf(
-            getString(R.string.settings_clear_recent),
-            getString(R.string.settings_clear_search),
-            getString(R.string.settings_clear_favorites)
-        )
-        AlertDialog.Builder(requireContext())
-            .setTitle(R.string.settings_clear_title)
-            .setItems(labels) { _, which ->
-                viewLifecycleOwner.lifecycleScope.launch {
-                    val success = runCatching {
-                        when (which) {
-                            0 -> PlaybackHistoryRepository(
-                                DatabaseProvider.database().playbackHistoryDao()
-                            ).clear()
-                            1 -> SearchHistoryStore.clear(requireContext())
-                            2 -> DatabaseProvider.database().favoriteDao().clearAll()
-                        }
-                    }.isSuccess
-                    if (!isAdded) return@launch
-                    Toast.makeText(
-                        requireContext(),
-                        if (success) R.string.settings_clear_success else R.string.settings_clear_failed,
-                        Toast.LENGTH_SHORT
-                    ).show()
-                }
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
-    }
 
     private fun confirmResetSettings() {
         AlertDialog.Builder(requireContext())

@@ -419,3 +419,10 @@ Do not fill these sections with assumed behavior. Document each scenario after r
 - The Library Live shortcut continues to open the same shared screen, with TV selected initially.
 - Playback uses the existing `LivePlayback` path and existing filtered queue behavior. Do not change playback ownership, API contracts, or `:core` for this presentation-only feature.
 - Keep English and Persian labels in `:app-mobile` string resources. Android TV is outside this behavior.
+
+
+## 17. Settings cleanup actions in the shared More sheet
+
+- The Settings cleanup action opens the existing shared `MoreSheetDialogFragment`; do not use a separate AlertDialog for the cleanup choices.
+- The shared More sheet presents the three local cleanup actions: recently played history, search history, and favorites.
+- Preserve the existing cleanup operations and their result messages. Clearing local favorites must not imply deletion of server-side data.
