@@ -443,3 +443,78 @@ Do not fill these sections with assumed behavior. Document each scenario after r
 - After successful password login, pull existing server account data first. If local data remains to sync, show the web flow's add-only sync confirmation: only new items are added; nothing is deleted. If accepted, use `AccountSyncRepository.syncLocalData()`; if it fails, offer retry.
 - Reuse the rounded dark dialog style for account/sync feedback. The Reset dialog keeps its red destructive action; account/sync confirmation uses the dark-green primary action.
 - Keep the login UI in `:app-mobile`. Changes to shared auth DTOs must be additive and must not change Android TV's existing password-login or QR device-pairing behavior.
+
+
+## 20. Authentication, guest use, local data and account synchronization
+
+### 20.1 Guest mode
+
+- A Hamrahang account is optional for normal app use. Do not add a global login wall to browsing, playback, or supported local Library actions.
+- Supported favorites, artist follows, bookmarks, and playback history are stored locally in Room. The unauthenticated/local profile uses `userId = 0` in the shared favorite repository.
+- Favorite actions are local-first: persist the Room change before attempting any optional server request. Without an access token, the local action must still work.
+- Login, logout, session refresh, API failure, or failed synchronization must not clear local favorites, follows, bookmarks, or playback history.
+- Do not conflate local favorites/bookmarks with account-owned playlists. Playlist creation and owner-scoped playlist management retain their separate login/ownership requirements.
+
+### 20.2 Mobile password login
+
+- Mobile login uses the existing `_qjs=ual` action `login_password` with username-or-email and password.
+- Obtain the persistent per-install device ID from `AuthSessionStore.deviceId(context)`; send it as `did` and send `device_type = "mobile_app"`.
+- The backend `IssueSessionForDevice()` creates or updates the device's `user_devices` record and issues the access/refresh session. Save the returned session using `AuthSessionStore` and set `FavoriteManager`'s access token.
+- The device ID identifies this installation, not the user. Keep it stable across login/logout; `AuthSessionStore.clear()` must preserve it.
+- Handle invalid credentials, unverified email, disabled account, rate limiting, and network failures without deleting local data.
+
+### 20.3 Mobile account creation and email verification
+
+- Account creation is supported in the mobile app. The native Android TV Profile screen does not have a registration form.
+- Use the existing `register_email` action with email, password, and optional username. The server enforces a valid email, a password of at least six characters, and username validation/default generation (minimum three characters after generation).
+- Registration creates a pending-verification account. A successful registration response is not an authenticated session: do not save an access token, set `logged_in`, or treat the device as signed in.
+- **Current device-ID behavior:** the mobile registration request does not send `did` or `device_type`, and the current `h_api.php` registration handler does not create a `user_devices` record. Device registration occurs on the subsequent successful `login_password` request. Do not describe registration itself as registering the device unless the backend contract is deliberately changed and verified.
+- After email verification, the user signs in normally. Keep registration distinct from login and device pairing.
+
+### 20.4 Post-login merge and synchronization
+
+- After successful login, pull server favorites and playback history and merge them into the local guest profile (`userId = 0`). Do not replace local collections with server collections or delete local-only entries.
+- If local favorites, playback history, or eligible pending playlist data exist, offer an explicit synchronization choice. Declining leaves local data unchanged.
+- On acceptance, use `AccountSyncRepository.syncLocalData()` and the existing contracts:
+  1. Favorites: pull server favorites, merge into Room, push the merged set with `sync_favorites`, then merge the response.
+  2. Playback history: merge server history and send local history with `sync_history`.
+  3. Playlists: use the existing `PlaylistRepository` synchronization path for eligible account-owned/pending data.
+- Server `sync_favorites` is add-only (`INSERT IGNORE` in `h_api.php)); it adds missing records and does not delete remote records missing locally. Never clear either side before syncing.
+- A failed/partial pull or sync preserves local data and allows retry. Network failure is not logout and is not a reason to reset local data.
+
+### 20.5 Logout and session lifecycle
+
+- Logout uses the existing `logout` action with the installation `did` and refresh token, then clears account session/profile credentials.
+- Preserve the installation device ID and all local Room data on logout.
+- Session refresh uses `AuthSessionManager`. Transient network failure retains the cached session and local data; explicit invalid-session/account-disabled responses may clear account session state only.
+- Logging in on another device must not implicitly delete local-only data on this installation.
+
+### 20.6 Source map and implementation audit
+
+| Source | Responsibility |
+|---|---|
+| `android/app-mobile/src/main/java/ir/hamrahang/app/ui/LoginFragment.kt` | Mobile password login, email registration, validation, session save, and post-login sync prompt. |
+| `android/core/src/main/java/ir/hamrahang/tv/data/auth/AuthModels.kt` | Shared authentication request/response DTOs. |
+| `android/core/src/main/java/ir/hamrahang/tv/data/auth/AuthSessionStore.kt` | Persistent per-install device ID and account session/profile storage. |
+| `android/core/src/main/java/ir/hamrahang/tv/data/auth/AuthSessionManager.kt` | Refresh-token rotation and session recovery. |
+| `android/core/src/main/java/ir/hamrahang/tv/data/local/FavoriteRepository.kt` | Room favorite mutations; local profile defaults to `userId = 0`. |
+| `android/core/src/main/java/ir/hamrahang/tv/favorite/FavoriteManager.kt` | Local-first favorite actions and optional authenticated server actions. |
+| `android/core/src/main/java/ir/hamrahang/tv/data/favorite/AccountSyncRepository.kt` | Account favorites/history/playlist pull, merge, and sync. |
+| `android/core/src/main/java/ir/hamrahang/tv/data/favorite/FavoriteSyncRepository.kt` | Add-only favorite pull/merge/push. |
+| `android/core/src/main/java/ir/hamrahang/tv/data/playlist/PlaylistRepository.kt` | Account-owned playlist persistence and synchronization. |
+| `android/core/src/main/java/ir/hamrahang/tv/network/ApiService.kt` | Existing authentication and account API declarations. |
+| `h_api.php` | Backend contract for `login_password`, `register_email`, `IssueSessionForDevice()`, favorites/history sync, and `logout`. |
+| `ha.php` | Web reference for login, registration, local-first data, and post-login sync. |
+
+### 20.7 Acceptance criteria
+
+1. Supported mobile browsing/playback/local Library actions remain usable without signing in.
+2. Guest favorite/follow/bookmark actions persist locally even without an access token.
+3. Local favorites and playback history survive restart, API failure, login, logout, and session refresh.
+4. Password login sends stable `did` and `device_type = "mobile_app"`; the backend creates/updates the installation's device session.
+5. Registration creates a pending-verification account only; under the current contract it does not register a device or create a session.
+6. After verification, normal login registers the installation and can merge server data with existing local data.
+7. Server-to-local merge preserves local-only records; favorite sync is add-only.
+8. Declining or failing sync preserves local data; retry remains possible.
+9. Mobile has no QR device-pairing flow.
+10. Build both apps after shared `:core` auth/session/sync changes and verify TV password/QR behavior for regressions.

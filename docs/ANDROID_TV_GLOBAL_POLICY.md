@@ -847,3 +847,86 @@ Planned topics are placeholders only; they do not authorize new behavior:
 
 - The shared `AuthRequest` and `AuthResponse` models may expose additive fields needed by another client, including registration email and registration-result metadata.
 - Keep Android TV's existing password-login and QR device-pairing flows unchanged when adding fields. Do not move mobile-only login screens or touch navigation into `:app-tv`.
+
+
+## 5.2 Authentication, guest use, TV QR pairing and account synchronization
+
+### 5.2.1 Guest mode and local data
+
+- Signing in is optional for normal Android TV use. Do not add a global authentication gate to browsing, playback, or supported local Library actions.
+- Supported favorites, artist follows, bookmarks, and playback history are stored in local Room data. The shared favorite repository defaults to the guest/local profile `userId = 0`.
+- `FavoriteManager` performs the local Room mutation first. Server `fav_add`/`fav_remove` requests are optional and skipped when no access token exists.
+- Local favorites, follows, bookmarks, and history must survive login, logout, session refresh, API failure, and app restart.
+- Do not conflate local favorites/bookmarks with account-owned playlists. Playlist create/rename and owner-scoped operations retain their existing login/ownership requirements.
+
+### 5.2.2 Android TV login methods
+
+The native Android TV Profile screen supports two login methods:
+
+1. **Password login on TV:** username/email and password use the existing `login_password` action. Send the persistent installation ID from `AuthSessionStore.deviceId(context)` as `did` and `device_type = "tv_webapp"`.
+2. **QR device pairing:** request a short-lived code with `request_code`, display the returned QR image and six-digit code, then poll `check_code`. Each poll sends the code, the TV installation's persistent `did`, and `device_type = "tv_webapp"`. Accept the session only after `status = "confirmed"` and an access token are returned.
+
+- QR is device pairing, not a native TV account-creation form.
+- The QR opens `https://hamrahang.ir/pair/{code}`. The person confirming the TV code authenticates on that separate web/mobile surface. If they do not already have an account, the pairing page can expose the web registration flow; registration is not performed on the TV.
+- The web pairing page calls `confirm_device` only after authentication. The TV's `check_code` exchange then creates the TV's own device session. The browser's device ID/session and the TV's `did` are distinct.
+- The native TV Profile screen supports password login but must not add a native registration form.
+- The backend `IssueSessionForDevice()` creates/updates a device record when password login succeeds or a confirmed TV pairing is exchanged through `check_code`.
+
+### 5.2.3 Device identity and session lifecycle
+
+- `AuthSessionStore.deviceId(context)` creates a random persistent per-install ID and reuses it; do not generate a new ID for each login attempt.
+- Send the TV ID for password login and QR-confirmed TV session creation, using the current client type `tv_webapp`.
+- Save access/refresh tokens and account profile through `AuthSessionStore`; set the shared `FavoriteManager` access token after authentication.
+- `AuthSessionStore.clear()` clears account session/profile values but preserves the installation ID.
+- Use `AuthSessionManager.refreshSession()` during startup/recovery. Transient network failure retains the cached session and local data; explicit invalid-session/account-disabled responses clear account session state only.
+- Cancel QR polling when leaving/replacing Profile or after password login. Expired/failed codes must not authenticate the TV.
+
+### 5.2.4 Post-login merge and sync
+
+- After password login or QR pairing, merge server favorites and history into local Room data without deleting local-only records.
+- QR confirmation returns basic account fields; refresh the session to obtain full profile information and perform the existing server-data pull.
+- If local favorites, history, or eligible pending playlist data exist, offer the existing sync confirmation. Declining leaves local data unchanged.
+- On acceptance, use `AccountSyncRepository.syncLocalData()`:
+  - Favorites: pull, merge into Room, push merged set through add-only `sync_favorites`, and merge response.
+  - History: merge server history and send local history through `sync_history`.
+  - Playlists: use the existing account-owned playlist synchronization path.
+- Backend `sync_favorites` uses add-only `INSERT IGNORE`; it does not delete server favorites absent from the TV. Never implement a destructive mirror.
+- Manual profile sync and reconnect/background sync must reuse the same repositories and preserve player, queue, focus, and current screen.
+
+### 5.2.5 Logout and offline recovery
+
+- Logout calls `logout` with the current refresh token and persistent TV `did`, then clears only account session and access-token state.
+- Preserve local Room favorites, follows, bookmarks, history, cached content, and installation ID after logout.
+- On reconnect, refresh an existing account session if present. If authenticated, use the existing account sync path; otherwise continue in guest mode.
+- Network/API failure is not logout and must not erase local data.
+
+### 5.2.6 Source map and implementation audit
+
+| Source | Responsibility |
+|---|---|
+| `android/app-tv/src/main/java/ir/hamrahang/tv/ui/settings/SettingsFragment.kt` | Native TV Profile UI, password login, QR request/polling, login success, sync prompt, manual sync, and logout. |
+| `android/app-tv/src/main/res/layout/view_profile_info.xml` | TV Profile login/account layout with QR and password controls. |
+| `android/core/src/main/java/ir/hamrahang/tv/data/auth/AuthModels.kt` | Shared authentication DTOs. |
+| `android/core/src/main/java/ir/hamrahang/tv/data/auth/AuthSessionStore.kt` | Persistent TV installation ID and account session/profile storage. |
+| `android/core/src/main/java/ir/hamrahang/tv/data/auth/AuthSessionManager.kt` | Refresh-token/session recovery. |
+| `android/core/src/main/java/ir/hamrahang/tv/favorite/FavoriteManager.kt` | Local-first favorites and optional authenticated server actions. |
+| `android/core/src/main/java/ir/hamrahang/tv/data/local/FavoriteRepository.kt` | Room persistence for local favorites/bookmarks/follows. |
+| `android/core/src/main/java/ir/hamrahang/tv/data/favorite/AccountSyncRepository.kt` | Account favorites/history/playlist pull and synchronization. |
+| `android/core/src/main/java/ir/hamrahang/tv/data/favorite/FavoriteSyncRepository.kt` | Add-only favorite synchronization. |
+| `android/core/src/main/java/ir/hamrahang/tv/data/playlist/PlaylistRepository.kt` | Account-owned playlist persistence/sync. |
+| `android/core/src/main/java/ir/hamrahang/tv/network/ApiService.kt` | Existing authentication/account API declarations. |
+| `h_api.php` | Backend actions: `login_password`, `request_code`, `check_code`, `confirm_device`, `logout`, `IssueSessionForDevice()`, favorites/history sync. |
+| `ha.php` | Web pairing route and login/registration UI used to confirm the TV code. |
+
+### 5.2.7 Acceptance criteria
+
+1. TV supports guest browsing/playback/local Library actions.
+2. Guest favorite/follow/bookmark actions persist locally without an account/token.
+3. TV password login sends stable `did` and `device_type = "tv_webapp"`.
+4. QR login requests/displays a code, polls using the same stable TV `did`, and accepts only confirmed status with an access token.
+5. QR pairing requires authentication/registration on the separate web/mobile page; native TV has no account-registration form.
+6. Both TV login methods save the TV session and merge account data without deleting local-only data.
+7. Add-only favorite sync does not delete local or server favorites; declining/failing sync preserves local data.
+8. Logout clears account session only and preserves installation ID and local Room data.
+9. Startup/session refresh and network recovery do not clear guest data or interrupt playback.
+10. Build both apps after shared auth/session/sync changes; test guest favorites, password login, QR pairing, registration on pairing page, sync acceptance/decline, logout, and offline recovery.
