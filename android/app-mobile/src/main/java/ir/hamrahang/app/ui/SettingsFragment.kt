@@ -18,6 +18,10 @@ import ir.hamrahang.tv.player.MediaType
 import ir.hamrahang.tv.data.auth.AuthSessionManager
 import ir.hamrahang.tv.data.auth.AuthSessionStore
 import ir.hamrahang.tv.data.favorite.AccountSyncRepository
+import ir.hamrahang.tv.data.auth.AuthRequest
+import ir.hamrahang.tv.favorite.FavoriteManager
+import ir.hamrahang.tv.network.ApiClient
+import android.graphics.Color
 import ir.hamrahang.tv.settings.PlaybackQualityManager
 import ir.hamrahang.tv.settings.QualityLevel
 import ir.hamrahang.tv.settings.SettingsManager
@@ -33,6 +37,8 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
 
         binding.settingsBack.setOnClickListener { (activity as? MainActivity)?.openHomeTab() }
         binding.loginAction.setOnClickListener { (activity as? MainActivity)?.openLogin() }
+        binding.logoutAction.setOnClickListener { confirmLogout() }
+        renderAccountState(binding)
 
         // Library boxes
         val shortcuts = LibraryShortcutsAdapter(showAllInPortrait = true) { category ->
@@ -94,6 +100,11 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
         ).forEach { it.setOnClickListener { showComingSoon() } }
     }
 
+    override fun onResume() {
+        super.onResume()
+        view?.let { renderAccountState(FragmentSettingsBinding.bind(it)) }
+    }
+
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         shortcutsAdapter?.updateOrientation()
@@ -102,6 +113,65 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
     override fun onDestroyView() {
         shortcutsAdapter = null
         super.onDestroyView()
+    }
+
+    private fun renderAccountState(binding: FragmentSettingsBinding) {
+        val context = binding.root.context
+        val loggedIn = AuthSessionStore.isLoggedIn(context)
+        binding.loginAction.visibility = if (loggedIn) View.GONE else View.VISIBLE
+        binding.accountInfo.visibility = if (loggedIn) View.VISIBLE else View.GONE
+        binding.logoutAction.visibility = if (loggedIn) View.VISIBLE else View.GONE
+
+        if (loggedIn) {
+            binding.accountName.text = AuthSessionStore.displayName(context)
+                .ifBlank { context.getString(R.string.settings_account) }
+            binding.accountEmail.text = AuthSessionStore.email(context)
+            binding.accountEmail.visibility =
+                if (binding.accountEmail.text.isNullOrBlank()) View.GONE else View.VISIBLE
+        }
+    }
+
+    private fun confirmLogout() {
+        val context = requireContext()
+        val dialog = AlertDialog.Builder(context)
+            .setTitle(R.string.settings_logout_title)
+            .setMessage(R.string.settings_logout_confirm)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.settings_logout) { _, _ ->
+                viewLifecycleOwner.lifecycleScope.launch {
+                    val appContext = context.applicationContext
+                    val refreshToken = AuthSessionStore.refreshToken(appContext)
+                    runCatching {
+                        ApiClient.api.authAction(
+                            body = AuthRequest(
+                                a = "logout",
+                                refresh_token = refreshToken,
+                                did = AuthSessionStore.deviceId(appContext)
+                            )
+                        )
+                    }
+                    // Logout is local-first: never let a network failure retain the UI session.
+                    AuthSessionStore.clear(appContext)
+                    FavoriteManager.setAccessToken(null)
+                    view?.let { renderAccountState(FragmentSettingsBinding.bind(it)) }
+                    if (isAdded) showLogoutInfo()
+                }
+            }
+            .create()
+
+        AppDialogStyle.apply(dialog, context, Color.parseColor("#B3261E"))
+        dialog.show()
+    }
+
+    private fun showLogoutInfo() {
+        val context = context ?: return
+        val dialog = AlertDialog.Builder(context)
+            .setTitle(R.string.settings_logout_done_title)
+            .setMessage(R.string.settings_logout_done_message)
+            .setPositiveButton(android.R.string.ok, null)
+            .create()
+        AppDialogStyle.apply(dialog, context, Color.parseColor("#BFC0C8"))
+        dialog.show()
     }
 
     private fun bindQuality(

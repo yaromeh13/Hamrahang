@@ -436,7 +436,10 @@ Do not fill these sections with assumed behavior. Document each scenario after r
 
 ## 19. Mobile password login and account creation
 
-- Settings places a dark-green Login action above the Library shortcuts. It opens a dedicated mobile login screen with the shared Back affordance; do not add QR-code login or device-pairing polling to this screen.
+- When signed out, Settings places a dark-green Login action above the Library shortcuts. It opens the dedicated mobile login screen with the shared Back affordance; do not add QR-code login or device-pairing polling to this screen.
+- When signed in, replace the Login action with the account display name/email at the top of Settings and show a dark-red Logout action at the bottom. Refresh this presentation whenever Settings resumes so a successful login is reflected immediately.
+- Logout requires an explicit confirmation dialog styled with `AppDialogStyle`. Send the existing `logout` action with the persistent `did` and refresh token, then clear the local account session and `FavoriteManager` access token. A network failure must not prevent local sign-out.
+- After logout, show an informational dialog explaining that local favorites/likes, follows, bookmarks, playback history and recent activity remain on the device. Direct users to Data & local storage > Clear to remove local items. Logout must never invoke Clear or delete Room data.
 - Password login uses the existing shared API contract: `_qjs=ual`, action `login_password`, username-or-email, password, a persistent per-install device ID from `AuthSessionStore.deviceId()`, and `device_type=mobile_app`. Save the returned session through `AuthSessionStore` and set the shared `FavoriteManager` access token.
 - Account creation uses the existing `register_email` action. Collect email, password, confirmation, and an optional username. Validate the email, six-character minimum password, and confirmation in the client; the server remains authoritative. A new account is pending email verification and must not be treated as a logged-in session.
 - Reuse the shared `ApiService.authAction`, `AuthRequest`, `AuthResponse`, `AuthSessionStore`, and `AccountSyncRepository`. Keep credentials out of persistent storage and logs.
@@ -485,7 +488,7 @@ Do not fill these sections with assumed behavior. Document each scenario after r
 ### 20.5 Logout and session lifecycle
 
 - Logout uses the existing `logout` action with the installation `did` and refresh token, then clears account session/profile credentials.
-- Preserve the installation device ID and all local Room data on logout.
+- Preserve the installation device ID and all local Room data on logout. The mobile Settings screen must explain this after logout and direct users to its existing Clear action for deliberate local deletion.
 - Session refresh uses `AuthSessionManager`. Transient network failure retains the cached session and local data; explicit invalid-session/account-disabled responses may clear account session state only.
 - Logging in on another device must not implicitly delete local-only data on this installation.
 
@@ -494,6 +497,8 @@ Do not fill these sections with assumed behavior. Document each scenario after r
 | Source | Responsibility |
 |---|---|
 | `android/app-mobile/src/main/java/ir/hamrahang/app/ui/LoginFragment.kt` | Mobile password login, email registration, validation, session save, and post-login sync prompt. |
+| `android/app-mobile/src/main/java/ir/hamrahang/app/ui/SettingsFragment.kt` | Signed-in/signed-out account presentation, logout confirmation, API logout, local session clearing, and data-retention explanation. |
+| `android/app-mobile/src/main/res/layout/fragment_settings.xml` | Account summary card and conditional Login/Logout actions in Settings. |
 | `android/core/src/main/java/ir/hamrahang/tv/data/auth/AuthModels.kt` | Shared authentication request/response DTOs. |
 | `android/core/src/main/java/ir/hamrahang/tv/data/auth/AuthSessionStore.kt` | Persistent per-install device ID and account session/profile storage. |
 | `android/core/src/main/java/ir/hamrahang/tv/data/auth/AuthSessionManager.kt` | Refresh-token rotation and session recovery. |
@@ -518,3 +523,6 @@ Do not fill these sections with assumed behavior. Document each scenario after r
 8. Declining or failing sync preserves local data; retry remains possible.
 9. Mobile has no QR device-pairing flow.
 10. Build both apps after shared `:core` auth/session/sync changes and verify TV password/QR behavior for regressions.
+11. After mobile login, Settings shows the account name/email and Logout instead of Login; returning to Settings refreshes this state.
+12. Logout requires confirmation, attempts server revocation, clears only account credentials/token locally, and preserves the device ID and Room data.
+13. The post-logout message explicitly directs users to Data & local storage > Clear for deliberate local cleanup.

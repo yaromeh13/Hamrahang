@@ -189,6 +189,12 @@
     <string name="device_no_bookmark">Not available for files on this device</string>
 
     <string name="settings_login">Login</string>
+    <string name="settings_account">Hamrahang account</string>
+    <string name="settings_logout">Log out</string>
+    <string name="settings_logout_title">Log out of this device?</string>
+    <string name="settings_logout_confirm">Are you sure you want to log out of your account on this device?</string>
+    <string name="settings_logout_done_title">You are logged out</string>
+    <string name="settings_logout_done_message">Your favorites, likes, follows, bookmarks, playback history and recent activity are still saved on this device. Logging out does not delete them. To remove local items, open Data &amp; local storage and use Clear.</string>
     <string name="auth_login_title">Sign in to Hamrahang</string>
     <string name="auth_username_email">Username or email</string>
     <string name="auth_password">Password</string>

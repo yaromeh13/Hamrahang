@@ -182,6 +182,12 @@
     <string name="device_no_bookmark">برای فایل‌های دستگاه در دسترس نیست</string>
 
     <string name="settings_login">ورود</string>
+    <string name="settings_account">حساب همراهنگ</string>
+    <string name="settings_logout">خروج از حساب</string>
+    <string name="settings_logout_title">از حساب خارج می‌شوید؟</string>
+    <string name="settings_logout_confirm">آیا مطمئن هستید که می‌خواهید از حساب خود در این دستگاه خارج شوید؟</string>
+    <string name="settings_logout_done_title">از حساب خارج شدید</string>
+    <string name="settings_logout_done_message">علاقه‌مندی‌ها، لایک‌ها، دنبال‌کردن‌ها، نشانک‌ها، تاریخچه پخش و فعالیت‌های اخیر همچنان روی این دستگاه ذخیره هستند و با خروج حذف نمی‌شوند. برای حذف داده‌های محلی، به بخش «داده‌ها و حافظه محلی» بروید و از گزینه «پاک‌سازی» استفاده کنید.</string>
     <string name="auth_login_title">ورود به همراهنگ</string>
     <string name="auth_username_email">نام کاربری یا ایمیل</string>
     <string name="auth_password">رمز عبور</string>
