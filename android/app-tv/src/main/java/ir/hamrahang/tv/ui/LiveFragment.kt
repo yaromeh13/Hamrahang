@@ -448,22 +448,19 @@ class LiveFragment : Fragment(R.layout.fragment_live), Focusable {
         val ownerName = selected.owner?.name?.takeIf { it.isNotBlank() }
             ?: if (selected.isVideo) "Live Video" else "Live Audio"
 
-        PlaybackManager.start(
-            PlaybackSession(
-                id = "live_${selected.owner?.id ?: "system"}_${mediaType.name.lowercase()}",
-                title = ownerName,
-                source = PlaybackSource.LIVE,
-                items = queueItems,
-                currentIndex = selectedIndex,
-                mediaType = mediaType
-            )
+        val session = PlaybackSession(
+            id = "live_${selected.owner?.id ?: "system"}_${mediaType.name.lowercase()}",
+            title = ownerName,
+            source = PlaybackSource.LIVE,
+            items = queueItems,
+            currentIndex = selectedIndex,
+            mediaType = mediaType
         )
-
-        if (selected.isVideo) {
-            UiNavigator.openFullscreenPlayer()
-        } else {
-            UiNavigator.openPlayback()
-        }
+        UiNavigator.openMediaDetail(
+            type = ContentType.LIVE,
+            id = selected.id,
+            session = session
+        )
     }
 
     override fun onDestroyView() {
