@@ -367,6 +367,7 @@
                             android:layout_marginTop="3dp"
                             android:gravity="center"
                             android:text="@string/settings_sync"
+                            android:textColor="@android:color/white"
                             android:textSize="14sp" />
                     </LinearLayout>
 
@@ -396,6 +397,7 @@
                             android:layout_marginTop="3dp"
                             android:gravity="center"
                             android:text="@string/settings_clear"
+                            android:textColor="@android:color/white"
                             android:textSize="14sp" />
                     </LinearLayout>
 
@@ -425,6 +427,7 @@
                             android:layout_marginTop="3dp"
                             android:gravity="center"
                             android:text="@string/settings_reset"
+                            android:textColor="@android:color/white"
                             android:textSize="14sp" />
                     </LinearLayout>
                 </LinearLayout>
