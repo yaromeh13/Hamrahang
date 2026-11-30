@@ -111,4 +111,17 @@
     <include
         android:id="@+id/messageContainer"
         layout="@layout/widget_message"/>
+    <FrameLayout
+        android:id="@+id/playerLyricsPageOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/bg_default"
+        android:elevation="40dp"
+        android:visibility="gone">
+
+        <FrameLayout
+            android:id="@+id/playerLyricsPageContainer"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+    </FrameLayout>
 </androidx.constraintlayout.widget.ConstraintLayout>

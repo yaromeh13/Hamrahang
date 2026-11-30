@@ -938,3 +938,42 @@ The native Android TV Profile screen supports two login methods:
 - The shared player must honor this flag when preparing the selected item. When false, prepare the media without setting `playWhenReady`; do not briefly start and then pause it.
 - Explicit user Play/Resume actions enable playback normally. Source fallback and source switching must preserve the current play/pause intent.
 - The Android mobile app may set this flag to false for its Video auto-play-off inline detail flow. This does not change the default behavior of Android TV.
+
+## 5.3 Lyrics preview and full lyrics page
+
+### 5.3.1 Item-detail preview
+
+- Song, Podcast, Video and Music Video detail screens show a lyric preview only when the selected language contains usable lyric lines.
+- The preview is placed before the About content and shows at most the first 10 non-intro lines. Hide it when no lyric content exists.
+- Selecting the preview opens a dedicated full-page lyrics screen. Its header contains Back and the current item's title.
+- Item-detail mode is a static view: it does not observe player position, auto-scroll, seek, prepare media, or change the current playback/queue. The user scrolls the complete lyrics manually with the TV remote.
+
+### 5.3.2 Player lyrics page
+
+- The player Lyrics shortcut and the lyrics display area both open the same full-page lyrics screen.
+- Player mode uses the active item's lyrics and the shared LyricsEngine, follows PlayerState position and automatically keeps the active line visible.
+- Selecting a timestamped line seeks the existing player to that timestamp plus the parsed LRC offset. Untimed lines are not seekable.
+- The player remains alive underneath the lyrics page. Back returns to the same player without creating a new player, changing the queue, or interrupting playback.
+- The Lyrics shortcut opens the full page on click. Its existing language/style/font controls remain available through a long-press on the shortcut.
+- Static detail mode and synchronized player mode must remain separate; detail lyrics never inherit the currently playing item's timing.
+
+### 5.3.3 Implementation paths
+
+| File | Responsibility |
+|---|---|
+| `android/app-tv/src/main/java/ir/hamrahang/tv/ui/MediaDetailFragment.kt` | Ten-line item-detail preview and static-page navigation. |
+| `android/app-tv/src/main/java/ir/hamrahang/tv/ui/LyricsDetailFragment.kt` | Shared static/player full-page screen. |
+| `android/app-tv/src/main/java/ir/hamrahang/tv/ui/LyricsDetailAdapter.kt` | Full-line rendering, active-line styling and timestamp selection. |
+| `android/app-tv/src/main/java/ir/hamrahang/tv/ui/UiNavigator.kt` | Navigation from item detail to the static lyrics page. |
+| `android/app-tv/src/main/java/ir/hamrahang/tv/player/PlayerFragment.kt` | Player shortcut, lyrics-area entry, synchronized overlay and Back handling. |
+| `android/core/src/main/java/ir/hamrahang/tv/lyrics/LyricsEngine.kt` | Shared LRC parsing and playback synchronization. |
+
+### 5.3.4 Acceptance criteria
+
+1. Song, Podcast, Video and Music Video previews show no more than 10 lines, appear before About, and are hidden if lyrics are absent.
+2. The static full page displays all lyric lines and scrolls only by user navigation; playback time changes do not move it.
+3. Both player entry points open the same synchronized page and follow queue/item changes.
+4. The active line is highlighted and kept visible while the player advances.
+5. Selecting a timestamped line seeks the current player to the exact LRC time including offset; plain lines do not seek.
+6. Back returns to the same detail or player surface with playback and queue intact.
+7. D-pad focus and scroll work on the TV target; the TV module builds and is device-tested.

@@ -1,4 +1,5 @@
 package ir.hamrahang.tv.player
+import ir.hamrahang.tv.ui.LyricsDetailFragment
 
 import android.os.Bundle
 import android.util.Log
@@ -96,6 +97,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player) {
     private lateinit var controlContainer: View
     private lateinit var seekContainer: View
     private lateinit var lyricsContainer: View
+    private lateinit var lyricsPageOverlay: View
     private lateinit var lyricsRecycler: RecyclerView
     private lateinit var lyricsAdapter: LyricsAdapter
     private lateinit var txtNoLyrics: TextView
@@ -277,6 +279,10 @@ class PlayerFragment : Fragment(R.layout.fragment_player) {
         switchController.isChecked = currentState.controllerPinned
 
         lyricsContainer = view.findViewById(R.id.lyricsContainer)
+        lyricsPageOverlay = view.findViewById(R.id.playerLyricsPageOverlay)
+        lyricsContainer.isFocusable = true
+        lyricsContainer.isFocusableInTouchMode = true
+        lyricsContainer.setOnClickListener { openPlayerLyricsPage() }
         txtNoLyrics = view.findViewById(R.id.txtNoLyrics)
         lyricsSettings = LyricsSettings(requireContext())
         lyricsPreferences = lyricsSettings.read()
@@ -289,6 +295,8 @@ class PlayerFragment : Fragment(R.layout.fragment_player) {
             overScrollMode = View.OVER_SCROLL_NEVER
             isFocusable = false
             isFocusableInTouchMode = false
+            isClickable = true
+            setOnClickListener { openPlayerLyricsPage() }
             setHasFixedSize(false)
         }
         (lyricsContainer as FrameLayout).addView(
@@ -377,7 +385,11 @@ class PlayerFragment : Fragment(R.layout.fragment_player) {
         }
         btnLyrics = view.findViewById(R.id.btnLyrics)
         btnLyrics.setOnClickListener {
+            openPlayerLyricsPage()
+        }
+        btnLyrics.setOnLongClickListener {
             openSettingsPanel("LYRICS", btnLyrics)
+            true
         }
         btnSource = view.findViewById(R.id.btnSource)
         btnSource.setOnClickListener {
@@ -706,6 +718,12 @@ class PlayerFragment : Fragment(R.layout.fragment_player) {
                     if (queueAdapter.cancelReorder()) {
                         return
                     }
+                    if (lyricsPageOverlay.isVisible) {
+                        childFragmentManager.popBackStackImmediate()
+                        lyricsPageOverlay.visibility = View.GONE
+                        btnLyrics.requestFocus()
+                        return
+                    }
                     if (closePanels()) {
                         return
                     }
@@ -774,6 +792,15 @@ class PlayerFragment : Fragment(R.layout.fragment_player) {
         updatePlayerOwnerVisibility()
     }
 
+    private fun openPlayerLyricsPage() {
+        if (parsedLyrics.lines.none { it.text.isNotBlank() }) return
+        lyricsPageOverlay.visibility = View.VISIBLE
+        childFragmentManager.beginTransaction()
+            .replace(R.id.playerLyricsPageContainer, LyricsDetailFragment.newPlayer())
+            .addToBackStack("player_lyrics")
+            .commit()
+    }
+
     private fun bindLyrics(info: PlaybackInfoState, positionMs: Long) {
         val language = if (lyricsPreferences.language == "auto") "fa" else lyricsPreferences.language
         val body = LyricsParser.selectEntry(
@@ -800,6 +827,8 @@ class PlayerFragment : Fragment(R.layout.fragment_player) {
             lyricsPreferences.copy(viewMode = mode),
             parsedLyrics.hasTimedLines
         )
+        lyricsContainer.isClickable = frame.lines.any { it.text.isNotBlank() }
+        lyricsContainer.isFocusable = lyricsContainer.isClickable
 
         if (frame.activeIndex != lastLyricsActiveIndex) {
             lastLyricsActiveIndex = frame.activeIndex

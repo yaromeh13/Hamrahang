@@ -86,6 +86,15 @@ object UiNavigator {
             .commit()
     }
 
+    fun openLyricsDetail(title: String, body: String) {
+        val act = activity ?: return
+        if (body.isBlank()) return
+        act.supportFragmentManager.beginTransaction()
+            .replace(R.id.contentContainer, LyricsDetailFragment.newStatic(title, body))
+            .addToBackStack("lyrics_detail")
+            .commit()
+    }
+
     fun consumePendingDetailSession(): PlaybackSession? {
         val session = pendingDetailSession
         pendingDetailSession = null

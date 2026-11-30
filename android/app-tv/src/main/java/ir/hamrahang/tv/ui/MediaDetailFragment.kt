@@ -55,6 +55,8 @@ class MediaDetailFragment : Fragment(R.layout.fragment_media_detail) {
     private var podcast: ir.hamrahang.tv.domain.podcast.Podcast? = null
     private var video: ir.hamrahang.tv.domain.video.Video? = null
     private var pendingPlaybackSession: PlaybackSession? = null
+    private var detailLyricsTitle: String = ""
+    private var detailLyricsBody: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -83,6 +85,10 @@ class MediaDetailFragment : Fragment(R.layout.fragment_media_detail) {
         infoButton = view.findViewById(R.id.btnDetailInfo)
         moreButton = view.findViewById(R.id.btnDetailMore)
         lyricsView = view.findViewById(R.id.detailLyrics)
+        lyricsView.setOnClickListener {
+            val body = detailLyricsBody ?: return@setOnClickListener
+            UiNavigator.openLyricsDetail(detailLyricsTitle, body)
+        }
 
         playButton.setOnClickListener { playCurrentDetail() }
         infoButton.setOnClickListener { }
@@ -239,14 +245,34 @@ class MediaDetailFragment : Fragment(R.layout.fragment_media_detail) {
         val cardEngine = LyricsEngine().apply { load(selected?.body) }
         val parsed = cardEngine.current()
         lyricsView.textSize = cardPreferences.fontSize.toFloat()
-        val text = parsed.lines
-            .filterNot { it.isIntro }
+        val text = parsed.lines.filterNot { it.isIntro }
+            .take(10)
             .joinToString("\n") { it.text }
+        detailLyricsTitle = when (contentType) {
+            ContentType.SONG -> song?.displayTitle().orEmpty()
+            ContentType.PODCAST -> podcast?.displayTitle().orEmpty()
+            ContentType.VIDEO, ContentType.MUSICVIDEO -> video?.displayTitle().orEmpty()
+            else -> ""
+        }
+        detailLyricsBody = selected?.body?.takeIf { it.isNotBlank() }
         lyricsView.text = text
-        lyricsView.visibility = if (
-            (contentType == ContentType.SONG || contentType == ContentType.PODCAST) &&
-            text.isNotBlank()
-        ) View.VISIBLE else View.GONE
+        lyricsView.visibility = if (text.isNotBlank() && detailLyricsBody != null) View.VISIBLE else View.GONE
+        playButton.setOnKeyListener { _, keyCode, event ->
+            if (event.action == android.view.KeyEvent.ACTION_DOWN &&
+                keyCode == android.view.KeyEvent.KEYCODE_DPAD_DOWN && lyricsView.visibility == View.VISIBLE
+            ) {
+                lyricsView.requestFocus()
+                true
+            } else false
+        }
+        lyricsView.setOnKeyListener { _, keyCode, event ->
+            if (event.action == android.view.KeyEvent.ACTION_DOWN &&
+                keyCode == android.view.KeyEvent.KEYCODE_DPAD_UP
+            ) {
+                playButton.requestFocus()
+                true
+            } else false
+        }
         playButton.post { playButton.requestFocus() }
     }
 
