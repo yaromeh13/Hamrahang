@@ -51,29 +51,25 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
     private var mediaType = ContentType.VIDEO
     private var favoriteId: Long? = null
     private var bookmarked = false
+    private var hasUserRequestedPlayback = false
     private var artists = emptyList<ir.hamrahang.tv.domain.artist.Artist>()
 
     private val playerListener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) = updatePlayPauseIcon()
 
         override fun onPlaybackStateChanged(playbackState: Int) {
-            val poster = view?.findViewById<ImageView>(R.id.videoDetailPoster)
-            if (playbackState == Player.STATE_IDLE) poster?.isVisible = true
-            else if (playbackState == Player.STATE_READY && (mediaController?.videoSize?.width ?: 0) > 0) {
-                poster?.isVisible = false
-            }
+            updatePosterVisibility()
             updatePlayPauseIcon()
         }
 
         override fun onVideoSizeChanged(videoSize: VideoSize) {
-            if (videoSize.width > 0 && mediaController?.playbackState == Player.STATE_READY) {
-                view?.findViewById<ImageView>(R.id.videoDetailPoster)?.isVisible = false
-            }
+            updatePosterVisibility()
         }
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        hasUserRequestedPlayback = savedInstanceState?.getBoolean(KEY_PLAYBACK_REQUESTED) ?: false
         mediaId = requireArguments().getString(ARG_ID).orEmpty()
         mediaTitle = requireArguments().getString(ARG_TITLE).orEmpty()
         mediaSubtitle = requireArguments().getString(ARG_SUBTITLE).orEmpty()
@@ -110,8 +106,15 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
         }
         view.findViewById<MaterialButton>(R.id.videoDetailPlay).setOnClickListener {
             val controller = mediaController
-            if (controller == null) PlayerManager.toggle()
-            else if (controller.isPlaying) controller.pause() else controller.play()
+            if (controller?.isPlaying == true) {
+                controller.pause()
+            } else {
+                // Preparing a paused session must not replace its poster. Only an explicit
+                // Play action allows the attached video surface to become visible.
+                hasUserRequestedPlayback = true
+                updatePosterVisibility()
+                if (controller == null) PlayerManager.toggle() else controller.play()
+            }
         }
         view.findViewById<MaterialButton>(R.id.videoDetailBookmark).setOnClickListener {
             toggleBookmark()
@@ -282,9 +285,10 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
                         keepScreenOn = true
                         player = controller
                     }
-                    if (controller.videoSize.width > 0 && controller.playbackState == Player.STATE_READY) {
-                        view?.findViewById<ImageView>(R.id.videoDetailPoster)?.isVisible = false
+                    if (controller.isPlaying || controller.currentPosition > 0L) {
+                        hasUserRequestedPlayback = true
                     }
+                    updatePosterVisibility()
                     updatePlayPauseIcon()
                 }
             }
@@ -304,6 +308,19 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
         view?.findViewById<MaterialButton>(R.id.videoDetailPlay)?.setIconResource(
             if (mediaController?.isPlaying == true) R.drawable.ic_pause else R.drawable.ic_play
         )
+    }
+
+    private fun updatePosterVisibility() {
+        val controller = mediaController
+        val hasReadyVideoFrame = controller?.playbackState == Player.STATE_READY &&
+            (controller.videoSize.width > 0 || controller.videoSize.height > 0)
+        view?.findViewById<ImageView>(R.id.videoDetailPoster)?.isVisible =
+            !(hasUserRequestedPlayback && hasReadyVideoFrame)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean(KEY_PLAYBACK_REQUESTED, hasUserRequestedPlayback)
+        super.onSaveInstanceState(outState)
     }
 
     private fun showSourceSettings() {
@@ -328,6 +345,7 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
         private const val ARG_SUBTITLE = "subtitle"
         private const val ARG_ARTWORK = "artwork"
         private const val ARG_CONTENT_TYPE = "content_type"
+        private const val KEY_PLAYBACK_REQUESTED = "video_playback_requested"
 
         fun newInstance(
             mediaId: String,
