@@ -11,6 +11,8 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import ir.hamrahang.app.R
+import ir.hamrahang.app.MainActivity
+import ir.hamrahang.app.ui.AudioAutoPlayPreferences
 import ir.hamrahang.tv.data.live.LiveItem
 import ir.hamrahang.tv.data.live.LiveRepository
 import ir.hamrahang.tv.player.MediaType
@@ -42,7 +44,11 @@ class LiveFragment : Fragment(R.layout.fragment_live_mobile) {
         val refresh = view.findViewById<TextView>(R.id.liveRefresh)
 
         rowsAdapter = LiveRowsAdapter { selected, items ->
-            LivePlayback.play(requireContext(), selected, items)
+            if (!selected.isVideo && !AudioAutoPlayPreferences.isEnabled(requireContext())) {
+                (activity as? MainActivity)?.openLiveDetail(selected.id)
+            } else {
+                LivePlayback.play(requireContext(), selected, items)
+            }
         }
         recycler.layoutManager = LinearLayoutManager(requireContext())
         recycler.adapter = rowsAdapter

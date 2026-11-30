@@ -53,6 +53,10 @@
     <string name="live_radio">Radio</string>
     <string name="live_empty">No live streams are available right now.</string>
     <string name="live_load_failed">Could not load live streams. Check your connection and try again.</string>
+    <string name="live_detail_title">Live radio</string>
+    <string name="live_detail_owner">Channel</string>
+    <string name="live_detail_genres">Genres</string>
+    <string name="live_detail_languages">Languages</string>
     <string name="fullscreen_audio_only">Fullscreen is available for video</string>
     <string name="no_lyrics">No lyrics for this track</string>
     <string name="share">Share</string>

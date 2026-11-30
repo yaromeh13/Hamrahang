@@ -48,6 +48,7 @@ import ir.hamrahang.app.ui.artist.ArtistFragment
 import ir.hamrahang.app.ui.artist.ArtistSongsFragment
 import ir.hamrahang.app.ui.collection.CollectionDetailFragment
 import ir.hamrahang.app.ui.live.LiveFragment
+import ir.hamrahang.app.ui.live.LiveDetailFragment
 import ir.hamrahang.app.ui.player.ArtworkAtmosphere
 import ir.hamrahang.app.ui.player.NowPlayingFragment
 import ir.hamrahang.app.ui.player.VideoActivity
@@ -591,6 +592,12 @@ class MainActivity : AppCompatActivity() {
         }
         val tag = if (type == ContentType.SONG) "song_$id" else "podcast_$id"
         openCollectionDetail(fragment, tag)
+    }
+
+    fun openLiveDetail(liveId: String) {
+        val id = liveId.trim()
+        if (id.isEmpty()) return
+        openCollectionDetail(LiveDetailFragment.newInstance(id), "live_$id")
     }
 
     private fun openCollectionDetail(fragment: Fragment, tag: String) {

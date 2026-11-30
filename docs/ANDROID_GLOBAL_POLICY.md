@@ -580,3 +580,12 @@ Acceptance:
 7. Album/Playlist and video behavior remains unchanged.
 8. Reset restores Audio auto-play to enabled.
 9. No shared :core or Android TV behavior changes.
+
+
+## 22. Live audio auto-play and channel detail
+
+- The existing mobile Settings > Auto-play > Audio auto-play preference also controls Live audio/radio cards.
+- When enabled, tapping an audio Live card starts the selected station immediately using the existing `LivePlayback` queue for sibling audio stations from the same owner.
+- When disabled, tapping an audio Live card opens a dedicated channel detail screen. The screen shows the station artwork, localized name, owner, and available description/genre/language metadata; its Play action starts that station through the same `LivePlayback` path and sibling queue.
+- The preference applies only to audio Live cards. Live video cards always retain their existing immediate-play and `VideoActivity` behavior; do not route them through the audio detail screen.
+- Keep this behavior mobile-only. Do not change shared `:core` playback, API/data contracts, or Android TV.
