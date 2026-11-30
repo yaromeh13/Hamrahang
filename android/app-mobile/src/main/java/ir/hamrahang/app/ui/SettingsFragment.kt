@@ -147,7 +147,7 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
 
 
     private fun confirmResetSettings() {
-        AlertDialog.Builder(requireContext())
+        val dialog = AlertDialog.Builder(requireContext())
             .setTitle(R.string.settings_reset_title)
             .setMessage(R.string.settings_reset_message)
             .setNegativeButton(android.R.string.cancel, null)
@@ -177,7 +177,36 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
                     Toast.LENGTH_SHORT
                 ).show()
             }
-            .show()
+            .create()
+
+        dialog.setOnShowListener {
+            val density = resources.displayMetrics.density
+            val dialogBackground = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                setColor(android.graphics.Color.parseColor("#202027"))
+                cornerRadius = 20f * density
+                setStroke(
+                    (density * 1f).toInt().coerceAtLeast(1),
+                    android.graphics.Color.parseColor("#2FFFFFFF")
+                )
+            }
+            dialog.window?.setBackgroundDrawable(dialogBackground)
+
+            dialog.findViewById<android.widget.TextView>(
+                androidx.appcompat.R.id.alertTitle
+            )?.setTextColor(android.graphics.Color.WHITE)
+            dialog.findViewById<android.widget.TextView>(
+                android.R.id.message
+            )?.setTextColor(android.graphics.Color.parseColor("#D0D0D6"))
+
+            dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(
+                android.graphics.Color.parseColor("#BFC0C8")
+            )
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(
+                android.graphics.Color.parseColor("#BB231A")
+            )
+        }
+        dialog.show()
     }
 
     private fun showComingSoon() {

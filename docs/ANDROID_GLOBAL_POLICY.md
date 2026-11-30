@@ -426,3 +426,9 @@ Do not fill these sections with assumed behavior. Document each scenario after r
 - The Settings cleanup action opens the existing shared `MoreSheetDialogFragment`; do not use a separate AlertDialog for the cleanup choices.
 - The shared More sheet presents the three local cleanup actions: recently played history, search history, and favorites.
 - Preserve the existing cleanup operations and their result messages. Clearing local favorites must not imply deletion of server-side data.
+
+## 18. Reset settings confirmation dialog
+
+- Keep Reset as a confirmation dialog; it is a consequential action and must not run immediately when the Settings action is tapped.
+- Style the dialog to match the mobile dark UI: dark rounded surface, light title, muted message text, neutral Cancel action, and the app's red accent for the Reset action.
+- Reset restores app preferences to their defaults. It must not delete the user's account or saved content; keep the confirmation message explicit about this boundary.
