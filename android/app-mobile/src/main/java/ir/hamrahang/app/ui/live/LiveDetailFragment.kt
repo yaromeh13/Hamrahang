@@ -60,11 +60,13 @@ class LiveDetailFragment : Fragment(R.layout.fragment_live_detail_mobile) {
             description.isVisible = description.text.isNotBlank()
             val genreNames = selected.genres.mapNotNull { it.name?.trim()?.takeIf(String::isNotEmpty) }
                 .distinct().joinToString(" · ")
-            genres.text = genreNames
+            genres.text = genreNames.takeIf { it.isNotBlank() }
+                ?.let { getString(R.string.live_detail_genres) + ": " + it }.orEmpty()
             genres.isVisible = genreNames.isNotBlank()
             val languageNames = selected.languages.map { it.trim() }
                 .filter { it.isNotEmpty() }.distinct().joinToString(" · ")
-            languages.text = languageNames
+            languages.text = languageNames.takeIf { it.isNotBlank() }
+                ?.let { getString(R.string.live_detail_languages) + ": " + it }.orEmpty()
             languages.isVisible = languageNames.isNotBlank()
 
             Glide.with(artwork)
