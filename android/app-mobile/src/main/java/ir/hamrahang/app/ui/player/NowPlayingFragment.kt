@@ -240,7 +240,9 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
         if (closeAnimationRunning || !isAdded) return false
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                dragTracking = true
+                // Dismiss only when the finger goes down on content that is already at its top;
+                // otherwise this whole gesture belongs to scrolling.
+                dragTracking = !canScrollUpAt(root, event.rawX, event.rawY)
                 dragActive = false
                 dragStartX = event.rawX
                 dragStartY = event.rawY
@@ -256,6 +258,13 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
                 val dy = event.rawY - dragStartY
                 if (!dragActive) {
                     val threshold = 12f * resources.displayMetrics.density
+                    // A gesture that first scrolls up or moves sideways never turns into dismiss.
+                    if (dy < -threshold ||
+                        (kotlin.math.abs(dx) > threshold && kotlin.math.abs(dx) > kotlin.math.abs(dy))
+                    ) {
+                        dragTracking = false
+                        return false
+                    }
                     if (dy <= threshold || kotlin.math.abs(dy) < kotlin.math.abs(dx) * 1.15f) return false
                     dragActive = true
                     root.animate().cancel()
@@ -297,6 +306,19 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
             }
         }
         return false
+    }
+
+    /** True when a view under the finger (at screen position x, y) is scrolled down. */
+    private fun canScrollUpAt(view: View, x: Float, y: Float): Boolean {
+        if (!view.isShown) return false
+        val location = IntArray(2)
+        view.getLocationOnScreen(location)
+        if (x < location[0] || x >= location[0] + view.width ||
+            y < location[1] || y >= location[1] + view.height
+        ) return false
+        if (view.canScrollVertically(-1)) return true
+        val group = view as? android.view.ViewGroup ?: return false
+        return (0 until group.childCount).any { canScrollUpAt(group.getChildAt(it), x, y) }
     }
 
     private fun closePlayerAnimated() {
