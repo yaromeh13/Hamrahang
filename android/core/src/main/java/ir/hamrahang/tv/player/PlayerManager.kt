@@ -142,6 +142,13 @@ object PlayerManager {
                 }
             }
 
+            override fun onPlayWhenReadyChanged(
+                playWhenReady: Boolean,
+                reason: Int
+            ) {
+                currentAutoPlay = playWhenReady
+            }
+
             override fun onIsPlayingChanged(
                 isPlaying: Boolean
             ) {
@@ -456,6 +463,7 @@ object PlayerManager {
         val activePlayer = player ?: return
         val resumePosition = activePlayer.currentPosition.coerceAtLeast(0L)
         val resumePlayback = activePlayer.playWhenReady
+        currentAutoPlay = resumePlayback
 
         currentUrlIndex = index
         PlayerState.updatePlaybackInfo {
