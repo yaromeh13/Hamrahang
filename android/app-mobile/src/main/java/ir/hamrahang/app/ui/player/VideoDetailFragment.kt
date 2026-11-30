@@ -78,7 +78,9 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
         mediaTitle = requireArguments().getString(ARG_TITLE).orEmpty()
         mediaSubtitle = requireArguments().getString(ARG_SUBTITLE).orEmpty()
         artworkUrl = requireArguments().getString(ARG_ARTWORK)
-        mediaType = PlayerManager.getCurrentMedia()?.contentType
+        mediaType = requireArguments().getString(ARG_CONTENT_TYPE)?.let { value ->
+            runCatching { ContentType.valueOf(value) }.getOrNull()
+        } ?: PlayerManager.getCurrentMedia()?.contentType
             ?: if (mediaId.startsWith("live_")) ContentType.LIVE else ContentType.VIDEO
         if (mediaType !in setOf(ContentType.VIDEO, ContentType.MUSICVIDEO, ContentType.LIVE)) {
             mediaType = if (mediaId.startsWith("live_")) ContentType.LIVE else ContentType.VIDEO
@@ -325,15 +327,22 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
         private const val ARG_TITLE = "title"
         private const val ARG_SUBTITLE = "subtitle"
         private const val ARG_ARTWORK = "artwork"
+        private const val ARG_CONTENT_TYPE = "content_type"
 
-        fun newInstance(mediaId: String, title: String, subtitle: String, artwork: String?) =
-            VideoDetailFragment().apply {
-                arguments = Bundle().apply {
-                    putString(ARG_ID, mediaId)
-                    putString(ARG_TITLE, title)
-                    putString(ARG_SUBTITLE, subtitle)
-                    putString(ARG_ARTWORK, artwork)
-                }
+        fun newInstance(
+            mediaId: String,
+            title: String,
+            subtitle: String,
+            artwork: String?,
+            contentType: ContentType = ContentType.VIDEO
+        ) = VideoDetailFragment().apply {
+            arguments = Bundle().apply {
+                putString(ARG_ID, mediaId)
+                putString(ARG_TITLE, title)
+                putString(ARG_SUBTITLE, subtitle)
+                putString(ARG_ARTWORK, artwork)
+                putString(ARG_CONTENT_TYPE, contentType.name)
             }
+        }
     }
 }

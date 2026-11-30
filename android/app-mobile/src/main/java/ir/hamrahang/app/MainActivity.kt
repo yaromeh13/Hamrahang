@@ -601,10 +601,19 @@ class MainActivity : AppCompatActivity() {
         openCollectionDetail(LiveDetailFragment.newInstance(id), "live_$id")
     }
 
-    fun openVideoDetail(mediaId: String, title: String, subtitle: String, artwork: String?) {
+    fun openVideoDetail(
+        mediaId: String,
+        title: String,
+        subtitle: String,
+        artwork: String?,
+        contentType: ContentType = ContentType.VIDEO
+    ) {
         val id = mediaId.trim()
         if (id.isEmpty()) return
-        openCollectionDetail(VideoDetailFragment.newInstance(id, title, subtitle, artwork), "video_inline_$id")
+        openCollectionDetail(
+            VideoDetailFragment.newInstance(id, title, subtitle, artwork, contentType),
+            "video_inline_$id"
+        )
     }
 
     private fun openCollectionDetail(fragment: Fragment, tag: String) {

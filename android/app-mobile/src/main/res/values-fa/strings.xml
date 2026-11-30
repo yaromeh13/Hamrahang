@@ -95,6 +95,14 @@
     <string name="more_download_sources">سورس‌های دانلود</string>
     <string name="more_download_started">دانلود آغاز شد</string>
     <string name="more_download_failed">شروع دانلود ممکن نشد</string>
+    <string name="more_go_song">رفتن به آهنگ</string>
+    <string name="more_go_podcast">رفتن به پادکست</string>
+    <string name="more_go_video">رفتن به ویدئو</string>
+    <string name="more_go_musicvideo">رفتن به موزیک‌ویدئو</string>
+    <string name="more_go_channel">رفتن به کانال</string>
+    <string name="more_go_album">رفتن به آلبوم</string>
+    <string name="more_go_playlist">رفتن به فهرست پخش</string>
+    <string name="more_go_artist">رفتن به هنرمند</string>
     <string name="more_go_artists">رفتن به هنرمندان</string>
     <string name="more_playback_sources">سورس‌های پخش</string>
     <string name="more_share">اشتراک‌گذاری</string>

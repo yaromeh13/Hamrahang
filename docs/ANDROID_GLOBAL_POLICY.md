@@ -600,3 +600,11 @@ Acceptance:
 - Fullscreen opens `VideoActivity` on the same MediaSession item and position. Returning from fullscreen must not pause or restart playback; leaving the app normally may still pause according to the existing VideoActivity lifecycle.
 - Live video retains its sibling-channel queue. Audio cards and Live radio remain controlled only by Audio auto-play.
 - The mobile app sets `PlaybackSession.autoPlay = false` only for this disabled inline-video path. The shared `PlaybackSession.autoPlay` field defaults to `true`, preserving existing Android TV and all existing playback behavior unless a caller explicitly opts out.
+
+## 24. More menu content navigation
+
+- The shared mobile More sheet must expose a type-specific **Go to ...** action for supported content items before the **Go to Artists** action.
+- Route Song and Podcast to their existing single-item detail pages; Video and Music Video to the inline video detail page with the selected content type preserved; Live audio to its channel detail page and Live video to the video detail page with Live metadata; Album, Playlist, and Artist to their existing detail pages.
+- Do not infer the selected item's content type from whichever item happens to be playing. Carry the selected type through navigation explicitly.
+- Keep existing Like/Follow, queue, download, source, share, and report actions intact. The More sheet's navigation action must dismiss the sheet and use the existing MainActivity navigation/back-stack path.
+- Keep this behavior mobile-only. Do not change shared `:core` behavior or Android TV.

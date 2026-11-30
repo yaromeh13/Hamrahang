@@ -617,6 +617,20 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
             }
         }
 
+        val destinationLabel = when (type) {
+            ContentType.SONG -> R.string.more_go_song
+            ContentType.PODCAST -> R.string.more_go_podcast
+            ContentType.MUSICVIDEO -> R.string.more_go_musicvideo
+            ContentType.VIDEO -> R.string.more_go_video
+            ContentType.LIVE -> R.string.more_go_channel
+            ContentType.ALBUM -> R.string.more_go_album
+            ContentType.PLAYLIST -> R.string.more_go_playlist
+            ContentType.ARTIST -> R.string.more_go_artist
+        }
+        addActionRow(body, R.drawable.ic_nav_home, getString(destinationLabel)) {
+            openContentPage(data, type)
+        }
+
         if (data.artistIds.isNotEmpty() || data.artists.isNotEmpty()) {
             addActionRow(body, R.drawable.ic_artist, getString(R.string.more_go_artists)) {
                 showArtists(data, body)
@@ -892,6 +906,31 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
             dismiss()
         } catch (_: Exception) {
             showMessage(getString(R.string.more_download_failed))
+        }
+    }
+
+    private fun openContentPage(data: ItemData, type: ContentType) {
+        val host = activity as? MainActivity ?: return
+        dismiss()
+        host.window.decorView.post {
+            when (type) {
+                ContentType.SONG, ContentType.PODCAST -> host.openAudioDetail(data.id, type)
+                ContentType.VIDEO, ContentType.MUSICVIDEO -> host.openVideoDetail(
+                    data.id, data.title, data.artists.joinToString(" · "), data.artwork, type
+                )
+                ContentType.LIVE -> {
+                    if (data.id.startsWith("live_")) {
+                        host.openVideoDetail(
+                            data.id, data.title, data.artists.joinToString(" · "), data.artwork, ContentType.LIVE
+                        )
+                    } else {
+                        host.openLiveDetail(data.id)
+                    }
+                }
+                ContentType.ALBUM -> host.openAlbum(data.id)
+                ContentType.PLAYLIST -> host.openPlaylist(data.id)
+                ContentType.ARTIST -> host.openArtist(data.id)
+            }
         }
     }
 
