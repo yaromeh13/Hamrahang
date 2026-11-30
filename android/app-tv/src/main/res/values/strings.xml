@@ -169,4 +169,7 @@
     <string name="splash_update_available">A new version is available</string>
     <string name="splash_update">Update</string>
 
+    <string name="settings_audio_auto_play">Audio auto-play</string>
+    <string name="settings_video_auto_play">Video auto-play</string>
+
 </resources>
