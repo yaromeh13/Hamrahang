@@ -977,3 +977,11 @@ The native Android TV Profile screen supports two login methods:
 5. Selecting a timestamped line seeks the current player to the exact LRC time including offset; plain lines do not seek.
 6. Back returns to the same detail or player surface with playback and queue intact.
 7. D-pad focus and scroll work on the TV target; the TV module builds and is device-tested.
+
+## 6. Lyrics typography on Android TV
+
+- The full lyrics page opened from the six-line detail preview uses script-aware typography when the lyrics font setting is left at its default.
+- Default Arabic-script lines, including Persian, use the app's bundled Yekan font family (`@font/font_family`).
+- Default non-Arabic lines use Android's `sans-serif` family. Mixed Arabic-script and Latin lines use Yekan, with Android font fallback for other glyphs.
+- Explicit user-selected lyrics font settings (Vazir, Serif, Sans-serif, or Monospace) remain respected and override automatic script selection. Font size and active-line bold styling remain unchanged.
+- Apply the same default script-selection behavior in both static detail mode and synchronized player mode through `LyricsDetailAdapter.kt`.

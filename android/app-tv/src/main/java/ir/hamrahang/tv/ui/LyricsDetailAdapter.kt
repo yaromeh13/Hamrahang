@@ -61,13 +61,7 @@ class LyricsDetailAdapter(
         holder.text.apply {
             text = line.text
             textSize = preferences.fontSize.toFloat()
-            typeface = when (preferences.fontFamily) {
-                "f1" -> ResourcesCompat.getFont(context, R.font.vazir) ?: Typeface.DEFAULT
-                "f2" -> Typeface.SERIF
-                "f3" -> Typeface.create("sans-serif", Typeface.NORMAL)
-                "f4" -> Typeface.MONOSPACE
-                else -> Typeface.DEFAULT
-            }
+            typeface = resolveTypeface(line.text)
             setTypeface(typeface, if (active) Typeface.BOLD else Typeface.NORMAL)
             alpha = if (playerMode && activeIndex >= 0 && !active) 0.62f else 1f
             isClickable = playerMode && line.timeMs != null
@@ -78,6 +72,34 @@ class LyricsDetailAdapter(
                 setColor(0x2EFFFFFF)
                 cornerRadius = 12f * resources.displayMetrics.density
             } else context.getDrawable(R.drawable.bg_settings_row_focus)
+        }
+    }
+
+
+    private fun resolveTypeface(value: CharSequence): Typeface {
+        val selected = when (preferences.fontFamily) {
+            "f1" -> ResourcesCompat.getFont(context, R.font.vazir) ?: Typeface.DEFAULT
+            "f2" -> Typeface.SERIF
+            "f3" -> Typeface.create("sans-serif", Typeface.NORMAL)
+            "f4" -> Typeface.MONOSPACE
+            else -> null
+        }
+        if (selected != null) return selected
+
+        val arabicScriptRanges = listOf(
+            0x0600..0x06FF,
+            0x0750..0x077F,
+            0x08A0..0x08FF,
+            0xFB50..0xFDFF,
+            0xFE70..0xFEFF
+        )
+        val containsArabicScript = value.any { char ->
+            arabicScriptRanges.any { char.code in it }
+        }
+        return if (containsArabicScript) {
+            ResourcesCompat.getFont(context, R.font.font_family) ?: Typeface.DEFAULT
+        } else {
+            Typeface.create("sans-serif", Typeface.NORMAL)
         }
     }
 
