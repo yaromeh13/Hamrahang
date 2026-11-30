@@ -246,7 +246,7 @@ class MediaDetailFragment : Fragment(R.layout.fragment_media_detail) {
         val parsed = cardEngine.current()
         lyricsView.textSize = cardPreferences.fontSize.toFloat()
         val text = parsed.lines.filterNot { it.isIntro }
-            .take(10)
+            .take(6)
             .joinToString("\n") { it.text }
         detailLyricsTitle = when (contentType) {
             ContentType.SONG -> song?.displayTitle().orEmpty()

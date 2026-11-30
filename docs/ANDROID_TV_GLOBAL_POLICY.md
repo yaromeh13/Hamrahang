@@ -944,7 +944,7 @@ The native Android TV Profile screen supports two login methods:
 ### 5.3.1 Item-detail preview
 
 - Song, Podcast, Video and Music Video detail screens show a lyric preview only when the selected language contains usable lyric lines.
-- The preview is placed before the About content and shows at most the first 10 non-intro lines. Hide it when no lyric content exists.
+- The preview is placed before the About content and shows at most the first 6 non-intro lines. Hide it when no lyric content exists.
 - Selecting the preview opens a dedicated full-page lyrics screen. Its header contains Back and the current item's title.
 - Item-detail mode is a static view: it does not observe player position, auto-scroll, seek, prepare media, or change the current playback/queue. The user scrolls the complete lyrics manually with the TV remote.
 
@@ -970,7 +970,7 @@ The native Android TV Profile screen supports two login methods:
 
 ### 5.3.4 Acceptance criteria
 
-1. Song, Podcast, Video and Music Video previews show no more than 10 lines, appear before About, and are hidden if lyrics are absent.
+1. Song, Podcast, Video and Music Video previews show no more than 6 lines, appear before About, and are hidden if lyrics are absent.
 2. The static full page displays all lyric lines and scrolls only by user navigation; playback time changes do not move it.
 3. Both player entry points open the same synchronized page and follow queue/item changes.
 4. The active line is highlighted and kept visible while the player advances.
