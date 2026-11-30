@@ -608,3 +608,11 @@ Acceptance:
 - Do not infer the selected item's content type from whichever item happens to be playing. Carry the selected type through navigation explicitly.
 - Keep existing Like/Follow, queue, download, source, share, and report actions intact. The More sheet's navigation action must dismiss the sheet and use the existing MainActivity navigation/back-stack path.
 - Keep this behavior mobile-only. Do not change shared `:core` behavior or Android TV.
+
+## 25. Mobile global theme accent colors
+
+- Use pure white (`#FFFFFF`) for the global Material 3 `colorPrimary` accent.
+- Use pure white (`#FFFFFF`) for `colorOnSurfaceVariant`, including secondary/supporting text that inherits this theme attribute.
+- Keep existing per-view alpha values, including the 70% alpha on Home card subtitles; those elements should now blend white with the dark surface rather than inheriting a pink/lavender tint.
+- Apply these values in `Theme.HamrahangMobile.Base` so both English and Persian mobile themes inherit them.
+- This is an Android Mobile-only theme rule. Do not change Android TV or shared `:core` styling.
