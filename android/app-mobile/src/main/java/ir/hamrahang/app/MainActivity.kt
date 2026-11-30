@@ -51,6 +51,7 @@ import ir.hamrahang.app.ui.live.LiveFragment
 import ir.hamrahang.app.ui.live.LiveDetailFragment
 import ir.hamrahang.app.ui.player.ArtworkAtmosphere
 import ir.hamrahang.app.ui.player.NowPlayingFragment
+import ir.hamrahang.app.ui.player.LyricsDetailFragment
 import ir.hamrahang.app.ui.player.VideoDetailFragment
 import ir.hamrahang.app.ui.player.VideoActivity
 import ir.hamrahang.tv.playback.PlaybackManager
@@ -614,6 +615,15 @@ class MainActivity : AppCompatActivity() {
             VideoDetailFragment.newInstance(id, title, subtitle, artwork, contentType),
             "video_inline_$id"
         )
+    }
+
+    fun openStaticLyrics(title: String, body: String) {
+        if (body.isBlank()) return
+        openCollectionDetail(LyricsDetailFragment.newStatic(title, body), "lyrics_detail")
+    }
+
+    fun openPlayerLyrics() {
+        openCollectionDetail(LyricsDetailFragment.newPlayer(), "player_lyrics_detail")
     }
 
     private fun openCollectionDetail(fragment: Fragment, tag: String) {

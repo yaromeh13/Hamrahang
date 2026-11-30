@@ -41,6 +41,7 @@ import ir.hamrahang.tv.favorite.FavoriteManager
 import ir.hamrahang.tv.playback.PlaybackItem
 import ir.hamrahang.tv.playback.PlaybackSource
 import ir.hamrahang.tv.player.PlayerManager
+import ir.hamrahang.tv.lyrics.LyricsParser
 import ir.hamrahang.tv.util.displayTitle
 import ir.hamrahang.tv.util.formatDisplayDate
 import kotlinx.coroutines.CancellationException
@@ -65,6 +66,7 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
     private var bookmarked = false
     private var hasUserRequestedPlayback = false
     private var artists = emptyList<ir.hamrahang.tv.domain.artist.Artist>()
+    private var detailLyricsBody: String? = null
 
     private val playerListener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) = updatePlayerSurface()
@@ -133,6 +135,10 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
         view.findViewById<MaterialButton>(R.id.videoDetailBookmark).setOnClickListener {
             toggleBookmark()
         }
+        view.findViewById<TextView>(R.id.videoDetailLyrics).setOnClickListener {
+            val body = detailLyricsBody ?: return@setOnClickListener
+            (activity as? ir.hamrahang.app.MainActivity)?.openStaticLyrics(mediaTitle, body)
+        }
         view.findViewById<ImageButton>(R.id.videoDetailSettings).apply {
             isEnabled = false
             setOnClickListener { showSourceSettings() }
@@ -162,6 +168,8 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
                             mediaSubtitle = live.owner?.name.orEmpty()
                             artworkUrl = live.thumb
                             bindMediaText(mediaTitle, mediaSubtitle, artworkUrl)
+                            detailLyricsBody = null
+                            bindLyricsPreview()
                             bindAbout(
                                 live.meta?.rls,
                                 live.genres.mapNotNull { it.name?.trim()?.takeIf(String::isNotEmpty) },
@@ -180,6 +188,8 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
                         mediaSubtitle = artists.joinToString(" · ") { it.displayTitle() }
                         artworkUrl = video.thumb
                         bindMediaText(mediaTitle, mediaSubtitle, artworkUrl)
+                        detailLyricsBody = LyricsParser.selectEntry(video.lyrics, "fa")?.body
+                        bindLyricsPreview()
                         bindAbout(
                             video.meta?.rls,
                             video.meta?.genres.orEmpty().mapNotNull { it.name?.trim()?.takeIf(String::isNotEmpty) },
@@ -194,6 +204,8 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
                         mediaSubtitle = artists.joinToString(" · ") { it.displayTitle() }
                         artworkUrl = video.thumb
                         bindMediaText(mediaTitle, mediaSubtitle, artworkUrl)
+                        detailLyricsBody = LyricsParser.selectEntry(video.lyrics, "fa")?.body
+                        bindLyricsPreview()
                         bindAbout(
                             video.meta?.rls,
                             video.meta?.genres.orEmpty().mapNotNull { it.name?.trim()?.takeIf(String::isNotEmpty) },
@@ -206,6 +218,8 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
                 throw error
             } catch (error: Exception) {
                 android.util.Log.w("VideoDetail", "Unable to load video details for $mediaId", error)
+                detailLyricsBody = null
+                bindLyricsPreview()
                 bindBookmark(mediaId.removePrefix("live_"), mediaType)
                 bindAbout(null, emptyList(), null)
             }
@@ -259,6 +273,18 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
                 view?.findViewById<MaterialButton>(R.id.videoDetailBookmark)?.isEnabled = true
             }
         }
+    }
+
+    private fun bindLyricsPreview() {
+        val lines = LyricsParser.parse(detailLyricsBody).lines
+            .filterNot { it.isIntro }
+            .take(10)
+        val text = lines.joinToString("\n") { it.text }
+        view?.findViewById<TextView>(R.id.videoDetailLyrics)?.apply {
+            this.text = text
+            isVisible = text.isNotBlank()
+        }
+        view?.findViewById<View>(R.id.videoDetailLyricsSection)?.isVisible = text.isNotBlank()
     }
 
     private fun bindAbout(releaseDate: String?, genres: List<String>, description: String?) {

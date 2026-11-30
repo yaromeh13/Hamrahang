@@ -159,6 +159,38 @@
                 </LinearLayout>
 
                 <LinearLayout
+                    android:id="@+id/videoDetailLyricsSection"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginHorizontal="16dp"
+                    android:layout_marginTop="18dp"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:paddingBottom="8dp"
+                        android:text="@string/lyrics"
+                        android:textColor="#FFFFFF"
+                        android:textSize="18sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/videoDetailLyrics"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:background="@drawable/bg_lyrics_box"
+                        android:clickable="true"
+                        android:ellipsize="end"
+                        android:gravity="center"
+                        android:maxLines="10"
+                        android:padding="16dp"
+                        android:textColor="#FFFFFF"
+                        android:textSize="16sp" />
+                </LinearLayout>
+
+                <LinearLayout
                     android:id="@+id/videoAboutSection"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"

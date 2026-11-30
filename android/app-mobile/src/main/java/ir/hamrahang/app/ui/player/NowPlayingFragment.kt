@@ -25,6 +25,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
 import com.google.android.material.imageview.ShapeableImageView
 import ir.hamrahang.app.R
+import ir.hamrahang.app.MainActivity
 import ir.hamrahang.app.ui.device.DeviceQueue
 import ir.hamrahang.tv.data.local.ContentType
 import ir.hamrahang.tv.favorite.FavoriteManager
@@ -196,20 +197,16 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
         view.findViewById<ImageButton>(R.id.nowPlayingShare).setOnClickListener { shareTrack() }
         view.findViewById<ImageButton>(R.id.nowPlayingShareLand).setOnClickListener { shareTrack() }
 
-        val focusLyrics = {
+        val openLyrics = {
             if (!hasLyrics) {
                 Toast.makeText(requireContext(), R.string.no_lyrics, Toast.LENGTH_SHORT).show()
             } else {
-                lyricsBox.visibility = View.VISIBLE
-                renderLyricsFocus(PlayerState.uiState.value.position)
-                portraitRoot.post {
-                    (portraitRoot as? androidx.core.widget.NestedScrollView)
-                        ?.smoothScrollTo(0, lyricsBox.top)
-                }
+                (activity as? MainActivity)?.openPlayerLyrics()
             }
         }
-        view.findViewById<ImageButton>(R.id.nowPlayingLyricsBtn).setOnClickListener { focusLyrics() }
-        view.findViewById<ImageButton>(R.id.nowPlayingLyricsBtnLand).setOnClickListener { focusLyrics() }
+        lyricsBox.setOnClickListener { openLyrics() }
+        view.findViewById<ImageButton>(R.id.nowPlayingLyricsBtn).setOnClickListener { openLyrics() }
+        view.findViewById<ImageButton>(R.id.nowPlayingLyricsBtnLand).setOnClickListener { openLyrics() }
 
         // More always describes the currently selected playback item.
         view.findViewById<ImageButton>(R.id.nowPlayingMore).setOnClickListener {

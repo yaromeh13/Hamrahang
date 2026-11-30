@@ -677,3 +677,35 @@ Acceptance:
 - Keep existing per-view alpha values, including the 70% alpha on Home card subtitles; those elements should now blend white with the dark surface rather than inheriting a pink/lavender tint.
 - Apply these values in `Theme.HamrahangMobile.Base` so both English and Persian mobile themes inherit them.
 - This is an Android Mobile-only theme rule. Do not change Android TV or shared `:core` styling.
+
+## 26. Lyrics and subtitles on mobile detail and player pages
+
+- Song and Podcast detail pages show a lyric preview before the About section only when the selected item's lyrics contain visible lines. The preview displays at most the first 10 non-intro lines.
+- Video and Music Video detail pages follow the same preview rule for their item lyrics/subtitles. Live detail does not invent or infer lyrics when the Live API model does not provide a lyrics field.
+- Selecting a detail-page preview opens a dedicated full lyrics page with a Back action and the selected item's title. This mode is a static snapshot of the selected detail item's lyrics: it does not observe player position, auto-scroll, seek, prepare media, or alter the active playback/queue. The user scrolls the complete text manually.
+- The full-player Lyrics shortcut and the compact lyrics box open the same full lyrics page in player mode. Player mode observes the current `PlayerState`, uses the shared `LyricsEngine` with `LyricsScope.PLAYER`, follows item/queue transitions, highlights the active line, and scrolls it into view.
+- Selecting a timestamped line in player mode seeks the existing player to the line timestamp plus the parsed LRC offset. Untimed lines are not seekable.
+- Returning with Back reveals the previous detail/player screen without creating a new player, changing the queue, or interrupting playback.
+- Static detail mode and synchronized player mode are distinct modes of the same page. Never bind a detail page to the currently playing item's lyrics merely because another item is playing.
+
+### 26.1 Source map and acceptance
+
+| Source | Responsibility |
+|---|---|
+| `android/app-mobile/src/main/java/ir/hamrahang/app/ui/collection/CollectionDetailFragment.kt` | Song/Podcast lyric source selection and 10-line detail preview. |
+| `android/app-mobile/src/main/java/ir/hamrahang/app/ui/player/VideoDetailFragment.kt` | Video/Music Video subtitle/lyric preview; Live remains hidden without API lyrics. |
+| `android/app-mobile/src/main/java/ir/hamrahang/app/ui/player/LyricsDetailFragment.kt` | Shared static/player full-page screen. |
+| `android/app-mobile/src/main/java/ir/hamrahang/app/ui/player/LyricsDetailAdapter.kt` | Full-line rendering, active-line styling and timestamp selection. |
+| `android/app-mobile/src/main/java/ir/hamrahang/app/MainActivity.kt` | Navigation while preserving the previous detail/player fragment. |
+| `android/app-mobile/src/main/java/ir/hamrahang/app/ui/player/NowPlayingFragment.kt` | Player shortcut and compact lyrics-box entry points. |
+| `android/core/src/main/java/ir/hamrahang/tv/lyrics/LyricsEngine.kt` | Shared LRC parsing and playback synchronization, reused without modification. |
+
+Acceptance:
+1. Song, Podcast, Video and Music Video previews appear before About, show no more than 10 lines, and are hidden if no lyrics are available.
+2. The static full page shows all available lines, is manually scrollable, and does not follow playback time.
+3. Player shortcut and compact lyrics box open the same synchronized page and follow the current player item/position.
+4. The active line is highlighted and automatically kept visible during playback.
+5. Selecting a timestamped player line seeks the existing player to that LRC timestamp including offset; plain lines do not seek.
+6. Back returns to the previous screen without interrupting playback or changing the queue.
+7. Existing Audio/Video autoplay and detail browsing behavior remain unchanged.
+8. Build `:app-mobile` and test portrait/landscape, static scrolling, player synchronization and line seeking.

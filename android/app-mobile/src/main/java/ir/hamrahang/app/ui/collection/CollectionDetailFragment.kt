@@ -26,6 +26,7 @@ import ir.hamrahang.app.ui.player.PlaybackStarter
 import ir.hamrahang.tv.data.album.AlbumRepository
 import ir.hamrahang.tv.data.artist.ArtistRepository
 import ir.hamrahang.tv.data.local.ContentType
+import ir.hamrahang.tv.lyrics.LyricsParser
 import ir.hamrahang.tv.data.playlist.PlaylistMedia
 import ir.hamrahang.tv.data.playlist.PlaylistRepository
 import ir.hamrahang.tv.data.podcast.PodcastRepository
@@ -57,6 +58,7 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
     private var collectionArtworkUrl: String? = null
     private var collectionArtists: List<Artist> = emptyList()
     private var collectionType: ContentType? = null
+    private var detailLyricsBody: String? = null
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var mediaController: MediaController? = null
     private val directExecutor = Executor { command -> command.run() }
@@ -107,6 +109,10 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
             }
         }
         binding.bookmark.setOnClickListener { toggleBookmark() }
+        binding.detailLyrics.setOnClickListener {
+            val body = detailLyricsBody ?: return@setOnClickListener
+            (activity as? ir.hamrahang.app.MainActivity)?.openStaticLyrics(collectionTitleText, body)
+        }
 
         loadCollection()
     }
@@ -185,23 +191,35 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
 
     private suspend fun loadSong(id: String) {
         val item = SongRepository().getSong(id)
-        bindSingleMedia(item.id, item.displayTitle(), item.artists, item.thumb, ContentType.SONG, item.meta?.ncp, item.meta?.rls, item.meta?.genres.orEmpty().mapNotNull { it.name?.trim()?.takeIf(String::isNotEmpty) }, item.meta?.des)
+        bindSingleMedia(
+            item.id, item.displayTitle(), item.artists, item.thumb, ContentType.SONG,
+            item.meta?.ncp, item.meta?.rls,
+            item.meta?.genres.orEmpty().mapNotNull { it.name?.trim()?.takeIf(String::isNotEmpty) },
+            item.meta?.des, LyricsParser.selectEntry(item.lyrics, "fa")?.body
+        )
     }
 
     private suspend fun loadPodcast(id: String) {
         val item = PodcastRepository().getPodcast(id)
-        bindSingleMedia(item.id, item.displayTitle(), item.artists, item.thumb, ContentType.PODCAST, item.meta?.ncp, item.meta?.rls, item.meta?.genres.orEmpty().mapNotNull { it.name?.trim()?.takeIf(String::isNotEmpty) }, item.meta?.des)
+        bindSingleMedia(
+            item.id, item.displayTitle(), item.artists, item.thumb, ContentType.PODCAST,
+            item.meta?.ncp, item.meta?.rls,
+            item.meta?.genres.orEmpty().mapNotNull { it.name?.trim()?.takeIf(String::isNotEmpty) },
+            item.meta?.des, LyricsParser.selectEntry(item.lyrics, "fa")?.body
+        )
     }
 
     private suspend fun bindSingleMedia(
         id: String, title: String, artists: List<Artist>, artwork: String?, type: ContentType,
-        playCount: Long?, releaseDate: String?, genres: List<String>, description: String?
+        playCount: Long?, releaseDate: String?, genres: List<String>, description: String?, lyricsBody: String?
     ) {
         val subtitle = artists.joinToString(" · ") { it.displayTitle() }
         collectionArtists = artists
         collectionType = type
         bindHeader(title, subtitle, artwork, count = 0, showCount = false)
         bindBookmark(id.toLongOrNull(), type)
+        detailLyricsBody = lyricsBody?.takeIf { it.isNotBlank() }
+        bindLyricsPreview()
         bindAbout(releaseDate = releaseDate, genres = genres, description = description)
         section = HomeSection(
             id = "${type.name.lowercase()}_$id", title = title, source = PlaybackSource.HOME,
@@ -302,6 +320,15 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
 
         // Match the player: derive the whole screen's color atmosphere from its thumbnail.
         ArtworkAtmosphere.apply(requireView(), artwork)
+    }
+
+    private fun bindLyricsPreview() {
+        val lines = LyricsParser.parse(detailLyricsBody).lines
+            .filterNot { it.isIntro }
+            .take(10)
+        val text = lines.joinToString("\n") { it.text }
+        binding.detailLyrics.text = text
+        binding.detailLyricsSection.isVisible = text.isNotBlank()
     }
 
     private fun bindAbout(

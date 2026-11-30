@@ -59,6 +59,7 @@
     <string name="live_detail_languages">Languages</string>
     <string name="fullscreen_audio_only">Fullscreen is available for video</string>
     <string name="no_lyrics">No lyrics for this track</string>
+    <string name="lyrics">Lyrics</string>
     <string name="share">Share</string>
 
     <string name="library_songs">Songs</string>
