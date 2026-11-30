@@ -17,6 +17,14 @@ It records the mobile app's verified architecture, technical constraints, API de
 - Do not change Gradle, Android Gradle Plugin, Kotlin, JDK, SDK levels, or dependency versions without explicit approval.
 - Never commit API keys, access tokens, passwords, signing credentials, or other secrets to the repository. Server-side configuration and secrets must remain outside Android source and public documentation.
 
+## Policy selection and precedence
+
+- For work limited to the Android mobile application (`android/app-mobile/`), use this document: `docs/ANDROID_GLOBAL_POLICY.md`. Android TV-specific UI, D-pad, Leanback, remote-control, and TV presentation rules do not apply to mobile-only work.
+- For work limited to the Android TV application (`android/app-tv/`), use `docs/ANDROID_TV_GLOBAL_POLICY.md`. Mobile-only touch UI and navigation rules do not apply to TV-only work.
+- For changes to the shared `:core` module, shared API/data/database/playback behavior, or a change that affects both applications, read and reconcile both policy documents before editing. Preserve the requirements of each consuming app; build both `:app-mobile` and `:app-tv` when shared code changes.
+- When a task spans modules, each policy governs its own app-specific behavior; neither document overrides or silently extends the other application's UI rules.
+- These policies are complementary, not interchangeable. If the task's module ownership is unclear, inspect the Gradle module and source ownership before deciding which policy applies.
+
 ## 1. Application identity and dependencies
 
 ### 1.1 Android project location
@@ -94,6 +102,7 @@ The Android project root is `android/`. Open this directory in Android Studio. I
 | Module | Application ID / namespace | Contents |
 |---|---|---|
 | `:core` (`android/core/`) | namespace `ir.hamrahang.core` (library) | Shared data models, repositories, Room database, account session, network, ExoPlayer ownership, playback queue, source selection, lyrics parsing and sync, settings and image URL resolution. |
+| `:app-tv` (`android/app-tv/`) | `ir.hamrahang.tv` | Android TV screens, adapters, Leanback, D-pad/remote navigation, Hero, fullscreen TV player UI and Home Channel. Its UI rules are defined only in `docs/ANDROID_TV_GLOBAL_POLICY.md`. |
 | `:app-mobile` (`android/app-mobile/`) | namespace `ir.hamrahang.app`; application ID `app.hamrahang.ir` | The phone application: bottom navigation (Home, Live, Search, Library, Settings), Home feed with "See all", a mini player, a basic video screen and fa/en language selection. Live, Search and Library are placeholders. |
 
 This document governs `:app-mobile` and the shared behavior of `:core` as used by the mobile application. It does not define Android TV UI behavior.
@@ -111,11 +120,13 @@ This document governs `:app-mobile` and the shared behavior of `:core` as used b
 
 ### Build
 
-From `android/` (Windows):
+For a mobile-only change, build the mobile application from `android/` (Windows):
 
 ```powershell
-.\\gradlew :app-mobile:assembleDebug :app-tv:assembleDebug
+.\gradlew :app-mobile:assembleDebug
 ```
+
+If the change modifies `:core` or another shared component, follow the cross-module rule above and build both applications.
 
 ## 3. Technical baseline and version catalog
 
