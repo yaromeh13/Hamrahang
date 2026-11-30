@@ -151,7 +151,7 @@
     <string name="settings_notification">اعلان‌ها</string>
     <string name="settings_receive_notification">دریافت اعلان‌ها</string>
     <string name="settings_notification_alert">هشدار اعلان</string>
-    <string name="settings_maintenance">حساب و داده‌ها</string>
+    <string name="settings_maintenance">داده‌ها و حافظه محلی</string>
     <string name="settings_sync">همگام‌سازی</string>
     <string name="settings_clear">پاک‌سازی</string>
     <string name="settings_reset">بازنشانی</string>

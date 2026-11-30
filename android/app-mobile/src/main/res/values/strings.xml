@@ -155,7 +155,7 @@
     <string name="settings_notification">Notifications</string>
     <string name="settings_receive_notification">Receive notifications</string>
     <string name="settings_notification_alert">Notification alert</string>
-    <string name="settings_maintenance">Account &amp; data</string>
+    <string name="settings_maintenance">Data &amp; local storage</string>
     <string name="settings_sync">Sync</string>
     <string name="settings_clear">Clear</string>
     <string name="settings_reset">Reset</string>
