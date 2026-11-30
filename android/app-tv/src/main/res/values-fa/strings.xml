@@ -168,4 +168,7 @@
     <string name="splash_update_available">نسخه جدید موجود است</string>
     <string name="splash_update">به‌روزرسانی</string>
 
+    <string name="settings_audio_auto_play">پخش خودکار صدا</string>
+    <string name="settings_video_auto_play">پخش خودکار ویدیو</string>
+
 </resources>
