@@ -709,13 +709,18 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
      */
     fun onHostConfigurationChanged(newConfig: Configuration) {
         val landscape = newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE
-        if (landscape == isLandscape || !isAdded || !isVisible) return
+        if (landscape == isLandscape || !isAdded || isHidden) return
 
         isLandscape = landscape
+
+        // Recreate only this visible screen so ViewBinding is inflated from the
+        // new layout-land/layout resource immediately. Keep the Fragment instance
+        // and its arguments/back-stack entry intact.
         parentFragmentManager.beginTransaction()
+            .setReorderingAllowed(true)
             .detach(this)
             .attach(this)
-            .commit()
+            .commitNow()
     }
 
     private fun currentLocale(): Locale =
