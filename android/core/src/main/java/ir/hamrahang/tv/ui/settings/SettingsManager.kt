@@ -10,6 +10,8 @@ object SettingsManager {
     private const val KEY_LANGUAGE = "language"
     private const val KEY_AUDIO_QUALITY = "audio_quality"
     private const val KEY_VIDEO_QUALITY = "video_quality"
+    private const val KEY_AUDIO_AUTO_PLAY = "audio_auto_play"
+    private const val KEY_VIDEO_AUTO_PLAY = "video_auto_play"
     private const val KEY_THEME = "theme"
     private const val KEY_EXIT_MODE = "exit_mode"
     private const val KEY_REPEAT_MODE = "repeat_mode"
@@ -100,6 +102,18 @@ object SettingsManager {
 
         AppState.videoQuality = value
 
+    }
+
+    fun isAudioAutoPlayEnabled(): Boolean = prefs.getBoolean(KEY_AUDIO_AUTO_PLAY, true)
+
+    fun saveAudioAutoPlayEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_AUDIO_AUTO_PLAY, enabled).apply()
+    }
+
+    fun isVideoAutoPlayEnabled(): Boolean = prefs.getBoolean(KEY_VIDEO_AUTO_PLAY, true)
+
+    fun saveVideoAutoPlayEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_VIDEO_AUTO_PLAY, enabled).apply()
     }
 
     fun saveTheme(value: ThemeMode) {
