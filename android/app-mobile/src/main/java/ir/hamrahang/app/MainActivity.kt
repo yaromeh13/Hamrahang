@@ -2,6 +2,7 @@ package ir.hamrahang.app
 
 import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
+import android.annotation.SuppressLint
 import android.content.ComponentName
 import android.content.Intent
 import android.content.res.Configuration
@@ -9,6 +10,8 @@ import android.graphics.Color
 import android.os.Bundle
 import android.view.View
 import android.view.MotionEvent
+import android.view.VelocityTracker
+import android.view.ViewConfiguration
 import android.view.animation.AccelerateInterpolator
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.LinearInterpolator
@@ -50,12 +53,14 @@ import ir.hamrahang.app.ui.player.NowPlayingFragment
 import ir.hamrahang.app.ui.player.VideoActivity
 import ir.hamrahang.tv.playback.PlaybackManager
 import ir.hamrahang.tv.player.MediaType
+import ir.hamrahang.tv.player.PlaybackInfoState
 import ir.hamrahang.tv.player.PlaybackState
 import ir.hamrahang.tv.player.PlayerManager
 import ir.hamrahang.tv.player.PlayerState
 import ir.hamrahang.tv.utils.AppState
 import kotlinx.coroutines.launch
 import java.util.concurrent.Executor
+import kotlin.math.abs
 
 class MainActivity : AppCompatActivity() {
 
@@ -642,6 +647,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         binding.miniPlayer.setOnClickListener { openPlayerScreen() }
+        bindMiniPlayerSwipe()
 
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -686,6 +692,96 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    /** Swiping the mini player sideways stops playback and removes it. */
+    @SuppressLint("ClickableViewAccessibility")
+    private fun bindMiniPlayerSwipe() {
+        val slop = ViewConfiguration.get(this).scaledTouchSlop
+        val density = resources.displayMetrics.density
+        var startX = 0f
+        var startY = 0f
+        var swiping = false
+        var velocity: VelocityTracker? = null
+
+        binding.miniPlayer.setOnTouchListener { view, event ->
+            // The view moves with the finger, so measure in screen coordinates.
+            val screen = MotionEvent.obtain(event).apply { setLocation(event.rawX, event.rawY) }
+            if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                startX = event.rawX
+                startY = event.rawY
+                swiping = false
+                velocity?.recycle()
+                velocity = VelocityTracker.obtain()
+            }
+            velocity?.addMovement(screen)
+            screen.recycle()
+
+            when (event.actionMasked) {
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = event.rawX - startX
+                    val dy = event.rawY - startY
+                    if (!swiping && abs(dx) > slop && abs(dx) > abs(dy)) {
+                        swiping = true
+                        view.animate().cancel()
+                        // Drop the pending click so releasing does not open the player.
+                        val cancel = MotionEvent.obtain(event).apply { action = MotionEvent.ACTION_CANCEL }
+                        view.onTouchEvent(cancel)
+                        cancel.recycle()
+                        view.parent.requestDisallowInterceptTouchEvent(true)
+                    }
+                    if (swiping) {
+                        view.translationX = dx
+                        view.alpha = 1f - (abs(dx) / view.width).coerceAtMost(0.7f)
+                    }
+                    swiping
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    val wasSwiping = swiping
+                    swiping = false
+                    velocity?.computeCurrentVelocity(1000)
+                    val speed = velocity?.xVelocity ?: 0f
+                    velocity?.recycle()
+                    velocity = null
+                    if (wasSwiping) {
+                        val dx = view.translationX
+                        val flung = abs(speed) > 800f * density && speed * dx > 0f
+                        val dismiss = event.actionMasked == MotionEvent.ACTION_UP &&
+                            (abs(dx) > view.width * 0.35f || flung)
+                        if (dismiss) {
+                            view.animate()
+                                .translationX(if (dx > 0f) view.width.toFloat() else -view.width.toFloat())
+                                .alpha(0f)
+                                .setDuration(180L)
+                                .setInterpolator(AccelerateInterpolator())
+                                .withEndAction {
+                                    view.isVisible = false
+                                    view.translationX = 0f
+                                    view.alpha = 1f
+                                    stopPlayback()
+                                }
+                                .start()
+                        } else {
+                            view.animate().translationX(0f).alpha(1f).setDuration(200L)
+                                .setInterpolator(DecelerateInterpolator())
+                                .withEndAction(null)
+                                .start()
+                        }
+                    }
+                    wasSwiping
+                }
+                // Taps keep going to the click listener.
+                else -> false
+            }
+        }
+    }
+
+    /** Ends the session: clears the queue and the notification and hides the player chrome. */
+    private fun stopPlayback() {
+        PlaybackManager.clearSession()
+        PlayerManager.stop()
+        PlayerManager.getPlayer(applicationContext).clearMediaItems()
+        PlayerState.updatePlaybackInfo { PlaybackInfoState() }
     }
 
     /** Material BottomNav uses its own surface container; force app surface. */
