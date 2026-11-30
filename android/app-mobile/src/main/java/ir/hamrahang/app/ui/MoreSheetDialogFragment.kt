@@ -746,8 +746,8 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
             layoutDirection = View.LAYOUT_DIRECTION_LOCALE
             gravity = android.view.Gravity.CENTER_VERTICAL
             isClickable = true
-            minimumHeight = dp(64)
-            setPaddingRelative(dp(12), dp(17), dp(12), dp(17))
+            minimumHeight = dp(52)
+            setPaddingRelative(dp(12), dp(10), dp(12), dp(10))
             applyTouchRipple(this)
 
             addView(ImageView(context).apply {
@@ -774,7 +774,7 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
         parent.addView(row, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ).apply {
-            bottomMargin = dp(4)
+            bottomMargin = dp(2)
         })
         return row
     }
