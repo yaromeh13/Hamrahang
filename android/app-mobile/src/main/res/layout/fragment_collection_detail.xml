@@ -156,6 +156,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:background="@drawable/bg_lyrics_box"
+                    android:backgroundTint="?attr/colorSurface"
                     android:clickable="true"
                     android:ellipsize="end"
                     android:gravity="center"

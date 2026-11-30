@@ -732,3 +732,9 @@ Acceptance:
 
 - The root container of the Collection detail, Video detail, full Lyrics detail, and Now Playing screens must use the Material 3 `?attr/colorSurface`, matching the activity navigation chrome and standard mobile Back headers.
 - Keep this rule limited to each screen's root background. Preserve intentional child surfaces such as video playback black areas, artwork, lyric boxes, cards, controls, and other component-specific backgrounds.
+
+## 30. Mobile detail-page 10-line lyrics preview surface
+
+- The 10-line lyrics preview on Song/Podcast detail and Video/Music Video detail must use the same opaque Material 3 `?attr/colorSurface` as the mobile screen root, navigation chrome, and standard Back headers.
+- Preserve the existing rounded `bg_lyrics_box` shape; apply `?attr/colorSurface` as its background tint without adding alpha, dimming, or a translucent overlay.
+- This rule applies to the two detail-page preview boxes only. Keep the compact Now Playing lyrics box's existing presentation unchanged unless separately requested.
