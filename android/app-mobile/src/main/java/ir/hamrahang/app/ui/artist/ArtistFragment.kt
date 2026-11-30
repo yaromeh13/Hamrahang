@@ -702,18 +702,20 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
         }
     }
 
-    override fun onConfigurationChanged(newConfig: Configuration) {
-        super.onConfigurationChanged(newConfig)
+    /**
+     * MainActivity consumes orientation changes through manifest configChanges,
+     * so Fragment.onConfigurationChanged is not dispatched. The host calls this
+     * method to re-inflate layout/ or layout-land immediately.
+     */
+    fun onHostConfigurationChanged(newConfig: Configuration) {
         val landscape = newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE
-        if (landscape != isLandscape && isAdded) {
-            // The activity handles orientation changes, so re-inflate this fragment
-            // to switch between layout/ and layout-land while preserving its arguments.
-            isLandscape = landscape
-            parentFragmentManager.beginTransaction()
-                .detach(this)
-                .attach(this)
-                .commitAllowingStateLoss()
-        }
+        if (landscape == isLandscape || !isAdded || !isVisible) return
+
+        isLandscape = landscape
+        parentFragmentManager.beginTransaction()
+            .detach(this)
+            .attach(this)
+            .commit()
     }
 
     private fun currentLocale(): Locale =
