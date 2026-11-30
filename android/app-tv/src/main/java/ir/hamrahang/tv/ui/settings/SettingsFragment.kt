@@ -124,6 +124,8 @@ class SettingsFragment : Fragment(R.layout.fragment_settings), ir.hamrahang.tv.c
                     "video_high" -> SettingsManager.saveVideoQuality(QualityLevel.HIGH)
                     "video_medium" -> SettingsManager.saveVideoQuality(QualityLevel.MEDIUM)
                     "video_low" -> SettingsManager.saveVideoQuality(QualityLevel.LOW)
+                    "audio_auto_play" -> SettingsManager.saveAudioAutoPlayEnabled(option.selected)
+                    "video_auto_play" -> SettingsManager.saveVideoAutoPlayEnabled(option.selected)
                     // Local-only cleanup: never call account APIs from these actions.
                     "clean_recent" -> runLocalCleanup(R.string.clean_recent_success) {
                         playbackHistoryRepository.clear()
@@ -580,6 +582,12 @@ class SettingsFragment : Fragment(R.layout.fragment_settings), ir.hamrahang.tv.c
                     "audio_low",
                     getString(R.string.quality_low),
                     AppState.audioQuality == QualityLevel.LOW
+                ),
+                SettingOption(
+                    "audio_auto_play",
+                    getString(R.string.settings_audio_auto_play),
+                    SettingsManager.isAudioAutoPlayEnabled(),
+                    isToggle = true
                 )
             )
         )
@@ -606,6 +614,12 @@ class SettingsFragment : Fragment(R.layout.fragment_settings), ir.hamrahang.tv.c
                     "video_low",
                     getString(R.string.quality_low),
                     AppState.videoQuality == QualityLevel.LOW
+                ),
+                SettingOption(
+                    "video_auto_play",
+                    getString(R.string.settings_video_auto_play),
+                    SettingsManager.isVideoAutoPlayEnabled(),
+                    isToggle = true
                 )
 
             )
