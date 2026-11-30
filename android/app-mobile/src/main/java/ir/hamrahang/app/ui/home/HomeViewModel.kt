@@ -32,7 +32,8 @@ data class HomeData(
     val liveChannels: List<LiveItem> = emptyList()
 ) {
     val isEmpty: Boolean
-        get() = sections.isEmpty() && playlists.isEmpty() && favoritePlaylists.isEmpty()
+        get() = sections.isEmpty() && playlists.isEmpty() &&
+            favoritePlaylists.isEmpty() && liveChannels.isEmpty()
 }
 
 class HomeViewModel(application: Application) : AndroidViewModel(application) {

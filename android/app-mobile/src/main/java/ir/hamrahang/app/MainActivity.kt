@@ -541,24 +541,13 @@ class MainActivity : AppCompatActivity() {
         supportFragmentManager.popBackStackImmediate(null, FragmentManager.POP_BACK_STACK_INCLUSIVE)
     }
 
-    fun openSeeAll(sectionId: String) {
+    fun openSection(sectionId: String) {
         if (supportFragmentManager.backStackEntryCount > 0) return
         val current = supportFragmentManager.fragments.firstOrNull { it.isVisible } ?: return
         supportFragmentManager.beginTransaction()
             .setReorderingAllowed(true)
             .hide(current)
             .add(R.id.fragmentContainer, SeeAllFragment.newInstance(sectionId))
-            .addToBackStack(null)
-            .commit()
-    }
-
-    fun openLibraryCategory(categoryKey: String) {
-        if (supportFragmentManager.backStackEntryCount > 0) return
-        val current = supportFragmentManager.fragments.firstOrNull { it.isVisible } ?: return
-        supportFragmentManager.beginTransaction()
-            .setReorderingAllowed(true)
-            .hide(current)
-            .add(R.id.fragmentContainer, SeeAllFragment.newLibraryInstance(categoryKey))
             .addToBackStack(null)
             .commit()
     }

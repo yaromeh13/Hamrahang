@@ -21,7 +21,7 @@ import ir.hamrahang.app.ui.MoreSheetDialogFragment
 import ir.hamrahang.tv.playback.PlaybackItem
 import kotlinx.coroutines.launch
 
-/** Shared layout for Home's More destinations and the Library categories. */
+/** Shared full-list screen opened by Home See All and Library shortcuts. */
 class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
 
     private val viewModel: HomeViewModel by activityViewModels()
@@ -31,18 +31,14 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         val bound = FragmentSeeAllBinding.bind(view)
         binding = bound
-        val sectionId = requireArguments().getString(ARG_SECTION_ID)
-        val category = LibraryCategory.fromKey(requireArguments().getString(ARG_CATEGORY))
+        val sectionId = requireArguments().getString(ARG_SECTION_ID) ?: return
         bound.toolbar.setNavigationOnClickListener { parentFragmentManager.popBackStack() }
 
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.data.collect { data ->
-                    val next = if (category != null) {
-                        data.toLibrarySection(category, requireContext())
-                    } else {
-                        data.toUi(requireContext()).firstOrNull { it.id == sectionId }
-                    } ?: return@collect
+                    val next = data.toUi(requireContext())
+                        .firstOrNull { it.id == sectionId } ?: return@collect
                     section = next
                     bound.toolbar.title = next.title
                     bound.empty.isVisible = next.cards.isEmpty()
@@ -109,7 +105,7 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
             section = section,
             cardWidth = cellWidth,
             onClick = { clicked, index ->
-                if (clicked.id == "library_${LibraryCategory.CHANNELS.key}") {
+                if (clicked.id == LibraryCategory.CHANNELS.sectionId) {
                     val channels = viewModel.data.value.liveChannels
                     channels.firstOrNull { it.id == clicked.cards.getOrNull(index)?.id }?.let {
                         LivePlayback.play(requireContext(), it, channels)
@@ -145,14 +141,9 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
 
     companion object {
         private const val ARG_SECTION_ID = "section_id"
-        private const val ARG_CATEGORY = "category_key"
 
         fun newInstance(sectionId: String) = SeeAllFragment().apply {
             arguments = bundleOf(ARG_SECTION_ID to sectionId)
-        }
-
-        fun newLibraryInstance(categoryKey: String) = SeeAllFragment().apply {
-            arguments = bundleOf(ARG_CATEGORY to categoryKey)
         }
     }
 }

@@ -19,24 +19,20 @@ enum class CardStyle(val heightRatio: Float) {
 }
 
 enum class LibraryCategory(
-    val key: String,
+    val sectionId: String,
     @StringRes val titleRes: Int,
     val iconRes: Int,
     val accentColor: Int
 ) {
-    SONGS("songs", R.string.library_songs, R.drawable.ic_song, 0xFF315C75.toInt()),
-    PODCASTS("podcasts", R.string.library_podcasts, R.drawable.ic_podcast, 0xFF315B50.toInt()),
-    MUSIC_VIDEOS("music_videos", R.string.library_music_videos, R.drawable.ic_video, 0xFF704044.toInt()),
-    VIDEOS("videos", R.string.library_videos, R.drawable.ic_video, 0xFF40536D.toInt()),
-    ARTISTS("artists", R.string.library_artists, R.drawable.ic_artist, 0xFF315C58.toInt()),
-    PLAYLISTS("playlists", R.string.library_playlists, R.drawable.ic_playlist, 0xFF514264.toInt()),
+    SONGS("home_favorite_songs", R.string.library_songs, R.drawable.ic_song, 0xFF315C75.toInt()),
+    PODCASTS("home_favorite_podcasts", R.string.library_podcasts, R.drawable.ic_podcast, 0xFF315B50.toInt()),
+    MUSIC_VIDEOS("home_favorite_musicvideos", R.string.library_music_videos, R.drawable.ic_video, 0xFF704044.toInt()),
+    VIDEOS("home_favorite_videos", R.string.library_videos, R.drawable.ic_video, 0xFF40536D.toInt()),
+    ARTISTS("home_favorite_artists", R.string.library_artists, R.drawable.ic_artist, 0xFF315C58.toInt()),
+    PLAYLISTS("home_favorite_playlists", R.string.library_playlists, R.drawable.ic_playlist, 0xFF514264.toInt()),
     // Keep these two last: portrait Home shows only the boxes before them.
-    ALBUMS("albums", R.string.library_albums, R.drawable.ic_album, 0xFF6B5533.toInt()),
-    CHANNELS("channels", R.string.library_channels, R.drawable.ic_nav_live, 0xFF6A3555.toInt());
-
-    companion object {
-        fun fromKey(key: String?): LibraryCategory? = entries.firstOrNull { it.key == key }
-    }
+    ALBUMS("home_favorite_albums", R.string.library_albums, R.drawable.ic_album, 0xFF6B5533.toInt()),
+    CHANNELS("home_favorite_channels", R.string.library_channels, R.drawable.ic_nav_live, 0xFF6A3555.toInt())
 }
 
 data class HomeCard(
@@ -59,55 +55,66 @@ data class HomeSection(
 )
 
 fun HomeData.toUi(context: Context): List<HomeSection> = buildList {
-    sections.forEach { add(it.toUi(context)) }
+    sections
+        .filterNot { row -> LibraryCategory.entries.any { it.sectionId == row.sessionId } }
+        .forEach { add(it.toUi(context)) }
     playlistSection(context, "home_playlists", R.string.your_playlists, playlists)?.let(::add)
-    playlistSection(
-        context, "home_favorite_playlists", R.string.bookmarked_playlists, favoritePlaylists
-    )?.let(::add)
+    LibraryCategory.entries.forEach { category ->
+        add(librarySection(category, context))
+    }
 }
 
-/**
- * The Library is the user's saved collection, not a mirror of public Home feeds.
- * Each category is sourced only from its matching local FavoriteManager-backed row.
- */
-fun HomeData.toLibrarySection(category: LibraryCategory, context: Context): HomeSection {
-    val favoriteSectionId = when (category) {
-        LibraryCategory.SONGS -> "home_favorite_songs"
-        LibraryCategory.PODCASTS -> "home_favorite_podcasts"
-        LibraryCategory.MUSIC_VIDEOS -> "home_favorite_musicvideos"
-        LibraryCategory.VIDEOS -> "home_favorite_videos"
-        LibraryCategory.ARTISTS -> "home_favorite_artists"
-        LibraryCategory.ALBUMS -> "home_favorite_albums"
-        LibraryCategory.PLAYLISTS, LibraryCategory.CHANNELS -> null
+/** Home shows at most 20 cards per saved collection; See All receives the full sections. */
+fun HomeData.toHomePreview(context: Context): List<HomeSection> =
+    toUi(context).mapNotNull { section ->
+        if (LibraryCategory.entries.any { it.sectionId == section.id }) {
+            section.copy(cards = section.cards.take(20))
+                .takeIf { it.cards.isNotEmpty() }
+        } else {
+            section
+        }
     }
 
-    val cards = if (category == LibraryCategory.PLAYLISTS) {
-        favoritePlaylists.map {
+private fun HomeData.librarySection(
+    category: LibraryCategory,
+    context: Context
+): HomeSection {
+    val feedSection = sections.firstOrNull { it.sessionId == category.sectionId }
+    if (feedSection != null) return feedSection.toUi(context)
+
+    val cards = when (category) {
+        LibraryCategory.PLAYLISTS -> favoritePlaylists.map {
             HomeCard(it.localId, it.name, "", it.thumbnail, null)
         }
-    } else if (category == LibraryCategory.CHANNELS) {
-        liveChannels.map {
+        LibraryCategory.CHANNELS -> liveChannels.map {
             HomeCard(
-                it.id, it.title, it.owner?.name.orEmpty(),
-                it.thumb.takeIf { thumb -> thumb.isNotBlank() }, ContentType.LIVE
+                it.id,
+                it.title,
+                it.owner?.name.orEmpty(),
+                it.thumb.takeIf(String::isNotBlank),
+                ContentType.LIVE
             )
         }
-    } else {
-        sections.firstOrNull { it.sessionId == favoriteSectionId }
-            ?.toUi(context)
-            ?.cards
-            .orEmpty()
+        else -> emptyList()
     }
-
+    val titleRes = when (category) {
+        LibraryCategory.SONGS -> R.string.section_favorite_songs
+        LibraryCategory.PODCASTS -> R.string.section_favorite_podcasts
+        LibraryCategory.MUSIC_VIDEOS -> R.string.section_favorite_musicvideos
+        LibraryCategory.VIDEOS -> R.string.section_favorite_videos
+        LibraryCategory.ARTISTS -> R.string.section_favorite_artists
+        LibraryCategory.ALBUMS -> R.string.section_favorite_albums
+        LibraryCategory.PLAYLISTS -> R.string.bookmarked_playlists
+        LibraryCategory.CHANNELS -> R.string.section_followed_channels
+    }
     val style = when (category) {
         LibraryCategory.MUSIC_VIDEOS, LibraryCategory.VIDEOS -> CardStyle.WIDE
         LibraryCategory.ARTISTS -> CardStyle.CIRCLE
         else -> CardStyle.SQUARE
     }
-
     return HomeSection(
-        id = "library_${category.key}",
-        title = context.getString(category.titleRes),
+        id = category.sectionId,
+        title = context.getString(titleRes),
         source = PlaybackSource.HOME,
         style = style,
         cards = cards.distinctBy { it.id }

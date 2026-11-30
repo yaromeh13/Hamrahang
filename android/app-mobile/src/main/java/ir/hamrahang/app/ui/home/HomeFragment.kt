@@ -14,6 +14,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import ir.hamrahang.app.MainActivity
 import ir.hamrahang.app.R
 import ir.hamrahang.app.databinding.FragmentHomeBinding
+import ir.hamrahang.app.ui.live.LivePlayback
 import ir.hamrahang.app.ui.player.PlaybackStarter
 import kotlinx.coroutines.launch
 
@@ -26,7 +27,12 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
         val binding = FragmentHomeBinding.bind(view)
         val sectionsAdapter = SectionAdapter(
             onCardClick = { section, index ->
-                if (section.style == CardStyle.CIRCLE) {
+                if (section.id == LibraryCategory.CHANNELS.sectionId) {
+                    val channels = viewModel.data.value.liveChannels
+                    channels.firstOrNull { it.id == section.cards.getOrNull(index)?.id }?.let {
+                        LivePlayback.play(requireContext(), it, channels)
+                    }
+                } else if (section.style == CardStyle.CIRCLE) {
                     section.cards.getOrNull(index)?.let { card ->
                         (activity as? MainActivity)?.openArtist(card.id)
                     }
@@ -44,10 +50,10 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
                     }
                 }
             },
-            onSeeAll = { section -> (activity as? MainActivity)?.openSeeAll(section.id) }
+            onSeeAll = { section -> (activity as? MainActivity)?.openSection(section.id) }
         )
         val shortcutsAdapter = LibraryShortcutsAdapter { category ->
-            (activity as? MainActivity)?.openLibraryCategory(category.key)
+            (activity as? MainActivity)?.openSection(category.sectionId)
         }
         this.shortcutsAdapter = shortcutsAdapter
         binding.sections.layoutManager = LinearLayoutManager(requireContext())
@@ -57,7 +63,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.data.collect { data ->
-                    sectionsAdapter.submit(data.toUi(requireContext()))
+                    sectionsAdapter.submit(data.toHomePreview(requireContext()))
                     binding.loading.isVisible = data.loading && data.isEmpty
                     binding.empty.isVisible = false
                 }

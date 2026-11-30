@@ -383,3 +383,13 @@ Add verified, user-approved scenarios here as the mobile application evolves. Po
 - Error, empty, loading, and retry states.
 
 Do not fill these sections with assumed behavior. Document each scenario after reviewing the current implementation and confirming the intended product behavior.
+
+## 15. Mobile Home favorites previews and shared See All
+
+- Each saved Library category has one canonical section ID, defined by `LibraryCategory.sectionId` in `:app-mobile`.
+- `HomeData.toUi()` builds full section models for favorite songs, podcasts, music videos, videos, artists, albums, playlists, and followed live channels. It is the single mapping used by both Home and See All, including empty destinations.
+- Home previews show at most the 20 newest items from each Library collection. Favorite records are ordered by `createdAt DESC` in the shared favorites DAO, and repository `getByIds` methods preserve the requested ID order. Apply the preview limit only in the mobile Home presentation mapping; never truncate repository results or full section data.
+- See All displays the complete cards list for the requested canonical section ID and uses that section's localized title.
+- Library shortcuts remain visible in both Home and Settings. They are navigation shortcuts only: clicking one passes its `LibraryCategory.sectionId` to the same `MainActivity.openSection()` path used by Home's See All action.
+- `SeeAllFragment` accepts only the `section_id` argument. Do not maintain a separate category argument, category-to-data mapper, fragment constructor, or parallel Activity navigation method.
+- Keep English and Persian section titles in the mobile string resources. Do not copy Android TV labels or behavior into this flow.

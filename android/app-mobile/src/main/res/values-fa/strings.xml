@@ -39,6 +39,7 @@
     <string name="section_favorite_artists">هنرمندان دنبال‌شده</string>
     <string name="section_favorite_videos">ویدیوهای نشان‌شده</string>
     <string name="section_favorite_albums">آلبوم‌های نشان‌شده</string>
+    <string name="section_followed_channels">کانال‌های زندهٔ دنبال‌شده</string>
     <string name="your_playlists">پلی‌لیست‌های شما</string>
     <string name="bookmarked_playlists">پلی‌لیست‌های نشان‌شده</string>
     <string name="live_title">پخش زنده</string>

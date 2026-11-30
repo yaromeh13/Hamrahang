@@ -39,6 +39,7 @@
     <string name="section_favorite_artists">Followed artists</string>
     <string name="section_favorite_videos">Bookmarked videos</string>
     <string name="section_favorite_albums">Bookmarked albums</string>
+    <string name="section_followed_channels">Followed live channels</string>
     <string name="your_playlists">Your playlists</string>
     <string name="bookmarked_playlists">Bookmarked playlists</string>
     <string name="live_title">Live</string>
