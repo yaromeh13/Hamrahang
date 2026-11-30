@@ -85,7 +85,10 @@ object UiNavigator {
         if (autoPlayEnabled && session != null) {
             pendingDetailSession = null
             PlaybackManager.start(session)
-            openPlayback()
+            when (session.mediaType) {
+                MediaType.AUDIO -> openPlayback()
+                MediaType.VIDEO -> openFullscreenPlayer()
+            }
             return
         }
         pendingDetailSession = session
