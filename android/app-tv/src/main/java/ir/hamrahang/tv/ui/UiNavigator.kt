@@ -80,6 +80,11 @@ object UiNavigator {
         val autoPlayEnabled = when (type) {
             ContentType.SONG, ContentType.PODCAST -> SettingsManager.isAudioAutoPlayEnabled()
             ContentType.VIDEO, ContentType.MUSICVIDEO -> SettingsManager.isVideoAutoPlayEnabled()
+            ContentType.LIVE -> when (session?.mediaType) {
+                MediaType.AUDIO -> SettingsManager.isAudioAutoPlayEnabled()
+                MediaType.VIDEO -> SettingsManager.isVideoAutoPlayEnabled()
+                null -> false
+            }
             else -> false
         }
         if (autoPlayEnabled && session != null) {
