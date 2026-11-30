@@ -628,7 +628,17 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
             ContentType.PLAYLIST -> R.string.more_go_playlist
             ContentType.ARTIST -> R.string.more_go_artist
         }
-        addActionRow(body, R.drawable.ic_nav_home, getString(destinationLabel)) {
+        val destinationIcon = when (type) {
+            ContentType.SONG -> R.drawable.ic_song
+            ContentType.PODCAST -> R.drawable.ic_podcast
+            ContentType.MUSICVIDEO -> R.drawable.ic_music_video
+            ContentType.VIDEO -> R.drawable.ic_video
+            ContentType.LIVE -> R.drawable.ic_nav_live
+            ContentType.ALBUM -> R.drawable.ic_album
+            ContentType.PLAYLIST -> R.drawable.ic_playlist
+            ContentType.ARTIST -> R.drawable.ic_artist
+        }
+        addActionRow(body, destinationIcon, getString(destinationLabel)) {
             openContentPage(data, type)
         }
 
