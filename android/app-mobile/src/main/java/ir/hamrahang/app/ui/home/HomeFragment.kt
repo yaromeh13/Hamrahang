@@ -27,7 +27,9 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
         val binding = FragmentHomeBinding.bind(view)
         val sectionsAdapter = SectionAdapter(
             onCardClick = { section, index ->
-                if (section.id == LibraryCategory.CHANNELS.sectionId) {
+                if (section.id == FAVORITE_LIVE_TV_SECTION_ID ||
+                    section.id == FAVORITE_LIVE_RADIO_SECTION_ID
+                ) {
                     val channels = viewModel.data.value.liveChannels
                     channels.firstOrNull { it.id == section.cards.getOrNull(index)?.id }?.let {
                         LivePlayback.play(requireContext(), it, channels)

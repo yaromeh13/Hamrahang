@@ -393,3 +393,13 @@ Do not fill these sections with assumed behavior. Document each scenario after r
 - Library shortcuts remain visible in both Home and Settings. They are navigation shortcuts only: clicking one passes its `LibraryCategory.sectionId` to the same `MainActivity.openSection()` path used by Home's See All action.
 - `SeeAllFragment` accepts only the `section_id` argument. Do not maintain a separate category argument, category-to-data mapper, fragment constructor, or parallel Activity navigation method.
 - Keep English and Persian section titles in the mobile string resources. Do not copy Android TV labels or behavior into this flow.
+
+
+## 16. Favorite live channels: separate Home sections and shared See All
+
+- Followed live channels are separated by their existing `LiveItem.isVideo` value; do not add API fields or another repository.
+- Home displays two independent favorite sections: TV (wide/video cards) and Radio (square/audio cards). Each section has its own See All action and Home preview limit of 20 items.
+- Both actions open the same `SeeAllFragment`. The screen exposes TV and Radio tabs and displays the complete followed-channel list for the selected type; the initial tab matches the Home section that was tapped.
+- The Library Live shortcut continues to open the same shared screen, with TV selected initially.
+- Playback uses the existing `LivePlayback` path and existing filtered queue behavior. Do not change playback ownership, API contracts, or `:core` for this presentation-only feature.
+- Keep English and Persian labels in `:app-mobile` string resources. Android TV is outside this behavior.

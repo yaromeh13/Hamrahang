@@ -59,15 +59,20 @@ fun HomeData.toUi(context: Context): List<HomeSection> = buildList {
         .filterNot { row -> LibraryCategory.entries.any { it.sectionId == row.sessionId } }
         .forEach { add(it.toUi(context)) }
     playlistSection(context, "home_playlists", R.string.your_playlists, playlists)?.let(::add)
-    LibraryCategory.entries.forEach { category ->
+    LibraryCategory.entries.filterNot { it == LibraryCategory.CHANNELS }.forEach { category ->
         add(librarySection(category, context))
     }
+    add(liveFavoriteSection(isVideo = true, context = context))
+    add(liveFavoriteSection(isVideo = false, context = context))
 }
 
 /** Home shows at most 20 cards per saved collection; See All receives the full sections. */
 fun HomeData.toHomePreview(context: Context): List<HomeSection> =
     toUi(context).mapNotNull { section ->
-        if (LibraryCategory.entries.any { it.sectionId == section.id }) {
+        if (LibraryCategory.entries.any { it.sectionId == section.id } ||
+            section.id == FAVORITE_LIVE_TV_SECTION_ID ||
+            section.id == FAVORITE_LIVE_RADIO_SECTION_ID
+        ) {
             section.copy(cards = section.cards.take(20))
                 .takeIf { it.cards.isNotEmpty() }
         } else {
@@ -118,6 +123,31 @@ private fun HomeData.librarySection(
         source = PlaybackSource.HOME,
         style = style,
         cards = cards.distinctBy { it.id }
+    )
+}
+
+const val FAVORITE_LIVE_TV_SECTION_ID = "home_favorite_live_tv"
+const val FAVORITE_LIVE_RADIO_SECTION_ID = "home_favorite_live_radio"
+
+/** Maps followed live channels to one media-type-specific mobile section. */
+fun HomeData.liveFavoriteSection(isVideo: Boolean, context: Context): HomeSection {
+    val items = liveChannels.filter { it.isVideo == isVideo }
+    return HomeSection(
+        id = if (isVideo) FAVORITE_LIVE_TV_SECTION_ID else FAVORITE_LIVE_RADIO_SECTION_ID,
+        title = context.getString(
+            if (isVideo) R.string.section_favorite_live_tv else R.string.section_favorite_live_radio
+        ),
+        source = PlaybackSource.LIVE,
+        style = if (isVideo) CardStyle.WIDE else CardStyle.SQUARE,
+        cards = items.map {
+            HomeCard(
+                id = it.id,
+                title = it.title,
+                subtitle = it.owner?.name.orEmpty(),
+                image = it.thumb.takeIf(String::isNotBlank),
+                contentType = ContentType.LIVE
+            )
+        }
     )
 }
 

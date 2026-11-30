@@ -18,34 +18,75 @@ import ir.hamrahang.app.databinding.FragmentSeeAllBinding
 import ir.hamrahang.app.ui.live.LivePlayback
 import ir.hamrahang.app.ui.player.PlaybackStarter
 import ir.hamrahang.app.ui.MoreSheetDialogFragment
+import ir.hamrahang.tv.data.local.ContentType
 import ir.hamrahang.tv.playback.PlaybackItem
 import kotlinx.coroutines.launch
 
-/** Shared full-list screen opened by Home See All and Library shortcuts. */
+/** Shared full-list screen for Home sections and the TV/Radio live favorites tabs. */
 class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
 
     private val viewModel: HomeViewModel by activityViewModels()
     private var binding: FragmentSeeAllBinding? = null
     private var section: HomeSection? = null
+    private var latestData: HomeData? = null
+    private var isLiveFavorites = false
+    private var selectedLiveVideo = true
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         val bound = FragmentSeeAllBinding.bind(view)
         binding = bound
         val sectionId = requireArguments().getString(ARG_SECTION_ID) ?: return
+        isLiveFavorites = sectionId == LibraryCategory.CHANNELS.sectionId ||
+            sectionId == FAVORITE_LIVE_TV_SECTION_ID ||
+            sectionId == FAVORITE_LIVE_RADIO_SECTION_ID
+        selectedLiveVideo = sectionId != FAVORITE_LIVE_RADIO_SECTION_ID
+
         bound.toolbar.setNavigationOnClickListener { parentFragmentManager.popBackStack() }
+        bound.liveTypeTabs.isVisible = isLiveFavorites
+        bound.tvTab.setOnClickListener {
+            selectedLiveVideo = true
+            renderLiveTab()
+        }
+        bound.radioTab.setOnClickListener {
+            selectedLiveVideo = false
+            renderLiveTab()
+        }
 
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.data.collect { data ->
-                    val next = data.toUi(requireContext())
-                        .firstOrNull { it.id == sectionId } ?: return@collect
-                    section = next
-                    bound.toolbar.title = next.title
-                    bound.empty.isVisible = next.cards.isEmpty()
-                    bound.grid.isVisible = next.cards.isNotEmpty()
-                    bound.grid.post { bindContent(next) }
+                    latestData = data
+                    if (isLiveFavorites) {
+                        renderLiveTab()
+                    } else {
+                        val next = data.toUi(requireContext())
+                            .firstOrNull { it.id == sectionId } ?: return@collect
+                        section = next
+                        bound.toolbar.title = next.title
+                        bound.empty.isVisible = next.cards.isEmpty()
+                        bound.grid.isVisible = next.cards.isNotEmpty()
+                        if (next.cards.isEmpty()) bound.grid.adapter = null
+                        else bound.grid.post { bindContent(next) }
+                    }
                 }
             }
+        }
+    }
+
+    private fun renderLiveTab() {
+        val bound = binding ?: return
+        val data = latestData ?: return
+        bound.tvTab.isChecked = selectedLiveVideo
+        bound.radioTab.isChecked = !selectedLiveVideo
+        val next = data.liveFavoriteSection(selectedLiveVideo, requireContext())
+        section = next
+        bound.toolbar.title = next.title
+        bound.empty.isVisible = next.cards.isEmpty()
+        bound.grid.isVisible = next.cards.isNotEmpty()
+        if (next.cards.isEmpty()) {
+            bound.grid.adapter = null
+        } else {
+            bound.grid.post { bindContent(next) }
         }
     }
 
@@ -56,12 +97,11 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
     }
 
     private fun bindContent(section: HomeSection) {
-        val binding = binding ?: return
+        val bound = binding ?: return
         if (!isAdded || section.cards.isEmpty()) return
-        val list = binding.grid
+        val list = bound.grid
         val queueStyle = section.cards.all {
-            it.contentType == ir.hamrahang.tv.data.local.ContentType.SONG ||
-                it.contentType == ir.hamrahang.tv.data.local.ContentType.PODCAST
+            it.contentType == ContentType.SONG || it.contentType == ContentType.PODCAST
         }
         if (queueStyle) {
             val state = list.layoutManager?.onSaveInstanceState()
@@ -105,7 +145,9 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
             section = section,
             cardWidth = cellWidth,
             onClick = { clicked, index ->
-                if (clicked.id == LibraryCategory.CHANNELS.sectionId) {
+                if (clicked.id == FAVORITE_LIVE_TV_SECTION_ID ||
+                    clicked.id == FAVORITE_LIVE_RADIO_SECTION_ID
+                ) {
                     val channels = viewModel.data.value.liveChannels
                     channels.firstOrNull { it.id == clicked.cards.getOrNull(index)?.id }?.let {
                         LivePlayback.play(requireContext(), it, channels)
