@@ -548,9 +548,9 @@ Do not fill these sections with assumed behavior. Document each scenario after r
 ## 21. Song & Podcast detail pages and Audio auto-play
 
 ### 21.1 Audio auto-play
-- The mobile Settings > Auto-play > Audio auto-play switch controls taps on Song and Podcast cards in the Home feed.
+- The mobile Settings > Auto-play > Audio auto-play switch controls taps on Song and Podcast cards in Home and their corresponding See All screens.
 - Default is enabled. Persist the preference in :app-mobile only; do not change shared :core settings or Android TV.
-- Enabled: use the existing PlaybackStarter path and Home-section queue. Disabled: open the selected item's detail page without starting or replacing playback.
+- Enabled: use the existing PlaybackStarter path and the current section queue. Disabled: open the selected item's detail page without starting or replacing playback.
 - The Audio auto-play row is functional and toggles/persists the switch. Reset settings restores the default enabled state.
 - Do not change Video auto-play, video card behavior, or automatic queue advancement.
 
@@ -558,7 +558,7 @@ Do not fill these sections with assumed behavior. Document each scenario after r
 - Reuse the mobile collection-detail visual surface as a single-media detail page: artwork, title, artist names, Play, bookmark, More, and available release date, genres, and description.
 - Do not show track count, Tracks heading, or track list for Song/Podcast. Play starts a one-item session through existing PlaybackStarter/PlaybackManager.
 - Load through SongRepository.getSong(id) and PodcastRepository.getPodcast(id), preserving cache/offline behavior.
-- Keep Album and Playlist pages, their track lists and Play all behavior unchanged. This initial rule applies to Home Song/Podcast cards, not track rows inside Album/Playlist.
+- Keep Album and Playlist pages, their track lists and Play all behavior unchanged. Do not change track-row behavior inside Album/Playlist detail pages.
 
 ### 21.3 Source map and acceptance
 | Source | Responsibility |
@@ -566,6 +566,7 @@ Do not fill these sections with assumed behavior. Document each scenario after r
 | `android/app-mobile/src/main/java/ir/hamrahang/app/ui/AudioAutoPlayPreferences.kt` | Mobile-only persisted audio autoplay preference. |
 | `android/app-mobile/src/main/java/ir/hamrahang/app/ui/SettingsFragment.kt` | Audio autoplay switch and reset behavior. |
 | `android/app-mobile/src/main/java/ir/hamrahang/app/ui/home/HomeFragment.kt` | Home Song/Podcast card routing. |
+| `android/app-mobile/src/main/java/ir/hamrahang/app/ui/home/SeeAllFragment.kt` | Apply the same preference to Song/Podcast items in full-list and favorite views. |
 | `android/app-mobile/src/main/java/ir/hamrahang/app/MainActivity.kt` | Song/Podcast detail navigation. |
 | `android/app-mobile/src/main/java/ir/hamrahang/app/ui/collection/CollectionDetailFragment.kt` | Single Song/Podcast detail rendering. |
 
