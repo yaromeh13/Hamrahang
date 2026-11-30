@@ -716,5 +716,6 @@ Acceptance:
 - For Arabic-script text, including Persian, use the app's bundled Yekan font family (the font resource @font/font_family) so lyric typography matches the Persian UI.
 - For other scripts, use Android's native sans-serif family. Android's font fallback handles glyphs not present in the selected family; do not force Yekan for Latin, Cyrillic, CJK, or other non-Arabic scripts.
 - For mixed Arabic-script and Latin text on the same lyric line, prefer Yekan for visual consistency; system fallback supplies any missing glyphs.
-- Apply the same rule to the full lyrics page and the compact lyrics display in Now Playing. Keep active-line emphasis (bold) without changing the selected script family.
+- Apply the same rule to the full lyrics page, the compact lyrics display in Now Playing, and the 10-line previews on Song/Podcast and Video/Music Video detail pages. Keep active-line emphasis (bold) without changing the selected script family.
+- Detail-page lyric preview TextViews use a modest 4dp lineSpacingExtra to improve readability without making the 10-line box excessively tall.
 - Do not change the app-wide theme typography or unrelated UI text to solve lyric-specific font rendering.

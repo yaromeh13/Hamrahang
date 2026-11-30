@@ -42,6 +42,7 @@ import ir.hamrahang.tv.playback.PlaybackItem
 import ir.hamrahang.tv.playback.PlaybackSource
 import ir.hamrahang.tv.player.PlayerManager
 import ir.hamrahang.tv.lyrics.LyricsParser
+import ir.hamrahang.app.ui.player.LyricsTypography
 import ir.hamrahang.tv.util.displayTitle
 import ir.hamrahang.tv.util.formatDisplayDate
 import kotlinx.coroutines.CancellationException
@@ -282,6 +283,7 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
         val text = lines.joinToString("\n") { it.text }
         view?.findViewById<TextView>(R.id.videoDetailLyrics)?.apply {
             this.text = text
+            typeface = LyricsTypography.forText(requireContext(), text)
             isVisible = text.isNotBlank()
         }
         view?.findViewById<View>(R.id.videoDetailLyricsSection)?.isVisible = text.isNotBlank()

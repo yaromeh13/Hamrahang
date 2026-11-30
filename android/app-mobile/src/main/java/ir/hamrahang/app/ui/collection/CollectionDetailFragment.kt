@@ -21,6 +21,7 @@ import ir.hamrahang.app.ui.home.HomeCard
 import ir.hamrahang.app.ui.home.HomeSection
 import ir.hamrahang.app.ui.home.SongListAdapter
 import ir.hamrahang.app.ui.player.ArtworkAtmosphere
+import ir.hamrahang.app.ui.player.LyricsTypography
 import ir.hamrahang.app.ui.MoreSheetDialogFragment
 import ir.hamrahang.app.ui.player.PlaybackStarter
 import ir.hamrahang.tv.data.album.AlbumRepository
@@ -328,6 +329,7 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
             .take(10)
         val text = lines.joinToString("\n") { it.text }
         binding.detailLyrics.text = text
+        binding.detailLyrics.typeface = LyricsTypography.forText(requireContext(), text)
         binding.detailLyricsSection.isVisible = text.isNotBlank()
     }
 

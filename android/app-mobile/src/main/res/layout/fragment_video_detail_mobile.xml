@@ -184,6 +184,7 @@
                         android:clickable="true"
                         android:ellipsize="end"
                         android:gravity="center"
+                        android:lineSpacingExtra="4dp"
                         android:maxLines="10"
                         android:padding="16dp"
                         android:textColor="#FFFFFF"
