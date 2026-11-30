@@ -89,7 +89,7 @@ private fun HomeData.librarySection(
 
     val cards = when (category) {
         LibraryCategory.PLAYLISTS -> favoritePlaylists.map {
-            HomeCard(it.localId, it.name, "", it.thumbnail, null)
+            HomeCard(it.localId, it.name, "", it.thumbnail, ContentType.PLAYLIST)
         }
         LibraryCategory.CHANNELS -> liveChannels.map {
             HomeCard(
@@ -163,7 +163,7 @@ private fun playlistSection(
         title = context.getString(title),
         source = PlaybackSource.HOME,
         style = CardStyle.SQUARE,
-        cards = items.map { HomeCard(it.localId, it.name, "", it.thumbnail, null) }
+        cards = items.map { HomeCard(it.localId, it.name, "", it.thumbnail, ContentType.PLAYLIST) }
     )
 }
 
