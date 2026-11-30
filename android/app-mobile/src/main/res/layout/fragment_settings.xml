@@ -504,7 +504,6 @@
                         android:layout_width="0dp"
                         android:layout_height="56dp"
                         android:layout_weight="1"
-                        android:layout_marginEnd="6dp"
                         android:minWidth="0dp"
                         android:background="@drawable/bg_settings_card"
                         android:gravity="center"

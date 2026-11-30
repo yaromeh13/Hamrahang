@@ -254,6 +254,7 @@ The exact mobile startup, offline-entry, and recovery UX should be documented as
 - Preserve existing RTL/LTR behavior. Use start/end-aware layout attributes and margins instead of hard-coded left/right assumptions where possible.
 - Do not make global theme, typography, spacing, or color changes to solve a problem that belongs to one screen or component.
 - Prefer local layout or component changes over broad styling changes.
+- In a horizontal row of equally weighted Settings action buttons, apply spacing margins only between adjacent buttons; the final button must not have a trailing margin that makes its outer edge farther from the screen edge than other Settings rows.
 - Keep phone layouts responsive to portrait and landscape sizes. Do not assume that every mobile screen has a fixed width or height.
 - When handling configuration changes, preserve the current screen, playback, and meaningful scroll/navigation state.
 
