@@ -1,11 +1,13 @@
 package ir.hamrahang.app.ui.artist
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -20,10 +22,14 @@ import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.bumptech.glide.Glide
+import com.bumptech.glide.load.resource.bitmap.CenterCrop
+import com.bumptech.glide.load.resource.bitmap.CircleCrop
+import jp.wasabeef.glide.transformations.BlurTransformation
 import ir.hamrahang.app.MainActivity
 import ir.hamrahang.app.R
 import ir.hamrahang.app.databinding.FragmentArtistBinding
 import ir.hamrahang.app.ui.home.CardAdapter
+import ir.hamrahang.app.ui.home.CardMetrics
 import ir.hamrahang.app.ui.home.CardStyle
 import ir.hamrahang.app.ui.home.HomeCard
 import ir.hamrahang.app.ui.home.HomeSection
@@ -63,23 +69,29 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
     private var followerCount = 0L
     private var surfaceColor = 0
     private var contentTop = 0
+    private var isLandscape = false
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         _binding = FragmentArtistBinding.bind(view)
+        isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
         binding.backButton.setOnClickListener { parentFragmentManager.popBackStack() }
-        binding.headerArtistName.visibility = View.INVISIBLE
+        binding.headerArtistName.visibility = if (isLandscape) View.VISIBLE else View.INVISIBLE
         surfaceColor = com.google.android.material.color.MaterialColors.getColor(
             binding.root,
             com.google.android.material.R.attr.colorSurface
         )
-        binding.artistHeader.setBackgroundColor(ColorUtils.setAlphaComponent(surfaceColor, 0))
-        binding.heroOverlay.alpha = 0f
-        contentTop = dp(350)
-        binding.scroll.setOnScrollChangeListener(
-            NestedScrollView.OnScrollChangeListener { _, _, _, _, _ -> updateScrollEffects() }
+        binding.artistHeader.setBackgroundColor(
+            if (isLandscape) surfaceColor else ColorUtils.setAlphaComponent(surfaceColor, 0)
         )
+        binding.heroOverlay.alpha = if (isLandscape) 1f else 0f
+        contentTop = dp(350)
+        if (!isLandscape) {
+            binding.scroll.setOnScrollChangeListener(
+                NestedScrollView.OnScrollChangeListener { _, _, _, _, _ -> updateScrollEffects() }
+            )
+        }
         // The activity handles rotation itself, so resize the hero when the page size changes.
         binding.root.addOnLayoutChangeListener { root, left, top, right, bottom,
                                                  oldLeft, oldTop, oldRight, oldBottom ->
@@ -110,8 +122,9 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
         loadArtist()
     }
 
-    /** Content starts at 40% of the page height in both orientations. */
+    /** Portrait keeps the scrolling hero; landscape uses a fixed two-column layout. */
     private fun applyHeroSize() {
+        if (isLandscape) return
         val page = _binding ?: return
         val height = page.root.height
         if (height == 0) return
@@ -132,6 +145,7 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
     }
 
     private fun updateScrollEffects() {
+        if (isLandscape) return
         val page = _binding ?: return
         if (page.scroll.visibility != View.VISIBLE) return
 
@@ -212,12 +226,24 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
         binding.artistName.text = name
         binding.headerArtistName.text = name
         updateStats(details, allSongs.size)
-        Glide.with(binding.heroImage)
+        val heroRequest = Glide.with(binding.heroImage)
             .load(details.heroBackground ?: details.thumb)
             .placeholder(R.drawable.bg_placeholder_artist)
             .error(R.drawable.bg_placeholder_artist)
             .centerCrop()
-            .into(binding.heroImage)
+        if (isLandscape) {
+            heroRequest.transform(CenterCrop(), BlurTransformation(24, 3)).into(binding.heroImage)
+            binding.root.findViewById<ImageView>(R.id.artistThumb)?.let { artistThumb ->
+                Glide.with(artistThumb)
+                    .load(details.thumb)
+                    .placeholder(R.drawable.bg_placeholder_artist)
+                    .error(R.drawable.bg_placeholder_artist)
+                    .transform(CenterCrop(), CircleCrop())
+                    .into(artistThumb)
+            }
+        } else {
+            heroRequest.into(binding.heroImage)
+        }
 
         val topSongs = allSongs
             .sortedWith(
@@ -436,8 +462,13 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
             false
         )
         val available = resources.displayMetrics.widthPixels - dp(28)
-        val divisor = if (section.style == CardStyle.WIDE) 1.65f else 2.3f
-        val cardWidth = (available / divisor).toInt().coerceAtLeast(dp(120))
+        val cardWidth = if (isLandscape) {
+            val visibleCards = CardMetrics.visibleCards(resources.configuration, section.style)
+            (available / visibleCards).toInt()
+        } else {
+            val divisor = if (section.style == CardStyle.WIDE) 1.65f else 2.3f
+            (available / divisor).toInt()
+        }.coerceAtLeast(dp(120))
         recycler.adapter = CardAdapter(section, cardWidth, onClick)
     }
 
@@ -668,6 +699,20 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
             it.error.text = message?.takeIf { text -> text.isNotBlank() }
                 ?: getString(R.string.home_empty)
             it.error.visibility = View.VISIBLE
+        }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val landscape = newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE
+        if (landscape != isLandscape && isAdded) {
+            // The activity handles orientation changes, so re-inflate this fragment
+            // to switch between layout/ and layout-land while preserving its arguments.
+            isLandscape = landscape
+            parentFragmentManager.beginTransaction()
+                .detach(this)
+                .attach(this)
+                .commitAllowingStateLoss()
         }
     }
 
