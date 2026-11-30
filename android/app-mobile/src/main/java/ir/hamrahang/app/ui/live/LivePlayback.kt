@@ -12,11 +12,18 @@ import ir.hamrahang.tv.playback.PlaybackSession
 import ir.hamrahang.tv.playback.PlaybackSource
 import ir.hamrahang.tv.player.MediaType
 import ir.hamrahang.tv.player.PlayerMedia
+import ir.hamrahang.tv.player.PlayerManager
 
 /** Starts a live channel with its sibling channels of the same media type as the queue. */
 object LivePlayback {
 
-    fun play(context: Context, selected: LiveItem, ownerItems: List<LiveItem>, launchFullscreen: Boolean = true) {
+    fun play(
+        context: Context,
+        selected: LiveItem,
+        ownerItems: List<LiveItem>,
+        launchFullscreen: Boolean = true,
+        autoPlay: Boolean = true
+    ) {
         val mediaType = if (selected.isVideo) MediaType.VIDEO else MediaType.AUDIO
         val queueItems = ownerItems.filter { it.isVideo == selected.isVideo }.mapNotNull { live ->
             val sources = live.sources.filter { it.url.isNotBlank() }
@@ -55,9 +62,11 @@ object LivePlayback {
                 source = PlaybackSource.LIVE,
                 items = queueItems,
                 currentIndex = selectedIndex,
-                mediaType = mediaType
+                mediaType = mediaType,
+                autoPlay = autoPlay
             )
         )
+        if (autoPlay) PlayerManager.resume() else PlayerManager.pause()
 
         if (selected.isVideo && launchFullscreen) {
             context.startActivity(Intent(context, VideoActivity::class.java))

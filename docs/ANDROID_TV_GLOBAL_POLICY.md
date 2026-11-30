@@ -64,7 +64,7 @@ This document governs `:app-tv`, and the shared behavior of `:core` as the TV ap
 - Shared image code in `:core` resolves artwork metadata to URLs only. Loading images into `ImageView` (or another UI component) and choosing UI placeholders belongs to the consuming app.
 - Shared repositories return domain/data models, never app-specific presentation models. Home-feed content groups belong in `:core`; TV row/adapter models such as `ContentRow` belong in `:app-tv`, and mobile maps the shared feed to its own presentation model.
 - Leanback, Hero and D-pad/remote navigation stay in `:app-tv`; the mobile application does not use them.
-- A change in `:core` affects both applications. Build both, and preserve existing TV behavior.
+- A change in `:core` affects both applications. Build both, and preserve existing TV behavior. The shared `PlaybackSession.autoPlay` flag defaults to `true`; Android TV playback must retain that default unless a TV feature explicitly requires otherwise.
 - `:core` reaches app UI only through app-provided hooks: `PlayerManager.notifier` (`PlayerNotifier`) for player messages and `PlaybackArtwork.listener` for current artwork. `App.kt` in `:app-tv` connects them to `MessageManager` and `BackgroundManager` before `PlaybackManager.init()`.
 - Kotlin packages in `:core` keep their existing `ir.hamrahang.tv.*` names even though the module is shared.
 - Kotlin cannot smart-cast a public property declared in another module. Copy it to a local `val` or use safe calls.
@@ -931,3 +931,10 @@ The native Android TV Profile screen supports two login methods:
 8. Logout clears account session only and preserves installation ID and local Room data.
 9. Startup/session refresh and network recovery do not clear guest data or interrupt playback.
 10. Build both apps after shared auth/session/sync changes; test guest favorites, password login, QR pairing, registration on pairing page, sync acceptance/decline, logout, and offline recovery.
+
+## Shared playback session auto-play
+
+- `PlaybackSession.autoPlay` defaults to `true`, preserving the existing Android TV playback behavior for all existing session constructors.
+- The shared player must honor this flag when preparing the selected item. When false, prepare the media without setting `playWhenReady`; do not briefly start and then pause it.
+- Explicit user Play/Resume actions enable playback normally. Source fallback and source switching must preserve the current play/pause intent.
+- The Android mobile app may set this flag to false for its Video auto-play-off inline detail flow. This does not change the default behavior of Android TV.

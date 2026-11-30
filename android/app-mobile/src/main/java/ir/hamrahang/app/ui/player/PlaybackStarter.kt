@@ -15,7 +15,13 @@ import ir.hamrahang.tv.player.PlayerManager
 object PlaybackStarter {
 
     /** Plays the clicked card with the rest of its section as the queue. */
-    fun open(context: Context, section: HomeSection, index: Int, launchVideoActivity: Boolean = true) {
+    fun open(
+        context: Context,
+        section: HomeSection,
+        index: Int,
+        launchVideoActivity: Boolean = true,
+        autoPlay: Boolean = true
+    ) {
         if (section.cards.getOrNull(index)?.contentType == null) {
             Toast.makeText(context, R.string.coming_soon, Toast.LENGTH_SHORT).show()
             return
@@ -41,10 +47,13 @@ object PlaybackStarter {
                 source = section.source,
                 items = items,
                 currentIndex = index,
-                mediaType = if (video) MediaType.VIDEO else MediaType.AUDIO
+                mediaType = if (video) MediaType.VIDEO else MediaType.AUDIO,
+                autoPlay = autoPlay
             )
         )
-        if (alreadyLoaded) PlayerManager.resume()
+        if (alreadyLoaded) {
+            if (autoPlay) PlayerManager.resume() else PlayerManager.pause()
+        }
         if (video && launchVideoActivity) context.startActivity(Intent(context, VideoActivity::class.java))
     }
 }

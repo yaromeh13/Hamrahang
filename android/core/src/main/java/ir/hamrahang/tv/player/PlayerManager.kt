@@ -30,6 +30,7 @@ object PlayerManager {
     private var currentMedia: PlayerMedia? = null
     private var currentUrlIndex = 0
     private var mediaPrepared = false
+    private var currentAutoPlay = true
     private var progressJob: Job? = null
     private var loadingTimeoutJob: Job? = null
     private val supervisorJob = SupervisorJob()
@@ -198,12 +199,14 @@ object PlayerManager {
     }
     fun play(
         context: Context,
-        media: PlayerMedia
+        media: PlayerMedia,
+        autoPlay: Boolean = true
     ) {
         getPlayer(context)
         currentMedia = media
         currentUrlIndex = 0
         mediaPrepared = false
+        currentAutoPlay = autoPlay
 
         //publishStatic()
        // PlayerState.setMediaType(media.type)
@@ -244,11 +247,11 @@ object PlayerManager {
             return
         }
 
-        playCurrentUrl()
+        playCurrentUrl(autoplay = currentAutoPlay)
     }
     private fun playCurrentUrl(
         startPositionMs: Long = 0L,
-        autoplay: Boolean = true
+        autoplay: Boolean = currentAutoPlay
     ) {
         val media = currentMedia ?: return
         val source = media.sources.getOrNull(currentUrlIndex)
@@ -332,18 +335,22 @@ object PlayerManager {
     fun toggle() {
         val p = player ?: return
         if (p.isPlaying) {
+            currentAutoPlay = false
             p.pause()
         } else {
+            currentAutoPlay = true
             p.play()
         }
         // Listener خودش state رو آپدیت میکنه
     }
 
     fun pause() {
+        currentAutoPlay = false
         player?.pause()
     }
 
     fun resume() {
+        currentAutoPlay = true
         player?.play()
     }
 
@@ -406,6 +413,7 @@ object PlayerManager {
 
     fun restartCurrent() {
         val activePlayer = player ?: return
+        currentAutoPlay = true
         activePlayer.seekTo(0L)
         activePlayer.play()
     }
@@ -417,7 +425,7 @@ object PlayerManager {
             notifier?.warning(
                 "Trying another source..."
             )
-            playCurrentUrl()
+            playCurrentUrl(autoplay = currentAutoPlay)
         } else {
             notifier?.error(
                 "This source failed."

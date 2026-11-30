@@ -8,5 +8,7 @@ data class PlaybackSession(
     val source: PlaybackSource,
     val items: List<PlaybackItem>,
     val currentIndex: Int,
-    val mediaType: MediaType
+    val mediaType: MediaType,
+    /** Whether the selected item should begin playback as soon as it is prepared. */
+    val autoPlay: Boolean = true
 )

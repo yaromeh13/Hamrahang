@@ -36,7 +36,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
                     val channels = viewModel.data.value.liveChannels
                     channels.firstOrNull { it.id == section.cards.getOrNull(index)?.id }?.let { live ->
                         if (live.isVideo && !VideoAutoPlayPreferences.isEnabled(requireContext())) {
-                            LivePlayback.play(requireContext(), live, channels, launchFullscreen = false)
+                            LivePlayback.play(requireContext(), live, channels, launchFullscreen = false, autoPlay = false)
                             (activity as? MainActivity)?.openVideoDetail("live_${live.id}", live.title, live.owner?.name.orEmpty(), live.thumb)
                         } else LivePlayback.play(requireContext(), live, channels)
                     }
@@ -55,7 +55,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
                         when {
                             openAudioDetail -> (activity as? MainActivity)?.openAudioDetail(card.id, type)
                             openVideoInline -> {
-                                PlaybackStarter.open(requireContext(), section, index, launchVideoActivity = false)
+                                PlaybackStarter.open(requireContext(), section, index, launchVideoActivity = false, autoPlay = false)
                                 (activity as? MainActivity)?.openVideoDetail(card.id, card.title, card.subtitle, card.image)
                             }
                             else -> PlaybackStarter.open(requireContext(), section, index)

@@ -444,6 +444,7 @@ object PlaybackManager {
     private suspend fun playCurrent() {
         val context = appContext ?: return
         val item = _currentItem.value ?: return
+        val autoPlay = _session.value?.autoPlay ?: true
         val mediaType = item.liveMedia?.type ?: when (item.contentType) {
             ContentType.SONG, ContentType.PODCAST -> MediaType.AUDIO
             ContentType.VIDEO, ContentType.MUSICVIDEO -> MediaType.VIDEO
@@ -460,16 +461,16 @@ object PlaybackManager {
         ) return
 
         when {
-            item.liveMedia != null -> playLive(context, item)
+            item.liveMedia != null -> playLive(context, item, autoPlay)
             mediaType == MediaType.AUDIO && item.contentType == ContentType.PODCAST ->
                 playPodcast(context, item)
             mediaType == MediaType.AUDIO -> playSong(context, item)
-            else -> playVideo(context, item)
+            else -> playVideo(context, item, autoPlay)
         }
     }
 
     /** Plays a Live station selected from the active Owner queue. */
-    private fun playLive(context: Context, item: PlaybackItem) {
+    private fun playLive(context: Context, item: PlaybackItem, autoPlay: Boolean) {
         val media = item.liveMedia ?: return
         val playableSources = media.sources.mapNotNull { source ->
             val rawUrl = source.url.trim()
@@ -507,7 +508,7 @@ object PlaybackManager {
         }
         PlaybackArtwork.show(artwork)
         currentContentType = item.contentType
-        PlayerManager.play(context, media.copy(sources = playableSources))
+        PlayerManager.play(context, media.copy(sources = playableSources), autoPlay = autoPlay)
     }
 
     // PLAY SONG
@@ -644,7 +645,8 @@ object PlaybackManager {
     // PLAY VIDEO / MUSIC VIDEO
     private suspend fun playVideo(
         context: Context,
-        item: PlaybackItem
+        item: PlaybackItem,
+        autoPlay: Boolean
     ) {
         val fullVideo = if (item.contentType == ContentType.MUSICVIDEO) {
             musicVideoRepository.getMusicVideo(item.id)
@@ -708,7 +710,8 @@ object PlaybackManager {
                 sources = selectedSources,
                 type = MediaType.VIDEO,
                 contentType = fullVideo.contentType
-            )
+            ),
+            autoPlay = autoPlay
         )
     }
 
