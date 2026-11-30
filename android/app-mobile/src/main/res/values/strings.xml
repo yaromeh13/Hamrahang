@@ -187,4 +187,37 @@
     <string name="device_info_duration">Duration</string>
     <string name="device_info_line">%1$s: %2$s</string>
     <string name="device_no_bookmark">Not available for files on this device</string>
+
+    <string name="settings_login">Login</string>
+    <string name="auth_login_title">Sign in to Hamrahang</string>
+    <string name="auth_username_email">Username or email</string>
+    <string name="auth_password">Password</string>
+    <string name="auth_create_account">Create account</string>
+    <string name="auth_register_title">Create your account</string>
+    <string name="auth_email">Email</string>
+    <string name="auth_username_optional">Username (optional)</string>
+    <string name="auth_confirm_password">Confirm password</string>
+    <string name="auth_register">Create account</string>
+    <string name="auth_back_to_login">Back to login</string>
+    <string name="auth_missing_credentials">Enter username/email and password.</string>
+    <string name="auth_invalid_credentials">Wrong username or password.</string>
+    <string name="auth_email_not_verified">Your email is not verified. Open the verification link sent to your email.</string>
+    <string name="auth_account_disabled">Your account is disabled. Contact support.</string>
+    <string name="auth_rate_limited">Too many attempts. Try again later.</string>
+    <string name="auth_network_error">Could not connect to the server.</string>
+    <string name="auth_invalid_email">Enter a valid email address.</string>
+    <string name="auth_password_too_short">Password must be at least 6 characters.</string>
+    <string name="auth_password_mismatch">Passwords do not match.</string>
+    <string name="auth_email_taken">This email is already registered.</string>
+    <string name="auth_invalid_username">Invalid username. Use at least 3 characters.</string>
+    <string name="auth_register_success">Account created. Check your email for the verification link.</string>
+    <string name="auth_register_mail_failed">Account created, but the verification email could not be sent. Try again later.</string>
+    <string name="auth_sync_title">Sync your account</string>
+    <string name="auth_sync_prompt">Would you like to sync this device's favorites and playback history with your account? Only new items are added; nothing is deleted.</string>
+    <string name="auth_sync_yes">Sync</string>
+    <string name="auth_sync_no">Not now</string>
+    <string name="auth_sync_success">Synchronization completed.</string>
+    <string name="auth_sync_failed">Synchronization could not be completed. Try again later.</string>
+    <string name="auth_sync_retry">Retry</string>
+
 </resources>

@@ -37,6 +37,7 @@ import ir.hamrahang.app.databinding.ActivityMainBinding
 import ir.hamrahang.app.playback.MobilePlaybackService
 import ir.hamrahang.app.ui.PlaceholderFragments
 import ir.hamrahang.app.ui.SettingsFragment
+import ir.hamrahang.app.ui.LoginFragment
 import ir.hamrahang.app.ui.device.DeviceLibraryFragment
 import ir.hamrahang.app.ui.home.HomeFragment
 import ir.hamrahang.app.ui.home.SeeAllFragment
@@ -539,6 +540,20 @@ class MainActivity : AppCompatActivity() {
 
     private fun popToTabRoot() {
         supportFragmentManager.popBackStackImmediate(null, FragmentManager.POP_BACK_STACK_INCLUSIVE)
+    }
+
+    fun openLogin() {
+        if (supportFragmentManager.backStackEntryCount > 0) return
+        val current = supportFragmentManager.fragments.firstOrNull {
+            it.isVisible && it.id == R.id.fragmentContainer
+        } ?: return
+        supportFragmentManager.beginTransaction()
+            .setReorderingAllowed(true)
+            .hide(current)
+            .add(R.id.fragmentContainer, LoginFragment(), "mobile_login")
+            .addToBackStack("mobile_login")
+            .commit()
+        binding.root.post { applyContentInsets() }
     }
 
     fun openSection(sectionId: String) {

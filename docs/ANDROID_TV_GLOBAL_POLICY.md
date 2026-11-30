@@ -841,3 +841,9 @@ Planned topics are placeholders only; they do not authorize new behavior:
 - Focus, navigation and screen-state preservation.
 - Background jobs, retries, cancellation and app lifecycle.
 - Error handling, user messages and observability.
+
+
+## 5.1 Shared authentication DTO compatibility
+
+- The shared `AuthRequest` and `AuthResponse` models may expose additive fields needed by another client, including registration email and registration-result metadata.
+- Keep Android TV's existing password-login and QR device-pairing flows unchanged when adding fields. Do not move mobile-only login screens or touch navigation into `:app-tv`.

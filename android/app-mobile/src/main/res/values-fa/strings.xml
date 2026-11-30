@@ -180,4 +180,37 @@
     <string name="device_info_duration">مدت</string>
     <string name="device_info_line">%1$s: %2$s</string>
     <string name="device_no_bookmark">برای فایل‌های دستگاه در دسترس نیست</string>
+
+    <string name="settings_login">ورود</string>
+    <string name="auth_login_title">ورود به همراهنگ</string>
+    <string name="auth_username_email">نام کاربری یا ایمیل</string>
+    <string name="auth_password">رمز عبور</string>
+    <string name="auth_create_account">ایجاد حساب جدید</string>
+    <string name="auth_register_title">ایجاد حساب کاربری</string>
+    <string name="auth_email">ایمیل</string>
+    <string name="auth_username_optional">نام کاربری (اختیاری)</string>
+    <string name="auth_confirm_password">تکرار رمز عبور</string>
+    <string name="auth_register">ایجاد حساب</string>
+    <string name="auth_back_to_login">بازگشت به ورود</string>
+    <string name="auth_missing_credentials">نام کاربری/ایمیل و رمز عبور را وارد کنید.</string>
+    <string name="auth_invalid_credentials">نام کاربری/ایمیل یا رمز عبور اشتباه است.</string>
+    <string name="auth_email_not_verified">ایمیل شما تأیید نشده است. لینک تأیید ارسال‌شده به ایمیلتان را باز کنید.</string>
+    <string name="auth_account_disabled">حساب شما غیرفعال است. با پشتیبانی تماس بگیرید.</string>
+    <string name="auth_rate_limited">تعداد تلاش‌ها بیش از حد مجاز است. بعداً دوباره تلاش کنید.</string>
+    <string name="auth_network_error">ارتباط با سرور برقرار نشد.</string>
+    <string name="auth_invalid_email">یک نشانی ایمیل معتبر وارد کنید.</string>
+    <string name="auth_password_too_short">رمز عبور باید حداقل ۶ نویسه باشد.</string>
+    <string name="auth_password_mismatch">رمزهای عبور یکسان نیستند.</string>
+    <string name="auth_email_taken">این ایمیل قبلاً ثبت شده است.</string>
+    <string name="auth_invalid_username">نام کاربری معتبر نیست؛ حداقل ۳ نویسه وارد کنید.</string>
+    <string name="auth_register_success">حساب ساخته شد. لینک تأیید را در ایمیل خود بررسی کنید.</string>
+    <string name="auth_register_mail_failed">حساب ساخته شد، اما ارسال ایمیل تأیید ممکن نشد. بعداً دوباره تلاش کنید.</string>
+    <string name="auth_sync_title">همگام‌سازی حساب</string>
+    <string name="auth_sync_prompt">علاقه‌مندی‌ها و تاریخچه پخش این دستگاه با حساب شما همگام شود؟ فقط موارد جدید اضافه می‌شوند و چیزی حذف نخواهد شد.</string>
+    <string name="auth_sync_yes">همگام‌سازی</string>
+    <string name="auth_sync_no">فعلاً نه</string>
+    <string name="auth_sync_success">همگام‌سازی با موفقیت انجام شد.</string>
+    <string name="auth_sync_failed">همگام‌سازی انجام نشد. بعداً دوباره تلاش کنید.</string>
+    <string name="auth_sync_retry">تلاش مجدد</string>
+
 </resources>

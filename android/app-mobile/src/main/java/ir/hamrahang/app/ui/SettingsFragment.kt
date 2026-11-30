@@ -32,6 +32,7 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
         val binding = FragmentSettingsBinding.bind(view)
 
         binding.settingsBack.setOnClickListener { (activity as? MainActivity)?.openHomeTab() }
+        binding.loginAction.setOnClickListener { (activity as? MainActivity)?.openLogin() }
 
         // Library boxes
         val shortcuts = LibraryShortcutsAdapter(showAllInPortrait = true) { category ->
@@ -179,33 +180,7 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
             }
             .create()
 
-        dialog.setOnShowListener {
-            val density = resources.displayMetrics.density
-            val dialogBackground = android.graphics.drawable.GradientDrawable().apply {
-                shape = android.graphics.drawable.GradientDrawable.RECTANGLE
-                setColor(android.graphics.Color.parseColor("#202027"))
-                cornerRadius = 20f * density
-                setStroke(
-                    (density * 1f).toInt().coerceAtLeast(1),
-                    android.graphics.Color.parseColor("#2FFFFFFF")
-                )
-            }
-            dialog.window?.setBackgroundDrawable(dialogBackground)
-
-            dialog.findViewById<android.widget.TextView>(
-                androidx.appcompat.R.id.alertTitle
-            )?.setTextColor(android.graphics.Color.WHITE)
-            dialog.findViewById<android.widget.TextView>(
-                android.R.id.message
-            )?.setTextColor(android.graphics.Color.parseColor("#D0D0D6"))
-
-            dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(
-                android.graphics.Color.parseColor("#BFC0C8")
-            )
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(
-                android.graphics.Color.parseColor("#BB231A")
-            )
-        }
+        AppDialogStyle.apply(dialog, requireContext())
         dialog.show()
     }
 

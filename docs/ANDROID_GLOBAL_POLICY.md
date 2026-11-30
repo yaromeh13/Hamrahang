@@ -432,3 +432,14 @@ Do not fill these sections with assumed behavior. Document each scenario after r
 - Keep Reset as a confirmation dialog; it is a consequential action and must not run immediately when the Settings action is tapped.
 - Style the dialog to match the mobile dark UI: dark rounded surface, light title, muted message text, neutral Cancel action, and the app's red accent for the Reset action.
 - Reset restores app preferences to their defaults. It must not delete the user's account or saved content; keep the confirmation message explicit about this boundary.
+
+
+## 19. Mobile password login and account creation
+
+- Settings places a dark-green Login action above the Library shortcuts. It opens a dedicated mobile login screen with the shared Back affordance; do not add QR-code login or device-pairing polling to this screen.
+- Password login uses the existing shared API contract: `_qjs=ual`, action `login_password`, username-or-email, password, a persistent per-install device ID from `AuthSessionStore.deviceId()`, and `device_type=mobile_app`. Save the returned session through `AuthSessionStore` and set the shared `FavoriteManager` access token.
+- Account creation uses the existing `register_email` action. Collect email, password, confirmation, and an optional username. Validate the email, six-character minimum password, and confirmation in the client; the server remains authoritative. A new account is pending email verification and must not be treated as a logged-in session.
+- Reuse the shared `ApiService.authAction`, `AuthRequest`, `AuthResponse`, `AuthSessionStore`, and `AccountSyncRepository`. Keep credentials out of persistent storage and logs.
+- After successful password login, pull existing server account data first. If local data remains to sync, show the web flow's add-only sync confirmation: only new items are added; nothing is deleted. If accepted, use `AccountSyncRepository.syncLocalData()`; if it fails, offer retry.
+- Reuse the rounded dark dialog style for account/sync feedback. The Reset dialog keeps its red destructive action; account/sync confirmation uses the dark-green primary action.
+- Keep the login UI in `:app-mobile`. Changes to shared auth DTOs must be additive and must not change Android TV's existing password-login or QR device-pairing behavior.
