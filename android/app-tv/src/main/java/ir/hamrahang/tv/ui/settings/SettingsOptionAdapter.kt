@@ -6,13 +6,15 @@ import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
 import android.widget.ImageView
 import android.widget.TextView
+import androidx.appcompat.widget.SwitchCompat
 import androidx.recyclerview.widget.RecyclerView
 import ir.hamrahang.tv.R
 
 data class SettingOption(
     val id: String,
     val title: String,
-    var selected: Boolean = false
+    var selected: Boolean = false,
+    val isToggle: Boolean = false
 )
 
 class SettingsOptionAdapter(
@@ -30,6 +32,8 @@ class SettingsOptionAdapter(
         val title = v.findViewById<TextView>(R.id.title)
 
         val check = v.findViewById<ImageView>(R.id.check)
+
+        val toggle = v.findViewById<SwitchCompat>(R.id.toggle)
 
         init {
 
@@ -75,26 +79,32 @@ class SettingsOptionAdapter(
 
         holder.title.text = item.title
 
-        holder.root.isSelected = item.selected
+        holder.root.isSelected = item.selected && !item.isToggle
 
-        holder.check.visibility =
-            if (item.selected)
-                View.VISIBLE
-            else
-                View.GONE
+        if (item.isToggle) {
+            holder.check.visibility = View.GONE
+            holder.toggle.visibility = View.VISIBLE
+            holder.toggle.isChecked = item.selected
+        } else {
+            holder.toggle.visibility = View.GONE
+            holder.check.visibility = if (item.selected) View.VISIBLE else View.GONE
+        }
     }
 
     private fun select(position: Int) {
 
-        items.forEachIndexed { index, option ->
+        val item = items.getOrNull(position) ?: return
 
-            option.selected = index == position
-
+        if (item.isToggle) {
+            item.selected = !item.selected
+        } else {
+            items.forEachIndexed { index, option ->
+                option.selected = index == position
+            }
         }
 
         notifyDataSetChanged()
-
-        onOptionSelected(items[position])
+        onOptionSelected(item)
 
     }
 
