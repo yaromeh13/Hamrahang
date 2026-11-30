@@ -1,5 +1,6 @@
 package ir.hamrahang.tv.ui
 
+import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -61,7 +62,7 @@ class LyricsDetailAdapter(
         holder.text.apply {
             text = line.text
             textSize = preferences.fontSize.toFloat()
-            typeface = resolveTypeface(line.text)
+            typeface = resolveTypeface(line.text, this.context)
             setTypeface(typeface, if (active) Typeface.BOLD else Typeface.NORMAL)
             alpha = if (playerMode && activeIndex >= 0 && !active) 0.62f else 1f
             isClickable = playerMode && line.timeMs != null
@@ -76,7 +77,7 @@ class LyricsDetailAdapter(
     }
 
 
-    private fun resolveTypeface(value: CharSequence): Typeface {
+    private fun resolveTypeface(value: CharSequence, context: Context): Typeface {
         val selected = when (preferences.fontFamily) {
             "f1" -> ResourcesCompat.getFont(context, R.font.vazir) ?: Typeface.DEFAULT
             "f2" -> Typeface.SERIF
