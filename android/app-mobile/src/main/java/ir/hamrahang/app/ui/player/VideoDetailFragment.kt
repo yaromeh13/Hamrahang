@@ -116,11 +116,18 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
                 .centerCrop().into(poster)
         }
         view.findViewById<MaterialButton>(R.id.videoDetailPlay).setOnClickListener {
-            if (isSelectedMediaCurrent()) {
-                if (mediaController?.isPlaying == true) mediaController?.pause()
-                else mediaController?.play()
+            if (!hasUserRequestedPlayback || !isSelectedMediaCurrent()) {
+                if (isSelectedMediaCurrent()) {
+                    hasUserRequestedPlayback = true
+                    if (mediaController?.isPlaying != true) mediaController?.play()
+                    updatePlayerSurface()
+                } else {
+                    startSelectedPlayback()
+                }
+            } else if (mediaController?.isPlaying == true) {
+                mediaController?.pause()
             } else {
-                startSelectedPlayback()
+                mediaController?.play()
             }
         }
         view.findViewById<MaterialButton>(R.id.videoDetailBookmark).setOnClickListener {
@@ -319,7 +326,9 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
 
     private fun isSelectedMediaCurrent(): Boolean {
         val current = PlayerManager.getCurrentMedia() ?: return false
-        return current.id == mediaId && current.contentType == mediaType
+        return current.id == mediaId &&
+            current.contentType == mediaType &&
+            mediaController?.currentMediaItem?.mediaId == mediaId
     }
 
     private fun updatePlayerSurface() {
@@ -333,7 +342,8 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
         }
 
         val hasReadyVideoFrame = selectedIsCurrent &&
-            controller?.playbackState == Player.STATE_READY &&
+            controller != null &&
+            controller.playbackState == Player.STATE_READY &&
             (controller.videoSize.width > 0 || controller.videoSize.height > 0)
         view?.findViewById<ImageView>(R.id.videoDetailPoster)?.isVisible = !hasReadyVideoFrame
         view?.findViewById<MaterialButton>(R.id.videoDetailPlay)?.setIconResource(
@@ -346,57 +356,69 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
     private fun startSelectedPlayback() {
         val context = context ?: return
         if (mediaType == ContentType.LIVE) {
-            val selected = liveChannels.firstOrNull {
-                it.id == mediaId.removePrefix("live_") && it.isVideo
-            }
-            if (selected == null) {
-                Toast.makeText(context, R.string.coming_soon, Toast.LENGTH_SHORT).show()
-                return
-            }
-            hasUserRequestedPlayback = true
-            LivePlayback.play(
-                context,
-                selected,
-                liveChannels,
-                launchFullscreen = false,
-                autoPlay = true
-            )
-        } else {
-            val data = homeViewModel.data.value
-            val match = data.toUi(context).firstNotNullOfOrNull { section ->
-                val index = section.cards.indexOfFirst {
-                    it.id == mediaId && it.contentType == mediaType
+            viewLifecycleOwner.lifecycleScope.launch {
+                try {
+                    if (liveChannels.isEmpty()) {
+                        liveChannels = LiveRepository().getCached()
+                    }
+                    val selected = liveChannels.firstOrNull {
+                        it.id == mediaId.removePrefix("live_") && it.isVideo
+                    }
+                    if (selected == null) {
+                        Toast.makeText(context, R.string.coming_soon, Toast.LENGTH_SHORT).show()
+                        return@launch
+                    }
+                    hasUserRequestedPlayback = true
+                    LivePlayback.play(
+                        context,
+                        selected,
+                        liveChannels,
+                        launchFullscreen = false,
+                        autoPlay = true
+                    )
+                    updatePlayerSurface()
+                } catch (error: Exception) {
+                    android.util.Log.e("VideoDetail", "Unable to start live video $mediaId", error)
+                    Toast.makeText(context, R.string.coming_soon, Toast.LENGTH_SHORT).show()
                 }
-                if (index >= 0) section to index else null
             }
-            val (section, index) = match ?: run {
-                val fallback = HomeSection(
-                    id = "video_detail_$mediaId",
-                    title = mediaTitle,
-                    source = PlaybackSource.HOME,
-                    style = CardStyle.WIDE,
-                    cards = listOf(
-                        HomeCard(
-                            id = mediaId,
-                            title = mediaTitle,
-                            subtitle = mediaSubtitle,
-                            image = artworkUrl,
-                            contentType = mediaType,
-                            artists = artists
-                        )
+            return
+        }
+
+        val data = homeViewModel.data.value
+        val match = data.toUi(context).firstNotNullOfOrNull { section ->
+            val index = section.cards.indexOfFirst {
+                it.id == mediaId && it.contentType == mediaType
+            }
+            if (index >= 0) section to index else null
+        }
+        val (section, index) = match ?: run {
+            val fallback = HomeSection(
+                id = "video_detail_$mediaId",
+                title = mediaTitle,
+                source = PlaybackSource.HOME,
+                style = CardStyle.WIDE,
+                cards = listOf(
+                    HomeCard(
+                        id = mediaId,
+                        title = mediaTitle,
+                        subtitle = mediaSubtitle,
+                        image = artworkUrl,
+                        contentType = mediaType,
+                        artists = artists
                     )
                 )
-                fallback to 0
-            }
-            hasUserRequestedPlayback = true
-            PlaybackStarter.open(
-                context,
-                section,
-                index,
-                launchVideoActivity = false,
-                autoPlay = true
             )
+            fallback to 0
         }
+        hasUserRequestedPlayback = true
+        PlaybackStarter.open(
+            context,
+            section,
+            index,
+            launchVideoActivity = false,
+            autoPlay = true
+        )
         updatePlayerSurface()
     }
 

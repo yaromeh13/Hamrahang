@@ -14,6 +14,7 @@ import ir.hamrahang.app.R
 import ir.hamrahang.app.MainActivity
 import ir.hamrahang.app.ui.AudioAutoPlayPreferences
 import ir.hamrahang.app.ui.VideoAutoPlayPreferences
+import ir.hamrahang.tv.data.local.ContentType
 import ir.hamrahang.tv.data.live.LiveItem
 import ir.hamrahang.tv.data.live.LiveRepository
 import ir.hamrahang.tv.player.MediaType
