@@ -179,12 +179,6 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
         binding.landscapeRoot.isVisible = contentLoaded && landscapeDetail
         binding.toolbar.isVisible = !landscapeDetail
 
-        // Read direction from the current configuration, not the View.
-        // A newly-created landscape root may not have resolved inherited
-        // layoutDirection yet; using the View here can leave the first frame mirrored.
-        val isRtl = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
-        binding.landBack.scaleX = if (landscapeDetail && isRtl) -1f else 1f
-
         if (landscapeDetail) {
             // The landscape root may have been GONE before rotation, so a plain
             // post() can run while its parent still has a 0x0 size and lock the
