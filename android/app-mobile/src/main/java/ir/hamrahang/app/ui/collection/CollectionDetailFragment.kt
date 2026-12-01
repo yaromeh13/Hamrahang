@@ -133,20 +133,17 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
             LivePlayback.play(requireContext(), selected, ownerItems)
             updateSingleMediaPlayButton()
         } else if ((type == ContentType.SONG || type == ContentType.PODCAST) && selectedId != null) {
-            if (isSelectedAudioCurrent(selectedId, type)) {
-                val controller = mediaController
-                if (controller != null) {
-                    if (controller.isPlaying) controller.pause() else controller.play()
-                } else PlayerManager.toggle()
-                updateSingleMediaPlayButton()
+            val wasSelectedItemPlaying = isSelectedAudioCurrent(selectedId, type) && PlayerManager.isPlaying()
+            val queue = detailPlaybackQueue as? DetailPlaybackQueue.Section
+            if (queue != null && queue.section.cards.getOrNull(queue.index)?.id == selectedId) {
+                PlaybackStarter.open(requireContext(), queue.section, queue.index)
             } else {
-                val queue = detailPlaybackQueue as? DetailPlaybackQueue.Section
-                if (queue != null && queue.section.cards.getOrNull(queue.index)?.id == selectedId) {
-                    PlaybackStarter.open(requireContext(), queue.section, queue.index)
-                } else {
-                    PlaybackStarter.open(requireContext(), current, 0)
-                }
+                PlaybackStarter.open(requireContext(), current, 0)
             }
+            // Even when this item was already active, install the originating row
+            // as the queue first; then preserve the Play/Pause toggle behavior.
+            if (wasSelectedItemPlaying) PlayerManager.pause()
+            updateSingleMediaPlayButton()
         } else PlaybackStarter.open(requireContext(), current, 0)
     }
 
