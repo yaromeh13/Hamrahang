@@ -423,6 +423,9 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
         view?.findViewById<MaterialButton>(R.id.videoDetailPlay)?.setIconResource(
             if (selectedIsCurrent && controller?.isPlaying == true) R.drawable.ic_pause else R.drawable.ic_play
         )
+        // These are player controls, not detail-page actions: keep the whole group hidden
+        // until this detail's selected media is actually attached to the inline player.
+        view?.findViewById<View>(R.id.videoDetailPlayerActions)?.isVisible = selectedIsCurrent
         view?.findViewById<ImageButton>(R.id.videoDetailSettings)?.isEnabled = selectedIsCurrent
         view?.findViewById<ImageButton>(R.id.videoDetailFullscreen)?.isEnabled = selectedIsCurrent
     }
