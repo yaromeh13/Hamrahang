@@ -7,6 +7,7 @@ import android.view.View
 import android.view.Gravity
 import android.graphics.drawable.LayerDrawable
 import androidx.core.os.ConfigurationCompat
+import androidx.core.view.doOnLayout
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
@@ -154,19 +155,25 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
         binding.landscapeRoot.isVisible = contentLoaded && landscapeDetail
         binding.toolbar.isVisible = !landscapeDetail
         if (landscapeDetail) {
-            binding.collectionArtworkLand.post {
-                val container = binding.collectionArtworkLand.parent as? View ?: return@post
-                val side = minOf(
-                    container.width - container.paddingLeft - container.paddingRight,
-                    container.height - container.paddingTop - container.paddingBottom
-                ).coerceAtLeast(1)
-                val params = binding.collectionArtworkLand.layoutParams as? android.widget.FrameLayout.LayoutParams
-                    ?: return@post
+            // The landscape root may have been GONE before rotation, so a plain
+            // post() can run while its parent still has a 0x0 size and lock the
+            // artwork view to 1x1. Wait until the container has been measured.
+            val artwork = binding.collectionArtworkLand
+            val container = artwork.parent as? View ?: return
+            container.doOnLayout { laidOutContainer ->
+                val availableWidth = laidOutContainer.width -
+                    laidOutContainer.paddingLeft - laidOutContainer.paddingRight
+                val availableHeight = laidOutContainer.height -
+                    laidOutContainer.paddingTop - laidOutContainer.paddingBottom
+                val side = minOf(availableWidth, availableHeight)
+                if (side <= 0) return@doOnLayout
+                val params = artwork.layoutParams as? android.widget.FrameLayout.LayoutParams
+                    ?: return@doOnLayout
                 if (params.width != side || params.height != side) {
                     params.width = side
                     params.height = side
                     params.gravity = Gravity.CENTER
-                    binding.collectionArtworkLand.layoutParams = params
+                    artwork.layoutParams = params
                 }
             }
         }
