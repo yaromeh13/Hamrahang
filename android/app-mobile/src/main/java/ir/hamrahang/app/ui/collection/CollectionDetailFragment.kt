@@ -667,7 +667,9 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
                         artists = card.artists,
                         contentType = type,
                         playCount = card.playCount
-                    )
+                    ),
+                    clicked,
+                    index
                 )
             }
         }
