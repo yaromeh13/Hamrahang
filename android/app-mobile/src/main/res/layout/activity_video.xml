@@ -6,6 +6,6 @@
     android:layout_height="match_parent"
     android:background="#000000"
     app:played_color="#F44336"
-    app:scrubbing_color="#FF1744"
+    app:scrubber_color="#FF1744"
     app:buffered_color="#80F44336"
     app:unplayed_color="#66FFFFFF" />
