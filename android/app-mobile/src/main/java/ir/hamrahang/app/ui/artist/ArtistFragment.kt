@@ -699,7 +699,7 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
             details.meta?.ncs?.toLongOrNull() ?: songCount.toLong(),
             getString(R.string.artist_songs_label)
         )
-        addStat(R.drawable.ic_album_disk, details.meta?.nca?.toLongOrNull() ?: 0L, getString(R.string.artist_album_count))
+        addStat(R.drawable.ic_album, details.meta?.nca?.toLongOrNull() ?: 0L, getString(R.string.artist_album_count))
         addStat(R.drawable.ic_music_video, details.meta?.ncm?.toLongOrNull() ?: 0L, getString(R.string.artist_music_video_count))
         addStat(R.drawable.ic_podcast, details.meta?.ncp?.toLongOrNull() ?: 0L, getString(R.string.artist_podcast_count))
         addStat(R.drawable.ic_video, details.meta?.ncv?.toLongOrNull() ?: 0L, getString(R.string.artist_video_count))
