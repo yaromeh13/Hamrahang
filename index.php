@@ -1297,7 +1297,7 @@ h2{font-size:16px;margin:0 0 10px}
 .host-file-list{display:flex;flex-direction:column;gap:8px}
 .host-file-row{display:flex;flex-direction:column;align-items:stretch;gap:0;padding:12px 14px;border:1px solid var(--line);
   background:#0f1017;border-radius:13px;transition:border-color .16s,background .16s}
-.host-file-row-main{display:grid;grid-template-columns:19px 38px minmax(220px,1fr) auto auto;align-items:center;column-gap:12px;row-gap:8px;width:100%;min-width:0;box-sizing:border-box}
+.host-file-row-main{display:grid;grid-template-columns:19px 38px minmax(220px,1fr) auto auto auto;align-items:center;column-gap:12px;row-gap:8px;width:100%;min-width:0;box-sizing:border-box}
 .host-file-main{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-width:0;width:100%;flex:initial;gap:2px}
 .host-file-name,.host-file-path{display:block;max-width:100%;white-space:normal;overflow-wrap:anywhere;word-break:normal}
 .host-file-details{display:flex;align-items:center;gap:4px 10px;flex-wrap:wrap;min-width:0}
@@ -1322,6 +1322,7 @@ h2{font-size:16px;margin:0 0 10px}
 .host-update-footer .btn{min-width:132px}
 .host-update-footer .btn svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 @media(max-width:600px){
+  .host-file-row-main{grid-template-columns:19px 32px minmax(0,1fr) auto auto;column-gap:9px}
   .host-update-entry .host-update-card{align-items:flex-start;flex-wrap:wrap}
   .host-update-entry .host-update-card .btn{width:100%}
   .host-file-row{gap:9px;padding:10px}
