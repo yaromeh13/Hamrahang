@@ -77,6 +77,8 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
     private var favoriteId: Long? = null
     private var bookmarked = false
     private var hasUserRequestedPlayback = false
+    // Keep the last rendered frame visible while the same video's source is re-prepared.
+    private var hasDisplayedVideoFrame = false
     private var artists = emptyList<ir.hamrahang.tv.domain.artist.Artist>()
     private var detailLyricsBody: String? = null
 
@@ -90,6 +92,10 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) = updatePlayerSurface()
+
+        override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+            updatePlayerSurface()
+        }
 
         override fun onVideoSizeChanged(videoSize: VideoSize) = updatePlayerSurface()
 
@@ -421,6 +427,8 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
                     view?.findViewById<androidx.media3.ui.PlayerView>(R.id.videoDetailPlayer)?.apply {
                         useController = false
                         keepScreenOn = true
+                        // Media3 otherwise clears the surface when PlayerManager resets the item.
+                        setKeepContentOnPlayerReset(true)
                     }
                     updatePlayerSurface()
                 }
@@ -455,11 +463,18 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
             playerView.player = null
         }
 
-        val hasReadyVideoFrame = selectedIsCurrent &&
-            controller != null &&
-            controller.playbackState == Player.STATE_READY &&
+        val hasVideoSize = controller != null &&
             (controller.videoSize.width > 0 || controller.videoSize.height > 0)
-        view?.findViewById<ImageView>(R.id.videoDetailPoster)?.isVisible = !hasReadyVideoFrame
+        if (selectedIsCurrent && controller?.playbackState == Player.STATE_READY && hasVideoSize) {
+            hasDisplayedVideoFrame = true
+        }
+        // Do not put the artwork back over the player during a source switch (BUFFERING).
+        val showPoster = !selectedIsCurrent || !hasDisplayedVideoFrame
+        view?.findViewById<ImageView>(R.id.videoDetailPoster)?.isVisible = showPoster
+
+        // Reuse the page's loading indicator, but place it over the video itself.
+        view?.findViewById<View>(R.id.videoDetailLoading)?.isVisible =
+            selectedIsCurrent && controller?.playbackState == Player.STATE_BUFFERING
         view?.findViewById<MaterialButton>(R.id.videoDetailPlay)?.setIconResource(
             if (selectedIsCurrent && controller?.isPlaying == true) R.drawable.ic_pause else R.drawable.ic_play
         )
