@@ -79,7 +79,7 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
     private val playbackTimeRunnable = object : Runnable {
         override fun run() {
             updatePlaybackTime()
-            if (inlineControlsVisible && hasUserRequestedPlayback && isSelectedMediaCurrent()) {
+            if (hasUserRequestedPlayback && isSelectedMediaCurrent() && isInlinePlaybackStarted()) {
                 controlsHandler.postDelayed(this, PLAYBACK_TIME_UPDATE_MS)
             }
         }
@@ -88,6 +88,7 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
     private var mediaId = ""
     private var mediaTitle = ""
     private var mediaSubtitle = ""
+    private var mediaDurationSeconds: Long? = null
     private var artworkUrl: String? = null
     private var mediaType = ContentType.VIDEO
     private var favoriteId: Long? = null
@@ -280,6 +281,7 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
                         val live = liveChannels.firstOrNull { it.id == id }
                         if (live != null) {
                             mediaTitle = live.displayTitle()
+                            mediaDurationSeconds = null
                             mediaSubtitle = live.owner?.takeIf { it.id != 0L }?.name.orEmpty()
                             artworkUrl = live.thumb
                             bindMediaText(mediaTitle, mediaSubtitle, artworkUrl)
@@ -298,6 +300,7 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
                     }
                     ContentType.MUSICVIDEO -> {
                         val video = MusicVideoRepository().getMusicVideo(mediaId)
+                        mediaDurationSeconds = video.meta?.dur
                         artists = video.artists
                         mediaTitle = video.displayTitle()
                         mediaSubtitle = artists.joinToString(" · ") { it.displayTitle() }
@@ -314,6 +317,7 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
                     }
                     else -> {
                         val video = VideoRepository().getVideo(mediaId)
+                        mediaDurationSeconds = video.meta?.dur
                         artists = video.artists
                         mediaTitle = video.displayTitle()
                         mediaSubtitle = artists.joinToString(" · ") { it.displayTitle() }
@@ -348,6 +352,7 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
             text = subtitle
             isVisible = subtitle.isNotBlank()
         }
+        updatePlaybackTime()
         view?.findViewById<ImageView>(R.id.videoDetailPoster)?.let { poster ->
             Glide.with(poster).load(artwork?.takeIf { it.isNotBlank() })
                 .placeholder(R.drawable.bg_placeholder_video)
@@ -507,9 +512,8 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
         val playbackRequested = selectedIsCurrent && controller?.playWhenReady == true
         val shouldShowControls = selectedIsCurrent && (!playbackRequested || inlineControlsVisible)
         view?.findViewById<View>(R.id.videoDetailPlayerActions)?.isVisible = shouldShowControls
-        view?.findViewById<TextView>(R.id.videoDetailPlaybackTime)?.isVisible = shouldShowControls
-        if (shouldShowControls && selectedIsCurrent) {
-            updatePlaybackTime()
+        updatePlaybackTime()
+        if (selectedIsCurrent && isInlinePlaybackStarted()) {
             controlsHandler.removeCallbacks(playbackTimeRunnable)
             controlsHandler.postDelayed(playbackTimeRunnable, PLAYBACK_TIME_UPDATE_MS)
         } else {
@@ -548,10 +552,8 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
             resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE || !playing || visible
         view?.findViewById<View>(R.id.videoDetailPlayerActions)?.isVisible =
             hasUserRequestedPlayback && isSelectedMediaCurrent() && (!playing || visible)
-        view?.findViewById<TextView>(R.id.videoDetailPlaybackTime)?.isVisible =
-            hasUserRequestedPlayback && isSelectedMediaCurrent() && (!playing || visible)
-        if (visible && hasUserRequestedPlayback && isSelectedMediaCurrent()) {
-            updatePlaybackTime()
+        updatePlaybackTime()
+        if (hasUserRequestedPlayback && isSelectedMediaCurrent() && isInlinePlaybackStarted()) {
             controlsHandler.removeCallbacks(playbackTimeRunnable)
             controlsHandler.postDelayed(playbackTimeRunnable, PLAYBACK_TIME_UPDATE_MS)
         } else {
@@ -626,14 +628,40 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
         view?.findViewById<TextView>(R.id.videoDetailSeekPreview)?.isVisible = false
     }
 
+    private fun isInlinePlaybackStarted(): Boolean {
+        val controller = mediaController ?: return false
+        return hasUserRequestedPlayback && isSelectedMediaCurrent() &&
+            controller.playbackState != Player.STATE_IDLE
+    }
+
     private fun updatePlaybackTime() {
-        val controller = mediaController ?: return
-        val label = view?.findViewById<TextView>(R.id.videoDetailPlaybackTime) ?: return
-        val position = controller.currentPosition.coerceAtLeast(0L)
-        val duration = controller.duration.takeIf { it >= 0L } ?: 0L
-        // Use the same format for both values, based on the full media duration.
-        val includeHours = duration >= 60L * 60L * 1000L
-        label.text = "${formatPlaybackTime(position, includeHours)}/${formatPlaybackTime(duration, includeHours)}"
+        val label = view?.findViewById<TextView>(R.id.videoDetailDuration) ?: return
+        if (mediaType == ContentType.LIVE) {
+            label.text = "LIVE"
+            label.isVisible = true
+            return
+        }
+        val controller = mediaController
+        val started = isInlinePlaybackStarted()
+        val durationMs = if (started) {
+            controller?.duration?.takeIf { it > 0L && it != androidx.media3.common.C.TIME_UNSET }
+                ?: (mediaDurationSeconds?.takeIf { it > 0L }?.times(1000L) ?: 0L)
+        } else {
+            (mediaDurationSeconds?.takeIf { it > 0L }?.times(1000L) ?: 0L)
+        }
+        if (durationMs <= 0L) {
+            label.text = ""
+            label.isVisible = false
+            return
+        }
+        val includeHours = durationMs >= 60L * 60L * 1000L
+        label.text = if (started) {
+            val position = controller?.currentPosition?.coerceAtLeast(0L) ?: 0L
+            "${formatPlaybackTime(position, includeHours)}/${formatPlaybackTime(durationMs, includeHours)}"
+        } else {
+            formatPlaybackTime(durationMs, includeHours)
+        }
+        label.isVisible = true
     }
 
     private fun formatPlaybackTime(timeMs: Long, includeHours: Boolean): String {
