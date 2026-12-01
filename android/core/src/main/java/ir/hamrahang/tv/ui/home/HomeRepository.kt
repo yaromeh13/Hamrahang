@@ -178,6 +178,23 @@ class HomeRepository(
 
     }
 
+    /** Latest songs are fetched from /song/latest; preserve the API date/act ordering. */
+    suspend fun buildLatestSongsRow(): HomeFeedSection? {
+        return try {
+            val songs = songRepository.getLatestSongs()
+            if (songs.isEmpty()) null
+            else HomeFeedSection.Songs(
+                title = null,
+                items = songs,
+                sessionId = "home_latest_songs",
+                sessionTitle = "Latest Songs",
+                sessionSource = PlaybackSource.HOME
+            )
+        } catch (e: Exception) {
+            null
+        }
+    }
+
     suspend fun buildMusicVideoRow(): HomeFeedSection? {
 
         return try {
