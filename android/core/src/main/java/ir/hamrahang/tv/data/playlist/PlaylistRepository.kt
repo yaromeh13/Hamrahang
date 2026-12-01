@@ -49,10 +49,10 @@ class PlaylistRepository(context: Context) {
     suspend fun getFavoritePlaylists(remoteIds: List<String>): List<PlaylistEntity> {
         return remoteIds.distinct().mapNotNull { remoteId ->
             val cached = dao.getAnyByRemoteId(remoteId)
-            if (cached != null) cached else runCatching {
+            runCatching {
                 val dto = ApiClient.api.getPlaylist(remoteId).playlist
-                    ?: return@runCatching null
-                val playlist = PlaylistEntity(
+                    ?: return@runCatching cached
+                val playlist = (cached ?: PlaylistEntity(
                     localId = "remote_$remoteId",
                     remoteId = remoteId,
                     ownerUserId = dto.owner?.id?.toString().orEmpty(),
@@ -61,11 +61,19 @@ class PlaylistRepository(context: Context) {
                     itemCount = dto.meta?.nci ?: 0,
                     isPublic = dto.isPublic ?: true,
                     pendingSync = false
+                )).copy(
+                    remoteId = remoteId,
+                    name = dto.name?.takeIf { it.isNotBlank() } ?: cached?.name ?: "Playlist",
+                    thumbnail = dto.meta?.tmb ?: cached?.thumbnail,
+                    itemCount = dto.meta?.nci ?: cached?.itemCount ?: 0,
+                    isPublic = dto.isPublic ?: cached?.isPublic ?: true,
+                    pendingSync = false,
+                    updatedAt = System.currentTimeMillis()
                 )
                 dao.upsert(playlist)
                 syncRemoteItems(playlist, dto)
                 playlist
-            }.getOrNull()
+            }.getOrNull() ?: cached
         }
     }
 
