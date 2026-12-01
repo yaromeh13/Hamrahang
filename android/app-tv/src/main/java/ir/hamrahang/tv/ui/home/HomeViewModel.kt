@@ -64,6 +64,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 repo.buildLatestSongsRow()?.let {
                     add(it.toContentRow(getApplication<Application>().getString(R.string.last_songs)))
                 }
+                repo.buildLatestPodcastsRow()?.let { add(it.toContentRow()) }
                 repo.buildLatestMusicVideosRow()?.let { add(it.toContentRow()) }
                 repo.buildArtistRow()?.let { add(it.toContentRow()) }
                 repo.buildVideoRow()?.let { add(it.toContentRow()) }
