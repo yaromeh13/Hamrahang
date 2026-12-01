@@ -22,7 +22,8 @@ data class PlaylistDto(
     @SerializedName("public") val isPublic: Boolean? = null,
     val meta: PlaylistMetaDto? = null,
     val songs: List<PlaylistContentDto>? = null,
-    val videos: List<PlaylistContentDto>? = null
+    val videos: List<PlaylistContentDto>? = null,
+    val lives: List<LiveDto>? = null
 )
 
 data class PlaylistContentMetaDto(
