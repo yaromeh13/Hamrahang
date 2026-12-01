@@ -45,7 +45,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
                                     ContentType.LIVE
                                 )
                             !live.isVideo && !AudioAutoPlayPreferences.isEnabled(requireContext()) ->
-                                (activity as? MainActivity)?.openLiveDetail(live.id)
+                                (activity as? MainActivity)?.openLiveDetail(live.id, live, channels)
                             else -> LivePlayback.play(requireContext(), live, channels)
                         }
                     }
@@ -66,7 +66,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
                                 (activity as? MainActivity)?.openPlaylist(card.id)
                             type == ContentType.ALBUM ->
                                 (activity as? MainActivity)?.openAlbum(card.id)
-                            openAudioDetail -> (activity as? MainActivity)?.openAudioDetail(card.id, type)
+                            openAudioDetail -> (activity as? MainActivity)?.openAudioDetail(card.id, type, section, index)
                             openVideoInline -> {
                                 (activity as? MainActivity)?.openVideoDetail(card.id, card.title, card.subtitle, card.image, type)
                             }
