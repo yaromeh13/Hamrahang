@@ -31,6 +31,9 @@ import ir.hamrahang.tv.data.local.ContentType
 import ir.hamrahang.tv.lyrics.LyricsParser
 import ir.hamrahang.tv.data.playlist.PlaylistMedia
 import ir.hamrahang.tv.data.playlist.PlaylistRepository
+import ir.hamrahang.tv.data.live.LiveItem
+import ir.hamrahang.tv.data.live.LiveRepository
+import ir.hamrahang.app.ui.live.LivePlayback
 import ir.hamrahang.tv.data.podcast.PodcastRepository
 import ir.hamrahang.tv.data.song.SongRepository
 import ir.hamrahang.tv.domain.artist.Artist
@@ -61,6 +64,8 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
     private var collectionArtists: List<Artist> = emptyList()
     private var collectionType: ContentType? = null
     private var detailLyricsBody: String? = null
+    private var selectedLiveAudio: LiveItem? = null
+    private var liveAudioOwnerItems: List<LiveItem> = emptyList()
     private var contentLoaded = false
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var mediaController: MediaController? = null
@@ -111,7 +116,11 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
         if (current.cards.isEmpty()) return
         val type = collectionType
         val selectedId = current.cards.firstOrNull()?.id
-        if ((type == ContentType.SONG || type == ContentType.PODCAST) && selectedId != null) {
+        if (type == ContentType.LIVE) {
+            val selected = selectedLiveAudio ?: return
+            LivePlayback.play(requireContext(), selected, liveAudioOwnerItems)
+            updateSingleMediaPlayButton()
+        } else if ((type == ContentType.SONG || type == ContentType.PODCAST) && selectedId != null) {
             if (isSelectedAudioCurrent(selectedId, type)) {
                 val controller = mediaController
                 if (controller != null) {
@@ -127,22 +136,18 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
         (activity as? ir.hamrahang.app.MainActivity)?.openStaticLyrics(collectionTitleText, body)
     }
 
-    private fun isAlbumDetail(): Boolean =
-        requireArguments().getString(ARG_KIND) == KIND_ALBUM
-
     fun onHostConfigurationChanged(newConfig: Configuration) {
         if (_binding != null) applyOrientationLayout(newConfig.orientation)
     }
 
     private fun applyOrientationLayout(orientation: Int) {
-        val landscapeAlbum = isAlbumDetail() &&
-            orientation == Configuration.ORIENTATION_LANDSCAPE
+        val landscapeDetail = orientation == Configuration.ORIENTATION_LANDSCAPE
         val showEmpty = binding.empty.isVisible || binding.emptyLand.isVisible
-        binding.empty.isVisible = showEmpty && !landscapeAlbum
-        binding.emptyLand.isVisible = showEmpty && landscapeAlbum
-        binding.content.isVisible = contentLoaded && !landscapeAlbum
-        binding.landscapeRoot.isVisible = contentLoaded && landscapeAlbum
-        binding.toolbar.isVisible = !landscapeAlbum
+        binding.empty.isVisible = showEmpty && !landscapeDetail
+        binding.emptyLand.isVisible = showEmpty && landscapeDetail
+        binding.content.isVisible = contentLoaded && !landscapeDetail
+        binding.landscapeRoot.isVisible = contentLoaded && landscapeDetail
+        binding.toolbar.isVisible = !landscapeDetail
     }
 
     private fun refreshContentVisibility() {
@@ -173,6 +178,7 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
                     KIND_PLAYLIST -> loadPlaylist(id)
                     KIND_SONG -> loadSong(id)
                     KIND_PODCAST -> loadPodcast(id)
+                    KIND_LIVE_AUDIO -> loadLiveAudio(id)
                     else -> showError()
                 }
             } catch (error: CancellationException) {
@@ -276,6 +282,56 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
         binding.playAllLand.isEnabled = true
         refreshContentVisibility()
         updateSingleMediaPlayButton()
+    }
+
+
+    private suspend fun loadLiveAudio(id: String) {
+        val cached = LiveRepository().getCached()
+        val selected = cached.firstOrNull { it.id == id && !it.isVideo }
+            ?: error("Live audio not found")
+        val ownerId = selected.owner?.id ?: 0L
+        val ownerItems = cached.filter { !it.isVideo && (it.owner?.id ?: 0L) == ownerId }
+        selectedLiveAudio = selected
+        liveAudioOwnerItems = ownerItems
+        collectionArtists = emptyList()
+        collectionType = ContentType.LIVE
+
+        val genres = selected.genres.mapNotNull { it.name?.trim()?.takeIf(String::isNotEmpty) }
+        val languages = selected.languages.map { it.trim() }.filter { it.isNotEmpty() }
+        bindHeader(
+            title = selected.displayTitle(),
+            subtitle = selected.owner?.name.orEmpty(),
+            artwork = selected.thumb,
+            count = ownerItems.size
+        )
+        bindBookmark(selected.id.toLongOrNull(), ContentType.LIVE)
+        bindAbout(
+            genres = (genres + languages).distinct(),
+            description = selected.meta?.des
+        )
+        detailLyricsBody = null
+        binding.detailLyricsSection.isVisible = false
+        binding.detailLyricsSectionLand.isVisible = false
+        bindTracks(
+            HomeSection(
+                id = "live_audio_$id",
+                title = selected.displayTitle(),
+                source = PlaybackSource.LIVE,
+                style = CardStyle.SQUARE,
+                cards = listOf(
+                    HomeCard(
+                        id = selected.id,
+                        title = selected.displayTitle(),
+                        subtitle = selected.owner?.name.orEmpty(),
+                        image = selected.thumb,
+                        contentType = ContentType.LIVE,
+                        playCount = null
+                    )
+                )
+            )
+        )
+        binding.tracksTitle.text = getString(R.string.collection_tracks)
+        binding.tracksTitleLand.text = getString(R.string.collection_tracks)
     }
 
     private suspend fun loadPlaylist(id: String) {
@@ -536,7 +592,9 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
         val type = collectionType
         val id = section?.cards?.firstOrNull()?.id
         val isSingleAudio = type == ContentType.SONG || type == ContentType.PODCAST
-        val isCurrent = isSingleAudio && id != null && isSelectedAudioCurrent(id, type!!)
+        val isLiveCurrent = type == ContentType.LIVE && id != null &&
+            PlayerManager.getCurrentMedia()?.let { it.id == "live_$id" && it.contentType == ContentType.LIVE } == true
+        val isCurrent = (isSingleAudio && id != null && isSelectedAudioCurrent(id, type!!)) || isLiveCurrent
         val isPlaying = isCurrent && (mediaController?.isPlaying ?: PlayerManager.isPlaying())
         buttons.forEach { button ->
             button.setIconResource(if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play)
@@ -582,8 +640,7 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
             it.landscapeRoot.isVisible = false
             it.empty.isVisible = false
             it.emptyLand.isVisible = false
-            it.toolbar.isVisible = resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE ||
-                !isAlbumDetail()
+            it.toolbar.isVisible = resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
             it.error.isVisible = true
         }
     }
@@ -600,11 +657,13 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
         private const val KIND_PLAYLIST = "playlist"
         private const val KIND_SONG = "song"
         private const val KIND_PODCAST = "podcast"
+        private const val KIND_LIVE_AUDIO = "live_audio"
 
         fun newAlbum(id: String) = newInstance(KIND_ALBUM, id)
         fun newPlaylist(id: String) = newInstance(KIND_PLAYLIST, id)
         fun newSong(id: String) = newInstance(KIND_SONG, id)
         fun newPodcast(id: String) = newInstance(KIND_PODCAST, id)
+        fun newLiveAudio(id: String) = newInstance(KIND_LIVE_AUDIO, id)
 
         private fun newInstance(kind: String, id: String) = CollectionDetailFragment().apply {
             arguments = Bundle().apply {
