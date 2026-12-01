@@ -8,6 +8,8 @@ import android.util.TypedValue
 import android.view.ViewGroup
 import androidx.core.widget.NestedScrollView
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.View
 import android.widget.ImageButton
 import android.widget.ImageView
@@ -63,6 +65,9 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var mediaController: MediaController? = null
     private val directExecutor = Executor { command -> command.run() }
+    private val controlsHandler = Handler(Looper.getMainLooper())
+    private var inlineControlsVisible = true
+    private val hideInlineControlsRunnable = Runnable { setInlineControlsVisible(false) }
 
     private var mediaId = ""
     private var mediaTitle = ""
@@ -161,6 +166,15 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
                 }
             }
         }
+        view.findViewById<View>(R.id.videoDetailPlayerContainer).setOnClickListener {
+            if (hasUserRequestedPlayback && isSelectedMediaCurrent()) showInlineControls()
+        }
+        view.findViewById<View>(R.id.videoDetailPlayer).setOnClickListener {
+            if (hasUserRequestedPlayback && isSelectedMediaCurrent()) showInlineControls()
+        }
+        view.findViewById<ImageView>(R.id.videoDetailPoster).setOnClickListener {
+            if (hasUserRequestedPlayback && isSelectedMediaCurrent()) showInlineControls()
+        }
         loadMediaDetails()
     }
 
@@ -175,7 +189,7 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
         val scroll = root.findViewById<NestedScrollView>(R.id.videoDetailScroll)
 
         // Keep the existing toolbar and its click handlers, but overlay it on the video in landscape.
-        toolbar.isVisible = true
+        toolbar.isVisible = !isInlineVideoPlaying() || inlineControlsVisible
         toolbar.title = if (landscape) "" else mediaTitle
         toolbar.setBackgroundColor(
             if (landscape) Color.TRANSPARENT else TypedValue().let { value ->
@@ -391,6 +405,7 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
     }
 
     override fun onStop() {
+        controlsHandler.removeCallbacks(hideInlineControlsRunnable)
         mediaController?.removeListener(playerListener)
         view?.findViewById<androidx.media3.ui.PlayerView>(R.id.videoDetailPlayer)?.player = null
         controllerFuture?.let { MediaController.releaseFuture(it) }
@@ -426,9 +441,37 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
         )
         // These are player controls, not detail-page actions: keep the whole group hidden
         // until this detail's selected media is actually attached to the inline player.
-        view?.findViewById<View>(R.id.videoDetailPlayerActions)?.isVisible = selectedIsCurrent
+        val shouldShowControls = selectedIsCurrent && (!controller.isPlaying || inlineControlsVisible)
+        view?.findViewById<View>(R.id.videoDetailPlayerActions)?.isVisible = shouldShowControls
+        view?.findViewById<MaterialToolbar>(R.id.videoDetailToolbar)?.isVisible =
+            !selectedIsCurrent || !controller.isPlaying || inlineControlsVisible
+        if (selectedIsCurrent && controller?.isPlaying == true && !inlineControlsVisible) {
+            controlsHandler.removeCallbacks(hideInlineControlsRunnable)
+        } else if (!selectedIsCurrent || controller?.isPlaying != true) {
+            controlsHandler.removeCallbacks(hideInlineControlsRunnable)
+            inlineControlsVisible = true
+        }
         view?.findViewById<ImageButton>(R.id.videoDetailSettings)?.isEnabled = selectedIsCurrent
         view?.findViewById<ImageButton>(R.id.videoDetailFullscreen)?.isEnabled = selectedIsCurrent
+    }
+
+    private fun isInlineVideoPlaying(): Boolean =
+        hasUserRequestedPlayback && isSelectedMediaCurrent() && mediaController?.isPlaying == true
+
+    private fun showInlineControls() {
+        setInlineControlsVisible(true)
+        controlsHandler.removeCallbacks(hideInlineControlsRunnable)
+        if (isInlineVideoPlaying()) {
+            controlsHandler.postDelayed(hideInlineControlsRunnable, INLINE_CONTROLS_TIMEOUT_MS)
+        }
+    }
+
+    private fun setInlineControlsVisible(visible: Boolean) {
+        inlineControlsVisible = visible
+        val playing = isInlineVideoPlaying()
+        view?.findViewById<MaterialToolbar>(R.id.videoDetailToolbar)?.isVisible = !playing || visible
+        view?.findViewById<View>(R.id.videoDetailPlayerActions)?.isVisible =
+            hasUserRequestedPlayback && isSelectedMediaCurrent() && (!playing || visible)
     }
 
     private fun startSelectedPlayback() {
@@ -528,6 +571,7 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
         private const val ARG_ARTWORK = "artwork"
         private const val ARG_CONTENT_TYPE = "content_type"
         private const val KEY_PLAYBACK_REQUESTED = "video_playback_requested"
+        private const val INLINE_CONTROLS_TIMEOUT_MS = 3_500L
 
         fun newInstance(
             mediaId: String,
