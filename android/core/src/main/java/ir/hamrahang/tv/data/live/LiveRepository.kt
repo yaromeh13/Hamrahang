@@ -77,6 +77,37 @@ class LiveRepository {
         return getByIds(cards.mapNotNull { it.id })
     }
 
+    suspend fun resolveByIds(ids: List<String>): List<LiveItem> {
+        val requested = ids.distinct()
+        if (requested.isEmpty()) return emptyList()
+
+        val cached = liveDao.getByIds(requested).associateBy { it.id }
+        val missing = requested.filter { cached[it]?.isFull != true }
+            .mapNotNull { it.toLongOrNull() }
+        if (missing.isNotEmpty()) {
+            val resolved = ApiClient.api.resolveLives(body = ResolveLivesRequest(missing))
+            cacheResolved(resolved)
+        }
+        return getByIds(requested)
+    }
+
+    suspend fun cacheResolved(items: List<LiveDto>) {
+        if (items.isEmpty()) return
+        val now = System.currentTimeMillis()
+        val entities = items.mapNotNull { dto ->
+            val id = dto.id ?: return@mapNotNull null
+            syncOwner(dto, now)
+            LiveEntityMapper.merge(
+                old = liveDao.get(id),
+                dto = dto,
+                position = liveDao.get(id)?.position ?: (Int.MAX_VALUE - 10),
+                updatedAt = now,
+                isFull = dto.isFullCard
+            )
+        }
+        if (entities.isNotEmpty()) liveDao.upsertAll(entities)
+    }
+
     suspend fun getByIds(ids: List<String>): List<LiveItem> {
         if (ids.isEmpty()) return emptyList()
         val cached = liveDao.getByIds(ids).associateBy { it.id }
