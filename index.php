@@ -9,7 +9,7 @@
  *              has to fight CORS and no token is stored in localStorage
  *  Runtime : PHP 7.2+  (LiteSpeed / Apache + .htaccess)
  * ========================================================================== */
-
+/* tset update to host */
 /* ------------------------------- configuration --------------------------- */
 const HRH_API_URL   = 'https://hamrahang.ir/ha.php';   // JSON endpoint of the main app
 const HRH_WEB_URL   = 'https://hamrahang.ir/';         // public site (outbound links)
