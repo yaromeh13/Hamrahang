@@ -320,6 +320,8 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:gravity="center_vertical"
+                        android:paddingStart="16dp"
+                        android:paddingEnd="16dp"
                         android:orientation="horizontal">
                         <TextView
                             android:id="@+id/collectionTitleLand"
@@ -356,6 +358,8 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
+                        android:paddingStart="16dp"
+                        android:paddingEnd="16dp"
                         android:ellipsize="end"
                         android:maxLines="2"
                         android:textColor="#BFFFFFFF"
