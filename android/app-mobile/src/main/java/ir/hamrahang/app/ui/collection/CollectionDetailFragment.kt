@@ -27,6 +27,8 @@ import ir.hamrahang.app.playback.MobilePlaybackService
 import com.bumptech.glide.load.resource.bitmap.CenterCrop
 import ir.hamrahang.app.databinding.FragmentCollectionDetailBinding
 import ir.hamrahang.app.ui.home.CardStyle
+import ir.hamrahang.app.ui.home.CardAdapter
+import ir.hamrahang.app.ui.home.CardMetrics
 import ir.hamrahang.app.ui.home.HomeCard
 import ir.hamrahang.app.ui.home.HomeSection
 import ir.hamrahang.app.ui.home.DetailPlaybackQueue
@@ -242,8 +244,9 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
         val songs = SongRepository().getByIds(album.songs)
         val artists = ArtistRepository().getByIds(album.artists)
         val artistNames = artists.joinToString(" · ") { it.displayTitle() }
-        collectionArtists = artists
+        collectionArtists = (artists + songs.flatMap { it.artists }).distinctBy { it.id }
         collectionType = ContentType.ALBUM
+        bindArtistsSection(collectionArtists)
 
         bindHeader(
             title = album.displayTitle(),
@@ -307,8 +310,9 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
         genres: List<String>, description: String?, lyricsBody: String?
     ) {
         val subtitle = artists.joinToString(" · ") { it.displayTitle() }
-        collectionArtists = artists
+        collectionArtists = artists.distinctBy { it.id }
         collectionType = type
+        bindArtistsSection(collectionArtists)
         bindHeader(
             title, subtitle, artwork, audioCount = 0,
             durationSeconds = durationSeconds, showCount = false
@@ -347,6 +351,7 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
         liveAudioOwnerItems = ownerItems
         collectionArtists = emptyList()
         collectionType = ContentType.LIVE
+        bindArtistsSection(emptyList())
 
         val genres = selected.genres.mapNotNull { it.name?.trim()?.takeIf(String::isNotEmpty) }
         val languages = selected.languages.map { it.trim() }.filter { it.isNotEmpty() }
@@ -478,8 +483,11 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
                 (it.contentType == ContentType.LIVE && it.liveItem?.isVideo == true)
         }
 
-        collectionArtists = emptyList()
+        collectionArtists = playlistItems
+            .flatMap { it.artists }
+            .distinctBy { it.id }
         collectionType = ContentType.PLAYLIST
+        bindArtistsSection(collectionArtists)
         bindHeader(
             title = playlist.name,
             subtitle = "",
@@ -617,6 +625,60 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
         binding.detailLyricsLand.typeface = lyricsTypeface
         binding.detailLyricsSection.isVisible = text.isNotBlank()
         binding.detailLyricsSectionLand.isVisible = text.isNotBlank()
+    }
+
+    /**
+     * Reuses Home's circular artist cards and sizing so Collection looks and
+     * behaves exactly like the Artists row on Home.
+     */
+    private fun bindArtistsSection(artists: List<Artist>) {
+        val uniqueArtists = artists.distinctBy { it.id }
+        val visible = uniqueArtists.isNotEmpty()
+        binding.artistsSection.isVisible = visible
+        binding.artistsSectionLand.isVisible = visible
+        if (!visible) {
+            binding.artistsCards.adapter = null
+            binding.artistsCardsLand.adapter = null
+            return
+        }
+
+        val cards = uniqueArtists.map { artist ->
+            HomeCard(
+                id = artist.id,
+                title = artist.displayTitle(),
+                subtitle = "",
+                image = artist.thumb,
+                contentType = null
+            )
+        }
+        val artistSection = HomeSection(
+            id = "collection_artists",
+            title = getString(R.string.section_artists),
+            source = PlaybackSource.HOME,
+            style = CardStyle.CIRCLE,
+            cards = cards
+        )
+
+        fun bindRecycler(recycler: androidx.recyclerview.widget.RecyclerView) {
+            recycler.layoutManager = LinearLayoutManager(
+                requireContext(),
+                LinearLayoutManager.HORIZONTAL,
+                false
+            )
+            val available = resources.displayMetrics.widthPixels -
+                recycler.paddingLeft - recycler.paddingRight
+            val cardWidth = (
+                available / CardMetrics.visibleCards(resources.configuration, CardStyle.CIRCLE)
+            ).toInt()
+            recycler.adapter = CardAdapter(artistSection, cardWidth) { _, index ->
+                artistSection.cards.getOrNull(index)?.let { card ->
+                    (activity as? ir.hamrahang.app.MainActivity)?.openArtist(card.id)
+                }
+            }
+        }
+
+        bindRecycler(binding.artistsCards)
+        bindRecycler(binding.artistsCardsLand)
     }
 
     private fun bindAbout(
