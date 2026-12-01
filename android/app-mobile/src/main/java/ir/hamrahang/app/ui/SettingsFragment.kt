@@ -14,12 +14,11 @@ import com.bumptech.glide.Glide
 import ir.hamrahang.app.MainActivity
 import ir.hamrahang.app.R
 import ir.hamrahang.app.databinding.FragmentSettingsBinding
+import ir.hamrahang.app.ui.AccountSyncAction
 import ir.hamrahang.app.ui.home.LibraryShortcutsAdapter
 import ir.hamrahang.app.ui.VideoAutoPlayPreferences
 import ir.hamrahang.tv.player.MediaType
-import ir.hamrahang.tv.data.auth.AuthSessionManager
 import ir.hamrahang.tv.data.auth.AuthSessionStore
-import ir.hamrahang.tv.data.favorite.AccountSyncRepository
 import ir.hamrahang.tv.data.auth.AuthRequest
 import ir.hamrahang.tv.favorite.FavoriteManager
 import ir.hamrahang.tv.network.ApiClient
@@ -244,10 +243,7 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
     private fun bindingSafeSync() {
         viewLifecycleOwner.lifecycleScope.launch {
             val context = requireContext()
-            val token = AuthSessionManager.refreshSession(context, force = true)
-            val success = !token.isNullOrBlank() && runCatching {
-                AccountSyncRepository(context).syncLocalData(token)
-            }.getOrDefault(false)
+            val success = AccountSyncAction.sync(context)
             if (!isAdded) return@launch
             Toast.makeText(
                 requireContext(),
