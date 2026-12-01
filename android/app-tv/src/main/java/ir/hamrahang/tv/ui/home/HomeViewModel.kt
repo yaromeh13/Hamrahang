@@ -60,13 +60,13 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         rowsJob = viewModelScope.launch {
             val mainRows = buildList {
                 repo.buildTopMusicVideosRow()?.let { add(it.toContentRow()) }
-                repo.buildVideoRow()?.let { add(it.toContentRow()) }
                 repo.buildTopSongsRow()?.let { add(it.toContentRow()) }
                 repo.buildLatestSongsRow()?.let {
                     add(it.toContentRow(getApplication<Application>().getString(R.string.last_songs)))
                 }
                 repo.buildLatestMusicVideosRow()?.let { add(it.toContentRow()) }
                 repo.buildArtistRow()?.let { add(it.toContentRow()) }
+                repo.buildVideoRow()?.let { add(it.toContentRow()) }
                 repo.buildLatestAlbumsRow()?.let { add(it.toContentRow()) }
             }
 
