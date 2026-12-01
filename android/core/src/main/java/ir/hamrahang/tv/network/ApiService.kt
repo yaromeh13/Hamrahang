@@ -66,6 +66,11 @@ interface ApiService {
         @Query("_qjs") qjs: String = "ep"
     ): List<SongDto>
 
+    @GET("song/latest")
+    suspend fun getLatestSongs(
+        @Query("_qjs") qjs: String = "ep"
+    ): List<SongDto>
+
     // Web API: /album/latest and /album/featured
     @GET("album/latest")
     suspend fun getLatestAlbums(
