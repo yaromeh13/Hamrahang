@@ -51,6 +51,25 @@
                         android:visibility="gone" />
 
                     <TextView
+                        android:id="@+id/videoDetailSeekPreview"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center"
+                        android:background="#CC000000"
+                        android:clickable="false"
+                        android:focusable="false"
+                        android:gravity="center"
+                        android:minWidth="150dp"
+                        android:paddingStart="24dp"
+                        android:paddingTop="14dp"
+                        android:paddingEnd="24dp"
+                        android:paddingBottom="14dp"
+                        android:textColor="#FFFFFFFF"
+                        android:textSize="30sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
+
+                    <TextView
                         android:id="@+id/videoDetailPlaybackTime"
                         android:layout_width="wrap_content"
                         android:layout_height="42dp"
