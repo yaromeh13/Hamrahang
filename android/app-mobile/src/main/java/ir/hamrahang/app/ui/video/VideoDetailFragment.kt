@@ -148,6 +148,7 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
             (activity as? ir.hamrahang.app.MainActivity)?.openStaticLyrics(mediaTitle, body)
         }
         view.findViewById<ImageButton>(R.id.videoDetailSettings).apply {
+            setImageResource(androidx.media3.ui.R.drawable.exo_styled_controls_settings)
             isEnabled = false
             setOnClickListener { showSourceSettings() }
         }
