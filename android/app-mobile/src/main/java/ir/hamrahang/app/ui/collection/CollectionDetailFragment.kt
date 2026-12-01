@@ -249,7 +249,8 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
             title = album.displayTitle(),
             subtitle = artistNames,
             artwork = album.thumb,
-            audioCount = songs.size
+            audioCount = songs.size,
+            durationSeconds = album.meta?.dur
         )
         bindBookmark(album.id.toLongOrNull(), ContentType.ALBUM)
         bindAbout(
@@ -284,7 +285,7 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
         val item = SongRepository().getSong(id)
         bindSingleMedia(
             item.id, item.displayTitle(), item.artists, item.thumb, ContentType.SONG,
-            item.meta?.ncp, item.meta?.rls,
+            item.meta?.ncp, item.meta?.dur, item.meta?.rls,
             item.meta?.genres.orEmpty().mapNotNull { it.name?.trim()?.takeIf(String::isNotEmpty) },
             item.meta?.des, LyricsParser.selectEntry(item.lyrics, "fa")?.body
         )
@@ -294,7 +295,7 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
         val item = PodcastRepository().getPodcast(id)
         bindSingleMedia(
             item.id, item.displayTitle(), item.artists, item.thumb, ContentType.PODCAST,
-            item.meta?.ncp, item.meta?.rls,
+            item.meta?.ncp, item.meta?.dur, item.meta?.rls,
             item.meta?.genres.orEmpty().mapNotNull { it.name?.trim()?.takeIf(String::isNotEmpty) },
             item.meta?.des, LyricsParser.selectEntry(item.lyrics, "fa")?.body
         )
@@ -302,12 +303,16 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
 
     private suspend fun bindSingleMedia(
         id: String, title: String, artists: List<Artist>, artwork: String?, type: ContentType,
-        playCount: Long?, releaseDate: String?, genres: List<String>, description: String?, lyricsBody: String?
+        playCount: Long?, durationSeconds: Long?, releaseDate: String?,
+        genres: List<String>, description: String?, lyricsBody: String?
     ) {
         val subtitle = artists.joinToString(" · ") { it.displayTitle() }
         collectionArtists = artists
         collectionType = type
-        bindHeader(title, subtitle, artwork, audioCount = 0, showCount = false)
+        bindHeader(
+            title, subtitle, artwork, audioCount = 0,
+            durationSeconds = durationSeconds, showCount = false
+        )
         bindBookmark(id.toLongOrNull(), type)
         detailLyricsBody = lyricsBody?.takeIf { it.isNotBlank() }
         bindLyricsPreview()
@@ -350,6 +355,7 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
             subtitle = selected.owner?.name.orEmpty(),
             artwork = selected.thumb,
             audioCount = 0,
+            metaLabel = "LIVE",
             showCount = false
         )
         bindBookmark(selected.id.toLongOrNull(), ContentType.LIVE)
@@ -380,8 +386,8 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
                 )
             )
         )
-        binding.trackCount.isVisible = false
-        binding.trackCountLand.isVisible = false
+        binding.collectionMeta.isVisible = true
+        binding.collectionMetaLand.isVisible = true
         binding.tracksTitle.isVisible = false
         binding.tracksTitleLand.isVisible = false
         binding.tracks.isVisible = false
@@ -507,6 +513,8 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
         artwork: String?,
         audioCount: Int,
         videoCount: Int = 0,
+        durationSeconds: Long? = null,
+        metaLabel: String? = null,
         showCount: Boolean = true
     ) {
         collectionTitleText = title
@@ -520,10 +528,7 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
         binding.toolbar.title = title
         val countText = SpannableStringBuilder()
         val numberFormat = NumberFormat.getIntegerInstance()
-        fun appendCount(count: Int, iconRes: Int) {
-            if (count <= 0) return
-            if (countText.isNotEmpty()) countText.append("   ")
-            countText.append(numberFormat.format(count))
+        fun appendIcon(iconRes: Int) {
             val drawable = requireNotNull(requireContext().getDrawable(iconRes)).mutate()
             val iconSize = (14 * resources.displayMetrics.density).toInt()
             drawable.setBounds(0, 0, iconSize, iconSize)
@@ -537,12 +542,31 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
                 Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
             )
         }
+        fun appendSeparator() {
+            if (countText.isNotEmpty()) countText.append("   ")
+        }
+        fun appendCount(count: Int, iconRes: Int) {
+            if (count <= 0) return
+            appendSeparator()
+            countText.append(numberFormat.format(count))
+            appendIcon(iconRes)
+        }
         appendCount(audioCount, R.drawable.ic_song)
         appendCount(videoCount, R.drawable.ic_video)
-        binding.trackCount.text = countText
-        binding.trackCountLand.text = SpannableStringBuilder(countText)
-        binding.trackCount.isVisible = showCount
-        binding.trackCountLand.isVisible = showCount
+        durationSeconds?.takeIf { it > 0L }?.let { duration ->
+            appendSeparator()
+            appendIcon(R.drawable.ic_time)
+            countText.append(" ")
+            countText.append(formatCollectionDuration(duration))
+        }
+        metaLabel?.trim()?.takeIf { it.isNotEmpty() }?.let { label ->
+            appendSeparator()
+            countText.append(label)
+        }
+        binding.collectionMeta.text = countText
+        binding.collectionMetaLand.text = SpannableStringBuilder(countText)
+        binding.collectionMeta.isVisible = countText.isNotEmpty()
+        binding.collectionMetaLand.isVisible = countText.isNotEmpty()
         val placeholderRes = when (collectionType) {
             ContentType.ALBUM -> R.drawable.bg_placeholder_album
             ContentType.PLAYLIST -> R.drawable.bg_placeholder_playlist
@@ -804,6 +828,17 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
         controllerFuture = null
         mediaController = null
         super.onStop()
+    }
+
+    private fun formatCollectionDuration(totalSeconds: Long): String {
+        val hours = totalSeconds / 3600L
+        val minutes = (totalSeconds % 3600L) / 60L
+        val seconds = totalSeconds % 60L
+        return if (hours > 0L) {
+            "${hours}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}"
+        } else {
+            "${minutes}:${seconds.toString().padStart(2, '0')}"
+        }
     }
 
     private fun currentLocale(): Locale =
