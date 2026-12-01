@@ -58,6 +58,7 @@ import ir.hamrahang.app.ui.player.NowPlayingFragment
 import ir.hamrahang.app.ui.player.LyricsDetailFragment
 import ir.hamrahang.app.ui.video.VideoDetailFragment
 import ir.hamrahang.app.ui.player.VideoActivity
+import ir.hamrahang.app.ui.video.VideoDetailFragment
 import ir.hamrahang.tv.playback.PlaybackManager
 import ir.hamrahang.tv.data.local.ContentType
 import ir.hamrahang.tv.player.MediaType
@@ -208,6 +209,13 @@ class MainActivity : AppCompatActivity() {
             .filter { it.isAdded && !it.isHidden }
             .forEach { collection ->
                 collection.onHostConfigurationChanged(newConfig)
+            }
+
+        supportFragmentManager.fragments
+            .filterIsInstance<VideoDetailFragment>()
+            .filter { it.isAdded && !it.isHidden }
+            .forEach { video ->
+                video.onHostConfigurationChanged(newConfig)
             }
         applyContentInsets()
     }
@@ -707,7 +715,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun applyContentInsets() {
         val immersiveDetail = isLandscape() && supportFragmentManager.fragments.any {
-            it.isVisible && it is CollectionDetailFragment
+            it.isVisible && (it is CollectionDetailFragment || it is VideoDetailFragment)
         }
         val immersiveArtist = supportFragmentManager.fragments.any {
             it.isVisible && it is ArtistFragment
