@@ -48,7 +48,7 @@ class LiveFragment : Fragment(R.layout.fragment_live_mobile) {
         rowsAdapter = LiveRowsAdapter { selected, items ->
             when {
                 !selected.isVideo && !AudioAutoPlayPreferences.isEnabled(requireContext()) ->
-                    (activity as? MainActivity)?.openLiveDetail(selected.id)
+                    (activity as? MainActivity)?.openLiveDetail(selected.id, selected, items)
                 selected.isVideo && !VideoAutoPlayPreferences.isEnabled(requireContext()) -> {
                     (activity as? MainActivity)?.openVideoDetail(
                         "live_${selected.id}",
