@@ -195,7 +195,7 @@ class HomeRepository(
         }
     }
 
-    /** Latest podcasts share /song/latest with songs and are filtered by meta.type. */
+    /** Latest podcasts are filtered and sorted from Room; Latest Songs already fetched the shared feed. */
     suspend fun buildLatestPodcastsRow(): HomeFeedSection? {
         return try {
             val podcasts = podcastRepository.getLatestPodcasts()
@@ -246,6 +246,7 @@ class HomeRepository(
         }
     }
 
+    /** Regular videos are filtered and sorted from Room; the shared video feed was fetched by the Music Videos row. */
     suspend fun buildVideoRow(): HomeFeedSection? {
         return try {
             val videos = videoRepository.getLatestRegularVideos()
