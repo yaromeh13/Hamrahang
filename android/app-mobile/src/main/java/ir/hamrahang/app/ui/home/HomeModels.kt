@@ -293,6 +293,7 @@ private fun sectionTitle(id: String): Int? = when (id) {
     "home_musicvideo" -> R.string.section_musicvideos
     "home_videos" -> R.string.section_videos
     "home_artist" -> R.string.section_artists
+    "home_latest_albums" -> R.string.section_latest_albums
     "home_favorite_musicvideos" -> R.string.section_favorite_musicvideos
     "home_favorite_songs" -> R.string.section_favorite_songs
     "home_favorite_podcasts" -> R.string.section_favorite_podcasts
