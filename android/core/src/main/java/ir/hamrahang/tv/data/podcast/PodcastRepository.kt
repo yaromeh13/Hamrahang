@@ -89,6 +89,28 @@ class PodcastRepository {
         return toDomain(entity)
     }
 
+    /** Latest podcasts share /song/latest with songs; select only podcast items by meta.type. */
+    suspend fun getLatestPodcasts(): List<Podcast> {
+        return try {
+            val dto = ApiClient.api.getLatestSongs()
+                .filter { it.meta?.type == "podcast" }
+
+            dto.forEach { podcast ->
+                podcast.artists?.forEach {
+                    DatabaseUpdater.artist.syncMini(it.toArtistDto())
+                }
+                DatabaseUpdater.syncParents(podcast.parents ?: emptyList())
+                DatabaseUpdater.podcast.syncMini(podcast)
+            }
+
+            getByIds(dto.mapNotNull { it.id })
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            getAll()
+        }
+    }
+
     suspend fun getAll(): List<Podcast> {
         return dao.getAll().map { toDomain(it) }
     }
