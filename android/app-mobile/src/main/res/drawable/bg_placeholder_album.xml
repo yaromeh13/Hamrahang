@@ -13,6 +13,6 @@
     <item
         android:width="36dp"
         android:height="36dp"
-        android:drawable="@drawable/ic_album_disk"
+        android:drawable="@drawable/ic_album"
         android:gravity="center" />
 </layer-list>
