@@ -136,7 +136,9 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
                                 artwork = card.image,
                                 artists = card.artists,
                                 contentType = type
-                            )
+                            ),
+                            clicked,
+                            index
                         )
                     }
                 }
