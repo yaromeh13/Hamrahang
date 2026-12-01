@@ -378,7 +378,7 @@
                             android:background="?attr/selectableItemBackgroundBorderless"
                             android:contentDescription="@string/back"
                             android:padding="10dp"
-                            android:src="@drawable/ic_back_chevron"
+                            android:src="@drawable/ic_back_chevron_fixed"
                             app:tint="#FFFFFFFF" />
                     </LinearLayout>
 
