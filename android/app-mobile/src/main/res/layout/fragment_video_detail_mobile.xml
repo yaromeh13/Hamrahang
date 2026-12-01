@@ -36,6 +36,13 @@
                         app:surface_type="texture_view"
                         app:use_controller="false" />
 
+                    <ProgressBar
+                        android:id="@+id/videoDetailLoading"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center"
+                        android:visibility="gone" />
+
                     <ImageView
                         android:id="@+id/videoDetailPoster"
                         android:layout_width="match_parent"
@@ -284,10 +291,4 @@
             app:navigationIcon="@drawable/ic_back_chevron"
             app:titleTextColor="#FFFFFF" />
 
-    <ProgressBar
-        android:id="@+id/videoDetailLoading"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="center"
-        android:visibility="gone" />
 </FrameLayout>
