@@ -33,6 +33,7 @@
     <string name="section_musicvideos">Music videos</string>
     <string name="section_videos">Videos</string>
     <string name="section_artists">Artists</string>
+    <string name="section_latest_albums">Latest albums</string>
     <string name="section_favorite_musicvideos">Favorite music videos</string>
     <string name="section_favorite_songs">Favorite songs</string>
     <string name="section_favorite_podcasts">Bookmarked podcasts</string>
