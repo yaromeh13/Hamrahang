@@ -965,6 +965,27 @@ require_once __DIR__ . '/int/h_api.php';
     background-color: #e50914;
 }
 
+.ha-autoplay-setting {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 16px; min-height: 58px; margin-bottom: 10px; padding: 10px 16px 10px 20px;
+    box-sizing: border-box; border-radius: 8px; background: #1a1a1a;
+    color: #ffffff; cursor: pointer;
+}
+.ha-autoplay-setting:focus, .ha-autoplay-setting.focused {
+    outline: 2px solid rgba(255,255,255,0.65); outline-offset: 1px;
+}
+.ha-autoplay-label { font-size: 16px; font-weight: 600; }
+.ha-autoplay-switch {
+    position: relative; width: 46px; height: 26px; flex: 0 0 46px;
+    border-radius: 999px; background: #555555; transition: background .2s ease;
+}
+.ha-autoplay-switch-thumb {
+    position: absolute; top: 3px; left: 3px; width: 20px; height: 20px;
+    border-radius: 50%; background: #ffffff; transition: transform .2s ease;
+}
+.ha-autoplay-setting[aria-checked="true"] .ha-autoplay-switch { background: #1db954; }
+.ha-autoplay-setting[aria-checked="true"] .ha-autoplay-switch-thumb { transform: translateX(20px); }
+
 .button-row{
     display: flex;
     flex-direction: row;
@@ -6545,6 +6566,7 @@ if (!empty($_SESSION['loggedin'])) {
     }
     
     function RenderAudioQualityTab(pane) {
+        pane.appendChild(CreateAutoPlayToggle('Audio Auto Play', 'audioAutoPlay'));
         const currentQuality = GetSetting('audioQuality') || 'medium';
         const list = CreateQualityList(currentQuality, (value) => {
             SetSetting('audioQuality', value);
@@ -6553,11 +6575,41 @@ if (!empty($_SESSION['loggedin'])) {
     }
     
     function RenderVideoQualityTab(pane) {
+        pane.appendChild(CreateAutoPlayToggle('Video Auto Play', 'videoAutoPlay'));
         const currentQuality = GetSetting('videoQuality') || 'medium';
         const list = CreateQualityList(currentQuality, (value) => {
             SetSetting('videoQuality', value);
         });
         pane.appendChild(list);
+    }
+
+    function CreateAutoPlayToggle(label, settingKey) {
+        const row = OA(document.createElement('div'), { className: 'ha-autoplay-setting focusable' });
+        row.setAttribute('role', 'switch');
+        row.setAttribute('tabindex', '0');
+        row.setAttribute('aria-label', label);
+        const title = OA(document.createElement('span'), { className: 'ha-autoplay-label', innerHTML: label });
+        const toggle = OA(document.createElement('span'), { className: 'ha-autoplay-switch' });
+        const thumb = OA(document.createElement('span'), { className: 'ha-autoplay-switch-thumb' });
+        toggle.appendChild(thumb);
+        row.append(title, toggle);
+
+        let enabled = GetSetting(settingKey) === true;
+        const sync = () => row.setAttribute('aria-checked', enabled ? 'true' : 'false');
+        const change = () => {
+            enabled = !enabled;
+            SetSetting(settingKey, enabled);
+            sync();
+        };
+        sync();
+        row.addEventListener('click', change);
+        row.addEventListener('keydown', (ev) => {
+            if (ev.key === 'Enter' || ev.key === ' ' || ev.keyCode === 13 || ev.keyCode === 32) {
+                ev.preventDefault();
+                change();
+            }
+        });
+        return row;
     }
     
     function CreateQualityList(currentValue, onSelect) {
@@ -6622,6 +6674,8 @@ if (!empty($_SESSION['loggedin'])) {
         var defaults = {
             audioQuality: 'high',
             videoQuality: 'high',
+            audioAutoPlay: false,
+            videoAutoPlay: false,
             defaultView: true,
             rotatingHeader: false,
             showImages: false,
@@ -12157,6 +12211,7 @@ const PROFILE_KEY = 'ha_profile';
                     ? (url + e.id + '/' + itemSlug)
                     : (url + e.id + '/' + (primaryArtistUrl ? primaryArtistUrl + '-' : '') + itemSlug));
             const ela = OA(document.createElement("a"), {href: itemHref});
+            SetCardAutoPlayTarget(ela, e.id, T, e, ar);
             const art = OA(document.createElement("div"), {className: "artwork ratio " + (isVideoish ? "ratio-16x9" : "ratio-1x1")});
             const sep = OA(document.createElement("span"), {className: "placeholder " + (T === "artist" ? "rounded-circle" : ""), innerHTML: TPS });
             art.append(sep);
@@ -12196,6 +12251,7 @@ const PROFILE_KEY = 'ha_profile';
             const dt1 = OA(document.createElement("div"), {className: "text1"});
     
             const dta = OA(document.createElement("a"), {href: itemHref, innerHTML: e.name});
+            SetCardAutoPlayTarget(dta, e.id, T, e, ar);
     
             dt1.append(dta);
     
@@ -12298,6 +12354,7 @@ const PROFILE_KEY = 'ha_profile';
                 ? (url + e.id + '/' + itemSlug)
                 : (url + e.id + '/' + (primaryArtistUrl ? primaryArtistUrl + '-' : '') + itemSlug);
             const ela = OA(document.createElement("a"), {href: itemHref});
+            SetCardAutoPlayTarget(ela, e.id, T, e, ar);
             const art = OA(document.createElement("div"), {
                     className: "artwork ratio " + (isVideoish ? "ratio-16x9" : "ratio-1x1")
                 });
@@ -12336,6 +12393,7 @@ const PROFILE_KEY = 'ha_profile';
             }
             const dt1 = OA(document.createElement("div"), {className: "text1"});
             const dta = OA(document.createElement("a"), {href: itemHref, innerHTML: e.name});
+            SetCardAutoPlayTarget(dta, e.id, T, e, ar);
     
             dt1.append(dta);
     
@@ -12460,6 +12518,7 @@ const PROFILE_KEY = 'ha_profile';
             });
             
             const ela = OA(document.createElement("a"), {href: href});
+            SetCardAutoPlayTarget(ela, e.id, T, e, ar);
             const art = OA(document.createElement("div"), {className: "artwork ratio ratio-1x1"});
             const sep = OA(document.createElement("span"), {className: "placeholder", innerHTML: TPS});
             art.append(sep);
@@ -12486,6 +12545,7 @@ const PROFILE_KEY = 'ha_profile';
             const dst = OA(document.createElement("div"), {className: "texts"});
             const det = OA(document.createElement("div"), {className: "title"}); 
             const tta = OA(document.createElement("a"), {draggable: "false", href: href, innerHTML: e.name || 'Playlist'});
+            SetCardAutoPlayTarget(tta, e.id, T, e, ar);
             tta.addEventListener("mouseenter", function () {UHERO(e, T);});
             det.append(tta);      
 
@@ -14518,6 +14578,33 @@ const PROFILE_KEY = 'ha_profile';
         
     }    
 
+    // فقط لینک تصویر/عنوان کارت‌های قابل پخش به این مسیر متصل می‌شوند.
+    // کارت‌های مجموعه، هنرمند و لینک‌های فرعی عمداً از Auto Play خارج‌اند.
+    function SetCardAutoPlayTarget(anchor, id, type, item, list) {
+        if (!anchor || !item || !Array.isArray(list)) return;
+        if (type !== 'song' && type !== 'podcast' &&
+            type !== 'musicvideo' && type !== 'video' && type !== 'live') return;
+        anchor._haAutoPlayTarget = { id: id, type: type, item: item, list: list };
+    }
+
+    function TryAutoPlayCard(target) {
+        if (!target || target.id == null || !target.type) return false;
+        const kind = playerKind(target.type, target.item);
+        const settingKey = kind === 'video' ? 'videoAutoPlay' : 'audioAutoPlay';
+        if (GetSetting(settingKey) !== true) return false;
+
+        const P = ensurePlayer();
+        const current = P.nowPlaying;
+        // همان آیتم: صف دوباره ساخته نشود و پخش در حال اجرا Pause نشود.
+        if (current && Number(current.id) === Number(target.id) && current.type === target.type) {
+            const media = GetActiveMediaElement();
+            if (media && media.paused && !P.waiting) TogglePlayPause();
+            return true;
+        }
+        setPlayQueue(target.list, target.id, target.type);
+        return true;
+    }
+
     function ADE(){
         
         var AA = [];
@@ -14564,6 +14651,9 @@ const PROFILE_KEY = 'ha_profile';
                 e.setAttribute('listener', 'true');
                 e.addEventListener("click", (h)=>{
                 h.preventDefault();
+                if (e._haAutoPlayTarget && TryAutoPlayCard(e._haAutoPlayTarget)) {
+                    return false;
+                }
                 chp(e.href);
                 return false;
                 },false);
