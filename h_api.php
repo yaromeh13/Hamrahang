@@ -10107,7 +10107,7 @@ $stmt->execute();*/
                 // All active albums; for equal release dates, prioritize act 3, then 2, then 1.
                 $QACT = 'album.album_act != 0';
                 break;
-            case 'featured':
+            case 'top':
                 $QACT = 'album.album_act = 2';
                 break;
             case 'promoted':
@@ -10598,6 +10598,9 @@ $stmt->execute();*/
                 break;
             case 'top':
                 $QACT = 'song.song_act = 2';
+                break;
+            case 'promoted':
+                $QACT = 'song.song_act = 3';
                 break;
             default:
                 echo json_encode(['error' => 'invalid_action']);
