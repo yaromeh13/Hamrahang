@@ -291,6 +291,7 @@ private fun sectionTitle(id: String): Int? = when (id) {
     "home_history_videos" -> R.string.section_history_videos
     "home_song" -> R.string.section_top_songs
     "home_latest_songs" -> R.string.section_latest_songs
+    "home_latest_podcasts" -> R.string.section_latest_podcasts
     "home_musicvideo" -> R.string.section_musicvideos
     "home_latest_musicvideos" -> R.string.section_latest_musicvideos
     "home_videos" -> R.string.section_videos
