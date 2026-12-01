@@ -26,6 +26,7 @@
     <string name="now_playing">Now playing</string>
     <string name="play_pause">Play or pause</string>
     <string name="back">Back</string>
+    <string name="collection_more_options">More options</string>
     <string name="section_history_songs">Recently played</string>
     <string name="section_history_musicvideos">Recently played music videos</string>
     <string name="section_history_videos">Recently played videos</string>
