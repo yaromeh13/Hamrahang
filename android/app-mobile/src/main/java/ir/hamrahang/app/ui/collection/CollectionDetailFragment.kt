@@ -26,6 +26,8 @@ import ir.hamrahang.app.databinding.FragmentCollectionDetailBinding
 import ir.hamrahang.app.ui.home.CardStyle
 import ir.hamrahang.app.ui.home.HomeCard
 import ir.hamrahang.app.ui.home.HomeSection
+import ir.hamrahang.app.ui.home.DetailPlaybackQueue
+import ir.hamrahang.app.ui.home.DetailPlaybackQueueStore
 import ir.hamrahang.app.ui.home.SongListAdapter
 import ir.hamrahang.app.ui.player.ArtworkAtmosphere
 import ir.hamrahang.app.ui.player.LyricsTypography
@@ -72,6 +74,8 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
     private var detailLyricsBody: String? = null
     private var selectedLiveAudio: LiveItem? = null
     private var liveAudioOwnerItems: List<LiveItem> = emptyList()
+    private var detailPlaybackQueueToken: String? = null
+    private var detailPlaybackQueue: DetailPlaybackQueue? = null
     private var contentLoaded = false
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var mediaController: MediaController? = null
@@ -123,8 +127,10 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
         val type = collectionType
         val selectedId = current.cards.firstOrNull()?.id
         if (type == ContentType.LIVE) {
-            val selected = selectedLiveAudio ?: return
-            LivePlayback.play(requireContext(), selected, liveAudioOwnerItems)
+            val queue = detailPlaybackQueue as? DetailPlaybackQueue.Live
+            val selected = queue?.selected ?: selectedLiveAudio ?: return
+            val ownerItems = queue?.ownerItems ?: liveAudioOwnerItems
+            LivePlayback.play(requireContext(), selected, ownerItems)
             updateSingleMediaPlayButton()
         } else if ((type == ContentType.SONG || type == ContentType.PODCAST) && selectedId != null) {
             if (isSelectedAudioCurrent(selectedId, type)) {
@@ -133,7 +139,14 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
                     if (controller.isPlaying) controller.pause() else controller.play()
                 } else PlayerManager.toggle()
                 updateSingleMediaPlayButton()
-            } else PlaybackStarter.open(requireContext(), current, 0)
+            } else {
+                val queue = detailPlaybackQueue as? DetailPlaybackQueue.Section
+                if (queue != null && queue.section.cards.getOrNull(queue.index)?.id == selectedId) {
+                    PlaybackStarter.open(requireContext(), queue.section, queue.index)
+                } else {
+                    PlaybackStarter.open(requireContext(), current, 0)
+                }
+            }
         } else PlaybackStarter.open(requireContext(), current, 0)
     }
 
@@ -189,6 +202,8 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
     private fun loadCollection() {
         val id = requireArguments().getString(ARG_ID).orEmpty()
         val kind = requireArguments().getString(ARG_KIND).orEmpty()
+        detailPlaybackQueueToken = requireArguments().getString(ARG_QUEUE_TOKEN)
+        detailPlaybackQueue = DetailPlaybackQueueStore.get(detailPlaybackQueueToken)
         if (id.isBlank()) {
             showError()
             return
@@ -362,6 +377,8 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
                 )
             )
         )
+        binding.trackCount.isVisible = false
+        binding.trackCountLand.isVisible = false
         binding.tracksTitle.isVisible = false
         binding.tracksTitleLand.isVisible = false
         binding.tracks.isVisible = false
@@ -623,7 +640,16 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
     private fun createTracksAdapter(next: HomeSection) = SongListAdapter(
         section = next,
         onClick = { clicked, index ->
-            if (clicked.cards.getOrNull(index)?.contentType == ContentType.LIVE) {
+            val card = clicked.cards.getOrNull(index)
+            val type = card?.contentType
+            if (
+                card != null &&
+                (type == ContentType.SONG || type == ContentType.PODCAST) &&
+                !ir.hamrahang.app.ui.AudioAutoPlayPreferences.isEnabled(requireContext())
+            ) {
+                (activity as? ir.hamrahang.app.MainActivity)
+                    ?.openAudioDetail(card.id, type, clicked, index)
+            } else if (type == ContentType.LIVE) {
                 selectedLiveAudio?.let { live ->
                     LivePlayback.play(requireContext(), live, liveAudioOwnerItems)
                 }
@@ -719,9 +745,17 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
         super.onDestroyView()
     }
 
+    override fun onDestroy() {
+        DetailPlaybackQueueStore.remove(detailPlaybackQueueToken)
+        detailPlaybackQueueToken = null
+        detailPlaybackQueue = null
+        super.onDestroy()
+    }
+
     companion object {
         private const val ARG_KIND = "collection_kind"
         private const val ARG_ID = "collection_id"
+        private const val ARG_QUEUE_TOKEN = "detail_queue_token"
         private const val KIND_ALBUM = "album"
         private const val KIND_PLAYLIST = "playlist"
         private const val KIND_SONG = "song"
@@ -730,15 +764,18 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
 
         fun newAlbum(id: String) = newInstance(KIND_ALBUM, id)
         fun newPlaylist(id: String) = newInstance(KIND_PLAYLIST, id)
-        fun newSong(id: String) = newInstance(KIND_SONG, id)
-        fun newPodcast(id: String) = newInstance(KIND_PODCAST, id)
-        fun newLiveAudio(id: String) = newInstance(KIND_LIVE_AUDIO, id)
+        fun newSong(id: String, queueToken: String? = null) = newInstance(KIND_SONG, id, queueToken)
+        fun newPodcast(id: String, queueToken: String? = null) = newInstance(KIND_PODCAST, id, queueToken)
+        fun newLiveAudio(id: String, queueToken: String? = null) =
+            newInstance(KIND_LIVE_AUDIO, id, queueToken)
 
-        private fun newInstance(kind: String, id: String) = CollectionDetailFragment().apply {
-            arguments = Bundle().apply {
-                putString(ARG_KIND, kind)
-                putString(ARG_ID, id)
+        private fun newInstance(kind: String, id: String, queueToken: String? = null) =
+            CollectionDetailFragment().apply {
+                arguments = Bundle().apply {
+                    putString(ARG_KIND, kind)
+                    putString(ARG_ID, id)
+                    putString(ARG_QUEUE_TOKEN, queueToken)
+                }
             }
-        }
     }
 }
