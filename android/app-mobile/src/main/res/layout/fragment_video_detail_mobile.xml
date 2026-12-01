@@ -5,15 +5,7 @@
     android:layout_height="match_parent"
     android:background="?attr/colorSurface">
 
-    <com.google.android.material.appbar.MaterialToolbar
-            android:id="@+id/videoDetailToolbar"
-            android:layout_width="match_parent"
-            android:layout_height="?attr/actionBarSize"
-            android:background="?attr/colorSurface"
-            app:menu="@menu/menu_collection_detail"
-            app:navigationContentDescription="@string/back"
-            app:navigationIcon="@drawable/ic_back_chevron"
-            app:titleTextColor="#FFFFFF" />
+
 
     <androidx.core.widget.NestedScrollView
         android:id="@+id/videoDetailScroll"
@@ -278,6 +270,16 @@
                 </LinearLayout>
             </LinearLayout>
     </androidx.core.widget.NestedScrollView>
+
+    <com.google.android.material.appbar.MaterialToolbar
+            android:id="@+id/videoDetailToolbar"
+            android:layout_width="match_parent"
+            android:layout_height="?attr/actionBarSize"
+            android:background="?attr/colorSurface"
+            app:menu="@menu/menu_collection_detail"
+            app:navigationContentDescription="@string/back"
+            app:navigationIcon="@drawable/ic_back_chevron"
+            app:titleTextColor="#FFFFFF" />
 
     <ProgressBar
         android:id="@+id/videoDetailLoading"
