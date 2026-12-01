@@ -194,7 +194,7 @@ class PlaybackQueueAdapter(
             item.contentType == ir.hamrahang.tv.data.local.ContentType.VIDEO ||
                 item.contentType == ir.hamrahang.tv.data.local.ContentType.MUSICVIDEO -> R.drawable.ic_video
             item.contentType == ir.hamrahang.tv.data.local.ContentType.ARTIST -> R.drawable.ic_profile
-            item.contentType == ir.hamrahang.tv.data.local.ContentType.ALBUM -> R.drawable.ic_album_disk
+            item.contentType == ir.hamrahang.tv.data.local.ContentType.ALBUM -> R.drawable.ic_album
             item.contentType == ir.hamrahang.tv.data.local.ContentType.PLAYLIST -> R.drawable.ic_playlist
             else -> R.drawable.ic_song
         }

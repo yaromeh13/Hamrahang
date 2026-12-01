@@ -789,7 +789,7 @@ object MoreOptionsPanel {
     private fun mediaIcon(type: ContentType): Int = when (type) {
         ContentType.VIDEO, ContentType.MUSICVIDEO -> R.drawable.ic_video
         ContentType.ARTIST -> R.drawable.ic_artist
-        ContentType.ALBUM -> R.drawable.ic_album_disk
+        ContentType.ALBUM -> R.drawable.ic_album
         ContentType.PLAYLIST -> R.drawable.ic_playlist
         else -> R.drawable.ic_song
     }
