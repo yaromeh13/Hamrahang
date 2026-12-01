@@ -20,6 +20,7 @@ import com.bumptech.glide.load.resource.bitmap.RoundedCorners
 import com.google.common.util.concurrent.ListenableFuture
 import ir.hamrahang.app.R
 import ir.hamrahang.app.playback.MobilePlaybackService
+import com.bumptech.glide.load.resource.bitmap.CenterCrop
 import ir.hamrahang.app.databinding.FragmentCollectionDetailBinding
 import ir.hamrahang.app.ui.home.CardStyle
 import ir.hamrahang.app.ui.home.HomeCard
