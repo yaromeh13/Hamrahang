@@ -8752,7 +8752,7 @@ if (!empty($_SESSION['loggedin'])) {
         return pl;
     }
     
-        /** type: song | podcast | musicvideo | video */
+        /** type: song | podcast | musicvideo | video | live */
     function addItemToPlaylist(playlistId, itemId, itemType) {
         LoadProfile();
         if (!SN.playlist) SN.playlist = {};
