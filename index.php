@@ -1601,11 +1601,11 @@ h2{font-size:16px;margin:0 0 10px}
                   <button class="btn btn-ghost btn-sm" type="button" data-host-toggle="index.html">Select</button>
                 </label>
                 <label class="host-file-row" data-host-file-row>
-                  <input class="host-file-check" type="checkbox" value="main.css" data-host-file checked>
+                  <input class="host-file-check" type="checkbox" value="main.css" data-host-file disabled>
                   <span class="host-file-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 4h14v16H5z"/><path d="M8 8h8M8 12h5M8 16h8"/></svg></span>
                   <span class="host-file-main"><span class="host-file-name">main.css</span><span class="host-file-path">Destination not configured</span><span class="host-file-details"><span class="host-file-detail">Lines: <b data-file-lines="main.css">—</b></span><span class="host-file-detail">Last updated: <b class="host-file-updated" data-file-updated="main.css">—</b></span></span></span>
                   <span class="host-file-meta"><span class="host-file-tag">CSS</span><span class="host-file-tag">Website styles</span></span>
-                  <button class="btn btn-ghost btn-sm" type="button" data-host-toggle="main.css">Select</button>
+                  <button class="btn btn-ghost btn-sm" type="button" data-host-toggle="main.css" disabled>Unavailable</button>
                 </label>
                 <label class="host-file-row" data-host-file-row>
                   <input class="host-file-check" type="checkbox" value="tv.css" data-host-file checked>
@@ -1615,18 +1615,18 @@ h2{font-size:16px;margin:0 0 10px}
                   <button class="btn btn-ghost btn-sm" type="button" data-host-toggle="tv.css">Select</button>
                 </label>
                 <label class="host-file-row" data-host-file-row>
-                  <input class="host-file-check" type="checkbox" value="spatial_navigation.js" data-host-file checked>
+                  <input class="host-file-check" type="checkbox" value="spatial_navigation.js" data-host-file disabled>
                   <span class="host-file-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h12v18H6z"/><path d="m9 9 2 3-2 3M13 15h3"/></svg></span>
                   <span class="host-file-main"><span class="host-file-name">spatial_navigation.js</span><span class="host-file-path">Destination not configured</span><span class="host-file-details"><span class="host-file-detail">Lines: <b data-file-lines="spatial_navigation.js">—</b></span><span class="host-file-detail">Last updated: <b class="host-file-updated" data-file-updated="spatial_navigation.js">—</b></span></span></span>
                   <span class="host-file-meta"><span class="host-file-tag">JS</span><span class="host-file-tag">Remote navigation</span></span>
-                  <button class="btn btn-ghost btn-sm" type="button" data-host-toggle="spatial_navigation.js">Select</button>
+                  <button class="btn btn-ghost btn-sm" type="button" data-host-toggle="spatial_navigation.js" disabled>Unavailable</button>
                 </label>
                 <label class="host-file-row" data-host-file-row>
-                  <input class="host-file-check" type="checkbox" value="tvdebug.js" data-host-file checked>
+                  <input class="host-file-check" type="checkbox" value="tvdebug.js" data-host-file disabled>
                   <span class="host-file-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h12v18H6z"/><path d="m9 9 2 3-2 3M13 15h3"/></svg></span>
                   <span class="host-file-main"><span class="host-file-name">tvdebug.js</span><span class="host-file-path">Destination not configured</span><span class="host-file-details"><span class="host-file-detail">Lines: <b data-file-lines="tvdebug.js">—</b></span><span class="host-file-detail">Last updated: <b class="host-file-updated" data-file-updated="tvdebug.js">—</b></span></span></span>
                   <span class="host-file-meta"><span class="host-file-tag">JS</span><span class="host-file-tag">TV diagnostics</span></span>
-                  <button class="btn btn-ghost btn-sm" type="button" data-host-toggle="tvdebug.js">Select</button>
+                  <button class="btn btn-ghost btn-sm" type="button" data-host-toggle="tvdebug.js" disabled>Unavailable</button>
                 </label>
                 <label class="host-file-row" data-host-file-row>
                   <input class="host-file-check" type="checkbox" value="ha.php" data-host-file>
@@ -1643,11 +1643,11 @@ h2{font-size:16px;margin:0 0 10px}
                   <button class="btn btn-ghost btn-sm" type="button" data-host-toggle="h_api.php">Select</button>
                 </label>
                 <label class="host-file-row" data-host-file-row>
-                  <input class="host-file-check" type="checkbox" value="tv-api.php" data-host-file>
+                  <input class="host-file-check" type="checkbox" value="tv-api.php" data-host-file disabled>
                   <span class="host-file-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/></svg></span>
                   <span class="host-file-main"><span class="host-file-name">tv-api.php</span><span class="host-file-path">Destination not configured</span><span class="host-file-details"><span class="host-file-detail">Lines: <b data-file-lines="tv-api.php">—</b></span><span class="host-file-detail">Last updated: <b class="host-file-updated" data-file-updated="tv-api.php">—</b></span></span></span>
                   <span class="host-file-meta"><span class="host-file-tag">PHP</span><span class="host-file-tag">TV API</span></span>
-                  <button class="btn btn-ghost btn-sm" type="button" data-host-toggle="tv-api.php">Select</button>
+                  <button class="btn btn-ghost btn-sm" type="button" data-host-toggle="tv-api.php" disabled>Unavailable</button>
                 </label>
               </div>
 
@@ -7520,12 +7520,12 @@ function renderHostUpdateSelection() {
   rows.forEach(function (input) {
     const row = input.closest('[data-host-file-row]');
     const button = row ? row.querySelector('[data-host-toggle]') : null;
-    if (input.checked) selected++;
+    if (!input.disabled && input.checked) selected++;
     if (row) row.classList.toggle('is-selected', input.checked);
     if (button) button.textContent = input.checked ? 'Selected' : 'Select';
   });
   const count = document.getElementById('hostUpdateCount');
-  if (count) count.innerHTML = '<b>' + selected + '</b> of ' + rows.length + ' files selected';
+  if (count) count.innerHTML = '<b>' + selected + '</b> of ' + rows.filter(function (input) { return !input.disabled; }).length + ' available files selected';
 }
 function openHostUpdatePage() {
   if (!isAct9()) return;
@@ -7556,7 +7556,7 @@ function bindHostUpdateUi() {
   if (open) open.addEventListener('click', openHostUpdatePage);
   if (cancel) cancel.addEventListener('click', closeHostUpdatePage);
   if (selectAll) selectAll.addEventListener('click', function () {
-    hostUpdateRows().forEach(function (input) { input.checked = true; });
+    hostUpdateRows().forEach(function (input) { if (!input.disabled) input.checked = true; });
     renderHostUpdateSelection();
   });
   if (unselectAll) unselectAll.addEventListener('click', function () {
@@ -7572,7 +7572,7 @@ function bindHostUpdateUi() {
       if (!button) return;
       event.preventDefault();
       const input = list.querySelector('[data-host-file][value="' + button.getAttribute('data-host-toggle') + '"]');
-      if (input) {
+      if (input && !input.disabled) {
         input.checked = !input.checked;
         renderHostUpdateSelection();
       }
