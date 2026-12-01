@@ -1317,7 +1317,7 @@ h2{font-size:16px;margin:0 0 10px}
 .host-file-tag{font-size:10px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;
   padding:3px 7px;border-radius:6px;background:#ffffff0d;color:var(--muted);border:1px solid var(--line)}
 .host-file-row .btn{flex:none}
-.host-file-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;min-width:0;flex:none}
+.host-file-actions{grid-column:4;grid-row:1;justify-self:end;align-self:center;display:flex;align-items:center;justify-content:flex-end;gap:8px;min-width:max-content;flex:none;white-space:nowrap}
 .host-file-actions .host-file-meta{justify-self:auto}
 .host-file-actions .btn{flex:none}
 .host-update-footer{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;
@@ -1331,7 +1331,7 @@ h2{font-size:16px;margin:0 0 10px}
   .host-file-row{gap:9px;padding:10px}
   .host-file-icon{width:32px;height:32px}
   .host-file-meta{display:none}
-  .host-file-actions{grid-column:3;justify-self:end;flex-wrap:wrap;gap:6px}
+  .host-file-actions{grid-column:1/-1;grid-row:2;justify-self:end;align-self:center;flex-wrap:nowrap;gap:6px;min-width:0}
   .host-file-actions .host-file-meta{display:none}
   .host-file-row .btn{padding:7px 9px}
   .host-update-footer{position:sticky;bottom:0;background:#15161df2;backdrop-filter:blur(12px);z-index:5}
