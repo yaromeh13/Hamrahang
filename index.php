@@ -1020,6 +1020,58 @@ h2{font-size:16px;margin:0 0 10px}
   .editor-foot .btn{flex:1}
 }
 
+
+/* Host update UI */
+.host-update-entry{margin-top:18px}
+.host-update-entry .host-update-card{display:flex;align-items:center;gap:15px;padding:17px 18px}
+.host-update-icon{width:46px;height:46px;flex:none;border-radius:14px;display:grid;place-items:center;
+  color:#9cebb8;background:#1db9541c;border:1px solid #1db95445}
+.host-update-icon svg{width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.host-update-copy{min-width:0;flex:1}
+.host-update-copy h3{margin:0 0 3px;font-size:15px}
+.host-update-copy p{margin:0;color:var(--muted);font-size:12.5px}
+.host-update-card .btn{flex:none}
+.host-update-zone{display:flex;flex-direction:column;gap:16px}
+.host-update-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.host-update-head h2{margin:0 0 5px;font-size:21px}
+.host-update-head p{margin:0;color:var(--muted);font-size:13px}
+.host-update-info{display:flex;gap:12px;align-items:flex-start;padding:13px 15px;border-radius:13px;
+  background:#8b5cf615;border:1px solid #8b5cf638;color:#cfc3f8;font-size:12.5px}
+.host-update-info svg{width:19px;height:19px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.host-update-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.host-update-toolbar .toolbar-actions{display:flex;gap:8px;flex-wrap:wrap}
+.host-update-count{font-size:12.5px;color:var(--muted)}
+.host-update-count b{color:var(--text);font-variant-numeric:tabular-nums}
+.host-file-list{display:flex;flex-direction:column;gap:8px}
+.host-file-row{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--line);
+  background:#0f1017;border-radius:13px;transition:border-color .16s,background .16s}
+.host-file-row.is-selected{border-color:#1db95475;background:#1db9540d}
+.host-file-check{width:19px;height:19px;flex:none;accent-color:var(--accent);cursor:pointer}
+.host-file-icon{width:38px;height:38px;flex:none;border-radius:10px;display:grid;place-items:center;
+  background:var(--surface-2);color:#b5b9cb}
+.host-file-icon svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.host-file-main{min-width:0;flex:1}
+.host-file-name{font-size:13.5px;font-weight:700;overflow-wrap:anywhere}
+.host-file-path{font-size:11.5px;color:var(--muted);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere}
+.host-file-meta{display:flex;align-items:center;gap:7px;flex:none}
+.host-file-tag{font-size:10px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;
+  padding:3px 7px;border-radius:6px;background:#ffffff0d;color:var(--muted);border:1px solid var(--line)}
+.host-file-row .btn{flex:none}
+.host-update-footer{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;
+  padding:16px;border-top:1px solid var(--line)}
+.host-update-footer .btn{min-width:132px}
+.host-update-footer .btn svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+@media(max-width:600px){
+  .host-update-entry .host-update-card{align-items:flex-start;flex-wrap:wrap}
+  .host-update-entry .host-update-card .btn{width:100%}
+  .host-file-row{gap:9px;padding:10px}
+  .host-file-icon{width:32px;height:32px}
+  .host-file-meta{display:none}
+  .host-file-row .btn{padding:7px 9px}
+  .host-update-footer{position:sticky;bottom:0;background:#15161df2;backdrop-filter:blur(12px);z-index:5}
+  .host-update-footer .btn{flex:1;min-width:0}
+}
+
 /* saved card view after submit */
 .saved-card{display:flex;flex-direction:column;gap:16px}
 .saved-head{display:flex;gap:15px;align-items:center;flex-wrap:wrap}
@@ -1335,7 +1387,122 @@ h2{font-size:16px;margin:0 0 10px}
             </div>
           </div><!-- /add-block -->
 
+          <!-- ---------------------- host update entry (act9 only) ---------------------- -->
+          <section class="host-update-entry" data-act9-only hidden aria-label="Host update">
+            <div class="panel host-update-card">
+              <span class="host-update-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M12 16V3"/><path d="m7 8 5-5 5 5"/><path d="M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></svg>
+              </span>
+              <div class="host-update-copy">
+                <h3>Host Update</h3>
+                <p>Review the website files stored in GitHub and choose which ones should be deployed to the host.</p>
+              </div>
+              <button class="btn btn-primary" id="openHostUpdateBtn" type="button">
+                Open
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+              </button>
+            </div>
+          </section>
+
+
           </div><!-- /searchZone -->
+
+
+          <!-- ---------------------- host update page (UI only for now) ---------------------- -->
+          <div class="host-update-zone" id="hostUpdateZone" hidden>
+            <div class="host-update-head">
+              <div>
+                <h2>Update website files</h2>
+                <p>Select the GitHub files you want to replace on the hosting server.</p>
+              </div>
+              <span class="pill">GitHub · main</span>
+            </div>
+
+            <div class="host-update-info">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 7.5h.01"/></svg>
+              <span>Only the checked files will be included in the update. Their versions from the repository will replace the matching files on the host. Review your selection carefully before continuing.</span>
+            </div>
+
+            <section class="panel" aria-label="GitHub file selection">
+              <div class="host-update-toolbar">
+                <div class="toolbar-actions">
+                  <button class="btn btn-ghost btn-sm" id="hostSelectAll" type="button">Select all</button>
+                  <button class="btn btn-ghost btn-sm" id="hostUnselectAll" type="button">Unselect all</button>
+                </div>
+                <div class="host-update-count" id="hostUpdateCount" aria-live="polite"><b>0</b> of 8 files selected</div>
+              </div>
+
+              <div class="host-file-list" id="hostFileList" style="margin-top:14px">
+                <label class="host-file-row" data-host-file-row>
+                  <input class="host-file-check" type="checkbox" value="index.php" data-host-file checked>
+                  <span class="host-file-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/></svg></span>
+                  <span class="host-file-main"><span class="host-file-name">index.php</span><span class="host-file-path">/index.php</span></span>
+                  <span class="host-file-meta"><span class="host-file-tag">PHP</span><span class="host-file-tag">Main page</span></span>
+                  <button class="btn btn-ghost btn-sm" type="button" data-host-toggle="index.php">Select</button>
+                </label>
+                <label class="host-file-row" data-host-file-row>
+                  <input class="host-file-check" type="checkbox" value="main.css" data-host-file checked>
+                  <span class="host-file-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 4h14v16H5z"/><path d="M8 8h8M8 12h5M8 16h8"/></svg></span>
+                  <span class="host-file-main"><span class="host-file-name">main.css</span><span class="host-file-path">/main.css</span></span>
+                  <span class="host-file-meta"><span class="host-file-tag">CSS</span><span class="host-file-tag">Website styles</span></span>
+                  <button class="btn btn-ghost btn-sm" type="button" data-host-toggle="main.css">Select</button>
+                </label>
+                <label class="host-file-row" data-host-file-row>
+                  <input class="host-file-check" type="checkbox" value="tv.css" data-host-file checked>
+                  <span class="host-file-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 4h14v16H5z"/><path d="M8 8h8M8 12h5M8 16h8"/></svg></span>
+                  <span class="host-file-main"><span class="host-file-name">tv.css</span><span class="host-file-path">/tv.css</span></span>
+                  <span class="host-file-meta"><span class="host-file-tag">CSS</span><span class="host-file-tag">TV styles</span></span>
+                  <button class="btn btn-ghost btn-sm" type="button" data-host-toggle="tv.css">Select</button>
+                </label>
+                <label class="host-file-row" data-host-file-row>
+                  <input class="host-file-check" type="checkbox" value="spatial_navigation.js" data-host-file checked>
+                  <span class="host-file-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h12v18H6z"/><path d="m9 9 2 3-2 3M13 15h3"/></svg></span>
+                  <span class="host-file-main"><span class="host-file-name">spatial_navigation.js</span><span class="host-file-path">/spatial_navigation.js</span></span>
+                  <span class="host-file-meta"><span class="host-file-tag">JS</span><span class="host-file-tag">Remote navigation</span></span>
+                  <button class="btn btn-ghost btn-sm" type="button" data-host-toggle="spatial_navigation.js">Select</button>
+                </label>
+                <label class="host-file-row" data-host-file-row>
+                  <input class="host-file-check" type="checkbox" value="tvdebug.js" data-host-file checked>
+                  <span class="host-file-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h12v18H6z"/><path d="m9 9 2 3-2 3M13 15h3"/></svg></span>
+                  <span class="host-file-main"><span class="host-file-name">tvdebug.js</span><span class="host-file-path">/tvdebug.js</span></span>
+                  <span class="host-file-meta"><span class="host-file-tag">JS</span><span class="host-file-tag">TV diagnostics</span></span>
+                  <button class="btn btn-ghost btn-sm" type="button" data-host-toggle="tvdebug.js">Select</button>
+                </label>
+                <label class="host-file-row" data-host-file-row>
+                  <input class="host-file-check" type="checkbox" value="ha.php" data-host-file>
+                  <span class="host-file-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/></svg></span>
+                  <span class="host-file-main"><span class="host-file-name">ha.php</span><span class="host-file-path">/ha.php</span></span>
+                  <span class="host-file-meta"><span class="host-file-tag">PHP</span><span class="host-file-tag">API</span></span>
+                  <button class="btn btn-ghost btn-sm" type="button" data-host-toggle="ha.php">Select</button>
+                </label>
+                <label class="host-file-row" data-host-file-row>
+                  <input class="host-file-check" type="checkbox" value="h_api.php" data-host-file>
+                  <span class="host-file-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/></svg></span>
+                  <span class="host-file-main"><span class="host-file-name">h_api.php</span><span class="host-file-path">/h_api.php</span></span>
+                  <span class="host-file-meta"><span class="host-file-tag">PHP</span><span class="host-file-tag">API core</span></span>
+                  <button class="btn btn-ghost btn-sm" type="button" data-host-toggle="h_api.php">Select</button>
+                </label>
+                <label class="host-file-row" data-host-file-row>
+                  <input class="host-file-check" type="checkbox" value="tv-api.php" data-host-file>
+                  <span class="host-file-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/></svg></span>
+                  <span class="host-file-main"><span class="host-file-name">tv-api.php</span><span class="host-file-path">/tv-api.php</span></span>
+                  <span class="host-file-meta"><span class="host-file-tag">PHP</span><span class="host-file-tag">TV API</span></span>
+                  <button class="btn btn-ghost btn-sm" type="button" data-host-toggle="tv-api.php">Select</button>
+                </label>
+              </div>
+
+              <div class="host-update-footer">
+                <button class="btn btn-ghost" id="cancelHostUpdateBtn" type="button">
+                  <svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/><path d="M9 12h11"/></svg>
+                  Cancel
+                </button>
+                <button class="btn btn-primary" id="runHostUpdateBtn" type="button">
+                  <svg viewBox="0 0 24 24"><path d="M20 7v5h-5"/><path d="M20 12a8 8 0 1 1-2.3-5.7L20 9"/></svg>
+                  Update selected
+                </button>
+              </div>
+            </section>
+          </div><!-- /hostUpdateZone -->
 
           <!-- ----------------- item zone : editor for one item ------------------ -->
           <div id="itemZone" hidden></div>
@@ -7180,6 +7347,88 @@ function toggleAddPanel() {
   if (open) panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
+
+/* --------------------------------------------------------------------------
+ *  Host update page — UI only; API integration will be added separately.
+ * ------------------------------------------------------------------------ */
+function hostUpdateRows() {
+  return Array.prototype.slice.call(document.querySelectorAll('[data-host-file]'));
+}
+function renderHostUpdateSelection() {
+  const rows = hostUpdateRows();
+  let selected = 0;
+  rows.forEach(function (input) {
+    const row = input.closest('[data-host-file-row]');
+    const button = row ? row.querySelector('[data-host-toggle]') : null;
+    if (input.checked) selected++;
+    if (row) row.classList.toggle('is-selected', input.checked);
+    if (button) button.textContent = input.checked ? 'Selected' : 'Select';
+  });
+  const count = document.getElementById('hostUpdateCount');
+  if (count) count.innerHTML = '<b>' + selected + '</b> of ' + rows.length + ' files selected';
+}
+function openHostUpdatePage() {
+  if (!isAct9()) return;
+  const search = document.getElementById('searchZone');
+  const item = document.getElementById('itemZone');
+  const page = document.getElementById('hostUpdateZone');
+  if (!search || !page) return;
+  page.hidden = false;
+  search.hidden = true;
+  if (item) item.hidden = true;
+  renderHostUpdateSelection();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+function closeHostUpdatePage() {
+  const page = document.getElementById('hostUpdateZone');
+  const search = document.getElementById('searchZone');
+  if (page) page.hidden = true;
+  if (search) search.hidden = false;
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+function bindHostUpdateUi() {
+  const open = document.getElementById('openHostUpdateBtn');
+  const cancel = document.getElementById('cancelHostUpdateBtn');
+  const selectAll = document.getElementById('hostSelectAll');
+  const unselectAll = document.getElementById('hostUnselectAll');
+  const run = document.getElementById('runHostUpdateBtn');
+  const list = document.getElementById('hostFileList');
+  if (open) open.addEventListener('click', openHostUpdatePage);
+  if (cancel) cancel.addEventListener('click', closeHostUpdatePage);
+  if (selectAll) selectAll.addEventListener('click', function () {
+    hostUpdateRows().forEach(function (input) { input.checked = true; });
+    renderHostUpdateSelection();
+  });
+  if (unselectAll) unselectAll.addEventListener('click', function () {
+    hostUpdateRows().forEach(function (input) { input.checked = false; });
+    renderHostUpdateSelection();
+  });
+  if (list) {
+    list.addEventListener('change', function (event) {
+      if (event.target && event.target.matches('[data-host-file]')) renderHostUpdateSelection();
+    });
+    list.addEventListener('click', function (event) {
+      const button = event.target.closest('[data-host-toggle]');
+      if (!button) return;
+      event.preventDefault();
+      const input = list.querySelector('[data-host-file][value="' + button.getAttribute('data-host-toggle') + '"]');
+      if (input) {
+        input.checked = !input.checked;
+        renderHostUpdateSelection();
+      }
+    });
+  }
+  if (run) run.addEventListener('click', function () {
+    const selected = hostUpdateRows().filter(function (input) { return input.checked; });
+    if (!selected.length) {
+      alert('Select at least one file to update.');
+      return;
+    }
+    alert('The update API is not connected yet. Your selection is ready for the next step.');
+  });
+  renderHostUpdateSelection();
+}
+
 /* --------------------------------------------------------------------------
  *  Boot
  * ------------------------------------------------------------------------ */
@@ -7250,6 +7499,7 @@ function bind() {
   });
 
   $('#loginForm').addEventListener('submit', submitLogin);
+  bindHostUpdateUi();
   $('#searchForm').addEventListener('submit', runSearch);
   $('#addNewBtn').addEventListener('click', toggleAddPanel);
   $$('.js-logout').forEach(btn => btn.addEventListener('click', logout));
