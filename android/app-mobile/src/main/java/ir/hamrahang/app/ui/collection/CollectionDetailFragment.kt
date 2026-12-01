@@ -689,22 +689,18 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
     }
 
     /**
-     * Binds the active orientation's artist row as soon as its RecyclerView
-     * has a usable width. A layout-change listener remains installed while the
-     * view is zero-sized, instead of silently abandoning the bind.
+     * Attach the Home-style artist adapter immediately. If this layout has not
+     * been measured yet, use the screen width as a temporary estimate and
+     * correct the card width when the RecyclerView receives its real bounds.
      */
     private fun bindVisibleArtistsRecycler(landscape: Boolean) {
         val artistSection = artistsSection ?: return
         val recycler = if (landscape) binding.artistsCardsLand else binding.artistsCards
         val inactiveRecycler = if (landscape) binding.artistsCards else binding.artistsCardsLand
-        val inactiveListener = if (landscape) {
-            artistsPortraitLayoutListener
-        } else {
-            artistsLandscapeLayoutListener
-        }
-        inactiveListener?.let(inactiveRecycler::removeOnLayoutChangeListener)
-        if (landscape) artistsPortraitLayoutListener = null
-        else artistsLandscapeLayoutListener = null
+
+        // Only the active orientation keeps a resize listener.
+        clearPendingArtistLayoutListeners()
+        inactiveRecycler.adapter = null
 
         recycler.layoutManager = recycler.layoutManager ?: LinearLayoutManager(
             requireContext(),
@@ -712,18 +708,14 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
             false
         )
 
-        fun bindWhenMeasured() {
+        fun updateAdapter(availableWidth: Int) {
             if (_binding == null || !contentLoaded || artistsSection !== artistSection) return
             val currentlyLandscape =
                 resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-            if (currentlyLandscape != landscape) return
-
-            val available = recycler.width -
-                recycler.paddingLeft - recycler.paddingRight
-            if (available <= 0) return
+            if (currentlyLandscape != landscape || availableWidth <= 0) return
 
             val cardWidth = (
-                available / CardMetrics.visibleCards(resources.configuration, CardStyle.CIRCLE)
+                availableWidth / CardMetrics.visibleCards(resources.configuration, CardStyle.CIRCLE)
             ).toInt().coerceAtLeast(1)
             val previousWidth = if (landscape) artistsLandscapeWidth else artistsPortraitWidth
             if (recycler.adapter != null && previousWidth == cardWidth) return
@@ -741,22 +733,22 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
             else artistsPortraitWidth = cardWidth
         }
 
-        val availableNow = recycler.width - recycler.paddingLeft - recycler.paddingRight
-        if (availableNow > 0) {
-            bindWhenMeasured()
-            return
-        }
+        val horizontalPadding = recycler.paddingLeft + recycler.paddingRight
+        val measuredWidth = recycler.width - horizontalPadding
 
-        val existingListener = if (landscape) {
-            artistsLandscapeLayoutListener
+        // Do not wait for layout to create the adapter. This mirrors
+        // SectionAdapter: use the measured list width, or screen width initially.
+        val initialAvailableWidth = if (measuredWidth > 0) {
+            measuredWidth
         } else {
-            artistsPortraitLayoutListener
+            resources.displayMetrics.widthPixels - horizontalPadding
         }
-        if (existingListener != null) return
+        updateAdapter(initialAvailableWidth)
 
+        // The temporary width is corrected as soon as the active row is measured.
         lateinit var listener: View.OnLayoutChangeListener
         listener = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-            if (_binding == null || !contentLoaded) {
+            if (_binding == null || !contentLoaded || artistsSection !== artistSection) {
                 recycler.removeOnLayoutChangeListener(listener)
                 if (landscape) artistsLandscapeLayoutListener = null
                 else artistsPortraitLayoutListener = null
@@ -773,12 +765,7 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
             }
 
             val available = recycler.width - recycler.paddingLeft - recycler.paddingRight
-            if (available > 0) {
-                recycler.removeOnLayoutChangeListener(listener)
-                if (landscape) artistsLandscapeLayoutListener = null
-                else artistsPortraitLayoutListener = null
-                bindWhenMeasured()
-            }
+            if (available > 0) updateAdapter(available)
         }
 
         if (landscape) artistsLandscapeLayoutListener = listener
