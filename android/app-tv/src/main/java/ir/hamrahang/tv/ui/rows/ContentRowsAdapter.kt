@@ -261,6 +261,7 @@ class ContentRowsAdapter(
             "home_favorite_videos" -> R.string.favorite_videos
             "home_favorite_playlists" -> R.string.favorite_playlists
             "home_favorite_albums" -> R.string.favorite_albums
+            "home_latest_albums" -> R.string.last_albums
             else -> 0
         }
         return if (resource != 0) context.getString(resource) else row.title
