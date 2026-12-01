@@ -560,7 +560,13 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
     private fun createTracksAdapter(next: HomeSection) = SongListAdapter(
         section = next,
         onClick = { clicked, index ->
-            PlaybackStarter.open(requireContext(), clicked, index)
+            if (clicked.cards.getOrNull(index)?.contentType == ContentType.LIVE) {
+                selectedLiveAudio?.let { live ->
+                    LivePlayback.play(requireContext(), live, liveAudioOwnerItems)
+                }
+            } else {
+                PlaybackStarter.open(requireContext(), clicked, index)
+            }
         },
         onMore = { clicked, index ->
             val card = clicked.cards.getOrNull(index)
