@@ -1,12 +1,12 @@
 package ir.hamrahang.app.ui.home
 
+import android.graphics.drawable.LayerDrawable
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.resource.bitmap.CenterCrop
 import com.bumptech.glide.load.resource.bitmap.RoundedCorners
-import ir.hamrahang.app.R
 import ir.hamrahang.app.databinding.ItemSongListBinding
 
 class SongListAdapter(
@@ -31,13 +31,19 @@ class SongListAdapter(
         val binding = holder.binding
         binding.title.text = card.title
         binding.subtitle.text = card.subtitle
-        val placeholder = if (card.contentType == ir.hamrahang.tv.data.local.ContentType.PODCAST) {
-            R.drawable.bg_placeholder_song
-        } else R.drawable.bg_placeholder_song
+        val placeholder = CardPlaceholders.forCard(section, card)
+        val placeholderDrawable = requireNotNull(
+            binding.root.context.getDrawable(placeholder)
+        ).mutate()
+        if (placeholderDrawable is LayerDrawable && placeholderDrawable.numberOfLayers > 1) {
+            // Tint only the centered preview icon; preserve the placeholder background.
+            placeholderDrawable.getDrawable(1).mutate().setTint(0xFF9697A1.toInt())
+        }
         Glide.with(binding.artwork)
             .load(card.image?.takeIf { it.isNotBlank() })
-            .placeholder(placeholder)
-            .error(placeholder)
+            .placeholder(placeholderDrawable)
+            .error(placeholderDrawable)
+            .fallback(placeholderDrawable)
             .transform(CenterCrop(), RoundedCorners((8 * binding.root.resources.displayMetrics.density).toInt()))
             .into(binding.artwork)
         holder.itemView.setOnClickListener {
