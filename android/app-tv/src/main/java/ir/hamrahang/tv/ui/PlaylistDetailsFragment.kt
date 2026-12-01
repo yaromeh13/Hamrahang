@@ -153,6 +153,9 @@ class PlaylistDetailsFragment : Fragment(R.layout.fragment_playlist_details) {
                 BackgroundManager.set(media.value.heroBackground)
                 HeroManager.show(HeroContent.MusicVideoHero(media.value))
             }
+            is PlaylistMedia.LiveChannelItem -> {
+                BackgroundManager.set(media.value.thumb)
+            }
         }
     }
 
@@ -166,6 +169,8 @@ class PlaylistDetailsFragment : Fragment(R.layout.fragment_playlist_details) {
                 UiNavigator.openMediaDetail(ContentType.VIDEO, media.value.id)
             is PlaylistMedia.MusicVideoItem ->
                 UiNavigator.openMediaDetail(ContentType.MUSICVIDEO, media.value.id)
+            is PlaylistMedia.LiveChannelItem ->
+                UiNavigator.openMediaDetail(ContentType.LIVE, media.value.id)
         }
     }
 
@@ -252,14 +257,18 @@ class PlaylistDetailsFragment : Fragment(R.layout.fragment_playlist_details) {
                     media.value.id, media.value.title, media.value.thumb,
                     media.value.artists, ContentType.MUSICVIDEO, media.value.meta?.ncp
                 )
+                is PlaylistMedia.LiveChannelItem -> PlaybackItem(
+                    media.value.id, media.value.title, media.value.thumb,
+                    emptyList(), ContentType.LIVE
+                )
             }
         }
         if (queue.isEmpty()) return
-        val firstType = queue.first().contentType
-        val mediaType = if (firstType == ContentType.VIDEO || firstType == ContentType.MUSICVIDEO) {
-            MediaType.VIDEO
-        } else {
-            MediaType.AUDIO
+        val firstItem = mediaItems.first()
+        val mediaType = when (firstItem) {
+            is PlaylistMedia.VideoItem, is PlaylistMedia.MusicVideoItem -> MediaType.VIDEO
+            is PlaylistMedia.LiveChannelItem -> if (firstItem.value.isVideo) MediaType.VIDEO else MediaType.AUDIO
+            else -> MediaType.AUDIO
         }
         viewLifecycleOwner.lifecycleScope.launch {
             PlaybackManager.start(
