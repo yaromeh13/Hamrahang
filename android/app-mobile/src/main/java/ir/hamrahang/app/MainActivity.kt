@@ -42,6 +42,7 @@ import ir.hamrahang.app.ui.PlaceholderFragments
 import ir.hamrahang.app.ui.SettingsFragment
 import ir.hamrahang.app.ui.LoginFragment
 import ir.hamrahang.app.ui.device.DeviceLibraryFragment
+import ir.hamrahang.app.ui.library.LibraryFragment
 import ir.hamrahang.app.ui.home.HomeFragment
 import ir.hamrahang.app.ui.home.SeeAllFragment
 import ir.hamrahang.app.ui.home.HomeSection
@@ -268,7 +269,7 @@ class MainActivity : AppCompatActivity() {
         R.id.nav_device -> DeviceLibraryFragment()
         R.id.nav_live -> LiveFragment()
         R.id.nav_search -> PlaceholderFragments.SearchFragment()
-        R.id.nav_library -> PlaceholderFragments.LibraryFragment()
+        R.id.nav_library -> LibraryFragment()
         R.id.nav_settings -> SettingsFragment()
         else -> HomeFragment()
     }
