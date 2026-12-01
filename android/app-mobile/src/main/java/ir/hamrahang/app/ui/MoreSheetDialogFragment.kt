@@ -53,6 +53,7 @@ import ir.hamrahang.tv.data.song.SongRepository
 import ir.hamrahang.tv.data.podcast.PodcastRepository
 import ir.hamrahang.tv.data.video.VideoRepository
 import ir.hamrahang.tv.data.musicvideo.MusicVideoRepository
+import ir.hamrahang.tv.data.playlist.PlaylistRepository
 import ir.hamrahang.tv.data.artist.ArtistRepository
 import ir.hamrahang.tv.playback.PlaybackItem
 import ir.hamrahang.tv.player.PlayerManager
@@ -639,6 +640,12 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
             }
         }
 
+        if (type in setOf(ContentType.SONG, ContentType.PODCAST, ContentType.VIDEO, ContentType.MUSICVIDEO, ContentType.LIVE)) {
+            addActionRow(body, R.drawable.ic_playlist, getString(R.string.more_add_to_playlist)) {
+                showAddToPlaylist(data, type, body)
+            }
+        }
+
         if (type in setOf(ContentType.SONG, ContentType.PODCAST, ContentType.VIDEO, ContentType.MUSICVIDEO)) {
             addActionRow(body, if (queued) android.R.drawable.ic_menu_delete else R.drawable.ic_add_circle,
                 getString(if (queued) R.string.more_remove_queue else R.string.more_add_queue)) {
@@ -706,6 +713,48 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
         }
     }
 
+
+    private fun showAddToPlaylist(data: ItemData, type: ContentType, body: LinearLayout) {
+        body.removeAllViews()
+        setHeaderBackAction {
+            body.removeAllViews()
+            setHeaderBackAction(null)
+            renderMenu(body, data)
+        }
+        addSectionTitle(body, getString(R.string.more_add_to_playlist))
+        viewLifecycleOwner.lifecycleScope.launch {
+            val repository = PlaylistRepository(requireContext())
+            runCatching { repository.refreshFromServer() }
+            val playlists = runCatching { repository.getPlaylists() }.getOrDefault(emptyList())
+            if (playlists.isEmpty()) {
+                addInfoRow(body, getString(R.string.more_no_playlists), null)
+                return@launch
+            }
+            playlists.forEach { playlist ->
+                addActionRow(body, R.drawable.ic_playlist, playlist.name) {
+                    viewLifecycleOwner.lifecycleScope.launch {
+                        try {
+                            val playbackItem = PlaybackItem(
+                                id = data.id,
+                                title = data.title,
+                                artwork = data.artwork,
+                                artists = emptyList(),
+                                contentType = type,
+                                publicId = data.id
+                            )
+                            val added = repository.addItem(playlist, playbackItem)
+                            showMessage(getString(if (added) R.string.more_added_to_playlist else R.string.more_already_in_playlist))
+                            body.removeAllViews()
+                            setHeaderBackAction(null)
+                            renderMenu(body, data)
+                        } catch (_: Exception) {
+                            showMessage(getString(R.string.more_playlist_add_failed))
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     private fun setHeaderBackAction(onClick: (() -> Unit)?) {
         view?.findViewById<ImageView>(R.id.moreSheetBackButton)?.apply {
