@@ -66,8 +66,8 @@
         android:layoutDirection="ltr"
         android:max="1000"
         android:progress="0"
-        android:progressBackgroundTint="#33FFFFFF"
-        android:progressTint="#E57373" />
+        android:progressBackgroundTint="#66FFFFFF"
+        android:progressTint="#FF0000" />
 
     <View
         android:id="@+id/bottomNavDivider"
