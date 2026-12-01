@@ -1039,3 +1039,18 @@ The native Android TV Profile screen supports two login methods:
 7. Live Audio keeps its audio queue and audio playback surface; Live Video keeps its video queue and fullscreen player.
 8. Switching between cards, detail screens, and player surfaces does not unexpectedly stop or restart already-playing media.
 9. Existing network, API-host, image/CDN, Live, authentication, QR pairing, offline-data, and lyrics policies in this document remain in force; this section supplements rather than replaces them.
+
+
+## 6. Shared playlist data — Live Audio and Live Video
+
+- Shared `:core` playlist persistence and API synchronization support Live items using `itemType = "live"` in Room and `item_type = 7` in the server's `playlist_items` table.
+- Live Audio and Live Video are not separate playlist item types. Resolve their media kind from the Live card's `media_type` field.
+- The existing SQL schema supports this value; keep the mapping documented in `hamrahang.sql` and do not create a duplicate Live playlist table.
+- Shared repositories must preserve Live metadata, playable sources, and playlist positions when loading or syncing. Resolving a playlist must not count as playback.
+- Do not introduce mobile-only UI or autoplay behavior into Android TV. TV presentation and remote interaction remain governed by this document's existing rules.
+- Because this behavior is implemented in shared `:core`, validate both `:app-tv` and `:app-mobile` builds after changes.
+
+Acceptance:
+1. Shared Room and API models can persist, sync, and resolve Live playlist items.
+2. Live Audio and Live Video retain their media type and sources after a remote playlist reload.
+3. Existing Song, Podcast, Music Video, and Video playlist behavior remains unchanged.
