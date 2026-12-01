@@ -81,7 +81,16 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
     private var detailLyricsBody: String? = null
 
     private val playerListener = object : Player.Listener {
-        override fun onIsPlayingChanged(isPlaying: Boolean) = updatePlayerSurface()
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            if (isPlaying && isSelectedMediaCurrent()) {
+                inlineControlsVisible = false
+                controlsHandler.removeCallbacks(hideInlineControlsRunnable)
+            } else if (!isPlaying) {
+                inlineControlsVisible = true
+                controlsHandler.removeCallbacks(hideInlineControlsRunnable)
+            }
+            updatePlayerSurface()
+        }
 
         override fun onPlaybackStateChanged(playbackState: Int) = updatePlayerSurface()
 
@@ -441,7 +450,7 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
         )
         // These are player controls, not detail-page actions: keep the whole group hidden
         // until this detail's selected media is actually attached to the inline player.
-        val shouldShowControls = selectedIsCurrent && (!controller.isPlaying || inlineControlsVisible)
+        val shouldShowControls = selectedIsCurrent && (controller?.isPlaying != true || inlineControlsVisible)
         view?.findViewById<View>(R.id.videoDetailPlayerActions)?.isVisible = shouldShowControls
         view?.findViewById<MaterialToolbar>(R.id.videoDetailToolbar)?.isVisible =
             !selectedIsCurrent || !controller.isPlaying || inlineControlsVisible
