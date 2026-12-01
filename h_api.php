@@ -10597,7 +10597,7 @@ $stmt->execute();*/
                 $QACT = 'song.song_act != 0';
                 break;
             case 'top':
-                $QACT = 'song.song_act = 2';
+                $QACT = 'song.song_act != 0';
                 break;
             case 'promoted':
                 $QACT = 'song.song_act = 3';
