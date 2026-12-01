@@ -85,7 +85,9 @@ class ArtistSongsFragment : Fragment(R.layout.fragment_see_all) {
                                     artists = card.artists,
                                     contentType = card.contentType ?: ContentType.SONG,
                                     playCount = card.playCount
-                                )
+                                ),
+                                clicked,
+                                index
                             )
                         }
                     }
