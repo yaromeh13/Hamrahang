@@ -466,7 +466,7 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
         val artworkCornerRadius = (8 * resources.displayMetrics.density).toInt()
         Glide.with(binding.collectionArtworkLand)
             .load(artworkUrl)
-            .transform(CenterInside(), RoundedCorners(artworkCornerRadius))
+            .transform(CenterCrop(), RoundedCorners(artworkCornerRadius))
             .into(binding.collectionArtworkLand)
 
         // Match the player: derive the whole screen's color atmosphere from its thumbnail.
