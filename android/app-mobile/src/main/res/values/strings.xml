@@ -30,6 +30,7 @@
     <string name="section_history_musicvideos">Recently played music videos</string>
     <string name="section_history_videos">Recently played videos</string>
     <string name="section_top_songs">Top songs</string>
+    <string name="section_latest_songs">Latest songs</string>
     <string name="section_musicvideos">Music videos</string>
     <string name="section_videos">Videos</string>
     <string name="section_artists">Artists</string>
