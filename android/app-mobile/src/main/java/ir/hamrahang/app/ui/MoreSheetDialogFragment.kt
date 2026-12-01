@@ -921,8 +921,7 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
             val row = addSourceRow(body, source, owner, quality, selected, R.drawable.ic_disk) {
                 if (!selected) {
                     PlayerManager.switchToSource(source)
-                    body.removeAllViews()
-                    renderPlaybackSources(data, body)
+                    dismiss()
                 }
             }
             row.alpha = if (selected) 1f else 0.86f
