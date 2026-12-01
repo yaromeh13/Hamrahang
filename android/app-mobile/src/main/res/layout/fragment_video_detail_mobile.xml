@@ -43,9 +43,11 @@
                         android:scaleType="centerCrop" />
 
                     <LinearLayout
+                        android:id="@+id/videoDetailPlayerActions"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_gravity="bottom|end"
+                        android:visibility="gone"
                         android:layout_margin="8dp"
                         android:background="#99000000"
                         android:gravity="center"
