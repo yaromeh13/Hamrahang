@@ -13,6 +13,8 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.bumptech.glide.Glide
+import com.bumptech.glide.load.resource.bitmap.CenterInside
+import com.bumptech.glide.load.resource.bitmap.RoundedCorners
 import com.google.common.util.concurrent.ListenableFuture
 import ir.hamrahang.app.R
 import ir.hamrahang.app.playback.MobilePlaybackService
@@ -420,11 +422,12 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
             .error(R.drawable.bg_artwork_placeholder)
             .centerCrop()
             .into(binding.collectionArtwork)
+        val artworkCornerRadius = (8 * resources.displayMetrics.density).toInt()
         Glide.with(binding.collectionArtworkLand)
             .load(artwork?.takeIf { it.isNotBlank() })
             .placeholder(R.drawable.bg_artwork_placeholder)
             .error(R.drawable.bg_artwork_placeholder)
-            .centerInside()
+            .transform(CenterInside(), RoundedCorners(artworkCornerRadius))
             .into(binding.collectionArtworkLand)
 
         // Match the player: derive the whole screen's color atmosphere from its thumbnail.
