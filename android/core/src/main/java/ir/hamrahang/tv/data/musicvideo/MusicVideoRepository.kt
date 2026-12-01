@@ -17,6 +17,8 @@ class MusicVideoRepository {
 
     private val dao = DatabaseProvider.database().musicVideoDao()
     private val artistRepository = ArtistRepository()
+    private var topCache: List<MusicVideo>? = null
+    private var topCacheAt = 0L
     private var latestCache: List<MusicVideo>? = null
     private var latestCacheAt = 0L
 
@@ -51,6 +53,24 @@ class MusicVideoRepository {
         DatabaseUpdater.musicvideo.syncFull(dto)
 
         return toDomain(dao.get(id) ?: error("MusicVideo sync failed for id=$id"))
+    }
+
+    suspend fun getTopMusicVideos(): List<MusicVideo> {
+        val now = System.currentTimeMillis()
+        topCache?.let { if (now - topCacheAt < 30_000L) return it }
+
+        val result = try {
+            val items = ApiClient.api.getTopVideos().filter { it.meta?.type == "musicvideo" }
+            sync(items)
+            getByIds(items.mapNotNull { it.id })
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            getAll()
+        }
+        topCache = result
+        topCacheAt = now
+        return result
     }
 
     suspend fun getLatestMusicVideos(): List<MusicVideo> {
