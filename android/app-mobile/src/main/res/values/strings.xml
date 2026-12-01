@@ -264,7 +264,7 @@
     <string name="auth_sync_retry">Retry</string>
 
     <string name="more_add_to_playlist">Add to Playlist</string>
-    <string name="more_no_playlists">You don\\'t have any playlists yet.</string>
+    <string name="more_no_playlists">You don\'t have any playlists yet.</string>
     <string name="more_added_to_playlist">Added to Playlist</string>
     <string name="more_already_in_playlist">Already in this Playlist</string>
     <string name="more_playlist_add_failed">Couldn't add item to Playlist</string>
