@@ -606,61 +606,75 @@ Do not fill these sections with assumed behavior. Document each scenario after r
 - Revoking another device removes only that device's server-side `user_devices` session. It must not log out this installation, clear Room data, alter local favorites/history, or change the persistent local `did`.
 - Keep this implementation mobile-specific. Do not impose its bottom-sheet presentation or touch interaction on Android TV; shared API/DTO changes must preserve the TV app's independent device-management UX.
 
-## 21. Song & Podcast detail pages and Audio auto-play
+## 21. Global audio/video auto-play routing and audio detail pages
 
-### 21.1 Audio auto-play
-- The mobile Settings > Auto-play > Audio auto-play switch controls taps on Song and Podcast cards in Home and their corresponding See All screens.
-- Default is enabled. Persist the preference in :app-mobile only; do not change shared :core settings or Android TV.
-- Enabled: use the existing PlaybackStarter path and the current section queue. Disabled: open the selected item's detail page without starting or replacing playback.
-- The Audio auto-play row is functional and toggles/persists the switch. Reset settings restores the default enabled state.
-- Keep Video auto-play independent from Audio auto-play; its behavior is defined in section 23. Do not change automatic queue advancement.
+### 21.1 Global rule: auto-play follows the selected card's media type
 
-### 21.2 Song and Podcast detail
+- Auto-play behavior is determined by the media type of the card the user tapped, not by the screen or section that displays the card. The same rule must be applied consistently in **Home**, the **Live tab/screen**, **See All** lists, favorite lists, and any other mobile card collection or feed.
+- **Video auto-play** is the single preference for every visual/video item: **Video**, **Music Video**, and **Live Video**. It applies to their cards wherever they appear, including Home, See All, Live favorites, and the Live screen.
+- **Audio auto-play** is the single preference for every audio item: **Song**, **Podcast**, and **Live Audio / Radio station**. It applies to their cards wherever they appear, including Home, See All, audio favorites, and the Live screen. Live radio does not have a separate autoplay preference; it uses the same Audio auto-play switch as Song and Podcast.
+- When the matching preference is **enabled**, tapping a card follows the existing playback path for that media type and its applicable section/sibling queue.
+- When the matching preference is **disabled**, tapping a card opens that selected item's own detail page and must not start playback or change/replace the current playback item, player state, playback session, queue, queue index, or selected source. Merely opening a detail page must not prepare media or resolve a playback source.
+- The preference for one media type must never control another type: Audio auto-play does not control Video, Music Video, or Live Video; Video auto-play does not control Song, Podcast, or Live Audio/Radio.
+- The detail page's explicit **Play** action remains available and starts the selected item through its normal existing playback path. Disabling auto-play affects card taps only; it does not disable deliberate playback initiated from the detail page.
+- These are mobile-app rules. Keep the preferences and routing mobile-specific; do not change Android TV behavior or shared `:core` settings.
+
+### 21.2 Audio auto-play preference and Song/Podcast detail
+- The mobile Settings > Auto-play > **Audio auto-play** switch controls **Song**, **Podcast**, and **Live Audio / Radio station** cards everywhere in the mobile app, as defined in section 21.1.
+- Default is enabled. Persist the preference in `:app-mobile` only; do not change shared `:core` settings or Android TV.
+- For Song and Podcast cards, enabled uses the existing PlaybackStarter path and the current section queue. Disabled opens the selected Song or Podcast detail page without starting or replacing playback.
+- The Audio auto-play row is functional and toggles/persists the switch. Reset settings restores the default enabled state. Do not add a separate Live-radio autoplay switch.
+- Keep Video auto-play independent; its complete item coverage and routing are defined in section 23. Do not change automatic queue advancement.
+
+### 21.3 Song and Podcast detail
 - Reuse the mobile collection-detail visual surface as a single-media detail page: artwork, title, artist names, Play, bookmark, More, and available release date, genres, and description.
 - Do not show track count, Tracks heading, or track list for Song/Podcast. Play starts a one-item session through existing PlaybackStarter/PlaybackManager.
 - Load through SongRepository.getSong(id) and PodcastRepository.getPodcast(id), preserving cache/offline behavior.
 - Keep Album and Playlist pages, their track lists and Play all behavior unchanged. Do not change track-row behavior inside Album/Playlist detail pages.
 
-### 21.3 Source map and acceptance
+### 21.4 Source map and acceptance
 | Source | Responsibility |
 |---|---|
-| `android/app-mobile/src/main/java/ir/hamrahang/app/ui/AudioAutoPlayPreferences.kt` | Mobile-only persisted audio autoplay preference. |
-| `android/app-mobile/src/main/java/ir/hamrahang/app/ui/SettingsFragment.kt` | Audio autoplay switch and reset behavior. |
-| `android/app-mobile/src/main/java/ir/hamrahang/app/ui/home/HomeFragment.kt` | Home Song/Podcast card routing. |
-| `android/app-mobile/src/main/java/ir/hamrahang/app/ui/home/SeeAllFragment.kt` | Apply the same preference to Song/Podcast items in full-list and favorite views. |
-| `android/app-mobile/src/main/java/ir/hamrahang/app/MainActivity.kt` | Song/Podcast detail navigation. |
+| `android/app-mobile/src/main/java/ir/hamrahang/app/ui/AudioAutoPlayPreferences.kt` | Mobile-only persisted Audio auto-play preference shared by Song, Podcast, and Live Audio/Radio card taps. |
+| `android/app-mobile/src/main/java/ir/hamrahang/app/ui/SettingsFragment.kt` | Audio auto-play switch and reset behavior. |
+| `android/app-mobile/src/main/java/ir/hamrahang/app/ui/home/HomeFragment.kt` | Home Song/Podcast/Live Audio card routing according to the selected card's media type. |
+| `android/app-mobile/src/main/java/ir/hamrahang/app/ui/home/SeeAllFragment.kt` | Apply the same preference to Song/Podcast items and relevant audio/video items in full-list and favorite views. |
+| `android/app-mobile/src/main/java/ir/hamrahang/app/MainActivity.kt` | Song/Podcast and Live Audio detail navigation. |
 | `android/app-mobile/src/main/java/ir/hamrahang/app/ui/collection/CollectionDetailFragment.kt` | Single Song/Podcast detail rendering. |
 
 Acceptance:
-1. Fresh install defaults Audio auto-play to enabled.
-2. The setting persists after leaving and reopening Settings.
-3. Enabled cards play using the existing section queue.
-4. Disabled cards open detail without starting or replacing playback.
-5. Detail shows Play and available metadata/bookmark/More, with no count or track list.
-6. Play starts only the selected Song/Podcast through the existing player.
-7. Album/Playlist and video behavior remains unchanged.
-8. Reset restores Audio auto-play to enabled.
-9. No shared :core or Android TV behavior changes.
+1. Fresh install defaults Audio auto-play and Video auto-play to enabled.
+2. The Audio auto-play setting persists after leaving and reopening Settings; Reset restores enabled.
+3. With Audio auto-play enabled, Song and Podcast cards play using the existing section queue; Live Audio/Radio cards use LivePlayback and the existing sibling-station queue.
+4. With Audio auto-play disabled, Song, Podcast, and Live Audio/Radio cards open the selected item's matching detail page without starting or replacing playback or changing the active session/queue/source.
+5. The Audio auto-play behavior is identical in Home, Live, See All, and favorite lists; the screen containing a card does not change which preference applies.
+6. Detail-page Play starts only the selected Song/Podcast or Live station through its existing playback path.
+7. Album/Playlist behavior and all visual/video card behavior remain governed by their own existing rules.
+8. No shared `:core` or Android TV behavior changes.
 
+## 22. Live tab cards and media-type auto-play behavior
 
-## 22. Live audio auto-play and channel detail
-
-- The existing mobile Settings > Auto-play > Audio auto-play preference also controls Live audio/radio cards.
-- When enabled, tapping an audio Live card starts the selected station immediately using the existing `LivePlayback` queue for sibling audio stations from the same owner.
-- When disabled, tapping an audio Live card opens a dedicated channel detail screen. The screen shows the station artwork, localized name, owner, and available description/genre/language metadata; its Play action starts that station through the same `LivePlayback` path and sibling queue.
-- The preference applies only to audio Live cards. Live video uses the independent Video auto-play preference defined in section 23; never route Live video through the audio detail screen.
-- Keep this behavior mobile-only. Do not change shared `:core` playback, API/data contracts, or Android TV.
+- The **Live tab/screen must obey the same global media-type auto-play rule as every other mobile screen**. The fact that a card is displayed inside the Live section does not create an exception or a separate autoplay policy.
+- For **Live Audio / Radio station** cards in the Live screen, use the shared Settings > Auto-play > **Audio auto-play** preference:
+  - Enabled: tapping a station starts that selected station immediately through the existing `LivePlayback` path and the sibling audio-station queue for the same owner.
+  - Disabled: tapping a station opens that selected station's dedicated channel detail page. It must not start playback or alter the current player/session/queue/source. The detail shows the station artwork, localized name, owner, and available description/genre/language metadata. Its explicit Play action starts that station through the same `LivePlayback` path and sibling queue.
+- For **Live Video** cards in the Live screen, use the shared Settings > Auto-play > **Video auto-play** preference:
+  - Enabled: tapping a Live Video card starts the selected live video through the existing video playback path and preserves its applicable sibling-channel queue.
+  - Disabled: tapping it opens the selected Live Video's inline video detail page; it must not start playback or alter the current player/session/queue/source. Never route Live Video to the audio/radio channel detail page.
+- Apply these same rules to Live cards wherever they are surfaced, including Home Live cards, Live favorites, See All Live lists, and the dedicated Live screen. Audio stations always use Audio auto-play; Live Video always uses Video auto-play.
+- Do not add a separate Live-only or radio-only autoplay preference. Keep this behavior mobile-only; do not change shared `:core` playback, API/data contracts, or Android TV.
 
 ## 23. Video auto-play and inline video playback
 
-- The mobile Video auto-play preference is independent of Audio auto-play, defaults to enabled, persists in `:app-mobile`, and resets to enabled with Settings reset.
-- The preference applies to Music Video and Video cards in Home and See All, and Live video cards in Home favorites, See All live favorites, and the Live screen.
-- When enabled, tapping a video card starts the selected video through the existing playback session and opens `VideoActivity` fullscreen.
-- When disabled, tapping a video card opens an inline video detail surface in the mobile fragment container without creating or changing a playback session, queue, media item, player state, or attached video output. Any currently playing audio or video must continue unchanged. The detail initially shows only the selected item artwork. Do not prepare the selected media or attach the detail PlayerView to the shared MediaSession while the user is only viewing the page.
-- The inline surface displays the selected artwork as the initial poster at the top edge of its video frame. The Play action is the first point at which the selected video may replace the active media: start it through the existing queue/session path with auto-play enabled, then attach the shared MediaSession surface only after the selected item is current. Keep the poster visible until that item has a ready video frame. After playback has started, pausing keeps the last video frame visible. Preserve this explicit-play state across normal view recreation and fullscreen return. Settings/source selection and Fullscreen must not act on a different item that was already playing before the user pressed Play. It uses the same detail-page structure as Song: a top app header with back and More actions, a Play/Pause action beside Bookmark, and an About section populated from available video or Live metadata. Playback/pause, Settings/source selection, and Fullscreen actions are provided.
+- The mobile Settings > Auto-play > **Video auto-play** preference is the single preference for all visual/video cards: **Video**, **Music Video**, and **Live Video**. It is independent of Audio auto-play, defaults to enabled, persists in `:app-mobile`, and resets to enabled with Settings reset.
+- Apply this preference consistently wherever these cards appear: Home, See All, video favorites, Live favorites, and the Live screen. The Live screen must not bypass or replace the global Video auto-play rule.
+- When enabled, tapping a Video or Music Video card starts the selected item through the existing playback session and opens `VideoActivity` fullscreen. A Live Video card follows the existing live-video playback path and retains its sibling-channel queue.
+- When disabled, tapping a Video, Music Video, or Live Video card opens an inline detail surface for that exact selected item in the mobile fragment container without creating or changing a playback session, queue, media item, player state, selected source, or attached video output. Any currently playing audio or video must continue unchanged. The detail initially shows only the selected item's artwork. Do not prepare the selected media or attach the detail PlayerView to the shared MediaSession while the user is only viewing the page.
+- The inline surface displays the selected artwork as the initial poster at the top edge of its video frame. The Play action is the first point at which the selected video may replace the active media: start it through the existing queue/session path with auto-play enabled, then attach the shared MediaSession surface only after the selected item is current. Keep the poster visible until that item has a ready video frame. After playback has started, pausing keeps the last video frame visible. Preserve this explicit-play state across normal view recreation and fullscreen return. Settings/source selection and Fullscreen must not act on a different item that was already playing before the user pressed Play.
+- The detail uses the same detail-page structure as Song: a top app header with back and More actions, a Play/Pause action beside Bookmark, and an About section populated from available Video, Music Video, or Live metadata. Playback/pause, Settings/source selection, and Fullscreen actions are provided.
 - Fullscreen opens `VideoActivity` on the same MediaSession item and position. Returning from fullscreen must not pause or restart playback; leaving the app normally may still pause according to the existing VideoActivity lifecycle.
-- Live video retains its sibling-channel queue. Audio cards and Live radio remain controlled only by Audio auto-play.
-- Do not use `PlaybackSession.autoPlay = false` as a substitute for this detail-only state: opening the detail must not call `PlaybackStarter` or `LivePlayback` at all. On explicit Play, use the normal auto-playing session path. Keep this behavior mobile-only; do not change shared `:core` or Android TV.
+- Audio cards (Song, Podcast, and Live Audio/Radio) remain controlled only by Audio auto-play as defined in section 21. Do not use `PlaybackSession.autoPlay = false` as a substitute for this detail-only state: opening the detail must not call `PlaybackStarter` or `LivePlayback` at all. On explicit Play, use the normal auto-playing session path.
+- Keep this behavior mobile-only; do not change shared `:core` or Android TV.
 
 ## 24. More menu content navigation
 
