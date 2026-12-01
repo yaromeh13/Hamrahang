@@ -6,6 +6,8 @@ import android.content.Intent
 import android.graphics.Color
 import android.util.TypedValue
 import android.view.ViewGroup
+import android.view.MotionEvent
+import android.view.ViewConfiguration
 import androidx.core.widget.NestedScrollView
 import android.os.Bundle
 import android.os.Handler
@@ -67,6 +69,12 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
     private val directExecutor = Executor { command -> command.run() }
     private val controlsHandler = Handler(Looper.getMainLooper())
     private var inlineControlsVisible = true
+    private var seekGestureActive = false
+    private var seekGestureMoved = false
+    private var seekGestureStartX = 0f
+    private var seekGestureStartPosition = 0L
+    private var seekGestureTargetPosition = 0L
+    private val seekTouchSlop by lazy { ViewConfiguration.get(requireContext()).scaledTouchSlop }
     private val hideInlineControlsRunnable = Runnable { setInlineControlsVisible(false) }
     private val playbackTimeRunnable = object : Runnable {
         override fun run() {
@@ -212,6 +220,14 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
         }
         view.findViewById<ImageView>(R.id.videoDetailPoster).setOnClickListener {
             if (hasUserRequestedPlayback && isSelectedMediaCurrent()) showInlineControls()
+        }
+        // Handle horizontal seeking on the actual video surface and its poster overlay.
+        // Returning true keeps the gesture away from the PlayerView's default touch handling.
+        view.findViewById<View>(R.id.videoDetailPlayer).setOnTouchListener { _, event ->
+            handleSeekTouch(event)
+        }
+        view.findViewById<ImageView>(R.id.videoDetailPoster).setOnTouchListener { _, event ->
+            handleSeekTouch(event)
         }
         loadMediaDetails()
     }
@@ -542,6 +558,73 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
         }
     }
 
+    private fun handleSeekTouch(event: MotionEvent): Boolean {
+        if (!hasUserRequestedPlayback || !isSelectedMediaCurrent()) return false
+        val controller = mediaController ?: return false
+        val duration = controller.duration
+        if (duration <= 0L || duration == androidx.media3.common.C.TIME_UNSET) return false
+
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                seekGestureActive = true
+                seekGestureMoved = false
+                seekGestureStartX = event.x
+                seekGestureStartPosition = controller.currentPosition.coerceIn(0L, duration)
+                seekGestureTargetPosition = seekGestureStartPosition
+                return true
+            }
+
+            MotionEvent.ACTION_MOVE -> {
+                if (!seekGestureActive) return false
+                val deltaX = event.x - seekGestureStartX
+                if (!seekGestureMoved && kotlin.math.abs(deltaX) > seekTouchSlop) {
+                    seekGestureMoved = true
+                    controlsHandler.removeCallbacks(hideInlineControlsRunnable)
+                    controlsHandler.removeCallbacks(playbackTimeRunnable)
+                }
+                if (seekGestureMoved) {
+                    val surfaceWidth = (view?.findViewById<View>(R.id.videoDetailPlayerContainer)?.width ?: 0)
+                        .coerceAtLeast(1)
+                    val seekRangeMs = SEEK_RANGE_MS
+                    val deltaMs = (deltaX / surfaceWidth.toFloat() * seekRangeMs).toLong()
+                    seekGestureTargetPosition =
+                        (seekGestureStartPosition + deltaMs).coerceIn(0L, duration)
+                    view?.findViewById<TextView>(R.id.videoDetailSeekPreview)?.apply {
+                        text = formatPlaybackTime(
+                            seekGestureTargetPosition,
+                            duration >= ONE_HOUR_MS
+                        )
+                        isVisible = true
+                    }
+                }
+                return true
+            }
+
+            MotionEvent.ACTION_UP -> {
+                if (!seekGestureActive) return false
+                val didSeek = seekGestureMoved
+                if (didSeek) {
+                    controller.seekTo(seekGestureTargetPosition)
+                }
+                finishSeekGesture()
+                if (didSeek) showInlineControls() else showInlineControls()
+                return true
+            }
+
+            MotionEvent.ACTION_CANCEL -> {
+                if (seekGestureActive) finishSeekGesture()
+                return true
+            }
+        }
+        return seekGestureActive
+    }
+
+    private fun finishSeekGesture() {
+        seekGestureActive = false
+        seekGestureMoved = false
+        view?.findViewById<TextView>(R.id.videoDetailSeekPreview)?.isVisible = false
+    }
+
     private fun updatePlaybackTime() {
         val controller = mediaController ?: return
         val label = view?.findViewById<TextView>(R.id.videoDetailPlaybackTime) ?: return
@@ -653,6 +736,8 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
         private const val KEY_PLAYBACK_REQUESTED = "video_playback_requested"
         private const val INLINE_CONTROLS_TIMEOUT_MS = 3_500L
         private const val PLAYBACK_TIME_UPDATE_MS = 500L
+        private const val SEEK_RANGE_MS = 60_000L
+        private const val ONE_HOUR_MS = 60L * 60L * 1000L
 
         fun newInstance(
             mediaId: String,
