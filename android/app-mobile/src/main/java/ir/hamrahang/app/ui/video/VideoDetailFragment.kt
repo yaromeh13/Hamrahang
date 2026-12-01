@@ -68,6 +68,14 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
     private val controlsHandler = Handler(Looper.getMainLooper())
     private var inlineControlsVisible = true
     private val hideInlineControlsRunnable = Runnable { setInlineControlsVisible(false) }
+    private val playbackTimeRunnable = object : Runnable {
+        override fun run() {
+            updatePlaybackTime()
+            if (inlineControlsVisible && hasUserRequestedPlayback && isSelectedMediaCurrent()) {
+                controlsHandler.postDelayed(this, PLAYBACK_TIME_UPDATE_MS)
+            }
+        }
+    }
 
     private var mediaId = ""
     private var mediaTitle = ""
@@ -438,6 +446,7 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
 
     override fun onStop() {
         controlsHandler.removeCallbacks(hideInlineControlsRunnable)
+        controlsHandler.removeCallbacks(playbackTimeRunnable)
         mediaController?.removeListener(playerListener)
         view?.findViewById<androidx.media3.ui.PlayerView>(R.id.videoDetailPlayer)?.player = null
         controllerFuture?.let { MediaController.releaseFuture(it) }
@@ -483,6 +492,14 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
         val playbackRequested = selectedIsCurrent && controller?.playWhenReady == true
         val shouldShowControls = selectedIsCurrent && (!playbackRequested || inlineControlsVisible)
         view?.findViewById<View>(R.id.videoDetailPlayerActions)?.isVisible = shouldShowControls
+        view?.findViewById<TextView>(R.id.videoDetailPlaybackTime)?.isVisible = shouldShowControls
+        if (shouldShowControls && selectedIsCurrent) {
+            updatePlaybackTime()
+            controlsHandler.removeCallbacks(playbackTimeRunnable)
+            controlsHandler.postDelayed(playbackTimeRunnable, PLAYBACK_TIME_UPDATE_MS)
+        } else {
+            controlsHandler.removeCallbacks(playbackTimeRunnable)
+        }
         view?.findViewById<MaterialToolbar>(R.id.videoDetailToolbar)?.isVisible =
             !playbackRequested || inlineControlsVisible
         if (playbackRequested && !inlineControlsVisible) {
@@ -500,6 +517,8 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
 
     private fun showInlineControls() {
         setInlineControlsVisible(true)
+        controlsHandler.removeCallbacks(playbackTimeRunnable)
+        controlsHandler.post(playbackTimeRunnable)
         controlsHandler.removeCallbacks(hideInlineControlsRunnable)
         if (isInlineVideoPlaying()) {
             controlsHandler.postDelayed(hideInlineControlsRunnable, INLINE_CONTROLS_TIMEOUT_MS)
@@ -512,6 +531,30 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
         view?.findViewById<MaterialToolbar>(R.id.videoDetailToolbar)?.isVisible = !playing || visible
         view?.findViewById<View>(R.id.videoDetailPlayerActions)?.isVisible =
             hasUserRequestedPlayback && isSelectedMediaCurrent() && (!playing || visible)
+        view?.findViewById<TextView>(R.id.videoDetailPlaybackTime)?.isVisible =
+            hasUserRequestedPlayback && isSelectedMediaCurrent() && (!playing || visible)
+        if (visible && hasUserRequestedPlayback && isSelectedMediaCurrent()) {
+            updatePlaybackTime()
+            controlsHandler.removeCallbacks(playbackTimeRunnable)
+            controlsHandler.postDelayed(playbackTimeRunnable, PLAYBACK_TIME_UPDATE_MS)
+        } else {
+            controlsHandler.removeCallbacks(playbackTimeRunnable)
+        }
+    }
+
+    private fun updatePlaybackTime() {
+        val controller = mediaController ?: return
+        val label = view?.findViewById<TextView>(R.id.videoDetailPlaybackTime) ?: return
+        val position = controller.currentPosition.coerceAtLeast(0L)
+        val duration = controller.duration.takeIf { it >= 0L } ?: 0L
+        label.text = "${formatPlaybackTime(position)}/${formatPlaybackTime(duration)}"
+    }
+
+    private fun formatPlaybackTime(timeMs: Long): String {
+        val totalSeconds = timeMs.coerceAtLeast(0L) / 1000L
+        val minutes = totalSeconds / 60L
+        val seconds = totalSeconds % 60L
+        return String.format(Locale.US, "%02d:%02d", minutes, seconds)
     }
 
     private fun startSelectedPlayback() {
@@ -601,6 +644,7 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
         private const val ARG_CONTENT_TYPE = "content_type"
         private const val KEY_PLAYBACK_REQUESTED = "video_playback_requested"
         private const val INLINE_CONTROLS_TIMEOUT_MS = 3_500L
+        private const val PLAYBACK_TIME_UPDATE_MS = 500L
 
         fun newInstance(
             mediaId: String,
