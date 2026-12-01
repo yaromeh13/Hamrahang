@@ -134,7 +134,8 @@ private fun HomeData.librarySection(
             HomeCard(
                 it.id,
                 it.title,
-                it.owner?.takeIf { owner -> owner.id != 0L }?.name.orEmpty(),
+                it.owner?.takeIf { owner -> owner.id != 0L }?.name
+                    ?: context.getString(if (it.isVideo) R.string.live_video else R.string.live_audio),
                 it.thumb.takeIf(String::isNotBlank),
                 ContentType.LIVE
             )
@@ -182,7 +183,8 @@ fun HomeData.liveFavoriteSection(isVideo: Boolean, context: Context): HomeSectio
             HomeCard(
                 id = it.id,
                 title = it.title,
-                subtitle = it.owner?.takeIf { owner -> owner.id != 0L }?.name.orEmpty(),
+                subtitle = it.owner?.takeIf { owner -> owner.id != 0L }?.name
+                    ?: context.getString(if (it.isVideo) R.string.live_video else R.string.live_audio),
                 image = it.thumb.takeIf(String::isNotBlank),
                 contentType = ContentType.LIVE
             )
