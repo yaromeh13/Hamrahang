@@ -656,21 +656,9 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
             return
         }
 
-        val cards = uniqueArtists.map { artist ->
-            HomeCard(
-                id = artist.id,
-                title = artist.displayTitle(),
-                subtitle = "",
-                image = artist.thumb,
-                contentType = null
-            )
-        }
-        artistsSection = HomeSection(
-            id = "collection_artists",
-            title = getString(R.string.section_artists),
-            source = PlaybackSource.HOME,
-            style = CardStyle.CIRCLE,
-            cards = cards
+        artistsSection = CollectionArtistsBinder.createSection(
+            context = requireContext(),
+            artists = uniqueArtists
         )
         artistsPortraitWidth = -1
         artistsLandscapeWidth = -1
