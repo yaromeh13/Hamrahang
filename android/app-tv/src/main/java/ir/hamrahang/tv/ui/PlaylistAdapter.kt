@@ -108,6 +108,12 @@ class PlaylistMediaAdapter(
                 image = media.value.thumb
                 fallback = R.drawable.ic_video
             }
+            is PlaylistMedia.LiveChannelItem -> {
+                title = media.value.title
+                subtitle = media.value.owner?.name.orEmpty()
+                image = media.value.thumb.takeIf { it.isNotBlank() }
+                fallback = if (media.value.isVideo) R.drawable.ic_video else R.drawable.ic_song
+            }
         }
 
         holder.title.text = title
