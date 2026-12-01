@@ -14596,7 +14596,8 @@ const PROFILE_KEY = 'ha_profile';
         const P = ensurePlayer();
         const current = P.nowPlaying;
         // همان آیتم: صف دوباره ساخته نشود و پخش در حال اجرا Pause نشود.
-        if (current && Number(current.id) === Number(target.id) && current.type === target.type) {
+        if (current && Number(current.id) === Number(target.id) &&
+            current.type === target.type && current.player === kind) {
             const media = GetActiveMediaElement();
             if (media && media.paused && !P.waiting) TogglePlayPause();
             return true;
