@@ -54,6 +54,37 @@ data class HomeSection(
     val cards: List<HomeCard>
 )
 
+sealed interface DetailPlaybackQueue {
+    data class Section(val section: HomeSection, val index: Int) : DetailPlaybackQueue
+    data class Live(val selected: LiveItem, val ownerItems: List<LiveItem>) : DetailPlaybackQueue
+}
+
+/** Keeps the originating row queue while its selected item is shown in a detail page. */
+object DetailPlaybackQueueStore {
+    private val queues = java.util.concurrent.ConcurrentHashMap<String, DetailPlaybackQueue>()
+
+    fun putSection(section: HomeSection, index: Int): String {
+        val token = java.util.UUID.randomUUID().toString()
+        queues[token] = DetailPlaybackQueue.Section(
+            section = section,
+            index = index.coerceIn(0, (section.cards.size - 1).coerceAtLeast(0))
+        )
+        return token
+    }
+
+    fun putLive(selected: LiveItem, ownerItems: List<LiveItem>): String {
+        val token = java.util.UUID.randomUUID().toString()
+        queues[token] = DetailPlaybackQueue.Live(selected, ownerItems.toList())
+        return token
+    }
+
+    fun get(token: String?): DetailPlaybackQueue? = token?.let(queues::get)
+
+    fun remove(token: String?) {
+        if (!token.isNullOrBlank()) queues.remove(token)
+    }
+}
+
 fun HomeData.toUi(context: Context): List<HomeSection> = buildList {
     sections
         .filterNot { row -> LibraryCategory.entries.any { it.sectionId == row.sessionId } }
