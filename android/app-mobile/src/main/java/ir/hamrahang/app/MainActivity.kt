@@ -58,7 +58,6 @@ import ir.hamrahang.app.ui.player.NowPlayingFragment
 import ir.hamrahang.app.ui.player.LyricsDetailFragment
 import ir.hamrahang.app.ui.video.VideoDetailFragment
 import ir.hamrahang.app.ui.player.VideoActivity
-import ir.hamrahang.app.ui.video.VideoDetailFragment
 import ir.hamrahang.tv.playback.PlaybackManager
 import ir.hamrahang.tv.data.local.ContentType
 import ir.hamrahang.tv.player.MediaType
