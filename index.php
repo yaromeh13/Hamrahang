@@ -1297,12 +1297,12 @@ h2{font-size:16px;margin:0 0 10px}
 .host-file-list{display:flex;flex-direction:column;gap:8px}
 .host-file-row{display:flex;flex-direction:column;align-items:stretch;gap:0;padding:12px 14px;border:1px solid var(--line);
   background:#0f1017;border-radius:13px;transition:border-color .16s,background .16s}
-.host-file-row-main{display:grid;grid-template-columns:19px 38px minmax(220px,1fr) auto auto auto;align-items:center;column-gap:12px;row-gap:8px;width:100%;min-width:0;box-sizing:border-box}
+.host-file-row-main{display:grid;grid-template-columns:19px 38px minmax(0,1fr) auto;align-items:center;column-gap:12px;row-gap:8px;width:100%;min-width:0;box-sizing:border-box}
 .host-file-main{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-width:0;width:100%;flex:initial;gap:2px}
 .host-file-name,.host-file-path{display:block;max-width:100%;white-space:normal;overflow-wrap:anywhere;word-break:normal}
 .host-file-details{display:flex;align-items:center;gap:4px 10px;flex-wrap:wrap;min-width:0}
 .host-file-row .host-file-meta{justify-self:end}
-.host-file-row .host-history-toggle{justify-self:end}
+.host-file-row .host-history-toggle{justify-self:auto}
 .host-backup-panel[hidden]{display:none!important}
 
 .host-file-row.is-selected{border-color:#1db95475;background:#1db9540d}
@@ -1317,17 +1317,22 @@ h2{font-size:16px;margin:0 0 10px}
 .host-file-tag{font-size:10px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;
   padding:3px 7px;border-radius:6px;background:#ffffff0d;color:var(--muted);border:1px solid var(--line)}
 .host-file-row .btn{flex:none}
+.host-file-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;min-width:0;flex:none}
+.host-file-actions .host-file-meta{justify-self:auto}
+.host-file-actions .btn{flex:none}
 .host-update-footer{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;
   padding:16px;border-top:1px solid var(--line)}
 .host-update-footer .btn{min-width:132px}
 .host-update-footer .btn svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 @media(max-width:600px){
-  .host-file-row-main{grid-template-columns:19px 32px minmax(0,1fr) auto auto;column-gap:9px}
+  .host-file-row-main{grid-template-columns:19px 32px minmax(0,1fr);column-gap:9px}
   .host-update-entry .host-update-card{align-items:flex-start;flex-wrap:wrap}
   .host-update-entry .host-update-card .btn{width:100%}
   .host-file-row{gap:9px;padding:10px}
   .host-file-icon{width:32px;height:32px}
   .host-file-meta{display:none}
+  .host-file-actions{grid-column:3;justify-self:end;flex-wrap:wrap;gap:6px}
+  .host-file-actions .host-file-meta{display:none}
   .host-file-row .btn{padding:7px 9px}
   .host-update-footer{position:sticky;bottom:0;background:#15161df2;backdrop-filter:blur(12px);z-index:5}
   .host-update-footer .btn{flex:1;min-width:0}
@@ -1699,9 +1704,9 @@ h2{font-size:16px;margin:0 0 10px}
                   <input class="host-file-check" type="checkbox" value="index.php" data-host-file checked>
                   <span class="host-file-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/></svg></span>
                   <span class="host-file-main"><span class="host-file-name">index.php</span><span class="host-file-path">GitHub: /index.php</span><span class="host-file-details"><span class="host-file-detail">Lines: <b data-file-lines="index.php">—</b></span><span class="host-file-detail">Last updated: <b class="host-file-updated" data-file-updated="index.php">—</b></span><span class="host-file-detail host-file-destination">Host: <b>/CDN/index.php</b> <span class="host-path-check" data-host-check="index.php" aria-live="polite">Checking…</span></span></span></span>
-                  <span class="host-file-meta"><span class="host-file-tag">PHP</span><span class="host-file-tag">Main page</span></span>
+                  <span class="host-file-actions"><span class="host-file-actions"><span class="host-file-actions"><span class="host-file-actions"><span class="host-file-actions"><span class="host-file-actions"><span class="host-file-actions"><span class="host-file-actions"><span class="host-file-actions"><span class="host-file-meta"><span class="host-file-tag">PHP</span><span class="host-file-tag">Main page</span></span>
                   <button class="btn btn-ghost btn-sm" type="button" data-host-toggle="index.php">Select</button>
-                  <button class="btn btn-ghost btn-sm host-history-toggle" type="button" data-host-history="index.php" aria-expanded="false">Versions</button>
+                  <button class="btn btn-ghost btn-sm host-history-toggle" type="button" data-host-history="index.php" aria-expanded="false">Versions</button></span>
                   </div>
                   <div class="host-backup-panel" data-host-backup-panel="index.php" hidden aria-live="polite"></div>
                 </div>
@@ -1712,7 +1717,7 @@ h2{font-size:16px;margin:0 0 10px}
                   <span class="host-file-main"><span class="host-file-name">index.html</span><span class="host-file-path">GitHub: /index.html</span><span class="host-file-details"><span class="host-file-detail">Lines: <b data-file-lines="index.html">—</b></span><span class="host-file-detail">Last updated: <b class="host-file-updated" data-file-updated="index.html">—</b></span><span class="host-file-detail host-file-destination">Host: <b>/tv/index.html</b> <span class="host-path-check" data-host-check="index.html" aria-live="polite">Checking…</span></span></span></span>
                   <span class="host-file-meta"><span class="host-file-tag">HTML</span><span class="host-file-tag">TV entry page</span></span>
                   <button class="btn btn-ghost btn-sm" type="button" data-host-toggle="index.html">Select</button>
-                  <button class="btn btn-ghost btn-sm host-history-toggle" type="button" data-host-history="index.html" aria-expanded="false">Versions</button>
+                  <button class="btn btn-ghost btn-sm host-history-toggle" type="button" data-host-history="index.html" aria-expanded="false">Versions</button></span>
                   </div>
                   <div class="host-backup-panel" data-host-backup-panel="index.html" hidden aria-live="polite"></div>
                 </div>
@@ -1723,7 +1728,7 @@ h2{font-size:16px;margin:0 0 10px}
                   <span class="host-file-main"><span class="host-file-name">main.css</span><span class="host-file-path">GitHub: /main.css</span><span class="host-file-details"><span class="host-file-detail">Lines: <b data-file-lines="main.css">—</b></span><span class="host-file-detail">Last updated: <b class="host-file-updated" data-file-updated="main.css">—</b></span><span class="host-file-detail host-file-destination">Host: <b>/main.css</b> <span class="host-path-check" data-host-check="main.css" aria-live="polite">Checking…</span></span></span></span>
                   <span class="host-file-meta"><span class="host-file-tag">CSS</span><span class="host-file-tag">Website styles</span></span>
                   <button class="btn btn-ghost btn-sm" type="button" data-host-toggle="main.css">Select</button>
-                  <button class="btn btn-ghost btn-sm host-history-toggle" type="button" data-host-history="main.css" aria-expanded="false">Versions</button>
+                  <button class="btn btn-ghost btn-sm host-history-toggle" type="button" data-host-history="main.css" aria-expanded="false">Versions</button></span>
                   </div>
                   <div class="host-backup-panel" data-host-backup-panel="main.css" hidden aria-live="polite"></div>
                 </div>
@@ -1734,7 +1739,7 @@ h2{font-size:16px;margin:0 0 10px}
                   <span class="host-file-main"><span class="host-file-name">tv.css</span><span class="host-file-path">GitHub: /tv.css</span><span class="host-file-details"><span class="host-file-detail">Lines: <b data-file-lines="tv.css">—</b></span><span class="host-file-detail">Last updated: <b class="host-file-updated" data-file-updated="tv.css">—</b></span><span class="host-file-detail host-file-destination">Host: <b>/tv/tv.css</b> <span class="host-path-check" data-host-check="tv.css" aria-live="polite">Checking…</span></span></span></span>
                   <span class="host-file-meta"><span class="host-file-tag">CSS</span><span class="host-file-tag">TV styles</span></span>
                   <button class="btn btn-ghost btn-sm" type="button" data-host-toggle="tv.css">Select</button>
-                  <button class="btn btn-ghost btn-sm host-history-toggle" type="button" data-host-history="tv.css" aria-expanded="false">Versions</button>
+                  <button class="btn btn-ghost btn-sm host-history-toggle" type="button" data-host-history="tv.css" aria-expanded="false">Versions</button></span>
                   </div>
                   <div class="host-backup-panel" data-host-backup-panel="tv.css" hidden aria-live="polite"></div>
                 </div>
@@ -1745,7 +1750,7 @@ h2{font-size:16px;margin:0 0 10px}
                   <span class="host-file-main"><span class="host-file-name">spatial_navigation.js</span><span class="host-file-path">GitHub: /spatial_navigation.js</span><span class="host-file-details"><span class="host-file-detail">Lines: <b data-file-lines="spatial_navigation.js">—</b></span><span class="host-file-detail">Last updated: <b class="host-file-updated" data-file-updated="spatial_navigation.js">—</b></span><span class="host-file-detail host-file-destination">Host: <b>/tv/js/spatial_navigation.js</b> <span class="host-path-check" data-host-check="spatial_navigation.js" aria-live="polite">Checking…</span></span></span></span>
                   <span class="host-file-meta"><span class="host-file-tag">JS</span><span class="host-file-tag">Remote navigation</span></span>
                   <button class="btn btn-ghost btn-sm" type="button" data-host-toggle="spatial_navigation.js">Select</button>
-                  <button class="btn btn-ghost btn-sm host-history-toggle" type="button" data-host-history="spatial_navigation.js" aria-expanded="false">Versions</button>
+                  <button class="btn btn-ghost btn-sm host-history-toggle" type="button" data-host-history="spatial_navigation.js" aria-expanded="false">Versions</button></span>
                   </div>
                   <div class="host-backup-panel" data-host-backup-panel="spatial_navigation.js" hidden aria-live="polite"></div>
                 </div>
@@ -1756,7 +1761,7 @@ h2{font-size:16px;margin:0 0 10px}
                   <span class="host-file-main"><span class="host-file-name">tvdebug.js</span><span class="host-file-path">GitHub: /tvdebug.js</span><span class="host-file-details"><span class="host-file-detail">Lines: <b data-file-lines="tvdebug.js">—</b></span><span class="host-file-detail">Last updated: <b class="host-file-updated" data-file-updated="tvdebug.js">—</b></span><span class="host-file-detail host-file-destination">Host: <b>/tv/tvdebug.js</b> <span class="host-path-check" data-host-check="tvdebug.js" aria-live="polite">Checking…</span></span></span></span>
                   <span class="host-file-meta"><span class="host-file-tag">JS</span><span class="host-file-tag">TV diagnostics</span></span>
                   <button class="btn btn-ghost btn-sm" type="button" data-host-toggle="tvdebug.js">Select</button>
-                  <button class="btn btn-ghost btn-sm host-history-toggle" type="button" data-host-history="tvdebug.js" aria-expanded="false">Versions</button>
+                  <button class="btn btn-ghost btn-sm host-history-toggle" type="button" data-host-history="tvdebug.js" aria-expanded="false">Versions</button></span>
                   </div>
                   <div class="host-backup-panel" data-host-backup-panel="tvdebug.js" hidden aria-live="polite"></div>
                 </div>
@@ -1767,7 +1772,7 @@ h2{font-size:16px;margin:0 0 10px}
                   <span class="host-file-main"><span class="host-file-name">ha.php</span><span class="host-file-path">GitHub: /ha.php</span><span class="host-file-details"><span class="host-file-detail">Lines: <b data-file-lines="ha.php">—</b></span><span class="host-file-detail">Last updated: <b class="host-file-updated" data-file-updated="ha.php">—</b></span><span class="host-file-detail host-file-destination">Host: <b>/ha.php</b> <span class="host-path-check" data-host-check="ha.php" aria-live="polite">Checking…</span></span></span></span>
                   <span class="host-file-meta"><span class="host-file-tag">PHP</span><span class="host-file-tag">API</span></span>
                   <button class="btn btn-ghost btn-sm" type="button" data-host-toggle="ha.php">Select</button>
-                  <button class="btn btn-ghost btn-sm host-history-toggle" type="button" data-host-history="ha.php" aria-expanded="false">Versions</button>
+                  <button class="btn btn-ghost btn-sm host-history-toggle" type="button" data-host-history="ha.php" aria-expanded="false">Versions</button></span>
                   </div>
                   <div class="host-backup-panel" data-host-backup-panel="ha.php" hidden aria-live="polite"></div>
                 </div>
@@ -1778,7 +1783,7 @@ h2{font-size:16px;margin:0 0 10px}
                   <span class="host-file-main"><span class="host-file-name">h_api.php</span><span class="host-file-path">GitHub: /h_api.php</span><span class="host-file-details"><span class="host-file-detail">Lines: <b data-file-lines="h_api.php">—</b></span><span class="host-file-detail">Last updated: <b class="host-file-updated" data-file-updated="h_api.php">—</b></span><span class="host-file-detail host-file-destination">Host: <b>/int/h_api.php</b> <span class="host-path-check" data-host-check="h_api.php" aria-live="polite">Checking…</span></span></span></span>
                   <span class="host-file-meta"><span class="host-file-tag">PHP</span><span class="host-file-tag">API core</span></span>
                   <button class="btn btn-ghost btn-sm" type="button" data-host-toggle="h_api.php">Select</button>
-                  <button class="btn btn-ghost btn-sm host-history-toggle" type="button" data-host-history="h_api.php" aria-expanded="false">Versions</button>
+                  <button class="btn btn-ghost btn-sm host-history-toggle" type="button" data-host-history="h_api.php" aria-expanded="false">Versions</button></span>
                   </div>
                   <div class="host-backup-panel" data-host-backup-panel="h_api.php" hidden aria-live="polite"></div>
                 </div>
@@ -1789,7 +1794,7 @@ h2{font-size:16px;margin:0 0 10px}
                   <span class="host-file-main"><span class="host-file-name">tv-api.php</span><span class="host-file-path">GitHub: /tv-api.php</span><span class="host-file-details"><span class="host-file-detail">Lines: <b data-file-lines="tv-api.php">—</b></span><span class="host-file-detail">Last updated: <b class="host-file-updated" data-file-updated="tv-api.php">—</b></span><span class="host-file-detail host-file-destination">Host: <b>/tv/tv-api.php</b> <span class="host-path-check" data-host-check="tv-api.php" aria-live="polite">Checking…</span></span></span></span>
                   <span class="host-file-meta"><span class="host-file-tag">PHP</span><span class="host-file-tag">TV API</span></span>
                   <button class="btn btn-ghost btn-sm" type="button" data-host-toggle="tv-api.php">Select</button>
-                  <button class="btn btn-ghost btn-sm host-history-toggle" type="button" data-host-history="tv-api.php" aria-expanded="false">Versions</button>
+                  <button class="btn btn-ghost btn-sm host-history-toggle" type="button" data-host-history="tv-api.php" aria-expanded="false">Versions</button></span>
                   </div>
                   <div class="host-backup-panel" data-host-backup-panel="tv-api.php" hidden aria-live="polite"></div>
                 </div>
