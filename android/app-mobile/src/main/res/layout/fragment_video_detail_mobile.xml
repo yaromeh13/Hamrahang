@@ -23,6 +23,7 @@
                 android:paddingBottom="28dp">
 
                 <FrameLayout
+                    android:id="@+id/videoDetailPlayerContainer"
                     android:layout_width="match_parent"
                     android:layout_height="220dp"
                     android:background="#000000">
