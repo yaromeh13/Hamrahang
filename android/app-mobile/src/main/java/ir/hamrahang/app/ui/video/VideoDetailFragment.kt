@@ -453,7 +453,7 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
         val shouldShowControls = selectedIsCurrent && (controller?.isPlaying != true || inlineControlsVisible)
         view?.findViewById<View>(R.id.videoDetailPlayerActions)?.isVisible = shouldShowControls
         view?.findViewById<MaterialToolbar>(R.id.videoDetailToolbar)?.isVisible =
-            !selectedIsCurrent || !controller.isPlaying || inlineControlsVisible
+            !selectedIsCurrent || controller?.isPlaying != true || inlineControlsVisible
         if (selectedIsCurrent && controller?.isPlaying == true && !inlineControlsVisible) {
             controlsHandler.removeCallbacks(hideInlineControlsRunnable)
         } else if (!selectedIsCurrent || controller?.isPlaying != true) {
