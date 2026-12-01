@@ -10104,10 +10104,15 @@ $stmt->execute();*/
     
         switch ($Q1) {
             case 'latest':
+                // All active albums; for equal release dates, prioritize act 3, then 2, then 1.
                 $QACT = 'album.album_act != 0';
                 break;
             case 'featured':
                 $QACT = 'album.album_act = 2';
+                break;
+            case 'promoted':
+                // Promoted albums are explicitly marked with act 3.
+                $QACT = 'album.album_act = 3';
                 break;
             default:
                 echo json_encode(['error' => 'invalid_action']);
@@ -10119,7 +10124,7 @@ $stmt->execute();*/
             SELECT *
             FROM album
             WHERE $QACT
-            ORDER BY album.album_rd DESC
+            ORDER BY album.album_rd DESC, album.album_act DESC, album.id_album DESC
             LIMIT 40
         ";
         $result_album = $conn->query($sql_album);
