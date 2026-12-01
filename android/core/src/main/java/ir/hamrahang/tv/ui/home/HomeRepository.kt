@@ -195,37 +195,38 @@ class HomeRepository(
         }
     }
 
-    suspend fun buildMusicVideoRow(): HomeFeedSection? {
-
+    /** Top music videos come from /video/top; the shared video endpoint is filtered by type. */
+    suspend fun buildTopMusicVideosRow(): HomeFeedSection? {
         return try {
-
-            val MusicVideos =
-                musicVideoRepository.getLatestMusicVideos()
-
-            if (MusicVideos.isEmpty())
-                null
-            else
-
-                HomeFeedSection.MusicVideos(
-
-                    title = null,
-
-                    items = MusicVideos,
-
-                    sessionId = "home_musicvideo",
-
-                    sessionTitle = "Music Videos",
-
-                    sessionSource = PlaybackSource.HOME
-
-                )
-
+            val musicVideos = musicVideoRepository.getTopMusicVideos()
+            if (musicVideos.isEmpty()) null
+            else HomeFeedSection.MusicVideos(
+                title = null,
+                items = musicVideos,
+                sessionId = "home_musicvideo",
+                sessionTitle = "Music Videos",
+                sessionSource = PlaybackSource.HOME
+            )
         } catch (e: Exception) {
-
             null
-
         }
+    }
 
+    /** Latest music videos come from /video/latest and retain the API's ordering. */
+    suspend fun buildLatestMusicVideosRow(): HomeFeedSection? {
+        return try {
+            val musicVideos = musicVideoRepository.getLatestMusicVideos()
+            if (musicVideos.isEmpty()) null
+            else HomeFeedSection.MusicVideos(
+                title = null,
+                items = musicVideos,
+                sessionId = "home_latest_musicvideos",
+                sessionTitle = "Latest Music Videos",
+                sessionSource = PlaybackSource.HOME
+            )
+        } catch (e: Exception) {
+            null
+        }
     }
 
     suspend fun buildVideoRow(): HomeFeedSection? {
