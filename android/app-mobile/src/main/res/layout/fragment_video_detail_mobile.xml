@@ -61,7 +61,7 @@
                             android:background="?attr/selectableItemBackgroundBorderless"
                             android:contentDescription="@string/video_detail_settings"
                             android:padding="10dp"
-                            android:src="@drawable/ic_nav_settings" />
+                            android:src="@android:color/transparent" />
 
                         <ImageButton
                             android:id="@+id/videoDetailFullscreen"
