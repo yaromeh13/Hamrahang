@@ -258,6 +258,24 @@ class HomeRepository(
         }
 
     }
+
+    /** Latest albums are fetched from /album/latest; keep the API's date/act ordering intact. */
+    suspend fun buildLatestAlbumsRow(): HomeFeedSection? {
+        return try {
+            val albums = albumRepository.getLatestAlbums()
+            if (albums.isEmpty()) null
+            else HomeFeedSection.Albums(
+                title = "Last Albums",
+                items = albums,
+                sessionId = "home_latest_albums",
+                sessionTitle = "Last Albums",
+                sessionSource = PlaybackSource.HOME
+            )
+        } catch (e: Exception) {
+            null
+        }
+    }
+
 /*
     suspend fun buildTrendingRow(): HomeFeedSection? {
 
