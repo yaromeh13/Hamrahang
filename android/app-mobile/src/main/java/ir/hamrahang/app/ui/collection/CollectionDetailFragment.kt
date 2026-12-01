@@ -665,14 +665,18 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
                 LinearLayoutManager.HORIZONTAL,
                 false
             )
-            val available = resources.displayMetrics.widthPixels -
-                recycler.paddingLeft - recycler.paddingRight
-            val cardWidth = (
-                available / CardMetrics.visibleCards(resources.configuration, CardStyle.CIRCLE)
-            ).toInt()
-            recycler.adapter = CardAdapter(artistSection, cardWidth) { _, index ->
-                artistSection.cards.getOrNull(index)?.let { card ->
-                    (activity as? ir.hamrahang.app.MainActivity)?.openArtist(card.id)
+            // Use the measured RecyclerView width; in landscape it occupies only
+            // the content column beside the artwork, not the full display width.
+            recycler.doOnLayout { laidOutRecycler ->
+                val available = laidOutRecycler.width -
+                    laidOutRecycler.paddingLeft - laidOutRecycler.paddingRight
+                val cardWidth = (
+                    available / CardMetrics.visibleCards(resources.configuration, CardStyle.CIRCLE)
+                ).toInt()
+                laidOutRecycler.adapter = CardAdapter(artistSection, cardWidth) { _, index ->
+                    artistSection.cards.getOrNull(index)?.let { card ->
+                        (activity as? ir.hamrahang.app.MainActivity)?.openArtist(card.id)
+                    }
                 }
             }
         }
