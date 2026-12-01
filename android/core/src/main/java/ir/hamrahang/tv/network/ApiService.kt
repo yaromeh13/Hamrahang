@@ -51,6 +51,11 @@ interface ApiService {
         @Body body: ir.hamrahang.tv.data.live.ResolveLivesRequest
     ): List<LiveDto>
 
+    @GET("video/top")
+    suspend fun getTopVideos(
+        @Query("_qjs") qjs: String = "ep"
+    ): List<VideoDto>
+
     @GET("video/latest")
     suspend fun getLatestVideos(
         @Query("_qjs") qjs: String = "ep"
