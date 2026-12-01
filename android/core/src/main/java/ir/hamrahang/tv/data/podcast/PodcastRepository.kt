@@ -89,26 +89,26 @@ class PodcastRepository {
         return toDomain(entity)
     }
 
-    /** Latest podcasts share /song/latest with songs; select only podcast items by meta.type. */
+    /**
+     * Latest podcasts are selected from Room after the shared /song/latest feed
+     * has already been fetched by the Songs row. Keep the API ordering:
+     * release date DESC, act DESC, id DESC.
+     */
     suspend fun getLatestPodcasts(): List<Podcast> {
-        return try {
-            val dto = ApiClient.api.getLatestSongs()
-                .filter { it.meta?.type == "podcast" }
-
-            dto.forEach { podcast ->
-                podcast.artists?.forEach {
-                    DatabaseUpdater.artist.syncMini(it.toArtistDto())
+        return dao.getAll()
+            .asSequence()
+            .filter { PodcastEntityMapper.jsonToMeta(it.meta)?.type == "podcast" }
+            .sortedWith(
+                compareByDescending<PodcastEntity> {
+                    PodcastEntityMapper.jsonToMeta(it.meta)?.rls.orEmpty()
+                }.thenByDescending {
+                    PodcastEntityMapper.jsonToMeta(it.meta)?.act ?: 0
+                }.thenByDescending {
+                    it.id
                 }
-                DatabaseUpdater.syncParents(podcast.parents ?: emptyList())
-                DatabaseUpdater.podcast.syncMini(podcast)
-            }
-
-            getByIds(dto.mapNotNull { it.id })
-        } catch (error: CancellationException) {
-            throw error
-        } catch (_: Exception) {
-            getAll()
-        }
+            )
+            .toList()
+            .map { toDomain(it) }
     }
 
     suspend fun getAll(): List<Podcast> {
