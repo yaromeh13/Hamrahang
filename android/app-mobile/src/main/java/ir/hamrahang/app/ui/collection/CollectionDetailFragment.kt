@@ -386,8 +386,6 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
                 )
             )
         )
-        binding.collectionMeta.isVisible = true
-        binding.collectionMetaLand.isVisible = true
         binding.tracksTitle.isVisible = false
         binding.tracksTitleLand.isVisible = false
         binding.tracks.isVisible = false
@@ -551,8 +549,10 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
             countText.append(numberFormat.format(count))
             appendIcon(iconRes)
         }
-        appendCount(audioCount, R.drawable.ic_song)
-        appendCount(videoCount, R.drawable.ic_video)
+        if (showCount) {
+            appendCount(audioCount, R.drawable.ic_song)
+            appendCount(videoCount, R.drawable.ic_video)
+        }
         durationSeconds?.takeIf { it > 0L }?.let { duration ->
             appendSeparator()
             appendIcon(R.drawable.ic_time)
