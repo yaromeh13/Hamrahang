@@ -157,11 +157,11 @@ class HeroWidget(
                         showItem()
 
                         bindItemTitle(album.displayTitle(), album.name)
-                        bindHeroArt(ImageResolver.hero(album.meta), R.drawable.ic_album_disk)
+                        bindHeroArt(ImageResolver.hero(album.meta), R.drawable.ic_album)
                         TvImageLoader.request(
                             itemCover,
                             album.thumb,
-                            R.drawable.ic_album_disk
+                            R.drawable.ic_album
                         ).transform(
                             CenterCrop(),
                             RoundedCorners(24)
