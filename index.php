@@ -168,6 +168,151 @@ function remote_json($qjs, array $query = array(), $body = null)
 
 $mode = isset($_GET['mode']) ? (string) $_GET['mode'] : '';
 
+
+/* ---- Host Update: fixed GitHub-to-host allowlist ---- */
+function host_update_map()
+{
+    $hostRoot = dirname(__DIR__);
+    return array(
+        'index.php' => array('source' => 'index.php', 'label' => '/CDN/index.php', 'target' => __FILE__),
+        'index.html' => array('source' => 'index.html', 'label' => '/tv/index.html', 'target' => $hostRoot . '/tv/index.html'),
+        'tv.css' => array('source' => 'tv.css', 'label' => '/tv/tv.css', 'target' => $hostRoot . '/tv/tv.css'),
+        'ha.php' => array('source' => 'ha.php', 'label' => '/ha.php', 'target' => $hostRoot . '/ha.php'),
+        'h_api.php' => array('source' => 'h_api.php', 'label' => '/int/h_api.php', 'target' => $hostRoot . '/int/h_api.php')
+    );
+}
+
+function host_update_download($sourcePath)
+{
+    $url = 'https://raw.githubusercontent.com/yaromeh13/Hamrahang/main/' . str_replace('%2F', '/', rawurlencode($sourcePath));
+    $body = false;
+    $status = 0;
+    if (function_exists('curl_init')) {
+        $ch = curl_init($url);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 10);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 60);
+        curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
+        curl_setopt($ch, CURLOPT_MAXREDIRS, 3);
+        curl_setopt($ch, CURLOPT_USERAGENT, 'HamrahangHostUpdater/1.0');
+        $body = curl_exec($ch);
+        $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $error = curl_error($ch);
+        curl_close($ch);
+        if ($body === false) return array('error' => 'github_unreachable', 'detail' => $error);
+    } else {
+        $ctx = stream_context_create(array('http' => array(
+            'method' => 'GET',
+            'timeout' => 60,
+            'header' => "User-Agent: HamrahangHostUpdater/1.0\r\n"
+        )));
+        $body = @file_get_contents($url, false, $ctx);
+        if (isset($http_response_header[0]) && preg_match('/\s(\d{3})\s/', $http_response_header[0], $m)) {
+            $status = (int) $m[1];
+        }
+    }
+    if ($status !== 200 || !is_string($body) || $body === '') {
+        return array('error' => 'github_download_failed', 'detail' => 'HTTP ' . $status);
+    }
+    if (strlen($body) > 8 * 1024 * 1024) {
+        return array('error' => 'file_too_large');
+    }
+    return array('content' => $body);
+}
+
+function host_update_write($fileKey, array $entry, $content)
+{
+    $target = $entry['target'];
+    $dir = dirname($target);
+    if (!is_dir($dir) || !is_writable($dir)) {
+        return array('ok' => false, 'error' => 'destination_not_writable', 'path' => $entry['label']);
+    }
+    if (is_link($target)) {
+        return array('ok' => false, 'error' => 'destination_symlink_blocked', 'path' => $entry['label']);
+    }
+    $realDir = realpath($dir);
+    if ($realDir === false || $realDir !== $dir) {
+        return array('ok' => false, 'error' => 'destination_path_check_failed', 'path' => $entry['label']);
+    }
+
+    $backupDir = rtrim(sys_get_temp_dir(), DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'hamrahang-host-update-backups';
+    if (!is_dir($backupDir) && !@mkdir($backupDir, 0700, true) && !is_dir($backupDir)) {
+        return array('ok' => false, 'error' => 'backup_directory_failed', 'path' => $entry['label']);
+    }
+
+    $backup = '';
+    if (is_file($target)) {
+        $backup = $backupDir . DIRECTORY_SEPARATOR
+            . preg_replace('/[^a-zA-Z0-9._-]/', '_', $fileKey)
+            . '.' . date('Ymd-His') . '.bak';
+        if (!@copy($target, $backup)) {
+            return array('ok' => false, 'error' => 'backup_failed', 'path' => $entry['label']);
+        }
+        @chmod($backup, 0600);
+    }
+
+    $tmp = @tempnam($dir, '.hrh-update-');
+    if ($tmp === false) {
+        return array('ok' => false, 'error' => 'temporary_file_failed', 'path' => $entry['label'], 'backup' => $backup);
+    }
+    $written = @file_put_contents($tmp, $content, LOCK_EX);
+    if ($written === false || $written !== strlen($content)) {
+        @unlink($tmp);
+        return array('ok' => false, 'error' => 'write_failed', 'path' => $entry['label'], 'backup' => $backup);
+    }
+    if (is_file($target)) @chmod($tmp, fileperms($target) & 0777);
+    if (!@rename($tmp, $target)) {
+        @unlink($tmp);
+        return array('ok' => false, 'error' => 'replace_failed', 'path' => $entry['label'], 'backup' => $backup);
+    }
+    return array(
+        'ok' => true,
+        'path' => $entry['label'],
+        'bytes' => (int) $written,
+        'backup' => $backup
+    );
+}
+
+/* ---- deploy selected allowlisted files; administrator level 9 only ---- */
+if ($mode === 'host_update') {
+    $adm = admin_session();
+    if ($adm === null || (int) $adm['act'] < 9) {
+        send_json(array('error' => 'forbidden'), 403);
+    }
+    if (isset($_SERVER['REQUEST_METHOD']) && strtoupper($_SERVER['REQUEST_METHOD']) !== 'POST') {
+        send_json(array('error' => 'method_not_allowed'), 405);
+    }
+    assert_csrf();
+    $payload = json_decode(raw_body(), true);
+    if (!is_array($payload) || empty($payload['files']) || !is_array($payload['files'])) {
+        send_json(array('error' => 'bad_payload'), 400);
+    }
+    $map = host_update_map();
+    $results = array();
+    $seen = array();
+    foreach ($payload['files'] as $key) {
+        $key = is_string($key) ? trim($key) : '';
+        if ($key === '' || isset($seen[$key])) continue;
+        $seen[$key] = true;
+        if (!isset($map[$key])) {
+            $results[] = array('file' => $key, 'ok' => false, 'error' => 'destination_not_configured');
+            continue;
+        }
+        $download = host_update_download($map[$key]['source']);
+        if (isset($download['error'])) {
+            $results[] = array_merge(array('file' => $key, 'ok' => false), $download);
+            continue;
+        }
+        $write = host_update_write($key, $map[$key], $download['content']);
+        $results[] = array_merge(array('file' => $key), $write);
+    }
+    $allOk = !empty($results);
+    foreach ($results as $result) {
+        if (empty($result['ok'])) { $allOk = false; break; }
+    }
+    send_json(array('ok' => $allOk, 'results' => $results));
+}
+
 /* ---- session state (read only, no token required) ---- */
 if ($mode === 'state') {
     $adm = admin_session();
@@ -1437,42 +1582,49 @@ h2{font-size:16px;margin:0 0 10px}
                   <button class="btn btn-ghost btn-sm" id="hostSelectAll" type="button">Select all</button>
                   <button class="btn btn-ghost btn-sm" id="hostUnselectAll" type="button">Unselect all</button>
                 </div>
-                <div class="host-update-count" id="hostUpdateCount" aria-live="polite"><b>0</b> of 8 files selected</div>
+                <div class="host-update-count" id="hostUpdateCount" aria-live="polite"><b>0</b> of 9 files selected</div>
               </div>
 
               <div class="host-file-list" id="hostFileList" style="margin-top:14px">
                 <label class="host-file-row" data-host-file-row>
                   <input class="host-file-check" type="checkbox" value="index.php" data-host-file checked>
                   <span class="host-file-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/></svg></span>
-                  <span class="host-file-main"><span class="host-file-name">index.php</span><span class="host-file-path">/index.php</span><span class="host-file-details"><span class="host-file-detail">Lines: <b data-file-lines="index.php">—</b></span><span class="host-file-detail">Last updated: <b class="host-file-updated" data-file-updated="index.php">—</b></span></span></span>
+                  <span class="host-file-main"><span class="host-file-name">index.php</span><span class="host-file-path">/CDN/index.php</span><span class="host-file-details"><span class="host-file-detail">Lines: <b data-file-lines="index.php">—</b></span><span class="host-file-detail">Last updated: <b class="host-file-updated" data-file-updated="index.php">—</b></span></span></span>
                   <span class="host-file-meta"><span class="host-file-tag">PHP</span><span class="host-file-tag">Main page</span></span>
                   <button class="btn btn-ghost btn-sm" type="button" data-host-toggle="index.php">Select</button>
                 </label>
                 <label class="host-file-row" data-host-file-row>
+                  <input class="host-file-check" type="checkbox" value="index.html" data-host-file>
+                  <span class="host-file-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/></svg></span>
+                  <span class="host-file-main"><span class="host-file-name">index.html</span><span class="host-file-path">/tv/index.html</span><span class="host-file-details"><span class="host-file-detail">Lines: <b data-file-lines="index.html">—</b></span><span class="host-file-detail">Last updated: <b class="host-file-updated" data-file-updated="index.html">—</b></span></span></span>
+                  <span class="host-file-meta"><span class="host-file-tag">HTML</span><span class="host-file-tag">TV entry page</span></span>
+                  <button class="btn btn-ghost btn-sm" type="button" data-host-toggle="index.html">Select</button>
+                </label>
+                <label class="host-file-row" data-host-file-row>
                   <input class="host-file-check" type="checkbox" value="main.css" data-host-file checked>
                   <span class="host-file-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 4h14v16H5z"/><path d="M8 8h8M8 12h5M8 16h8"/></svg></span>
-                  <span class="host-file-main"><span class="host-file-name">main.css</span><span class="host-file-path">/main.css</span><span class="host-file-details"><span class="host-file-detail">Lines: <b data-file-lines="main.css">—</b></span><span class="host-file-detail">Last updated: <b class="host-file-updated" data-file-updated="main.css">—</b></span></span></span>
+                  <span class="host-file-main"><span class="host-file-name">main.css</span><span class="host-file-path">Destination not configured</span><span class="host-file-details"><span class="host-file-detail">Lines: <b data-file-lines="main.css">—</b></span><span class="host-file-detail">Last updated: <b class="host-file-updated" data-file-updated="main.css">—</b></span></span></span>
                   <span class="host-file-meta"><span class="host-file-tag">CSS</span><span class="host-file-tag">Website styles</span></span>
                   <button class="btn btn-ghost btn-sm" type="button" data-host-toggle="main.css">Select</button>
                 </label>
                 <label class="host-file-row" data-host-file-row>
                   <input class="host-file-check" type="checkbox" value="tv.css" data-host-file checked>
                   <span class="host-file-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 4h14v16H5z"/><path d="M8 8h8M8 12h5M8 16h8"/></svg></span>
-                  <span class="host-file-main"><span class="host-file-name">tv.css</span><span class="host-file-path">/tv.css</span><span class="host-file-details"><span class="host-file-detail">Lines: <b data-file-lines="tv.css">—</b></span><span class="host-file-detail">Last updated: <b class="host-file-updated" data-file-updated="tv.css">—</b></span></span></span>
+                  <span class="host-file-main"><span class="host-file-name">tv.css</span><span class="host-file-path">/tv/tv.css</span><span class="host-file-details"><span class="host-file-detail">Lines: <b data-file-lines="tv.css">—</b></span><span class="host-file-detail">Last updated: <b class="host-file-updated" data-file-updated="tv.css">—</b></span></span></span>
                   <span class="host-file-meta"><span class="host-file-tag">CSS</span><span class="host-file-tag">TV styles</span></span>
                   <button class="btn btn-ghost btn-sm" type="button" data-host-toggle="tv.css">Select</button>
                 </label>
                 <label class="host-file-row" data-host-file-row>
                   <input class="host-file-check" type="checkbox" value="spatial_navigation.js" data-host-file checked>
                   <span class="host-file-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h12v18H6z"/><path d="m9 9 2 3-2 3M13 15h3"/></svg></span>
-                  <span class="host-file-main"><span class="host-file-name">spatial_navigation.js</span><span class="host-file-path">/spatial_navigation.js</span><span class="host-file-details"><span class="host-file-detail">Lines: <b data-file-lines="spatial_navigation.js">—</b></span><span class="host-file-detail">Last updated: <b class="host-file-updated" data-file-updated="spatial_navigation.js">—</b></span></span></span>
+                  <span class="host-file-main"><span class="host-file-name">spatial_navigation.js</span><span class="host-file-path">Destination not configured</span><span class="host-file-details"><span class="host-file-detail">Lines: <b data-file-lines="spatial_navigation.js">—</b></span><span class="host-file-detail">Last updated: <b class="host-file-updated" data-file-updated="spatial_navigation.js">—</b></span></span></span>
                   <span class="host-file-meta"><span class="host-file-tag">JS</span><span class="host-file-tag">Remote navigation</span></span>
                   <button class="btn btn-ghost btn-sm" type="button" data-host-toggle="spatial_navigation.js">Select</button>
                 </label>
                 <label class="host-file-row" data-host-file-row>
                   <input class="host-file-check" type="checkbox" value="tvdebug.js" data-host-file checked>
                   <span class="host-file-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h12v18H6z"/><path d="m9 9 2 3-2 3M13 15h3"/></svg></span>
-                  <span class="host-file-main"><span class="host-file-name">tvdebug.js</span><span class="host-file-path">/tvdebug.js</span><span class="host-file-details"><span class="host-file-detail">Lines: <b data-file-lines="tvdebug.js">—</b></span><span class="host-file-detail">Last updated: <b class="host-file-updated" data-file-updated="tvdebug.js">—</b></span></span></span>
+                  <span class="host-file-main"><span class="host-file-name">tvdebug.js</span><span class="host-file-path">Destination not configured</span><span class="host-file-details"><span class="host-file-detail">Lines: <b data-file-lines="tvdebug.js">—</b></span><span class="host-file-detail">Last updated: <b class="host-file-updated" data-file-updated="tvdebug.js">—</b></span></span></span>
                   <span class="host-file-meta"><span class="host-file-tag">JS</span><span class="host-file-tag">TV diagnostics</span></span>
                   <button class="btn btn-ghost btn-sm" type="button" data-host-toggle="tvdebug.js">Select</button>
                 </label>
@@ -1486,14 +1638,14 @@ h2{font-size:16px;margin:0 0 10px}
                 <label class="host-file-row" data-host-file-row>
                   <input class="host-file-check" type="checkbox" value="h_api.php" data-host-file>
                   <span class="host-file-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/></svg></span>
-                  <span class="host-file-main"><span class="host-file-name">h_api.php</span><span class="host-file-path">/h_api.php</span><span class="host-file-details"><span class="host-file-detail">Lines: <b data-file-lines="h_api.php">—</b></span><span class="host-file-detail">Last updated: <b class="host-file-updated" data-file-updated="h_api.php">—</b></span></span></span>
+                  <span class="host-file-main"><span class="host-file-name">h_api.php</span><span class="host-file-path">/int/h_api.php</span><span class="host-file-details"><span class="host-file-detail">Lines: <b data-file-lines="h_api.php">—</b></span><span class="host-file-detail">Last updated: <b class="host-file-updated" data-file-updated="h_api.php">—</b></span></span></span>
                   <span class="host-file-meta"><span class="host-file-tag">PHP</span><span class="host-file-tag">API core</span></span>
                   <button class="btn btn-ghost btn-sm" type="button" data-host-toggle="h_api.php">Select</button>
                 </label>
                 <label class="host-file-row" data-host-file-row>
                   <input class="host-file-check" type="checkbox" value="tv-api.php" data-host-file>
                   <span class="host-file-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/></svg></span>
-                  <span class="host-file-main"><span class="host-file-name">tv-api.php</span><span class="host-file-path">/tv-api.php</span><span class="host-file-details"><span class="host-file-detail">Lines: <b data-file-lines="tv-api.php">—</b></span><span class="host-file-detail">Last updated: <b class="host-file-updated" data-file-updated="tv-api.php">—</b></span></span></span>
+                  <span class="host-file-main"><span class="host-file-name">tv-api.php</span><span class="host-file-path">Destination not configured</span><span class="host-file-details"><span class="host-file-detail">Lines: <b data-file-lines="tv-api.php">—</b></span><span class="host-file-detail">Last updated: <b class="host-file-updated" data-file-updated="tv-api.php">—</b></span></span></span>
                   <span class="host-file-meta"><span class="host-file-tag">PHP</span><span class="host-file-tag">TV API</span></span>
                   <button class="btn btn-ghost btn-sm" type="button" data-host-toggle="tv-api.php">Select</button>
                 </label>
@@ -7426,13 +7578,32 @@ function bindHostUpdateUi() {
       }
     });
   }
-  if (run) run.addEventListener('click', function () {
-    const selected = hostUpdateRows().filter(function (input) { return input.checked; });
+  if (run) run.addEventListener('click', async function () {
+    const selected = hostUpdateRows().filter(function (input) { return input.checked; }).map(function (input) { return input.value; });
     if (!selected.length) {
       alert('Select at least one file to update.');
       return;
     }
-    alert('The update API is not connected yet. Your selection is ready for the next step.');
+    if (!confirm('The selected GitHub files will replace their mapped files on this host. Existing files are backed up first. Continue?')) return;
+    run.disabled = true;
+    const oldHtml = run.innerHTML;
+    run.textContent = 'Updating ...';
+    try {
+      const answer = await request('host_update', null, { files: selected });
+      if (!answer || !Array.isArray(answer.results)) {
+        alert('Update failed: ' + errorText(answer));
+      } else {
+        const lines = answer.results.map(function (item) {
+          return (item.ok ? '✓ ' : '✕ ') + item.file + ': ' + (item.ok ? 'updated' : (item.error || 'failed'));
+        });
+        alert(lines.join('\\n'));
+      }
+    } catch (err) {
+      alert('Update failed. Please check the server response.');
+    } finally {
+      run.disabled = false;
+      run.innerHTML = oldHtml;
+    }
   });
   renderHostUpdateSelection();
 }
