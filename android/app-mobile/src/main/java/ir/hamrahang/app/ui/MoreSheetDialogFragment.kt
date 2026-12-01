@@ -1181,7 +1181,8 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
             manager: FragmentManager,
             item: PlaybackItem,
             section: HomeSection? = null,
-            index: Int = 0
+            index: Int = 0,
+            originQueueToken: String? = null
         ) {
             if (manager.isStateSaved) return
             // Files on the phone have their own menu.
@@ -1191,6 +1192,7 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
             }
             val next = from(item)
             val queueToken = section?.let { DetailPlaybackQueueStore.putSection(it, index) }
+                ?: DetailPlaybackQueueStore.duplicate(originQueueToken)
             val current = manager.findFragmentByTag(TAG) as? MoreSheetDialogFragment
             if (current != null && current.isAdded) {
                 current.updateItem(next)
