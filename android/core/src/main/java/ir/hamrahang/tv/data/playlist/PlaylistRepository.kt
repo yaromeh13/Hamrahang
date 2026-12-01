@@ -412,7 +412,7 @@ class PlaylistRepository(context: Context) {
                     )
                 )
             }
-        }
+        }.toMutableList()
         dto.lives.orEmpty().forEachIndexed { index, item ->
             val id = item.id ?: return@forEachIndexed
             remoteItems.add(
