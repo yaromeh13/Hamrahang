@@ -62,6 +62,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 repo.buildVideoRow()?.let { add(it.toContentRow()) }
                 repo.buildMusicVideoRow()?.let { add(it.toContentRow()) }
                 repo.buildTopSongsRow()?.let { add(it.toContentRow()) }
+                repo.buildLatestSongsRow()?.let {
+                    add(it.toContentRow(getApplication<Application>().getString(R.string.last_songs)))
+                }
                 repo.buildArtistRow()?.let { add(it.toContentRow()) }
                 repo.buildLatestAlbumsRow()?.let { add(it.toContentRow()) }
             }
@@ -148,7 +151,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 }
 
 
-private fun HomeFeedSection.toContentRow(): ContentRow = when (this) {
+private fun HomeFeedSection.toContentRow(titleOverride: String? = title): ContentRow = when (this) {
     is HomeFeedSection.MusicVideos -> ContentRow.MusicVideos(
         title = title,
         items = items,
@@ -157,7 +160,7 @@ private fun HomeFeedSection.toContentRow(): ContentRow = when (this) {
         sessionSource = sessionSource
     )
     is HomeFeedSection.Songs -> ContentRow.Songs(
-        title = title,
+        title = titleOverride,
         items = items,
         sessionId = sessionId,
         sessionTitle = sessionTitle,
