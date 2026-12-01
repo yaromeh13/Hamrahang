@@ -85,8 +85,14 @@ class LiveRepository {
         val missing = requested.filter { cached[it]?.isFull != true }
             .mapNotNull { it.toLongOrNull() }
         if (missing.isNotEmpty()) {
-            val resolved = ApiClient.api.resolveLives(body = ResolveLivesRequest(missing))
-            cacheResolved(resolved)
+            try {
+                val resolved = ApiClient.api.resolveLives(body = ResolveLivesRequest(missing))
+                cacheResolved(resolved)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Keep any already cached playlist channels available offline.
+            }
         }
         return getByIds(requested)
     }
@@ -97,10 +103,11 @@ class LiveRepository {
         val entities = items.mapNotNull { dto ->
             val id = dto.id ?: return@mapNotNull null
             syncOwner(dto, now)
+            val old = liveDao.get(id)
             LiveEntityMapper.merge(
-                old = liveDao.get(id),
+                old = old,
                 dto = dto,
-                position = liveDao.get(id)?.position ?: (Int.MAX_VALUE - 10),
+                position = old?.position ?: (Int.MAX_VALUE - 10),
                 updatedAt = now,
                 isFull = dto.isFullCard
             )
