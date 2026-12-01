@@ -68,22 +68,6 @@
                         android:textStyle="bold"
                         android:visibility="gone" />
 
-                    <TextView
-                        android:id="@+id/videoDetailPlaybackTime"
-                        android:layout_width="wrap_content"
-                        android:layout_height="42dp"
-                        android:layout_gravity="bottom|left"
-                        android:layoutDirection="ltr"
-                        android:layout_margin="8dp"
-                        android:background="@android:color/transparent"
-                        android:gravity="center"
-                        android:paddingStart="10dp"
-                        android:paddingEnd="10dp"
-                        android:text="00:00/00:00"
-                        android:textColor="#FFFFFFFF"
-                        android:textSize="13sp"
-                        android:visibility="gone" />
-
                     <LinearLayout
                         android:id="@+id/videoDetailPlayerActions"
                         android:layout_width="wrap_content"
@@ -189,6 +173,16 @@
                         app:iconTint="@android:color/white"
                         app:strokeColor="#66FFFFFF"
                         app:strokeWidth="1dp" />
+
+                    <TextView
+                        android:id="@+id/videoDetailDuration"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="14dp"
+                        android:layoutDirection="ltr"
+                        android:textColor="#CCFFFFFF"
+                        android:textSize="13sp"
+                        android:visibility="gone" />
                 </LinearLayout>
 
                 <LinearLayout
