@@ -504,7 +504,7 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
         when {
             type == ContentType.SONG || type == ContentType.PODCAST -> {
                 if (!AudioAutoPlayPreferences.isEnabled(context)) {
-                    (activity as? MainActivity)?.openAudioDetail(card.id, type)
+                    (activity as? MainActivity)?.openAudioDetail(card.id, type, section, index)
                 } else {
                     PlaybackStarter.open(context, section, index)
                 }
@@ -534,7 +534,9 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
                 artists = card.artists,
                 contentType = type,
                 playCount = card.playCount
-            )
+            ),
+            section,
+            index
         )
     }
 
