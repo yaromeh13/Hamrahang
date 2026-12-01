@@ -254,6 +254,8 @@ class ContentRowsAdapter(
 
     private fun localizedRowTitle(row: ContentRow, context: android.content.Context): String? {
         val resource = when (row.sessionId) {
+            "home_musicvideo" -> R.string.section_videos
+            "home_latest_musicvideos" -> R.string.last_music_videos
             "home_favorite_musicvideos" -> R.string.favorite_music_videos
             "home_favorite_songs" -> R.string.favorite_songs
             "home_favorite_podcasts" -> R.string.favorite_podcasts
