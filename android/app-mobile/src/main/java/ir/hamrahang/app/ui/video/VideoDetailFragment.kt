@@ -81,14 +81,11 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
     private var detailLyricsBody: String? = null
 
     private val playerListener = object : Player.Listener {
-        override fun onIsPlayingChanged(isPlaying: Boolean) {
-            if (isPlaying && isSelectedMediaCurrent()) {
-                inlineControlsVisible = false
-                controlsHandler.removeCallbacks(hideInlineControlsRunnable)
-            } else if (!isPlaying) {
-                inlineControlsVisible = true
-                controlsHandler.removeCallbacks(hideInlineControlsRunnable)
-            }
+        override fun onIsPlayingChanged(isPlaying: Boolean) = updatePlayerSurface()
+
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            inlineControlsVisible = !playWhenReady
+            controlsHandler.removeCallbacks(hideInlineControlsRunnable)
             updatePlayerSurface()
         }
 
@@ -143,14 +140,18 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
             if (!hasUserRequestedPlayback || !isSelectedMediaCurrent()) {
                 if (isSelectedMediaCurrent()) {
                     hasUserRequestedPlayback = true
+                    inlineControlsVisible = false
+                    controlsHandler.removeCallbacks(hideInlineControlsRunnable)
                     if (mediaController?.isPlaying != true) mediaController?.play()
                     updatePlayerSurface()
                 } else {
                     startSelectedPlayback()
                 }
-            } else if (mediaController?.isPlaying == true) {
+            } else if (mediaController?.isPlaying == true || mediaController?.playWhenReady == true) {
                 mediaController?.pause()
             } else {
+                inlineControlsVisible = false
+                controlsHandler.removeCallbacks(hideInlineControlsRunnable)
                 mediaController?.play()
             }
         }
@@ -450,13 +451,14 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
         )
         // These are player controls, not detail-page actions: keep the whole group hidden
         // until this detail's selected media is actually attached to the inline player.
-        val shouldShowControls = selectedIsCurrent && (controller?.isPlaying != true || inlineControlsVisible)
+        val playbackRequested = selectedIsCurrent && controller?.playWhenReady == true
+        val shouldShowControls = selectedIsCurrent && (!playbackRequested || inlineControlsVisible)
         view?.findViewById<View>(R.id.videoDetailPlayerActions)?.isVisible = shouldShowControls
         view?.findViewById<MaterialToolbar>(R.id.videoDetailToolbar)?.isVisible =
-            !selectedIsCurrent || controller?.isPlaying != true || inlineControlsVisible
-        if (selectedIsCurrent && controller?.isPlaying == true && !inlineControlsVisible) {
+            !playbackRequested || inlineControlsVisible
+        if (playbackRequested && !inlineControlsVisible) {
             controlsHandler.removeCallbacks(hideInlineControlsRunnable)
-        } else if (!selectedIsCurrent || controller?.isPlaying != true) {
+        } else if (!selectedIsCurrent || !playbackRequested) {
             controlsHandler.removeCallbacks(hideInlineControlsRunnable)
             inlineControlsVisible = true
         }
@@ -465,7 +467,7 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
     }
 
     private fun isInlineVideoPlaying(): Boolean =
-        hasUserRequestedPlayback && isSelectedMediaCurrent() && mediaController?.isPlaying == true
+        hasUserRequestedPlayback && isSelectedMediaCurrent() && mediaController?.playWhenReady == true
 
     private fun showInlineControls() {
         setInlineControlsVisible(true)
@@ -499,6 +501,8 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
                         return@launch
                     }
                     hasUserRequestedPlayback = true
+                    inlineControlsVisible = false
+                    controlsHandler.removeCallbacks(hideInlineControlsRunnable)
                     LivePlayback.play(
                         context,
                         selected,
@@ -542,6 +546,8 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
             fallback to 0
         }
         hasUserRequestedPlayback = true
+        inlineControlsVisible = false
+        controlsHandler.removeCallbacks(hideInlineControlsRunnable)
         PlaybackStarter.open(
             context,
             section,
