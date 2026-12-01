@@ -190,7 +190,7 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
                                 (activity as? MainActivity)?.openPlaylist(card.id)
                             type == ContentType.ALBUM ->
                                 (activity as? MainActivity)?.openAlbum(card.id)
-                            openAudioDetail -> (activity as? MainActivity)?.openAudioDetail(card.id, type)
+                            openAudioDetail -> (activity as? MainActivity)?.openAudioDetail(card.id, type, clicked, index)
                             openVideoInline -> {
                                 (activity as? MainActivity)?.openVideoDetail(card.id, card.title, card.subtitle, card.image, type)
                             }
