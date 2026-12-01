@@ -3190,7 +3190,7 @@ if (!empty($_SESSION['loggedin'])) {
             found.meta = found.meta && typeof found.meta === 'object' ? { ...found.meta } : {};
     
             const timeline = [];
-            let ncs = 0, ncp = 0, ncm = 0, ncv = 0;
+            let ncs = 0, ncp = 0, ncm = 0, ncv = 0, ncl = 0;
     
             if (Array.isArray(found.songs)) {
                 for (const item of found.songs) {
@@ -3227,6 +3227,22 @@ if (!empty($_SESSION['loggedin'])) {
                 }
                 delete found.videos;
             }
+
+            // Live Audio و Live Video هر دو با type=live ذخیره می‌شوند؛
+            // media_type خود آیتم تفاوت صوتی/تصویری را مشخص می‌کند.
+            if (Array.isArray(found.lives)) {
+                for (const item of found.lives) {
+                    if (!item || item.id == null) continue;
+                    UARDB('live', [item]);
+                    ncl++;
+                    timeline.push({
+                        id: item.id,
+                        type: 'live',
+                        position: item.position != null ? item.position : timeline.length
+                    });
+                }
+                delete found.lives;
+            }
     
             // اگر از قبل items داشت (لوکال)
             if (!timeline.length && Array.isArray(found.items)) {
@@ -3247,6 +3263,8 @@ if (!empty($_SESSION['loggedin'])) {
             if (ncp > 0) found.meta.ncp = ncp;
             if (ncm > 0) found.meta.ncm = ncm;
             if (ncv > 0) found.meta.ncv = ncv;
+            if (ncl > 0) found.meta.ncl = ncl;
+            else delete found.meta.ncl;
     
             SN.playlist[id] = found;
             return found;
@@ -8698,12 +8716,13 @@ if (!empty($_SESSION['loggedin'])) {
         }));
         timeline.sort((a, b) => a.position - b.position);
     
-        let ncs = 0, ncp = 0, ncm = 0, ncv = 0;
+        let ncs = 0, ncp = 0, ncm = 0, ncv = 0, ncl = 0;
         for (const row of timeline) {
             if (row.type === 'song') ncs++;
             else if (row.type === 'podcast') ncp++;
             else if (row.type === 'musicvideo') ncm++;
             else if (row.type === 'video') ncv++;
+            else if (row.type === 'live') ncl++;
         }
     
         const pl = {
@@ -8757,12 +8776,13 @@ if (!empty($_SESSION['loggedin'])) {
         pl.items.sort((a, b) => a.position - b.position);
     
         // شمارنده‌ها
-        let ncs = 0, ncp = 0, ncm = 0, ncv = 0;
+        let ncs = 0, ncp = 0, ncm = 0, ncv = 0, ncl = 0;
         for (const row of pl.items) {
             if (row.type === 'song') ncs++;
             else if (row.type === 'podcast') ncp++;
             else if (row.type === 'musicvideo') ncm++;
             else if (row.type === 'video') ncv++;
+            else if (row.type === 'live') ncl++;
         }
         pl.meta = pl.meta || {};
         pl.meta.nci = pl.items.length;
@@ -8770,6 +8790,7 @@ if (!empty($_SESSION['loggedin'])) {
         if (ncp) pl.meta.ncp = ncp; else delete pl.meta.ncp;
         if (ncm) pl.meta.ncm = ncm; else delete pl.meta.ncm;
         if (ncv) pl.meta.ncv = ncv; else delete pl.meta.ncv;
+        if (ncl) pl.meta.ncl = ncl; else delete pl.meta.ncl;
     
         pl.full = true;
         SN.playlist[playlistId] = pl;
@@ -9051,6 +9072,13 @@ if (!empty($_SESSION['loggedin'])) {
             return;
         }
 
+        // پلی‌لیست‌های لوکال ممکن است فقط شناسه Live را نگه داشته باشند؛
+        // قبل از ساخت ردیف‌ها، اطلاعات کامل کانال را از مسیر resolve موجود بگیر.
+        const liveIds = (pl.items || [])
+            .filter((row) => row && row.type === 'live' && row.id != null)
+            .map((row) => row.id);
+        if (liveIds.length) await EnsureItems('live', liveIds);
+
         const m = pl.meta || {};
         let thumb_item = null;
 
@@ -9096,6 +9124,7 @@ if (!empty($_SESSION['loggedin'])) {
         if (m.ncm > 0) metaParts.push(m.ncm + (m.ncm === 1 ? ' music video' : ' music videos'));
         if (m.ncv > 0) metaParts.push(m.ncv + (m.ncv === 1 ? ' video' : ' videos'));
         if (m.ncp > 0) metaParts.push(m.ncp + (m.ncp === 1 ? ' podcast' : ' podcasts'));
+        if (m.ncl > 0) metaParts.push(m.ncl + (m.ncl === 1 ? ' live channel' : ' live channels'));
         if (metaParts.length) {
             dtl.append(
                 OA(document.createElement('span'), {
@@ -9188,6 +9217,9 @@ if (!empty($_SESSION['loggedin'])) {
             } else if (type === 'video') {
                 item = SN.video?.[row.id];
                 itemUrl = HV;
+            } else if (type === 'live') {
+                item = SN.live?.[row.id];
+                itemUrl = HLV;
             }
     
             if (!item) {
@@ -9206,8 +9238,11 @@ if (!empty($_SESSION['loggedin'])) {
     
             const el = OA(document.createElement('div'), { className: 'track-line' });
     
+            const itemHref = type === 'live'
+                ? liveRoute(item)
+                : itemUrl + item.id + '/' + primaryArtistUrl + '-' + (item.url || '');
             const ela = OA(document.createElement('a'), {
-                href: itemUrl + item.id + '/' + primaryArtistUrl + '-' + (item.url || '')
+                href: itemHref
             });
             const artwork = OA(document.createElement('div'), {
                 className: 'artwork ratio ratio-1x1'
@@ -9238,7 +9273,7 @@ if (!empty($_SESSION['loggedin'])) {
             const det = OA(document.createElement('div'), { className: 'title' });
             const tta = OA(document.createElement('a'), {
                 draggable: 'false',
-                href: itemUrl + item.id + '/' + primaryArtistUrl + '-' + (item.url || ''),
+                href: itemHref,
                 innerHTML: item.name || ''
             });
             tta.addEventListener('mouseenter', () => UHERO(item, type));
@@ -9367,12 +9402,13 @@ if (!empty($_SESSION['loggedin'])) {
     }
     
     function recalcPlaylistMeta(pl) {
-        let ncs = 0, ncp = 0, ncm = 0, ncv = 0;
+        let ncs = 0, ncp = 0, ncm = 0, ncv = 0, ncl = 0;
         for (const row of pl.items || []) {
             if (row.type === 'song') ncs++;
             else if (row.type === 'podcast') ncp++;
             else if (row.type === 'musicvideo') ncm++;
             else if (row.type === 'video') ncv++;
+            else if (row.type === 'live') ncl++;
         }
         pl.meta = pl.meta || {};
         pl.meta.nci = (pl.items || []).length;
@@ -9380,6 +9416,7 @@ if (!empty($_SESSION['loggedin'])) {
         ncp ? (pl.meta.ncp = ncp) : delete pl.meta.ncp;
         ncm ? (pl.meta.ncm = ncm) : delete pl.meta.ncm;
         ncv ? (pl.meta.ncv = ncv) : delete pl.meta.ncv;
+        ncl ? (pl.meta.ncl = ncl) : delete pl.meta.ncl;
     }
     
     function persistPlaylist(pl) {
@@ -14080,17 +14117,15 @@ const PROFILE_KEY = 'ha_profile';
             });
             nodes.push(btnQ);
     
-            if (T !== 'live') {
-                const tm2 = OA(document.createElement('div'), {
-                    className: 'item',
-                    innerHTML: svg_a2p + 'Add to Playlist'
-                });
-                tm2.addEventListener('click', () => {
-                    // بدون بستن sheet — اگر ensureBottomSheet داری
-                    CRBW(id, T, 'pls', ctx);
-                });
-                nodes.push(tm2);
-            }
+            const tm2 = OA(document.createElement('div'), {
+                className: 'item',
+                innerHTML: svg_a2p + 'Add to Playlist'
+            });
+            tm2.addEventListener('click', () => {
+                // همان picker مشترک برای Song / Podcast / Video / Live
+                CRBW(id, T, 'pls', ctx);
+            });
+            nodes.push(tm2);
         } else {
             const btnFav = OA(document.createElement('div'), {
                 className: 'item',
