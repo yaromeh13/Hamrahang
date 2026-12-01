@@ -33,6 +33,7 @@
     <string name="section_musicvideos">موزیک ویدیوها</string>
     <string name="section_videos">ویدیوها</string>
     <string name="section_artists">هنرمندان</string>
+    <string name="section_latest_albums">آخرین آلبوم‌ها</string>
     <string name="section_favorite_musicvideos">موزیک ویدیوهای محبوب</string>
     <string name="section_favorite_songs">آهنگ‌های محبوب</string>
     <string name="section_favorite_podcasts">پادکست‌های نشان‌شده</string>
