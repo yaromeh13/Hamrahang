@@ -59,10 +59,11 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
             // To add, remove or reorder Home sections, edit this list.
             val sources: List<Flow<Loadable>> = listOf(
+                remote { repository.buildTopMusicVideosRow() },
                 remote { repository.buildVideoRow() },
-                remote { repository.buildMusicVideoRow() },
                 remote { repository.buildTopSongsRow() },
                 remote { repository.buildLatestSongsRow() },
+                remote { repository.buildLatestMusicVideosRow() },
                 remote { repository.buildArtistRow() },
                 remote { repository.buildLatestAlbumsRow() },
                 local(repository.observePlaybackHistorySongsRow()),
