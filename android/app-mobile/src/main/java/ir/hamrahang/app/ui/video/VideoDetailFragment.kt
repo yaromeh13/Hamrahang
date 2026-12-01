@@ -1,0 +1,498 @@
+package ir.hamrahang.app.ui.video
+
+import android.content.ComponentName
+import android.content.Intent
+import android.os.Bundle
+import android.view.View
+import android.widget.ImageButton
+import android.widget.ImageView
+import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
+import androidx.core.os.ConfigurationCompat
+import androidx.core.view.isVisible
+import androidx.fragment.app.Fragment
+import androidx.fragment.app.activityViewModels
+import androidx.lifecycle.lifecycleScope
+import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import com.bumptech.glide.Glide
+import com.google.android.material.appbar.MaterialToolbar
+import com.google.android.material.button.MaterialButton
+import com.google.common.util.concurrent.ListenableFuture
+import ir.hamrahang.app.R
+import ir.hamrahang.app.playback.MobilePlaybackService
+import ir.hamrahang.app.ui.MoreSheetDialogFragment
+import ir.hamrahang.app.ui.home.CardStyle
+import ir.hamrahang.app.ui.home.HomeCard
+import ir.hamrahang.app.ui.home.HomeSection
+import ir.hamrahang.app.ui.home.HomeViewModel
+import ir.hamrahang.app.ui.home.toUi
+import ir.hamrahang.app.ui.live.LivePlayback
+import ir.hamrahang.app.ui.player.PlaybackStarter
+import ir.hamrahang.tv.data.local.ContentType
+import ir.hamrahang.tv.data.live.LiveItem
+import ir.hamrahang.tv.data.live.LiveRepository
+import ir.hamrahang.tv.data.musicvideo.MusicVideoRepository
+import ir.hamrahang.tv.data.video.VideoRepository
+import ir.hamrahang.tv.favorite.FavoriteManager
+import ir.hamrahang.tv.playback.PlaybackItem
+import ir.hamrahang.tv.playback.PlaybackSource
+import ir.hamrahang.tv.player.PlayerManager
+import ir.hamrahang.tv.lyrics.LyricsParser
+import ir.hamrahang.app.ui.player.LyricsTypography
+import ir.hamrahang.tv.util.displayTitle
+import ir.hamrahang.tv.util.formatDisplayDate
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import java.util.Locale
+import java.util.concurrent.Executor
+
+/** Inline video detail page sharing the active mobile MediaSession player. */
+class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
+    private val homeViewModel: HomeViewModel by activityViewModels()
+    private var liveChannels: List<LiveItem> = emptyList()
+    private var controllerFuture: ListenableFuture<MediaController>? = null
+    private var mediaController: MediaController? = null
+    private val directExecutor = Executor { command -> command.run() }
+
+    private var mediaId = ""
+    private var mediaTitle = ""
+    private var mediaSubtitle = ""
+    private var artworkUrl: String? = null
+    private var mediaType = ContentType.VIDEO
+    private var favoriteId: Long? = null
+    private var bookmarked = false
+    private var hasUserRequestedPlayback = false
+    private var artists = emptyList<ir.hamrahang.tv.domain.artist.Artist>()
+    private var detailLyricsBody: String? = null
+
+    private val playerListener = object : Player.Listener {
+        override fun onIsPlayingChanged(isPlaying: Boolean) = updatePlayerSurface()
+
+        override fun onPlaybackStateChanged(playbackState: Int) = updatePlayerSurface()
+
+        override fun onVideoSizeChanged(videoSize: VideoSize) = updatePlayerSurface()
+
+        override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) {
+            updatePlayerSurface()
+        }
+    }
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        hasUserRequestedPlayback = savedInstanceState?.getBoolean(KEY_PLAYBACK_REQUESTED) ?: false
+        mediaId = requireArguments().getString(ARG_ID).orEmpty()
+        mediaTitle = requireArguments().getString(ARG_TITLE).orEmpty()
+        mediaSubtitle = requireArguments().getString(ARG_SUBTITLE).orEmpty()
+        artworkUrl = requireArguments().getString(ARG_ARTWORK)
+        mediaType = requireArguments().getString(ARG_CONTENT_TYPE)?.let { value ->
+            runCatching { ContentType.valueOf(value) }.getOrNull()
+        } ?: PlayerManager.getCurrentMedia()?.contentType
+            ?: if (mediaId.startsWith("live_")) ContentType.LIVE else ContentType.VIDEO
+        if (mediaType !in setOf(ContentType.VIDEO, ContentType.MUSICVIDEO, ContentType.LIVE)) {
+            mediaType = if (mediaId.startsWith("live_")) ContentType.LIVE else ContentType.VIDEO
+        }
+
+        view.findViewById<MaterialToolbar>(R.id.videoDetailToolbar).apply {
+            title = mediaTitle
+            setNavigationOnClickListener { parentFragmentManager.popBackStack() }
+            setOnMenuItemClickListener { item ->
+                if (item.itemId == R.id.action_more) {
+                    showMore()
+                    true
+                } else false
+            }
+        }
+        view.findViewById<TextView>(R.id.videoDetailTitle).text = mediaTitle
+        view.findViewById<TextView>(R.id.videoDetailSubtitle).apply {
+            text = mediaSubtitle
+            isVisible = text.isNotBlank()
+        }
+        view.findViewById<ImageView>(R.id.videoDetailPoster).let { poster ->
+            Glide.with(poster).load(artworkUrl?.takeIf { it.isNotBlank() })
+                .placeholder(R.drawable.bg_placeholder_video)
+                .error(R.drawable.bg_placeholder_video)
+                .fallback(R.drawable.bg_placeholder_video)
+                .centerCrop().into(poster)
+        }
+        view.findViewById<MaterialButton>(R.id.videoDetailPlay).setOnClickListener {
+            if (!hasUserRequestedPlayback || !isSelectedMediaCurrent()) {
+                if (isSelectedMediaCurrent()) {
+                    hasUserRequestedPlayback = true
+                    if (mediaController?.isPlaying != true) mediaController?.play()
+                    updatePlayerSurface()
+                } else {
+                    startSelectedPlayback()
+                }
+            } else if (mediaController?.isPlaying == true) {
+                mediaController?.pause()
+            } else {
+                mediaController?.play()
+            }
+        }
+        view.findViewById<MaterialButton>(R.id.videoDetailBookmark).setOnClickListener {
+            toggleBookmark()
+        }
+        view.findViewById<TextView>(R.id.videoDetailLyrics).setOnClickListener {
+            val body = detailLyricsBody ?: return@setOnClickListener
+            (activity as? ir.hamrahang.app.MainActivity)?.openStaticLyrics(mediaTitle, body)
+        }
+        view.findViewById<ImageButton>(R.id.videoDetailSettings).apply {
+            isEnabled = false
+            setOnClickListener { showSourceSettings() }
+        }
+        view.findViewById<ImageButton>(R.id.videoDetailFullscreen).apply {
+            isEnabled = false
+            setOnClickListener {
+                if (hasUserRequestedPlayback && isSelectedMediaCurrent()) {
+                    startActivity(Intent(requireContext(), VideoActivity::class.java)
+                        .putExtra(VideoActivity.EXTRA_RETURN_TO_INLINE, true))
+                }
+            }
+        }
+        loadMediaDetails()
+    }
+
+    private fun loadMediaDetails() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                when (mediaType) {
+                    ContentType.LIVE -> {
+                        val id = mediaId.removePrefix("live_")
+                        liveChannels = LiveRepository().getCached()
+                        val live = liveChannels.firstOrNull { it.id == id }
+                        if (live != null) {
+                            mediaTitle = live.displayTitle()
+                            mediaSubtitle = live.owner?.takeIf { it.id != 0L }?.name.orEmpty()
+                            artworkUrl = live.thumb
+                            bindMediaText(mediaTitle, mediaSubtitle, artworkUrl)
+                            detailLyricsBody = null
+                            bindLyricsPreview()
+                            bindAbout(
+                                live.meta?.rls,
+                                live.genres.mapNotNull { it.name?.trim()?.takeIf(String::isNotEmpty) },
+                                live.meta?.des
+                            )
+                            bindBookmark(id, ContentType.LIVE)
+                        } else {
+                            bindBookmark(id, ContentType.LIVE)
+                            bindAbout(null, emptyList(), null)
+                        }
+                    }
+                    ContentType.MUSICVIDEO -> {
+                        val video = MusicVideoRepository().getMusicVideo(mediaId)
+                        artists = video.artists
+                        mediaTitle = video.displayTitle()
+                        mediaSubtitle = artists.joinToString(" · ") { it.displayTitle() }
+                        artworkUrl = video.thumb
+                        bindMediaText(mediaTitle, mediaSubtitle, artworkUrl)
+                        detailLyricsBody = LyricsParser.selectEntry(video.lyrics, "fa")?.body
+                        bindLyricsPreview()
+                        bindAbout(
+                            video.meta?.rls,
+                            video.meta?.genres.orEmpty().mapNotNull { it.name?.trim()?.takeIf(String::isNotEmpty) },
+                            video.meta?.des
+                        )
+                        bindBookmark(video.id, ContentType.MUSICVIDEO)
+                    }
+                    else -> {
+                        val video = VideoRepository().getVideo(mediaId)
+                        artists = video.artists
+                        mediaTitle = video.displayTitle()
+                        mediaSubtitle = artists.joinToString(" · ") { it.displayTitle() }
+                        artworkUrl = video.thumb
+                        bindMediaText(mediaTitle, mediaSubtitle, artworkUrl)
+                        detailLyricsBody = LyricsParser.selectEntry(video.lyrics, "fa")?.body
+                        bindLyricsPreview()
+                        bindAbout(
+                            video.meta?.rls,
+                            video.meta?.genres.orEmpty().mapNotNull { it.name?.trim()?.takeIf(String::isNotEmpty) },
+                            video.meta?.des
+                        )
+                        bindBookmark(video.id, ContentType.VIDEO)
+                    }
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                android.util.Log.w("VideoDetail", "Unable to load video details for $mediaId", error)
+                detailLyricsBody = null
+                bindLyricsPreview()
+                bindBookmark(mediaId.removePrefix("live_"), mediaType)
+                bindAbout(null, emptyList(), null)
+            }
+        }
+    }
+
+    private fun bindMediaText(title: String, subtitle: String, artwork: String?) {
+        view?.findViewById<MaterialToolbar>(R.id.videoDetailToolbar)?.title = title
+        view?.findViewById<TextView>(R.id.videoDetailTitle)?.text = title
+        view?.findViewById<TextView>(R.id.videoDetailSubtitle)?.apply {
+            text = subtitle
+            isVisible = subtitle.isNotBlank()
+        }
+        view?.findViewById<ImageView>(R.id.videoDetailPoster)?.let { poster ->
+            Glide.with(poster).load(artwork?.takeIf { it.isNotBlank() })
+                .placeholder(R.drawable.bg_placeholder_video)
+                .error(R.drawable.bg_placeholder_video)
+                .centerCrop().into(poster)
+        }
+    }
+
+    private suspend fun bindBookmark(id: String, type: ContentType) {
+        favoriteId = id.toLongOrNull()
+        if (favoriteId == null) {
+            view?.findViewById<MaterialButton>(R.id.videoDetailBookmark)?.isVisible = false
+            return
+        }
+        bookmarked = FavoriteManager.isFavorite(favoriteId!!, type)
+        updateBookmarkButton()
+    }
+
+    private fun updateBookmarkButton() {
+        view?.findViewById<MaterialButton>(R.id.videoDetailBookmark)?.apply {
+            isVisible = favoriteId != null
+            text = getString(if (bookmarked) R.string.collection_bookmarked else R.string.collection_bookmark)
+            setIconResource(if (bookmarked) R.drawable.ic_bookmark else R.drawable.ic_bookmark_outline)
+        }
+    }
+
+    private fun toggleBookmark() {
+        val id = favoriteId ?: return
+        val button = view?.findViewById<MaterialButton>(R.id.videoDetailBookmark) ?: return
+        button.isEnabled = false
+        viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                bookmarked = FavoriteManager.toggle(id, mediaType)
+                updateBookmarkButton()
+            } catch (error: Exception) {
+                android.util.Log.e("VideoDetail", "Bookmark update failed", error)
+            } finally {
+                view?.findViewById<MaterialButton>(R.id.videoDetailBookmark)?.isEnabled = true
+            }
+        }
+    }
+
+    private fun bindLyricsPreview() {
+        val lines = LyricsParser.parse(detailLyricsBody).lines
+            .filterNot { it.isIntro }
+            .take(10)
+        val text = lines.joinToString("\n") { it.text }
+        view?.findViewById<TextView>(R.id.videoDetailLyrics)?.apply {
+            this.text = text
+            typeface = LyricsTypography.forText(requireContext(), text)
+            isVisible = text.isNotBlank()
+        }
+        view?.findViewById<View>(R.id.videoDetailLyricsSection)?.isVisible = text.isNotBlank()
+    }
+
+    private fun bindAbout(releaseDate: String?, genres: List<String>, description: String?) {
+        val releaseRaw = releaseDate?.trim().orEmpty()
+        val locale = ConfigurationCompat.getLocales(resources.configuration)[0] ?: Locale.getDefault()
+        val release = formatDisplayDate(releaseRaw, locale)
+        val genreText = genres.filter { it.isNotBlank() }.distinct().joinToString(" · ")
+        val details = description?.replace("\r\n", "\n")?.replace("\r", "\n")?.trim().orEmpty()
+
+        view?.findViewById<TextView>(R.id.videoAboutReleaseDate)?.text = release
+        view?.findViewById<View>(R.id.videoAboutReleaseRow)?.isVisible = releaseRaw.isNotEmpty()
+        view?.findViewById<TextView>(R.id.videoAboutGenres)?.text = genreText
+        view?.findViewById<View>(R.id.videoAboutGenresRow)?.isVisible = genreText.isNotEmpty()
+        view?.findViewById<TextView>(R.id.videoAboutDescription)?.text = details
+        view?.findViewById<View>(R.id.videoAboutDescriptionRow)?.isVisible = details.isNotEmpty()
+        view?.findViewById<View>(R.id.videoAboutSection)?.isVisible =
+            releaseRaw.isNotEmpty() || genreText.isNotEmpty() || details.isNotEmpty()
+    }
+
+    private fun showMore() {
+        val id = mediaId.removePrefix("live_")
+        MoreSheetDialogFragment.show(
+            parentFragmentManager,
+            PlaybackItem(
+                id = mediaId,
+                publicId = id,
+                title = mediaTitle,
+                artwork = artworkUrl,
+                artists = artists,
+                contentType = mediaType
+            )
+        )
+    }
+
+    override fun onStart() {
+        super.onStart()
+        val token = SessionToken(requireContext(), ComponentName(requireContext(), MobilePlaybackService::class.java))
+        val future = MediaController.Builder(requireContext(), token).buildAsync()
+        controllerFuture = future
+        future.addListener({
+            if (controllerFuture === future && isAdded) {
+                runCatching { future.get() }.onSuccess { controller ->
+                    mediaController = controller
+                    controller.addListener(playerListener)
+                    // Connecting to the existing session is passive: do not attach its
+                    // video surface or change its playback until this detail's Play is pressed.
+                    view?.findViewById<androidx.media3.ui.PlayerView>(R.id.videoDetailPlayer)?.apply {
+                        useController = false
+                        keepScreenOn = true
+                    }
+                    updatePlayerSurface()
+                }
+            }
+        }, directExecutor)
+    }
+
+    override fun onStop() {
+        mediaController?.removeListener(playerListener)
+        view?.findViewById<androidx.media3.ui.PlayerView>(R.id.videoDetailPlayer)?.player = null
+        controllerFuture?.let { MediaController.releaseFuture(it) }
+        controllerFuture = null
+        mediaController = null
+        super.onStop()
+    }
+
+    private fun isSelectedMediaCurrent(): Boolean {
+        val current = PlayerManager.getCurrentMedia() ?: return false
+        return current.id == mediaId &&
+            current.contentType == mediaType &&
+            mediaController?.currentMediaItem?.mediaId == mediaId
+    }
+
+    private fun updatePlayerSurface() {
+        val controller = mediaController
+        val playerView = view?.findViewById<androidx.media3.ui.PlayerView>(R.id.videoDetailPlayer)
+        val selectedIsCurrent = hasUserRequestedPlayback && isSelectedMediaCurrent()
+        if (selectedIsCurrent && controller != null) {
+            if (playerView?.player !== controller) playerView?.player = controller
+        } else if (playerView?.player != null) {
+            playerView.player = null
+        }
+
+        val hasReadyVideoFrame = selectedIsCurrent &&
+            controller != null &&
+            controller.playbackState == Player.STATE_READY &&
+            (controller.videoSize.width > 0 || controller.videoSize.height > 0)
+        view?.findViewById<ImageView>(R.id.videoDetailPoster)?.isVisible = !hasReadyVideoFrame
+        view?.findViewById<MaterialButton>(R.id.videoDetailPlay)?.setIconResource(
+            if (selectedIsCurrent && controller?.isPlaying == true) R.drawable.ic_pause else R.drawable.ic_play
+        )
+        view?.findViewById<ImageButton>(R.id.videoDetailSettings)?.isEnabled = selectedIsCurrent
+        view?.findViewById<ImageButton>(R.id.videoDetailFullscreen)?.isEnabled = selectedIsCurrent
+    }
+
+    private fun startSelectedPlayback() {
+        val context = context ?: return
+        if (mediaType == ContentType.LIVE) {
+            viewLifecycleOwner.lifecycleScope.launch {
+                try {
+                    if (liveChannels.isEmpty()) {
+                        liveChannels = LiveRepository().getCached()
+                    }
+                    val selected = liveChannels.firstOrNull {
+                        it.id == mediaId.removePrefix("live_") && it.isVideo
+                    }
+                    if (selected == null) {
+                        Toast.makeText(context, R.string.coming_soon, Toast.LENGTH_SHORT).show()
+                        return@launch
+                    }
+                    hasUserRequestedPlayback = true
+                    LivePlayback.play(
+                        context,
+                        selected,
+                        liveChannels,
+                        launchFullscreen = false,
+                        autoPlay = true
+                    )
+                    updatePlayerSurface()
+                } catch (error: Exception) {
+                    android.util.Log.e("VideoDetail", "Unable to start live video $mediaId", error)
+                    Toast.makeText(context, R.string.coming_soon, Toast.LENGTH_SHORT).show()
+                }
+            }
+            return
+        }
+
+        val data = homeViewModel.data.value
+        val match = data.toUi(context).firstNotNullOfOrNull { section ->
+            val index = section.cards.indexOfFirst {
+                it.id == mediaId && it.contentType == mediaType
+            }
+            if (index >= 0) section to index else null
+        }
+        val (section, index) = match ?: run {
+            val fallback = HomeSection(
+                id = "video_detail_$mediaId",
+                title = mediaTitle,
+                source = PlaybackSource.HOME,
+                style = CardStyle.WIDE,
+                cards = listOf(
+                    HomeCard(
+                        id = mediaId,
+                        title = mediaTitle,
+                        subtitle = mediaSubtitle,
+                        image = artworkUrl,
+                        contentType = mediaType,
+                        artists = artists
+                    )
+                )
+            )
+            fallback to 0
+        }
+        hasUserRequestedPlayback = true
+        PlaybackStarter.open(
+            context,
+            section,
+            index,
+            launchVideoActivity = false,
+            autoPlay = true
+        )
+        updatePlayerSurface()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean(KEY_PLAYBACK_REQUESTED, hasUserRequestedPlayback)
+        super.onSaveInstanceState(outState)
+    }
+
+    private fun showSourceSettings() {
+        val sources = PlayerManager.getCurrentMedia()?.sources.orEmpty()
+        if (sources.isEmpty()) {
+            Toast.makeText(requireContext(), R.string.video_detail_no_sources, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val labels = sources.mapIndexed { index, source ->
+            source.bit?.takeIf { it.isNotBlank() } ?: source.type?.takeIf { it.isNotBlank() }
+                ?: source.mime?.takeIf { it.isNotBlank() }
+                ?: getString(R.string.settings_video_quality) + " " + (index + 1)
+        }.toTypedArray()
+        AlertDialog.Builder(requireContext()).setTitle(R.string.video_detail_settings)
+            .setItems(labels) { _, which -> PlayerManager.switchToSource(sources[which]) }
+            .setNegativeButton(android.R.string.cancel, null).show()
+    }
+
+    companion object {
+        private const val ARG_ID = "media_id"
+        private const val ARG_TITLE = "title"
+        private const val ARG_SUBTITLE = "subtitle"
+        private const val ARG_ARTWORK = "artwork"
+        private const val ARG_CONTENT_TYPE = "content_type"
+        private const val KEY_PLAYBACK_REQUESTED = "video_playback_requested"
+
+        fun newInstance(
+            mediaId: String,
+            title: String,
+            subtitle: String,
+            artwork: String?,
+            contentType: ContentType = ContentType.VIDEO
+        ) = VideoDetailFragment().apply {
+            arguments = Bundle().apply {
+                putString(ARG_ID, mediaId)
+                putString(ARG_TITLE, title)
+                putString(ARG_SUBTITLE, subtitle)
+                putString(ARG_ARTWORK, artwork)
+                putString(ARG_CONTENT_TYPE, contentType.name)
+            }
+        }
+    }
+}
