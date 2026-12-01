@@ -607,7 +607,7 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
                     controller.seekTo(seekGestureTargetPosition)
                 }
                 finishSeekGesture()
-                if (didSeek) showInlineControls() else showInlineControls()
+                showInlineControls()
                 return true
             }
 
