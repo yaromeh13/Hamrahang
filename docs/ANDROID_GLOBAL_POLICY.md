@@ -761,3 +761,25 @@ Acceptance:
 - Separate the portrait bottom navigation from the content above it with a subtle 1dp top divider using the Material 3 `?attr/colorOutlineVariant` color.
 - Keep the BottomNavigationView surface itself on `?attr/colorSurface`; do not add alpha overlays, elevation shadows, or change the independent playback progress strip.
 - This divider belongs directly above the portrait BottomNavigationView and does not alter the landscape navigation bar.
+
+
+## 32. Playlist support for Live Audio and Live Video
+
+- User playlists support Song, Podcast, Music Video, Video, and Live items.
+- Live Audio and Live Video are stored as one content type, `live`; the distinction is read from the Live item's `media_type` (`audio` or `video`). Do not create separate database item types for Live Audio and Live Video.
+- The server's `playlist_items.item_type` value for Live is `7`. Room stores the same item as `itemType = "live"`. The public Live ID is stored as `item_id` / `itemId`.
+- The existing SQL `playlist_items` schema is sufficient; do not add a separate Live relation table or alter the key. Keep the type mapping documented in `hamrahang.sql`.
+- The playlist API must accept Live in create, sync, add, replace, remove, and reorder operations. The full playlist response returns Live cards in a `lives` array with their original playlist positions.
+- `:core` resolves Live playlist rows through `LiveRepository`, caches full Live cards for offline use, and preserves their playlist ordering. Do not increment Live play counts merely by resolving a playlist.
+- Mobile Playlist detail displays Live Audio in the Audio count and Live Video in the Video count. Both use the corresponding existing Audio/Video autoplay preference.
+- Playlist playback must retain Live stream metadata in each queue item so mixed Song/Podcast/Video/Live playlists can play the selected item and continue through the originating playlist queue.
+- The More sheet exposes Add to Playlist for Live items and sends the public Live ID with type `live`.
+- Shared `:core` changes affect Android TV as well as mobile. Preserve existing TV behavior and build both applications after shared changes.
+
+Acceptance:
+1. A Live Audio item can be added to a local or remote playlist, synced, fetched, and resolved from Room.
+2. A Live Video item follows the same path; its `media_type` remains `video` after sync and reload.
+3. Playlist API create/sync/add/replace/remove paths accept item type `7`; other unsupported types remain rejected.
+4. Playlist detail counts Live Audio as Audio and Live Video as Video, and preserves the order of mixed content.
+5. Selecting Play on a mixed playlist retains the Live stream source and media type in the queue.
+6. Existing playlist data and the SQL schema remain backward compatible.
