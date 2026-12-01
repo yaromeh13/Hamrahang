@@ -63,6 +63,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 repo.buildMusicVideoRow()?.let { add(it.toContentRow()) }
                 repo.buildTopSongsRow()?.let { add(it.toContentRow()) }
                 repo.buildArtistRow()?.let { add(it.toContentRow()) }
+                repo.buildLatestAlbumsRow()?.let { add(it.toContentRow()) }
             }
 
             val historyRows = combine(
