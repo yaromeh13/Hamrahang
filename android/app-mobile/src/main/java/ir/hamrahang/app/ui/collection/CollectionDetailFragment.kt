@@ -179,10 +179,11 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
         binding.landscapeRoot.isVisible = contentLoaded && landscapeDetail
         binding.toolbar.isVisible = !landscapeDetail
 
-        // The drawable auto-mirrors in RTL. Cancel that mirror in landscape
-        // so the back chevron keeps its original left-pointing direction.
-        binding.landBack.scaleX =
-            if (landscapeDetail && binding.landBack.layoutDirection == View.LAYOUT_DIRECTION_RTL) -1f else 1f
+        // Read direction from the current configuration, not the View.
+        // A newly-created landscape root may not have resolved inherited
+        // layoutDirection yet; using the View here can leave the first frame mirrored.
+        val isRtl = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        binding.landBack.scaleX = if (landscapeDetail && isRtl) -1f else 1f
 
         if (landscapeDetail) {
             // The landscape root may have been GONE before rotation, so a plain
