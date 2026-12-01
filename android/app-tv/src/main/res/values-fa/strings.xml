@@ -15,7 +15,8 @@
 
     <string name="last_albums">آلبوم های جدید</string>
     <string name="last_videos">ویدئو های جدید</string>
-    <string name="top_songs">آهنگ های جدید</string>
+    <string name="top_songs">آهنگ‌های برتر</string>
+    <string name="last_songs">آخرین آهنگ‌ها</string>
     <string name="top_artists">هنرمندان برتر</string>
     <string name="artists">هنرمندان</string>
     <string name="trending">پر بازدید</string>
