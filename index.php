@@ -305,6 +305,59 @@ if ($mode === 'host_check') {
     send_json(array('ok' => true, 'results' => $results));
 }
 
+/* ---- backup history, restore and delete; administrator level 9 only ---- */
+if (in_array($mode, array('host_backups', 'host_restore', 'host_backup_delete'), true)) {
+    $adm = admin_session();
+    if ($adm === null || (int) $adm['act'] < 9) send_json(array('error' => 'forbidden'), 403);
+    if ($mode !== 'host_backups') {
+        if (isset($_SERVER['REQUEST_METHOD']) && strtoupper($_SERVER['REQUEST_METHOD']) !== 'POST') send_json(array('error' => 'method_not_allowed'), 405);
+        assert_csrf();
+    }
+    $map = host_update_map();
+    $payload = ($mode === 'host_backups') ? array() : json_decode(raw_body(), true);
+    $key = isset($payload['file']) && is_string($payload['file']) ? trim($payload['file']) : '';
+    if (!isset($map[$key])) send_json(array('error' => 'invalid_file'), 400);
+    $target = $map[$key]['target'];
+    $dir = dirname($target);
+    $base = basename($target);
+    $pattern = $dir . DIRECTORY_SEPARATOR . $base . '.*.bak';
+
+    if ($mode === 'host_backups') {
+        $items = array();
+        foreach (glob($pattern) ?: array() as $path) {
+            $name = basename($path);
+            if (!preg_match('/^' . preg_quote($base, '/') . '\\.(\\d{8}-\\d{6})\\.bak$/', $name) || !is_file($path) || is_link($path)) continue;
+            $items[] = array('name' => $name, 'time' => substr($name, strlen($base) + 1, 15), 'bytes' => (int) filesize($path));
+        }
+        usort($items, function ($a, $b) { return strcmp($b['time'], $a['time']); });
+        send_json(array('ok' => true, 'backups' => $items, 'current_exists' => is_file($target)));
+    }
+
+    $backupName = isset($payload['backup']) && is_string($payload['backup']) ? basename($payload['backup']) : '';
+    if (!preg_match('/^' . preg_quote($base, '/') . '\\.(\\d{8}-\\d{6})\\.bak$/', $backupName)) send_json(array('error' => 'invalid_backup'), 400);
+    $backupPath = $dir . DIRECTORY_SEPARATOR . $backupName;
+    if (!is_file($backupPath) || is_link($backupPath) || realpath(dirname($backupPath)) !== realpath($dir)) send_json(array('error' => 'backup_not_found'), 404);
+
+    if ($mode === 'host_backup_delete') {
+        if (!@unlink($backupPath)) send_json(array('error' => 'delete_failed'), 500);
+        send_json(array('ok' => true));
+    }
+
+    if (!is_file($target) || !is_writable($dir)) send_json(array('error' => 'restore_destination_unavailable'), 500);
+    $rollback = $dir . DIRECTORY_SEPARATOR . $base . '.' . date('Ymd-His') . '.bak';
+    if (file_exists($rollback)) send_json(array('error' => 'backup_already_exists'), 409);
+    if (!@copy($target, $rollback)) send_json(array('error' => 'pre_restore_backup_failed'), 500);
+    @chmod($rollback, 0600);
+    $tmp = @tempnam($dir, '.hrh-restore-');
+    if ($tmp === false) send_json(array('error' => 'temporary_file_failed'), 500);
+    $copied = @copy($backupPath, $tmp);
+    if (!$copied || !@chmod($tmp, fileperms($target) & 0777) || !@rename($tmp, $target)) {
+        @unlink($tmp);
+        send_json(array('error' => 'restore_failed', 'rollback_backup' => basename($rollback)), 500);
+    }
+    send_json(array('ok' => true, 'rollback_backup' => basename($rollback)));
+}
+
 /* ---- deploy selected allowlisted files; administrator level 9 only ---- */
 if ($mode === 'host_update') {
     $adm = admin_session();
@@ -1212,6 +1265,14 @@ h2{font-size:16px;margin:0 0 10px}
 
 @media(max-width:600px){.host-file-details{gap:4px 9px}.host-file-detail{font-size:10.5px}}
 
+.host-backup-panel{grid-column:2/-1;width:100%;margin:8px 0 4px 0;padding:12px 14px;border:1px solid var(--line);border-radius:11px;background:var(--surface-2,rgba(255,255,255,.025))}
+.host-backup-list{display:flex;flex-direction:column;gap:8px}
+.host-backup-item{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--line)}
+.host-backup-item:last-child{border-bottom:0}
+.host-backup-name{flex:1;min-width:180px;font-size:12px;overflow-wrap:anywhere}
+.host-backup-actions{display:flex;gap:6px}
+.host-backup-empty,.host-backup-loading{font-size:12px;color:var(--muted)}
+.host-history-toggle{white-space:nowrap}
 .host-update-entry{margin-top:18px}
 .host-update-entry .host-update-card{display:flex;align-items:center;gap:15px;padding:17px 18px}
 .host-update-icon{width:46px;height:46px;flex:none;border-radius:14px;display:grid;place-items:center;
@@ -1629,6 +1690,8 @@ h2{font-size:16px;margin:0 0 10px}
                   <span class="host-file-main"><span class="host-file-name">index.php</span><span class="host-file-path">GitHub: /index.php</span><span class="host-file-details"><span class="host-file-detail">Lines: <b data-file-lines="index.php">—</b></span><span class="host-file-detail">Last updated: <b class="host-file-updated" data-file-updated="index.php">—</b></span><span class="host-file-detail host-file-destination">Host: <b>/CDN/index.php</b> <span class="host-path-check" data-host-check="index.php" aria-live="polite">Checking…</span></span></span></span>
                   <span class="host-file-meta"><span class="host-file-tag">PHP</span><span class="host-file-tag">Main page</span></span>
                   <button class="btn btn-ghost btn-sm" type="button" data-host-toggle="index.php">Select</button>
+                  <button class="btn btn-ghost btn-sm host-history-toggle" type="button" data-host-history="index.php" aria-expanded="false">Versions</button>
+                  <div class="host-backup-panel" data-host-backup-panel="index.php" hidden aria-live="polite"></div>
                 </label>
                 <label class="host-file-row" data-host-file-row>
                   <input class="host-file-check" type="checkbox" value="index.html" data-host-file>
@@ -1636,6 +1699,8 @@ h2{font-size:16px;margin:0 0 10px}
                   <span class="host-file-main"><span class="host-file-name">index.html</span><span class="host-file-path">GitHub: /index.html</span><span class="host-file-details"><span class="host-file-detail">Lines: <b data-file-lines="index.html">—</b></span><span class="host-file-detail">Last updated: <b class="host-file-updated" data-file-updated="index.html">—</b></span><span class="host-file-detail host-file-destination">Host: <b>/tv/index.html</b> <span class="host-path-check" data-host-check="index.html" aria-live="polite">Checking…</span></span></span></span>
                   <span class="host-file-meta"><span class="host-file-tag">HTML</span><span class="host-file-tag">TV entry page</span></span>
                   <button class="btn btn-ghost btn-sm" type="button" data-host-toggle="index.html">Select</button>
+                  <button class="btn btn-ghost btn-sm host-history-toggle" type="button" data-host-history="index.html" aria-expanded="false">Versions</button>
+                  <div class="host-backup-panel" data-host-backup-panel="index.html" hidden aria-live="polite"></div>
                 </label>
                 <label class="host-file-row" data-host-file-row>
                   <input class="host-file-check" type="checkbox" value="main.css" data-host-file>
@@ -1643,6 +1708,8 @@ h2{font-size:16px;margin:0 0 10px}
                   <span class="host-file-main"><span class="host-file-name">main.css</span><span class="host-file-path">GitHub: /main.css</span><span class="host-file-details"><span class="host-file-detail">Lines: <b data-file-lines="main.css">—</b></span><span class="host-file-detail">Last updated: <b class="host-file-updated" data-file-updated="main.css">—</b></span><span class="host-file-detail host-file-destination">Host: <b>/main.css</b> <span class="host-path-check" data-host-check="main.css" aria-live="polite">Checking…</span></span></span></span>
                   <span class="host-file-meta"><span class="host-file-tag">CSS</span><span class="host-file-tag">Website styles</span></span>
                   <button class="btn btn-ghost btn-sm" type="button" data-host-toggle="main.css">Select</button>
+                  <button class="btn btn-ghost btn-sm host-history-toggle" type="button" data-host-history="main.css" aria-expanded="false">Versions</button>
+                  <div class="host-backup-panel" data-host-backup-panel="main.css" hidden aria-live="polite"></div>
                 </label>
                 <label class="host-file-row" data-host-file-row>
                   <input class="host-file-check" type="checkbox" value="tv.css" data-host-file checked>
@@ -1650,6 +1717,8 @@ h2{font-size:16px;margin:0 0 10px}
                   <span class="host-file-main"><span class="host-file-name">tv.css</span><span class="host-file-path">GitHub: /tv.css</span><span class="host-file-details"><span class="host-file-detail">Lines: <b data-file-lines="tv.css">—</b></span><span class="host-file-detail">Last updated: <b class="host-file-updated" data-file-updated="tv.css">—</b></span><span class="host-file-detail host-file-destination">Host: <b>/tv/tv.css</b> <span class="host-path-check" data-host-check="tv.css" aria-live="polite">Checking…</span></span></span></span>
                   <span class="host-file-meta"><span class="host-file-tag">CSS</span><span class="host-file-tag">TV styles</span></span>
                   <button class="btn btn-ghost btn-sm" type="button" data-host-toggle="tv.css">Select</button>
+                  <button class="btn btn-ghost btn-sm host-history-toggle" type="button" data-host-history="tv.css" aria-expanded="false">Versions</button>
+                  <div class="host-backup-panel" data-host-backup-panel="tv.css" hidden aria-live="polite"></div>
                 </label>
                 <label class="host-file-row" data-host-file-row>
                   <input class="host-file-check" type="checkbox" value="spatial_navigation.js" data-host-file>
@@ -1657,6 +1726,8 @@ h2{font-size:16px;margin:0 0 10px}
                   <span class="host-file-main"><span class="host-file-name">spatial_navigation.js</span><span class="host-file-path">GitHub: /spatial_navigation.js</span><span class="host-file-details"><span class="host-file-detail">Lines: <b data-file-lines="spatial_navigation.js">—</b></span><span class="host-file-detail">Last updated: <b class="host-file-updated" data-file-updated="spatial_navigation.js">—</b></span><span class="host-file-detail host-file-destination">Host: <b>/tv/js/spatial_navigation.js</b> <span class="host-path-check" data-host-check="spatial_navigation.js" aria-live="polite">Checking…</span></span></span></span>
                   <span class="host-file-meta"><span class="host-file-tag">JS</span><span class="host-file-tag">Remote navigation</span></span>
                   <button class="btn btn-ghost btn-sm" type="button" data-host-toggle="spatial_navigation.js">Select</button>
+                  <button class="btn btn-ghost btn-sm host-history-toggle" type="button" data-host-history="spatial_navigation.js" aria-expanded="false">Versions</button>
+                  <div class="host-backup-panel" data-host-backup-panel="spatial_navigation.js" hidden aria-live="polite"></div>
                 </label>
                 <label class="host-file-row" data-host-file-row>
                   <input class="host-file-check" type="checkbox" value="tvdebug.js" data-host-file>
@@ -1664,6 +1735,8 @@ h2{font-size:16px;margin:0 0 10px}
                   <span class="host-file-main"><span class="host-file-name">tvdebug.js</span><span class="host-file-path">GitHub: /tvdebug.js</span><span class="host-file-details"><span class="host-file-detail">Lines: <b data-file-lines="tvdebug.js">—</b></span><span class="host-file-detail">Last updated: <b class="host-file-updated" data-file-updated="tvdebug.js">—</b></span><span class="host-file-detail host-file-destination">Host: <b>/tv/tvdebug.js</b> <span class="host-path-check" data-host-check="tvdebug.js" aria-live="polite">Checking…</span></span></span></span>
                   <span class="host-file-meta"><span class="host-file-tag">JS</span><span class="host-file-tag">TV diagnostics</span></span>
                   <button class="btn btn-ghost btn-sm" type="button" data-host-toggle="tvdebug.js">Select</button>
+                  <button class="btn btn-ghost btn-sm host-history-toggle" type="button" data-host-history="tvdebug.js" aria-expanded="false">Versions</button>
+                  <div class="host-backup-panel" data-host-backup-panel="tvdebug.js" hidden aria-live="polite"></div>
                 </label>
                 <label class="host-file-row" data-host-file-row>
                   <input class="host-file-check" type="checkbox" value="ha.php" data-host-file>
@@ -1671,6 +1744,8 @@ h2{font-size:16px;margin:0 0 10px}
                   <span class="host-file-main"><span class="host-file-name">ha.php</span><span class="host-file-path">GitHub: /ha.php</span><span class="host-file-details"><span class="host-file-detail">Lines: <b data-file-lines="ha.php">—</b></span><span class="host-file-detail">Last updated: <b class="host-file-updated" data-file-updated="ha.php">—</b></span><span class="host-file-detail host-file-destination">Host: <b>/ha.php</b> <span class="host-path-check" data-host-check="ha.php" aria-live="polite">Checking…</span></span></span></span>
                   <span class="host-file-meta"><span class="host-file-tag">PHP</span><span class="host-file-tag">API</span></span>
                   <button class="btn btn-ghost btn-sm" type="button" data-host-toggle="ha.php">Select</button>
+                  <button class="btn btn-ghost btn-sm host-history-toggle" type="button" data-host-history="ha.php" aria-expanded="false">Versions</button>
+                  <div class="host-backup-panel" data-host-backup-panel="ha.php" hidden aria-live="polite"></div>
                 </label>
                 <label class="host-file-row" data-host-file-row>
                   <input class="host-file-check" type="checkbox" value="h_api.php" data-host-file>
@@ -1678,6 +1753,8 @@ h2{font-size:16px;margin:0 0 10px}
                   <span class="host-file-main"><span class="host-file-name">h_api.php</span><span class="host-file-path">GitHub: /h_api.php</span><span class="host-file-details"><span class="host-file-detail">Lines: <b data-file-lines="h_api.php">—</b></span><span class="host-file-detail">Last updated: <b class="host-file-updated" data-file-updated="h_api.php">—</b></span><span class="host-file-detail host-file-destination">Host: <b>/int/h_api.php</b> <span class="host-path-check" data-host-check="h_api.php" aria-live="polite">Checking…</span></span></span></span>
                   <span class="host-file-meta"><span class="host-file-tag">PHP</span><span class="host-file-tag">API core</span></span>
                   <button class="btn btn-ghost btn-sm" type="button" data-host-toggle="h_api.php">Select</button>
+                  <button class="btn btn-ghost btn-sm host-history-toggle" type="button" data-host-history="h_api.php" aria-expanded="false">Versions</button>
+                  <div class="host-backup-panel" data-host-backup-panel="h_api.php" hidden aria-live="polite"></div>
                 </label>
                 <label class="host-file-row" data-host-file-row>
                   <input class="host-file-check" type="checkbox" value="tv-api.php" data-host-file>
@@ -1685,6 +1762,8 @@ h2{font-size:16px;margin:0 0 10px}
                   <span class="host-file-main"><span class="host-file-name">tv-api.php</span><span class="host-file-path">GitHub: /tv-api.php</span><span class="host-file-details"><span class="host-file-detail">Lines: <b data-file-lines="tv-api.php">—</b></span><span class="host-file-detail">Last updated: <b class="host-file-updated" data-file-updated="tv-api.php">—</b></span><span class="host-file-detail host-file-destination">Host: <b>/tv/tv-api.php</b> <span class="host-path-check" data-host-check="tv-api.php" aria-live="polite">Checking…</span></span></span></span>
                   <span class="host-file-meta"><span class="host-file-tag">PHP</span><span class="host-file-tag">TV API</span></span>
                   <button class="btn btn-ghost btn-sm" type="button" data-host-toggle="tv-api.php">Select</button>
+                  <button class="btn btn-ghost btn-sm host-history-toggle" type="button" data-host-history="tv-api.php" aria-expanded="false">Versions</button>
+                  <div class="host-backup-panel" data-host-backup-panel="tv-api.php" hidden aria-live="polite"></div>
                 </label>
               </div>
 
@@ -7613,6 +7692,63 @@ function closeHostUpdatePage() {
   if (search) search.hidden = false;
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
+async function loadHostBackupHistory(fileKey, panel, button) {
+  panel.hidden = false;
+  panel.innerHTML = '<div class="host-backup-loading">Loading versions…</div>';
+  button.setAttribute('aria-expanded', 'true');
+  try {
+    const answer = await request('host_backups', { file: fileKey });
+    if (!answer || !Array.isArray(answer.backups)) throw new Error('Invalid response');
+    if (!answer.backups.length) {
+      panel.innerHTML = '<div class="host-backup-empty">No backup versions found for this file.</div>';
+      return;
+    }
+    const list = document.createElement('div');
+    list.className = 'host-backup-list';
+    answer.backups.forEach(function (item) {
+      const row = document.createElement('div');
+      row.className = 'host-backup-item';
+      const name = document.createElement('span');
+      name.className = 'host-backup-name';
+      name.textContent = item.name + ' · ' + new Date(
+        Number(item.time.slice(0,4)), Number(item.time.slice(4,6))-1,
+        Number(item.time.slice(6,8)), Number(item.time.slice(9,11)),
+        Number(item.time.slice(11,13)), Number(item.time.slice(13,15))
+      ).toLocaleString() + ' · ' + item.bytes + ' bytes';
+      const actions = document.createElement('span');
+      actions.className = 'host-backup-actions';
+      const restore = document.createElement('button');
+      restore.type = 'button'; restore.className = 'btn btn-primary btn-sm'; restore.textContent = 'Restore';
+      restore.addEventListener('click', async function () {
+        if (!confirm('Restore ' + item.name + '? The current file will first be backed up.')) return;
+        restore.disabled = true;
+        try {
+          const result = await request('host_restore', null, { file: fileKey, backup: item.name });
+          if (!result || !result.ok) throw new Error((result && result.error) || 'restore_failed');
+          alert('Restore completed. The previous current file was also backed up.');
+          await loadHostBackupHistory(fileKey, panel, button);
+          verifyHostFilePaths();
+        } catch (e) { alert('Restore failed: ' + e.message); restore.disabled = false; }
+      });
+      const del = document.createElement('button');
+      del.type = 'button'; del.className = 'btn btn-ghost btn-sm'; del.textContent = 'Delete';
+      del.addEventListener('click', async function () {
+        if (!confirm('Permanently delete backup ' + item.name + '?')) return;
+        del.disabled = true;
+        try {
+          const result = await request('host_backup_delete', null, { file: fileKey, backup: item.name });
+          if (!result || !result.ok) throw new Error((result && result.error) || 'delete_failed');
+          await loadHostBackupHistory(fileKey, panel, button);
+        } catch (e) { alert('Delete failed: ' + e.message); del.disabled = false; }
+      });
+      actions.appendChild(restore); actions.appendChild(del);
+      row.appendChild(name); row.appendChild(actions); list.appendChild(row);
+    });
+    panel.innerHTML = ''; panel.appendChild(list);
+  } catch (error) {
+    panel.textContent = 'Could not load backup history. ' + error.message;
+  }
+}
 function bindHostUpdateUi() {
   const open = document.getElementById('openHostUpdateBtn');
   const cancel = document.getElementById('cancelHostUpdateBtn');
@@ -7635,6 +7771,21 @@ function bindHostUpdateUi() {
       if (event.target && event.target.matches('[data-host-file]')) renderHostUpdateSelection();
     });
     list.addEventListener('click', function (event) {
+      const historyButton = event.target.closest('[data-host-history]');
+      if (historyButton) {
+        event.preventDefault();
+        event.stopPropagation();
+        const key = historyButton.getAttribute('data-host-history');
+        const panel = list.querySelector('[data-host-backup-panel="' + key + '"]');
+        if (!panel) return;
+        if (!panel.hidden) {
+          panel.hidden = true;
+          historyButton.setAttribute('aria-expanded', 'false');
+        } else {
+          loadHostBackupHistory(key, panel, historyButton);
+        }
+        return;
+      }
       const button = event.target.closest('[data-host-toggle]');
       if (!button) return;
       event.preventDefault();
