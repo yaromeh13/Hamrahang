@@ -1,6 +1,7 @@
 package ir.hamrahang.tv.data.playlist
 
 import com.google.gson.annotations.SerializedName
+import ir.hamrahang.tv.data.live.LiveDto
 
 data class PlaylistMetaDto(
     val nci: Int? = null,
