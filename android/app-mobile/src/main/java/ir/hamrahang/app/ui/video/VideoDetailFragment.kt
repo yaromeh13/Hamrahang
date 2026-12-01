@@ -104,7 +104,7 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
         }
 
         view.findViewById<MaterialToolbar>(R.id.videoDetailToolbar).apply {
-            title = mediaTitle
+            title = if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) "" else mediaTitle
             setNavigationOnClickListener { parentFragmentManager.popBackStack() }
             setOnMenuItemClickListener { item ->
                 if (item.itemId == R.id.action_more) {
@@ -190,7 +190,7 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
         val params = scroll.layoutParams as ViewGroup.MarginLayoutParams
         val topMargin = if (landscape) 0 else TypedValue().let { value ->
             requireContext().theme.resolveAttribute(
-                com.google.android.material.R.attr.actionBarSize, value, true
+                android.R.attr.actionBarSize, value, true
             )
             if (value.resourceId != 0) resources.getDimensionPixelSize(value.resourceId)
             else TypedValue.complexToDimensionPixelSize(value.data, resources.displayMetrics)
@@ -273,7 +273,8 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
     }
 
     private fun bindMediaText(title: String, subtitle: String, artwork: String?) {
-        view?.findViewById<MaterialToolbar>(R.id.videoDetailToolbar)?.title = title
+        view?.findViewById<MaterialToolbar>(R.id.videoDetailToolbar)?.title =
+            if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) "" else title
         view?.findViewById<TextView>(R.id.videoDetailTitle)?.text = title
         view?.findViewById<TextView>(R.id.videoDetailSubtitle)?.apply {
             text = subtitle
