@@ -25,7 +25,8 @@ data class LiveDto(
     val languages: List<String>? = null,
     val owner: SourceOwner? = null,
     val sources: List<MediaSource>? = null,
-    @SerializedName("media_type") val mediaType: String? = null
+    @SerializedName("media_type") val mediaType: String? = null,
+    val position: Int? = null
 ) {
     // LIVE_CARD is a complete playable card: metadata plus its stream sources.
     val isFullCard: Boolean
