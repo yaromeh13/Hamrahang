@@ -31,6 +31,8 @@ import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import ir.hamrahang.app.R
 import ir.hamrahang.app.MainActivity
 import ir.hamrahang.app.ui.device.DeviceMoreSheet
+import ir.hamrahang.app.ui.home.HomeSection
+import ir.hamrahang.app.ui.home.DetailPlaybackQueueStore
 import ir.hamrahang.app.ui.device.DeviceQueue
 import ir.hamrahang.tv.data.local.ContentType
 import ir.hamrahang.tv.data.local.DatabaseProvider
@@ -80,6 +82,7 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
     )
 
     private var item: ItemData? = null
+    private var originQueueToken: String? = null
     private var clearOptionsMode = false
     private var devicesMode = false
     private var downloadMode = false
@@ -113,6 +116,16 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
             ?: requireArguments().getBoolean(ARG_DOWNLOAD)
         item = savedInstanceState?.getBundle(KEY_SAVED_ITEM)?.let(::readItem)
             ?: if (clearOptionsMode || devicesMode) null else readItem(requireArguments())
+        originQueueToken = savedInstanceState?.getString(KEY_QUEUE_TOKEN)
+            ?: requireArguments().getString(ARG_QUEUE_TOKEN)
+    }
+
+    override fun onDismiss(dialog: android.content.DialogInterface) {
+        if (originQueueToken != null) {
+            DetailPlaybackQueueStore.remove(originQueueToken)
+            originQueueToken = null
+        }
+        super.onDismiss(dialog)
     }
 
     override fun onDestroyView() {
@@ -126,6 +139,7 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         item?.let { outState.putBundle(KEY_SAVED_ITEM, bundleFor(it)) }
+        outState.putString(KEY_QUEUE_TOKEN, originQueueToken)
         outState.putBoolean(KEY_CLEAR_OPTIONS, clearOptionsMode)
         outState.putBoolean(KEY_DEVICES, devicesMode)
         outState.putBoolean(KEY_DOWNLOAD, downloadMode)
@@ -944,10 +958,14 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
 
     private fun openContentPage(data: ItemData, type: ContentType) {
         val host = activity as? MainActivity ?: return
+        val queueToken = if (type == ContentType.SONG || type == ContentType.PODCAST) {
+            originQueueToken.also { originQueueToken = null }
+        } else null
         dismiss()
         host.window.decorView.post {
             when (type) {
-                ContentType.SONG, ContentType.PODCAST -> host.openAudioDetail(data.id, type)
+                ContentType.SONG, ContentType.PODCAST ->
+                    host.openAudioDetail(data.id, type, queueToken = queueToken)
                 ContentType.VIDEO, ContentType.MUSICVIDEO -> host.openVideoDetail(
                     data.id, data.title, data.artists.joinToString(" · "), data.artwork, type
                 )
@@ -1110,6 +1128,8 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
 
         fun followResultKey(artistId: String) = "artist_follow_$artistId"
         private const val KEY_SAVED_ITEM = "saved_more_item"
+        private const val KEY_QUEUE_TOKEN = "saved_origin_queue_token"
+        private const val ARG_QUEUE_TOKEN = "origin_queue_token"
         private const val KEY_CLEAR_OPTIONS = "saved_clear_options"
         private const val KEY_DEVICES = "saved_devices_mode"
         private const val KEY_DOWNLOAD = "saved_download_mode"
@@ -1157,7 +1177,12 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
             )
         }
 
-        fun show(manager: FragmentManager, item: PlaybackItem) {
+        fun show(
+            manager: FragmentManager,
+            item: PlaybackItem,
+            section: HomeSection? = null,
+            index: Int = 0
+        ) {
             if (manager.isStateSaved) return
             // Files on the phone have their own menu.
             if (DeviceQueue.isDeviceId(item.id)) {
@@ -1165,13 +1190,18 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
                 return
             }
             val next = from(item)
+            val queueToken = section?.let { DetailPlaybackQueueStore.putSection(it, index) }
             val current = manager.findFragmentByTag(TAG) as? MoreSheetDialogFragment
             if (current != null && current.isAdded) {
                 current.updateItem(next)
+                current.originQueueToken?.let(DetailPlaybackQueueStore::remove)
+                current.originQueueToken = queueToken
                 return
             }
             MoreSheetDialogFragment().apply {
-                arguments = bundleFor(next)
+                arguments = bundleFor(next).apply {
+                    putString(ARG_QUEUE_TOKEN, queueToken)
+                }
             }.show(manager, TAG)
         }
 
