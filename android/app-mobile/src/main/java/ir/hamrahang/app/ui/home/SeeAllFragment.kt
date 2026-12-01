@@ -119,7 +119,7 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
                         !AudioAutoPlayPreferences.isEnabled(requireContext()) &&
                         (type == ContentType.SONG || type == ContentType.PODCAST)
                     ) {
-                        (activity as? MainActivity)?.openAudioDetail(card.id, type)
+                        (activity as? MainActivity)?.openAudioDetail(card.id, type, clicked, index)
                     } else {
                         PlaybackStarter.open(requireContext(), clicked, index)
                     }
@@ -163,10 +163,16 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
                 ) {
                     val channels = viewModel.data.value.liveChannels
                     channels.firstOrNull { it.id == clicked.cards.getOrNull(index)?.id }?.let { live ->
-                            if (live.isVideo && !VideoAutoPlayPreferences.isEnabled(requireContext())) {
-                                (activity as? MainActivity)?.openVideoDetail("live_${live.id}", live.title, live.owner?.name.orEmpty(), live.thumb, ContentType.LIVE)
-                            } else LivePlayback.play(requireContext(), live, channels)
+                        when {
+                            live.isVideo && !VideoAutoPlayPreferences.isEnabled(requireContext()) ->
+                                (activity as? MainActivity)?.openVideoDetail(
+                                    "live_${live.id}", live.title, live.owner?.name.orEmpty(), live.thumb, ContentType.LIVE
+                                )
+                            !live.isVideo && !AudioAutoPlayPreferences.isEnabled(requireContext()) ->
+                                (activity as? MainActivity)?.openLiveDetail(live.id, live, channels)
+                            else -> LivePlayback.play(requireContext(), live, channels)
                         }
+                    }
                 } else if (clicked.style == CardStyle.CIRCLE) {
                     clicked.cards.getOrNull(index)?.let { card ->
                         (activity as? MainActivity)?.openArtist(card.id)
