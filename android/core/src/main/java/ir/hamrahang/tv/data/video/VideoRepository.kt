@@ -71,7 +71,27 @@ class VideoRepository {
         return result
     }
 
-    suspend fun getLatestRegularVideos(): List<Video> = getLatestVideos()
+    /**
+     * Regular videos are selected locally because the shared /video/latest feed
+     * has already been fetched by the Music Videos row. Match API ordering:
+     * release date DESC, act DESC, id DESC.
+     */
+    suspend fun getLatestRegularVideos(): List<Video> {
+        return dao.getAll()
+            .asSequence()
+            .filter { VideoEntityMapper.jsonToMeta(it.meta)?.type != "musicvideo" }
+            .sortedWith(
+                compareByDescending<ir.hamrahang.tv.data.local.entity.VideoEntity> {
+                    VideoEntityMapper.jsonToMeta(it.meta)?.rls.orEmpty()
+                }.thenByDescending {
+                    VideoEntityMapper.jsonToMeta(it.meta)?.act ?: 0
+                }.thenByDescending {
+                    it.id
+                }
+            )
+            .toList()
+            .map { toDomain(it) }
+    }
 
     suspend fun getAll(): List<Video> = dao.getAll().map { toDomain(it) }
 
