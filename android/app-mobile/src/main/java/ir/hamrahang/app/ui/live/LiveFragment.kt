@@ -53,7 +53,7 @@ class LiveFragment : Fragment(R.layout.fragment_live_mobile) {
                     (activity as? MainActivity)?.openVideoDetail(
                         "live_${selected.id}",
                         selected.title,
-                        selected.owner?.name.orEmpty(),
+                        selected.owner?.takeIf { it.id != 0L }?.name.orEmpty(),
                         selected.thumb,
                         ContentType.LIVE
                     )
