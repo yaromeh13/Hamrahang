@@ -44,10 +44,13 @@ import ir.hamrahang.app.ui.LoginFragment
 import ir.hamrahang.app.ui.device.DeviceLibraryFragment
 import ir.hamrahang.app.ui.home.HomeFragment
 import ir.hamrahang.app.ui.home.SeeAllFragment
+import ir.hamrahang.app.ui.home.HomeSection
+import ir.hamrahang.app.ui.home.DetailPlaybackQueueStore
 import ir.hamrahang.app.ui.artist.ArtistFragment
 import ir.hamrahang.app.ui.artist.ArtistSongsFragment
 import ir.hamrahang.app.ui.collection.CollectionDetailFragment
 import ir.hamrahang.app.ui.live.LiveFragment
+import ir.hamrahang.tv.data.live.LiveItem
 import ir.hamrahang.app.ui.live.LiveDetailFragment
 import ir.hamrahang.app.ui.player.ArtworkAtmosphere
 import ir.hamrahang.app.ui.player.NowPlayingFragment
@@ -601,22 +604,36 @@ class MainActivity : AppCompatActivity() {
         openCollectionDetail(CollectionDetailFragment.newPlaylist(playlistId), "playlist_$playlistId")
     }
 
-    fun openAudioDetail(mediaId: String, type: ContentType) {
+    fun openAudioDetail(
+        mediaId: String,
+        type: ContentType,
+        section: HomeSection? = null,
+        index: Int = 0
+    ) {
         val id = mediaId.trim()
         if (id.isEmpty()) return
+        val queueToken = section?.let { DetailPlaybackQueueStore.putSection(it, index) }
         val fragment = when (type) {
-            ContentType.SONG -> CollectionDetailFragment.newSong(id)
-            ContentType.PODCAST -> CollectionDetailFragment.newPodcast(id)
-            else -> return
+            ContentType.SONG -> CollectionDetailFragment.newSong(id, queueToken)
+            ContentType.PODCAST -> CollectionDetailFragment.newPodcast(id, queueToken)
+            else -> {
+                DetailPlaybackQueueStore.remove(queueToken)
+                return
+            }
         }
         val tag = if (type == ContentType.SONG) "song_$id" else "podcast_$id"
         openCollectionDetail(fragment, tag)
     }
 
-    fun openLiveDetail(liveId: String) {
+    fun openLiveDetail(
+        liveId: String,
+        selected: LiveItem? = null,
+        ownerItems: List<LiveItem> = emptyList()
+    ) {
         val id = liveId.trim()
         if (id.isEmpty()) return
-        openCollectionDetail(CollectionDetailFragment.newLiveAudio(id), "live_$id")
+        val queueToken = selected?.let { DetailPlaybackQueueStore.putLive(it, ownerItems) }
+        openCollectionDetail(CollectionDetailFragment.newLiveAudio(id, queueToken), "live_$id")
     }
 
     fun openVideoDetail(
