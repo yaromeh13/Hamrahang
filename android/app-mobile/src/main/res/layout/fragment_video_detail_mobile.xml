@@ -178,8 +178,12 @@
                         android:id="@+id/videoDetailDuration"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="14dp"
+                        android:layout_marginStart="18dp"
                         android:layoutDirection="ltr"
+                        android:drawableStart="@drawable/ic_time"
+                        android:drawablePadding="6dp"
+                        android:drawableTint="#CCFFFFFF"
+                        android:gravity="center_vertical"
                         android:textColor="#CCFFFFFF"
                         android:textSize="13sp"
                         android:visibility="gone" />
