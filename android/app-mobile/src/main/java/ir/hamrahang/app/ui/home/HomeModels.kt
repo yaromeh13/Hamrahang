@@ -105,6 +105,24 @@ fun HomeData.toUi(context: Context): List<HomeSection> = buildList {
     add(liveFavoriteSection(isVideo = false, context = context))
 }
 
+/** Ordered favorites shown by the mobile Library tab. IDs stay identical to Home so See All can reuse its normal data path. */
+fun HomeData.toLibrarySections(context: Context): List<HomeSection> {
+    val sectionsById = toUi(context).associateBy { it.id }
+    val orderedIds = listOf(
+        LibraryCategory.PLAYLISTS.sectionId,
+        LibraryCategory.SONGS.sectionId,
+        LibraryCategory.PODCASTS.sectionId,
+        FAVORITE_LIVE_RADIO_SECTION_ID,
+        FAVORITE_LIVE_TV_SECTION_ID,
+        LibraryCategory.MUSIC_VIDEOS.sectionId,
+        LibraryCategory.VIDEOS.sectionId,
+        LibraryCategory.ARTISTS.sectionId,
+        LibraryCategory.ALBUMS.sectionId
+    )
+    return orderedIds.mapNotNull { sectionsById[it] }
+        .filter { it.cards.isNotEmpty() }
+}
+
 /** Home shows at most 20 cards per saved collection; See All receives the full sections. */
 fun HomeData.toHomePreview(context: Context): List<HomeSection> =
     toUi(context).mapNotNull { section ->
