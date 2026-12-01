@@ -1,6 +1,7 @@
 package ir.hamrahang.app.ui.video
 
 import android.content.ComponentName
+import android.content.res.Configuration
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
@@ -83,6 +84,7 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        applyOrientationLayout(resources.configuration.orientation)
         super.onViewCreated(view, savedInstanceState)
         hasUserRequestedPlayback = savedInstanceState?.getBoolean(KEY_PLAYBACK_REQUESTED) ?: false
         mediaId = requireArguments().getString(ARG_ID).orEmpty()
@@ -155,6 +157,15 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
             }
         }
         loadMediaDetails()
+    }
+
+    fun onHostConfigurationChanged(newConfig: Configuration) {
+        applyOrientationLayout(newConfig.orientation)
+    }
+
+    private fun applyOrientationLayout(orientation: Int) {
+        view?.findViewById<MaterialToolbar>(R.id.videoDetailToolbar)?.isVisible =
+            orientation != Configuration.ORIENTATION_LANDSCAPE
     }
 
     private fun loadMediaDetails() {
