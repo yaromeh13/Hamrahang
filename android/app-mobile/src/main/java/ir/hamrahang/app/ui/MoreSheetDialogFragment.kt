@@ -922,7 +922,7 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
                 if (!selected) {
                     PlayerManager.switchToSource(source)
                     body.removeAllViews()
-                    showPlaybackSources(data, body)
+                    renderPlaybackSources(data, body)
                 }
             }
             row.alpha = if (selected) 1f else 0.86f
