@@ -120,6 +120,23 @@ class SongRepository {
 
     }
 
+    suspend fun getLatestSongs(): List<Song> {
+        return try {
+            val dto = ApiClient.api.getLatestSongs()
+
+            dto.forEach { song ->
+                song.artists?.forEach { DatabaseUpdater.artist.syncMini(it.toArtistDto()) }
+                DatabaseUpdater.syncParents(song.parents ?: emptyList())
+            }
+
+            dto.forEach { DatabaseUpdater.song.syncMini(it) }
+
+            getByIds(dto.mapNotNull { it.id })
+        } catch (_: Exception) {
+            getAll()
+        }
+    }
+
     //==================================================
 
     suspend fun getAll(): List<Song> {
