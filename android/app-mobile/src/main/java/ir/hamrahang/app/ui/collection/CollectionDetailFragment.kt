@@ -137,6 +137,9 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
     private fun applyOrientationLayout(orientation: Int) {
         val landscapeAlbum = isAlbumDetail() &&
             orientation == Configuration.ORIENTATION_LANDSCAPE
+        val showEmpty = binding.empty.isVisible || binding.emptyLand.isVisible
+        binding.empty.isVisible = showEmpty && !landscapeAlbum
+        binding.emptyLand.isVisible = showEmpty && landscapeAlbum
         binding.content.isVisible = contentLoaded && !landscapeAlbum
         binding.landscapeRoot.isVisible = contentLoaded && landscapeAlbum
         binding.toolbar.isVisible = !landscapeAlbum
@@ -268,6 +271,7 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
         binding.tracks.isVisible = false
         binding.tracksLand.isVisible = false
         binding.empty.isVisible = false
+        binding.emptyLand.isVisible = false
         binding.playAll.isEnabled = true
         binding.playAllLand.isEnabled = true
         refreshContentVisibility()
@@ -490,6 +494,7 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
         binding.tracks.adapter = createTracksAdapter(next)
         binding.tracksLand.adapter = createTracksAdapter(next)
         binding.empty.isVisible = next.cards.isEmpty()
+        binding.emptyLand.isVisible = next.cards.isEmpty()
         binding.playAll.isEnabled = next.cards.isNotEmpty()
         binding.playAllLand.isEnabled = next.cards.isNotEmpty()
         refreshContentVisibility()
@@ -575,6 +580,8 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
             it.loading.isVisible = false
             it.content.isVisible = false
             it.landscapeRoot.isVisible = false
+            it.empty.isVisible = false
+            it.emptyLand.isVisible = false
             it.toolbar.isVisible = resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE ||
                 !isAlbumDetail()
             it.error.isVisible = true
