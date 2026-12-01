@@ -256,4 +256,9 @@
     <string name="auth_sync_failed">همگام‌سازی انجام نشد. بعداً دوباره تلاش کنید.</string>
     <string name="auth_sync_retry">تلاش مجدد</string>
 
+    <string name="more_add_to_playlist">افزودن به پلی‌لیست</string>
+    <string name="more_no_playlists">هنوز پلی‌لیستی ندارید.</string>
+    <string name="more_added_to_playlist">به پلی‌لیست اضافه شد</string>
+    <string name="more_already_in_playlist">این آیتم از قبل در پلی‌لیست است</string>
+    <string name="more_playlist_add_failed">افزودن آیتم به پلی‌لیست انجام نشد</string>
 </resources>
