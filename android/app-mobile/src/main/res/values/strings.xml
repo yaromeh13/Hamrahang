@@ -145,7 +145,7 @@
     <string name="media_pause">Pause</string>
     <string name="collection_bookmark">Bookmark</string>
     <string name="collection_bookmarked">Bookmarked</string>
-    <string name="collection_tracks">Tracks</string>
+    <string name="tracks">Tracks</string>
     <string name="collection_about">About</string>
     <string name="collection_release_date">Release date</string>
     <string name="collection_genres">Genres</string>
