@@ -11,6 +11,7 @@ import android.text.Spanned
 import android.text.style.ImageSpan
 import androidx.core.os.ConfigurationCompat
 import androidx.core.view.doOnLayout
+import androidx.core.widget.NestedScrollView
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
@@ -734,14 +735,40 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
         }
 
         val horizontalPadding = recycler.paddingLeft + recycler.paddingRight
-        val measuredWidth = recycler.width - horizontalPadding
 
-        // Do not wait for layout to create the adapter. This mirrors
-        // SectionAdapter: use the measured list width, or screen width initially.
-        val initialAvailableWidth = if (measuredWidth > 0) {
-            measuredWidth
-        } else {
-            resources.displayMetrics.widthPixels - horizontalPadding
+        // In landscape the artist row belongs to the details column's
+        // NestedScrollView, not to the full screen (the first column is artwork).
+        var detailsScroll: NestedScrollView? = null
+        var ancestor: android.view.ViewParent? = recycler.parent
+        while (ancestor != null) {
+            if (ancestor is NestedScrollView) {
+                detailsScroll = ancestor
+                break
+            }
+            ancestor = ancestor.parent
+        }
+
+        val measuredWidth = recycler.width - horizontalPadding
+        val detailsColumnWidth = detailsScroll?.let { scroll ->
+            (scroll.width - scroll.paddingLeft - scroll.paddingRight) - horizontalPadding
+        } ?: 0
+
+        val initialAvailableWidth = when {
+            measuredWidth > 0 -> measuredWidth
+            landscape && detailsColumnWidth > 0 -> detailsColumnWidth
+            landscape -> {
+                // Match the XML column weights (artwork 0.9 : details 1.45),
+                // excluding the horizontal padding around the two-column row.
+                val rootWidth = binding.landscapeRoot.width
+                    .takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
+                val outerPadding = (24 * resources.displayMetrics.density).toInt()
+                val rowWidth = (rootWidth - outerPadding).coerceAtLeast(1)
+                val detailsWidth = (rowWidth * 1.45f / (0.9f + 1.45f)).toInt()
+                val scrollPadding = detailsScroll?.let { it.paddingLeft + it.paddingRight }
+                    ?: (12 * resources.displayMetrics.density).toInt()
+                detailsWidth - scrollPadding - horizontalPadding
+            }
+            else -> resources.displayMetrics.widthPixels - horizontalPadding
         }
         updateAdapter(initialAvailableWidth)
 
