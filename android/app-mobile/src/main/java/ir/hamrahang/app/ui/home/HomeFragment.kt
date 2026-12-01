@@ -40,7 +40,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
                                 (activity as? MainActivity)?.openVideoDetail(
                                     "live_${live.id}",
                                     live.title,
-                                    live.owner?.name.orEmpty(),
+                                    live.owner?.takeIf { it.id != 0L }?.name.orEmpty(),
                                     live.thumb,
                                     ContentType.LIVE
                                 )
