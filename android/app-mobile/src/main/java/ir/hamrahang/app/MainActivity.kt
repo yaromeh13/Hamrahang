@@ -198,6 +198,13 @@ class MainActivity : AppCompatActivity() {
             .forEach { artist ->
                 artist.onHostConfigurationChanged(newConfig)
             }
+
+        supportFragmentManager.fragments
+            .filterIsInstance<CollectionDetailFragment>()
+            .filter { it.isAdded && !it.isHidden }
+            .forEach { collection ->
+                collection.onHostConfigurationChanged(newConfig)
+            }
     }
 
     override fun onResume() {
