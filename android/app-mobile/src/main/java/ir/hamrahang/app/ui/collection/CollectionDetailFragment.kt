@@ -571,7 +571,8 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
                 artwork = collectionArtworkUrl,
                 artists = collectionArtists,
                 contentType = type
-            )
+            ),
+            originQueueToken = detailPlaybackQueueToken
         )
     }
 
