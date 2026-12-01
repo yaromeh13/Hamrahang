@@ -6,6 +6,9 @@ import android.content.ComponentName
 import android.view.View
 import android.view.Gravity
 import android.graphics.drawable.LayerDrawable
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ImageSpan
 import androidx.core.os.ConfigurationCompat
 import androidx.core.view.doOnLayout
 import androidx.core.view.isVisible
@@ -39,6 +42,8 @@ import ir.hamrahang.tv.data.local.ContentType
 import ir.hamrahang.tv.lyrics.LyricsParser
 import ir.hamrahang.tv.data.playlist.PlaylistMedia
 import ir.hamrahang.tv.data.playlist.PlaylistRepository
+import ir.hamrahang.tv.data.musicvideo.MusicVideoRepository
+import ir.hamrahang.tv.data.video.VideoRepository
 import ir.hamrahang.tv.data.live.LiveItem
 import ir.hamrahang.tv.data.live.LiveRepository
 import ir.hamrahang.app.ui.live.LivePlayback
@@ -243,7 +248,7 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
             title = album.displayTitle(),
             subtitle = artistNames,
             artwork = album.thumb,
-            count = songs.size
+            audioCount = songs.size
         )
         bindBookmark(album.id.toLongOrNull(), ContentType.ALBUM)
         bindAbout(
@@ -301,7 +306,7 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
         val subtitle = artists.joinToString(" · ") { it.displayTitle() }
         collectionArtists = artists
         collectionType = type
-        bindHeader(title, subtitle, artwork, count = 0, showCount = false)
+        bindHeader(title, subtitle, artwork, audioCount = 0, showCount = false)
         bindBookmark(id.toLongOrNull(), type)
         detailLyricsBody = lyricsBody?.takeIf { it.isNotBlank() }
         bindLyricsPreview()
@@ -343,7 +348,7 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
             title = selected.displayTitle(),
             subtitle = selected.owner?.name.orEmpty(),
             artwork = selected.thumb,
-            count = 0,
+            audioCount = 0,
             showCount = false
         )
         bindBookmark(selected.id.toLongOrNull(), ContentType.LIVE)
@@ -396,7 +401,7 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
             ?: repository.getFavoritePlaylists(listOf(id.removePrefix("remote_"))).firstOrNull()
             ?: error("Playlist not found")
 
-        val audioItems = repository.getPlaylistContent(playlist.localId).mapNotNull { media ->
+        val playlistItems = repository.getPlaylistContent(playlist.localId).mapNotNull { media ->
             when (media) {
                 is PlaylistMedia.SongItem -> {
                     val song = media.value
@@ -422,8 +427,35 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
                         playCount = podcast.meta?.ncp
                     )
                 }
-                else -> null
+                is PlaylistMedia.VideoItem -> {
+                    val video = media.value
+                    HomeCard(
+                        id = video.id,
+                        title = video.displayTitle(),
+                        subtitle = video.artists.joinToString(" · ") { it.displayTitle() },
+                        image = video.thumb,
+                        contentType = ContentType.VIDEO,
+                        artists = video.artists
+                    )
+                }
+                is PlaylistMedia.MusicVideoItem -> {
+                    val video = media.value
+                    HomeCard(
+                        id = video.id,
+                        title = video.displayTitle(),
+                        subtitle = video.artists.joinToString(" · ") { it.displayTitle() },
+                        image = video.thumb,
+                        contentType = ContentType.MUSICVIDEO,
+                        artists = video.artists
+                    )
+                }
             }
+        }
+        val audioCount = playlistItems.count {
+            it.contentType == ContentType.SONG || it.contentType == ContentType.PODCAST
+        }
+        val videoCount = playlistItems.count {
+            it.contentType == ContentType.VIDEO || it.contentType == ContentType.MUSICVIDEO
         }
 
         collectionArtists = emptyList()
@@ -432,7 +464,8 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
             title = playlist.name,
             subtitle = "",
             artwork = playlist.thumbnail,
-            count = audioItems.size
+            audioCount = audioCount,
+            videoCount = videoCount
         )
         val favoriteId = playlist.remoteId?.toLongOrNull()
             ?: playlist.localId.removePrefix("remote_").toLongOrNull()
@@ -447,12 +480,19 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
                 title = playlist.name,
                 source = PlaybackSource.PLAYLIST,
                 style = CardStyle.SQUARE,
-                cards = audioItems
+                cards = playlistItems
             )
         )
     }
 
-    private fun bindHeader(title: String, subtitle: String, artwork: String?, count: Int, showCount: Boolean = true) {
+    private fun bindHeader(
+        title: String,
+        subtitle: String,
+        artwork: String?,
+        audioCount: Int,
+        videoCount: Int = 0,
+        showCount: Boolean = true
+    ) {
         collectionTitleText = title
         collectionArtworkUrl = artwork
         binding.collectionTitle.text = title
@@ -462,12 +502,29 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
         binding.collectionSubtitle.isVisible = subtitle.isNotBlank()
         binding.collectionSubtitleLand.isVisible = subtitle.isNotBlank()
         binding.toolbar.title = title
-        val countText = getString(
-            R.string.collection_track_count,
-            NumberFormat.getIntegerInstance().format(count)
-        )
+        val countText = SpannableStringBuilder()
+        val numberFormat = NumberFormat.getIntegerInstance()
+        fun appendCount(count: Int, iconRes: Int) {
+            if (count <= 0) return
+            if (countText.isNotEmpty()) countText.append("   ")
+            countText.append(numberFormat.format(count))
+            val drawable = requireNotNull(requireContext().getDrawable(iconRes)).mutate()
+            val iconSize = (14 * resources.displayMetrics.density).toInt()
+            drawable.setBounds(0, 0, iconSize, iconSize)
+            drawable.setTint(0xFF99FFFFFF.toInt())
+            val start = countText.length
+            countText.append(" ")
+            countText.setSpan(
+                ImageSpan(drawable, ImageSpan.ALIGN_CENTER),
+                start,
+                countText.length,
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+            )
+        }
+        appendCount(audioCount, R.drawable.ic_song)
+        appendCount(videoCount, R.drawable.ic_video)
         binding.trackCount.text = countText
-        binding.trackCountLand.text = countText
+        binding.trackCountLand.text = SpannableStringBuilder(countText)
         binding.trackCount.isVisible = showCount
         binding.trackCountLand.isVisible = showCount
         val placeholderRes = when (collectionType) {
