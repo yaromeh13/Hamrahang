@@ -10903,14 +10903,14 @@ $stmt->execute();*/
         }
     
         switch ($Q1) {
-            case 'top':
-                $QACT = 'video.video_act = 3';
-                break;
             case 'latest':
                 $QACT = 'video.video_act != 0';
                 break;
-            case 'featured':
-                $QACT = 'video.video_act = 2';
+            case 'top':
+                $QACT = 'video.video_act IN (2, 3)';
+                break;
+            case 'promoted':
+                $QACT = 'video.video_act = 3';
                 break;
             default:
                 echo json_encode(['error' => 'invalid_action']);
@@ -10922,7 +10922,10 @@ $stmt->execute();*/
             SELECT *
             FROM video
             WHERE $QACT
-            ORDER BY video.video_rd DESC
+            ORDER BY
+                video.video_rd DESC,
+                video.video_act DESC,
+                video.id_video DESC
             LIMIT 40
         ";
         $result_video = $conn->query($sql_video);
