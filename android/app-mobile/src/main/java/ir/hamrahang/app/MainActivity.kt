@@ -205,6 +205,7 @@ class MainActivity : AppCompatActivity() {
             .forEach { collection ->
                 collection.onHostConfigurationChanged(newConfig)
             }
+        applyContentInsets()
     }
 
     override fun onResume() {
