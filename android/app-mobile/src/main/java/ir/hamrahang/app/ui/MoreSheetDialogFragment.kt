@@ -87,6 +87,7 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
     private var clearOptionsMode = false
     private var devicesMode = false
     private var downloadMode = false
+    private var playbackSourcesMode = false
     private var devices: List<AuthDevice> = emptyList()
     private var devicesList: LinearLayout? = null
     private var devicesRefreshButton: TextView? = null
@@ -115,6 +116,8 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
             ?: requireArguments().getBoolean(ARG_DEVICES)
         downloadMode = savedInstanceState?.getBoolean(KEY_DOWNLOAD)
             ?: requireArguments().getBoolean(ARG_DOWNLOAD)
+        playbackSourcesMode = savedInstanceState?.getBoolean(KEY_PLAYBACK_SOURCES)
+            ?: requireArguments().getBoolean(ARG_PLAYBACK_SOURCES)
         item = savedInstanceState?.getBundle(KEY_SAVED_ITEM)?.let(::readItem)
             ?: if (clearOptionsMode || devicesMode) null else readItem(requireArguments())
         originQueueToken = savedInstanceState?.getString(KEY_QUEUE_TOKEN)
@@ -144,6 +147,7 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
         outState.putBoolean(KEY_CLEAR_OPTIONS, clearOptionsMode)
         outState.putBoolean(KEY_DEVICES, devicesMode)
         outState.putBoolean(KEY_DOWNLOAD, downloadMode)
+        outState.putBoolean(KEY_PLAYBACK_SOURCES, playbackSourcesMode)
         super.onSaveInstanceState(outState)
     }
 
@@ -181,7 +185,12 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
             clearOptionsMode -> renderClearOptions(view)
             devicesMode -> renderDevices(view)
             downloadMode -> renderDownload(view)
-            else -> render(view)
+            else -> {
+                render(view, fetchDetails = !playbackSourcesMode)
+                if (playbackSourcesMode) item?.let { data ->
+                    content?.let { renderPlaybackSources(data, it) }
+                }
+            }
         }
     }
 
@@ -692,8 +701,8 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
         }
 
         if (!isArtist && isCurrent && media?.sources?.isNotEmpty() == true) {
-            addActionRow(body, R.drawable.ic_queue_music, getString(R.string.more_playback_sources)) {
-                showPlaybackSources(data, body)
+            addActionRow(body, R.drawable.ic_disk, getString(R.string.more_playback_sources)) {
+                renderPlaybackSources(data, body)
             }
         }
 
@@ -883,7 +892,7 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
         view.background = ripple
     }
 
-    private fun showPlaybackSources(data: ItemData, body: LinearLayout) {
+    private fun renderPlaybackSources(data: ItemData, body: LinearLayout) {
         body.removeAllViews()
         setHeaderBackAction {
             body.removeAllViews()
@@ -909,7 +918,7 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
                 video && bit >= 240 -> bit.toString() + "p"
                 else -> bit.toString() + "k"
             }
-            val row = addSourceRow(body, source, owner, quality, selected, R.drawable.ic_queue_music) {
+            val row = addSourceRow(body, source, owner, quality, selected, R.drawable.ic_disk) {
                 if (!selected) {
                     PlayerManager.switchToSource(source)
                     body.removeAllViews()
@@ -1158,6 +1167,20 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
         view?.let(::renderDownload)
     }
 
+    private fun updateItemForPlaybackSources(next: ItemData) {
+        item = next
+        playbackSourcesMode = true
+        downloadMode = false
+        clearOptionsMode = false
+        devicesMode = false
+        loadedSources = null
+        detailJob?.cancel()
+        view?.let { root ->
+            render(root, fetchDetails = false)
+            content?.let { renderPlaybackSources(next, it) }
+        }
+    }
+
     private fun updateItem(next: ItemData) {
         item = next
         loadedSources = null
@@ -1182,9 +1205,11 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
         private const val KEY_CLEAR_OPTIONS = "saved_clear_options"
         private const val KEY_DEVICES = "saved_devices_mode"
         private const val KEY_DOWNLOAD = "saved_download_mode"
+        private const val KEY_PLAYBACK_SOURCES = "saved_playback_sources_mode"
         private const val ARG_CLEAR_OPTIONS = "clear_options"
         private const val ARG_DEVICES = "devices_mode"
         private const val ARG_DOWNLOAD = "download_mode"
+        private const val ARG_PLAYBACK_SOURCES = "playback_sources_mode"
         private const val ARG_ID = "item_id"
         private const val ARG_TITLE = "item_title"
         private const val ARG_ARTWORK = "item_artwork"
@@ -1224,6 +1249,25 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
                 release = if (isCurrent) info.metadata?.rls else null,
                 liveIsVideo = item.liveMedia?.type == MediaType.VIDEO
             )
+        }
+
+        fun showPlaybackSources(manager: FragmentManager, item: PlaybackItem) {
+            if (manager.isStateSaved) return
+            if (DeviceQueue.isDeviceId(item.id)) {
+                DeviceMoreSheet.show(manager, item)
+                return
+            }
+            val next = from(item)
+            val existing = manager.findFragmentByTag(TAG) as? MoreSheetDialogFragment
+            if (existing != null && existing.isAdded) {
+                existing.updateItemForPlaybackSources(next)
+            } else {
+                MoreSheetDialogFragment().apply {
+                    arguments = bundleFor(next).apply {
+                        putBoolean(ARG_PLAYBACK_SOURCES, true)
+                    }
+                }.show(manager, TAG)
+            }
         }
 
         fun show(
