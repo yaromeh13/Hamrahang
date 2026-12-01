@@ -238,7 +238,7 @@ Add a row when a helper’s job changes. Do not document a guess.
 
 This is the runtime map for a click on a rendered card. Hover (`UHERO`) is not part of these paths. Groups share one tree; the type list on each tree is the set of cards that take that path.
 
-Cards are built by `CRSC` (carousel), `CRGC` (grid), and `CRGL` (track line). After a page finishes drawing, `ADE()` binds every `.item-box a`, `.artist-box a`, `.track-line a`, `.artists a`, `.artists-list a`, and `.section-header a`. The attribute `listener="true"` stops a second bind on the same node. `ADE()` always calls `preventDefault()` and `chp(href)`, so the browser does not do a full reload.
+Cards are built by `CRSC` (carousel), `CRGC` (grid), and `CRGL` (track line). After a page finishes drawing, `ADE()` binds every `.item-box a`, `.artist-box a`, `.track-line a`, `.artists a`, `.artists-list a`, and `.section-header a`. The attribute `listener="true"` stops a second bind on the same node. `ADE()` always calls `preventDefault()`; for a marked playable-card artwork/title link it first checks the matching Audio/Video Auto Play preference and starts playback when enabled, otherwise it calls `chp(href)`. All unmarked links keep the normal `chp(href)` navigation path, so artist, menu, section, and other site links are not intercepted for Auto Play.
 
 ### 7.1 Open the item page
 
@@ -389,6 +389,49 @@ Live uses the same **Add to Playlist** picker and typed playlist actions as othe
 - The playlist detail page uses `liveRoute(item)` for Live artwork/title links, the existing More sheet for item actions, and the normal queue/player pipeline for Play. Do not construct Live URLs by hand or create a separate Live playlist playback path.
 - Adding/removing a Live item must update `nci` and the local Live item count (`ncl`) consistently. Duplicate detection is by the pair `(id, type)`.
 - Keep Live Audio and Live Video as a single playlist content type; do not classify them as ordinary on-demand Video/Music Video items.
+
+## 7.6 Audio and Video Auto Play settings
+
+The Web App has two independent, user-controlled preferences in Settings:
+
+- `audioAutoPlay` controls Song, Podcast, and Live Audio cards.
+- `videoAutoPlay` controls Video, Music Video, and Live Video cards.
+- Both preferences default to `false` (off), including for existing installations that do not yet have these keys. A saved value always takes precedence.
+- Persist them through the existing `SN.settings` / `GetSetting` / `SetSetting` / `ha_settings` localStorage flow. Do not introduce another storage key or store catalog/media data in localStorage.
+- The Audio switch belongs in the Audio quality settings pane; the Video switch belongs in the Video quality settings pane. Each switch is independent and is saved immediately when changed.
+
+### Card-click behavior
+
+- Only the artwork and title anchors created by `CRSC`, `CRGC`, and `CRGL` for playable media receive an Auto Play target. `ADE()` checks that target before normal SPA navigation.
+- With the applicable preference **off**, artwork/title clicks retain the existing behavior and open the item's detail page. The card's explicit Play control remains unchanged and continues to use the normal queue/player pipeline.
+- With the applicable preference **on**, artwork/title clicks start the selected item through the same `setPlayQueue(list, id, type)` pipeline used by the card Play control. The current card list remains the playback queue and the clicked item is the starting item. The detail page is not opened.
+- Audio/video classification uses `playerKind(type, item)`; Live uses `liveMediaType(item)` so Live Audio and Live Video always follow their own preference.
+- Album, Playlist, and Artist cards are not Auto Play targets. Their detail navigation and collection Play behavior remain unchanged.
+- Artist-name links under cards, More menus, section links, navigation, settings, and every other unmarked link continue through normal `ADE()` navigation.
+- Clicking the same item that is already playing must not rebuild its queue or pause it. If that same item is paused, the card click may resume it; if it is still loading, do not issue a second playback request.
+- Changing a preference does not interrupt or retroactively change the currently playing item. It only affects later artwork/title card clicks.
+- Auto Play uses the existing Web App player surface and does not force Android TV fullscreen behavior.
+
+### Implementation map and regression checks
+
+| Source | Responsibility |
+|---|---|
+| `ha.php: CreateAutoPlayToggle` | Audio/Video switches and immediate preference persistence. |
+| `ha.php: SetCardAutoPlayTarget` / `TryAutoPlayCard` | Mark eligible artwork/title links and safely dispatch Auto Play. |
+| `ha.php: ADE` | Intercept only marked card links; preserve normal navigation for all others. |
+| `ha.php: CRSC` / `CRGC` / `CRGL` | Attach the card list, item ID, and content type to eligible artwork/title anchors. |
+| `ha.php: LoadSettingsFromStorage` | Default both new preferences to off without overriding saved values. |
+
+Acceptance:
+1. A fresh install and an existing install with no saved Auto Play values show both switches off.
+2. Enabling Audio Auto Play persists after reload and does not change Video Auto Play; the reverse is also true.
+3. Audio Auto Play applies only to Song, Podcast, and Live Audio cards.
+4. Video Auto Play applies only to Video, Music Video, and Live Video cards.
+5. With a preference off, artwork/title clicks open details and do not start playback; the Play control still starts playback.
+6. With a preference on, artwork/title clicks play through the card's existing queue, without opening details.
+7. Clicking the already-playing item does not pause it or replace its queue; clicking the same paused item resumes it.
+8. Album, Playlist, Artist, artist-name, More-menu, section, and navigation links retain their existing behavior.
+9. Changing a preference does not stop or change current playback.
 
 ## 8. Change checklist
 
