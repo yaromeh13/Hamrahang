@@ -4,6 +4,8 @@ import android.os.Bundle
 import android.content.res.Configuration
 import android.content.ComponentName
 import android.view.View
+import android.view.Gravity
+import android.graphics.drawable.LayerDrawable
 import androidx.core.os.ConfigurationCompat
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
@@ -150,6 +152,23 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
         binding.content.isVisible = contentLoaded && !landscapeDetail
         binding.landscapeRoot.isVisible = contentLoaded && landscapeDetail
         binding.toolbar.isVisible = !landscapeDetail
+        if (landscapeDetail) {
+            binding.collectionArtworkLand.post {
+                val container = binding.collectionArtworkLand.parent as? View ?: return@post
+                val side = minOf(
+                    container.width - container.paddingLeft - container.paddingRight,
+                    container.height - container.paddingTop - container.paddingBottom
+                ).coerceAtLeast(1)
+                val params = binding.collectionArtworkLand.layoutParams as? android.widget.FrameLayout.LayoutParams
+                    ?: return@post
+                if (params.width != side || params.height != side) {
+                    params.width = side
+                    params.height = side
+                    params.gravity = Gravity.CENTER
+                    binding.collectionArtworkLand.layoutParams = params
+                }
+            }
+        }
     }
 
     private fun refreshContentVisibility() {
@@ -416,17 +435,33 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
         binding.trackCountLand.text = countText
         binding.trackCount.isVisible = showCount
         binding.trackCountLand.isVisible = showCount
+        val placeholderRes = when (collectionType) {
+            ContentType.ALBUM -> R.drawable.bg_placeholder_album
+            ContentType.PLAYLIST -> R.drawable.bg_placeholder_playlist
+            ContentType.ARTIST -> R.drawable.bg_placeholder_artist
+            ContentType.VIDEO, ContentType.MUSICVIDEO, ContentType.LIVE -> R.drawable.bg_placeholder_video
+            ContentType.SONG, ContentType.PODCAST, null -> R.drawable.bg_placeholder_song
+        }
+        val placeholderDrawable = requireNotNull(
+            requireContext().getDrawable(placeholderRes)
+        ).mutate()
+        if (placeholderDrawable is LayerDrawable && placeholderDrawable.numberOfLayers > 1) {
+            placeholderDrawable.getDrawable(1).mutate().setTint(0xFF9697A1.toInt())
+        }
+        val artworkUrl = artwork?.takeIf { it.isNotBlank() }
         Glide.with(binding.collectionArtwork)
-            .load(artwork?.takeIf { it.isNotBlank() })
-            .placeholder(R.drawable.bg_artwork_placeholder)
-            .error(R.drawable.bg_artwork_placeholder)
+            .load(artworkUrl)
+            .placeholder(placeholderDrawable)
+            .error(placeholderDrawable)
+            .fallback(placeholderDrawable)
             .centerCrop()
             .into(binding.collectionArtwork)
         val artworkCornerRadius = (8 * resources.displayMetrics.density).toInt()
         Glide.with(binding.collectionArtworkLand)
-            .load(artwork?.takeIf { it.isNotBlank() })
-            .placeholder(R.drawable.bg_artwork_placeholder)
-            .error(R.drawable.bg_artwork_placeholder)
+            .load(artworkUrl)
+            .placeholder(placeholderDrawable)
+            .error(placeholderDrawable)
+            .fallback(placeholderDrawable)
             .transform(CenterInside(), RoundedCorners(artworkCornerRadius))
             .into(binding.collectionArtworkLand)
 
