@@ -110,6 +110,14 @@ class PlaylistRepository(context: Context) {
     suspend fun getPlaylistContent(localId: String): List<PlaylistMedia> {
         val rows = dao.getItems(localId)
         val result = ArrayList<PlaylistMedia>(rows.size)
+        val liveIds = rows.filter { it.itemType == "live" }.map { it.itemId }
+        val lives = try {
+            LiveRepository().resolveByIds(liveIds).associateBy { it.id }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            emptyMap()
+        }
         rows.forEach { row ->
             try {
                 when (row.itemType) {
@@ -117,8 +125,7 @@ class PlaylistRepository(context: Context) {
                     "podcast" -> result.add(PlaylistMedia.PodcastItem(PodcastRepository().getPodcast(row.itemId)))
                     "musicvideo" -> result.add(PlaylistMedia.MusicVideoItem(MusicVideoRepository().getMusicVideo(row.itemId)))
                     "video" -> result.add(PlaylistMedia.VideoItem(VideoRepository().getVideo(row.itemId)))
-                    "live" -> LiveRepository().resolveByIds(listOf(row.itemId)).firstOrNull()
-                        ?.let { result.add(PlaylistMedia.LiveChannelItem(it)) }
+                    "live" -> lives[row.itemId]?.let { result.add(PlaylistMedia.LiveChannelItem(it)) }
                 }
             } catch (error: CancellationException) {
                 throw error
