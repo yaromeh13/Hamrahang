@@ -222,6 +222,8 @@ Add a row when a helper’s job changes. Do not document a guess.
 | `UARDB(type, list)` | Merge API rows into `SN[type]`. |
 | `gjs` / `gja` | Public JSON read / authorized JSON action. |
 | `LoadProfile` / `SaveProfile` | `SN.profile` ↔ `ha_profile`. |
+| `UPLS` | Resolve playlist records and merge songs, videos, and Live rows into the ordered `items` timeline. |
+| `addItemToPlaylist` / `removeItemFromPlaylist` | Add/remove typed playable items, including Live, and persist/sync playlist changes. |
 | `GetSetting` / `SetSetting` | `SN.settings` ↔ `ha_settings`. |
 | `ensureOwnersMap` / `getOwner` / `putOwnerIfNew` | `SN.owners` ↔ `ha_owner`. |
 | `getPlayableSources` / `PlayMediaSourceAt` / `PlayPreferredSource` | Source list and playback. |
@@ -369,13 +371,25 @@ For Live cards, the standard `CRBW(item.id, 'live')` sheet is rendered by `rende
 
 - **Like / Unlike:** toggles the Live favorite state.
 - **Add to Queue:** adds the selected Live channel to the current queue.
+- **Add to Playlist:** opens the shared playlist picker and stores the selected channel as `{ id, type: 'live' }`.
+- **Remove From Playlist:** appears when the channel already belongs to one or more playlists and uses the normal typed removal flow.
 - **Go to Live:** closes the sheet and calls `chp(liveRoute(item))`. It must use `liveRoute(item)`, not a separately assembled URL.
 - **Share / Report:** the standard sheet actions, where available.
 
-The Live menu deliberately does not offer **Add to Playlist**. This is a Live-specific exception; do not add that action unless the runtime behavior is intentionally changed.
+Live uses the same **Add to Playlist** picker and typed playlist actions as other queueable media. Live Audio and Live Video both use the single `live` item type; the record's `media_type` remains intact and determines its audio/video behavior.
 
-**Result:** the sheet opens on top of the current page. Only a Go to action changes the route, and it reuses section 7.1. Download does not navigate and does not change the queue.
- 
+**Result:** the sheet opens on top of the current page. Only a Go to action changes the route, and it reuses section 7.1. Add/Remove to Playlist updates the selected playlist without navigating or changing the active playback queue. Download does not navigate and does not change the queue.
+
+### 7.5 Playlists containing Live
+
+- Playlist rows use the existing typed item shape `{ id, type, position }`. Live Audio and Live Video are both stored with `type: 'live'`; do not invent separate `live_audio` or `live_video` types.
+- The Live record's `media_type` distinguishes audio from video and must remain intact when resolving a playlist. Use `SN.live` and `EnsureItems('live', ids)` to resolve missing Live records; never persist expiring stream source URLs in the playlist or Live metadata cache.
+- The server's existing playlist item type mapping is `live` → `7`. The existing API supports Live in add, remove, replace/sync, reorder, and full playlist retrieval. Do not add a parallel endpoint or alter the SQL schema for this feature.
+- Full playlist responses expose Live records in `lives[]`, each with its original `position`. `UPLS` merges them into the same ordered `items` timeline as songs and videos.
+- The playlist detail page uses `liveRoute(item)` for Live artwork/title links, the existing More sheet for item actions, and the normal queue/player pipeline for Play. Do not construct Live URLs by hand or create a separate Live playlist playback path.
+- Adding/removing a Live item must update `nci` and the local Live item count (`ncl`) consistently. Duplicate detection is by the pair `(id, type)`.
+- Keep Live Audio and Live Video as a single playlist content type; do not classify them as ordinary on-demand Video/Music Video items.
+
 ## 8. Change checklist
 
 1. Name the page, helper, or API action.
