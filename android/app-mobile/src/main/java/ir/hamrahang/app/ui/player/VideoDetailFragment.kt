@@ -166,7 +166,7 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
                         val live = liveChannels.firstOrNull { it.id == id }
                         if (live != null) {
                             mediaTitle = live.displayTitle()
-                            mediaSubtitle = live.owner?.name.orEmpty()
+                            mediaSubtitle = live.owner?.takeIf { it.id != 0L }?.name.orEmpty()
                             artworkUrl = live.thumb
                             bindMediaText(mediaTitle, mediaSubtitle, artworkUrl)
                             detailLyricsBody = null
