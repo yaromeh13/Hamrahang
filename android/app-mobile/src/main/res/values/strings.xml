@@ -32,6 +32,7 @@
     <string name="section_top_songs">Top songs</string>
     <string name="section_latest_songs">Latest songs</string>
     <string name="section_musicvideos">Music videos</string>
+    <string name="section_latest_musicvideos">Latest music videos</string>
     <string name="section_videos">Videos</string>
     <string name="section_artists">Artists</string>
     <string name="section_latest_albums">Latest albums</string>
