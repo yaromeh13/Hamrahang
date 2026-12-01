@@ -178,6 +178,12 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
         binding.content.isVisible = contentLoaded && !landscapeDetail
         binding.landscapeRoot.isVisible = contentLoaded && landscapeDetail
         binding.toolbar.isVisible = !landscapeDetail
+
+        // The drawable auto-mirrors in RTL. Cancel that mirror in landscape
+        // so the back chevron keeps its original left-pointing direction.
+        binding.landBack.scaleX =
+            if (landscapeDetail && binding.landBack.layoutDirection == View.LAYOUT_DIRECTION_RTL) -1f else 1f
+
         if (landscapeDetail) {
             // The landscape root may have been GONE before rotation, so a plain
             // post() can run while its parent still has a 0x0 size and lock the
