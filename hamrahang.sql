@@ -262,9 +262,11 @@ CREATE TABLE IF NOT EXISTS `playlist` (
 --
 
 DROP TABLE IF EXISTS `playlist_items`;
+-- item_type: 0=song, 1=podcast, 2=musicvideo, 3=video, 7=live.
+-- Live audio/video share item_type=7; media_type is stored in live.live_data.
 CREATE TABLE IF NOT EXISTS `playlist_items` (
   `id_playlist` int(11) NOT NULL,
-  `item_type` tinyint(4) NOT NULL,
+  `item_type` tinyint(4) NOT NULL COMMENT '0=song,1=podcast,2=musicvideo,3=video,7=live',
   `item_id` int(11) NOT NULL,
   `position` int(11) NOT NULL DEFAULT 0,
   `added_at` int(11) NOT NULL,
