@@ -673,11 +673,15 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
                 val cardWidth = (
                     available / CardMetrics.visibleCards(resources.configuration, CardStyle.CIRCLE)
                 ).toInt()
-                recycler.adapter = CardAdapter(artistSection, cardWidth) { _, index ->
-                    artistSection.cards.getOrNull(index)?.let { card ->
-                        (activity as? ir.hamrahang.app.MainActivity)?.openArtist(card.id)
+                recycler.adapter = CardAdapter(
+                    section = artistSection,
+                    cardWidth = cardWidth,
+                    onClick = { _, index ->
+                        artistSection.cards.getOrNull(index)?.let { card ->
+                            (activity as? ir.hamrahang.app.MainActivity)?.openArtist(card.id)
+                        }
                     }
-                }
+                )
             }
         }
 
