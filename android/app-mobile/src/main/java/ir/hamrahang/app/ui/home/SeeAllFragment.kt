@@ -180,6 +180,10 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
                         val openVideoInline = !VideoAutoPlayPreferences.isEnabled(requireContext()) &&
                             (type == ContentType.VIDEO || type == ContentType.MUSICVIDEO)
                         when {
+                            type == ContentType.PLAYLIST ->
+                                (activity as? MainActivity)?.openPlaylist(card.id)
+                            type == ContentType.ALBUM ->
+                                (activity as? MainActivity)?.openAlbum(card.id)
                             openAudioDetail -> (activity as? MainActivity)?.openAudioDetail(card.id, type)
                             openVideoInline -> {
                                 (activity as? MainActivity)?.openVideoDetail(card.id, card.title, card.subtitle, card.image, type)
