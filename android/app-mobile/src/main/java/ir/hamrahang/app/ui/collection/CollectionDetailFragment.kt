@@ -79,6 +79,7 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
     private var detailLyricsBody: String? = null
     private var selectedLiveAudio: LiveItem? = null
     private var liveAudioOwnerItems: List<LiveItem> = emptyList()
+    private var playlistLiveItems: List<LiveItem> = emptyList()
     private var detailPlaybackQueueToken: String? = null
     private var detailPlaybackQueue: DetailPlaybackQueue? = null
     private var contentLoaded = false
@@ -401,7 +402,9 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
             ?: repository.getFavoritePlaylists(listOf(id.removePrefix("remote_"))).firstOrNull()
             ?: error("Playlist not found")
 
-        val playlistItems = repository.getPlaylistContent(playlist.localId).mapNotNull { media ->
+        val mediaItems = repository.getPlaylistContent(playlist.localId)
+        playlistLiveItems = mediaItems.filterIsInstance<PlaylistMedia.LiveChannelItem>().map { it.value }
+        val playlistItems = mediaItems.mapNotNull { media ->
             when (media) {
                 is PlaylistMedia.SongItem -> {
                     val song = media.value
@@ -449,13 +452,26 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
                         artists = video.artists
                     )
                 }
+                is PlaylistMedia.LiveChannelItem -> {
+                    val live = media.value
+                    HomeCard(
+                        id = live.id,
+                        title = live.title,
+                        subtitle = live.owner?.name.orEmpty(),
+                        image = live.thumb.takeIf(String::isNotBlank),
+                        contentType = ContentType.LIVE,
+                        liveItem = live
+                    )
+                }
             }
         }
         val audioCount = playlistItems.count {
-            it.contentType == ContentType.SONG || it.contentType == ContentType.PODCAST
+            it.contentType == ContentType.SONG || it.contentType == ContentType.PODCAST ||
+                (it.contentType == ContentType.LIVE && it.liveItem?.isVideo == false)
         }
         val videoCount = playlistItems.count {
-            it.contentType == ContentType.VIDEO || it.contentType == ContentType.MUSICVIDEO
+            it.contentType == ContentType.VIDEO || it.contentType == ContentType.MUSICVIDEO ||
+                (it.contentType == ContentType.LIVE && it.liveItem?.isVideo == true)
         }
 
         collectionArtists = emptyList()
@@ -705,8 +721,24 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
                 (activity as? ir.hamrahang.app.MainActivity)
                     ?.openAudioDetail(card.id, type, clicked, index)
             } else if (type == ContentType.LIVE) {
-                selectedLiveAudio?.let { live ->
-                    LivePlayback.play(requireContext(), live, liveAudioOwnerItems)
+                val live = card?.let { selected -> playlistLiveItems.firstOrNull { it.id == selected.id } }
+                    ?: selectedLiveAudio
+                if (live != null) {
+                    val autoPlay = if (live.isVideo) {
+                        ir.hamrahang.app.ui.VideoAutoPlayPreferences.isEnabled(requireContext())
+                    } else {
+                        ir.hamrahang.app.ui.AudioAutoPlayPreferences.isEnabled(requireContext())
+                    }
+                    if (autoPlay) {
+                        PlaybackStarter.open(requireContext(), clicked, index)
+                    } else {
+                        val host = activity as? ir.hamrahang.app.MainActivity
+                        if (live.isVideo) {
+                            host?.openVideoDetail(live.id, live.title, live.owner?.name.orEmpty(), live.thumb, ContentType.LIVE)
+                        } else {
+                            host?.openLiveDetail(live.id, live, playlistLiveItems.ifEmpty { liveAudioOwnerItems })
+                        }
+                    }
                 }
             } else {
                 PlaybackStarter.open(requireContext(), clicked, index)
@@ -718,14 +750,7 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
             if (card != null && type != null) {
                 MoreSheetDialogFragment.show(
                     parentFragmentManager,
-                    PlaybackItem(
-                        id = card.id,
-                        title = card.title,
-                        artwork = card.image,
-                        artists = card.artists,
-                        contentType = type,
-                        playCount = card.playCount
-                    ),
+                    PlaybackStarter.toPlaybackItem(card) ?: return@SongListAdapter,
                     clicked,
                     index
                 )
