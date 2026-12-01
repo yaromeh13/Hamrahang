@@ -10612,7 +10612,7 @@ $stmt->execute();*/
             SELECT *
             FROM song
             WHERE $QACT
-            ORDER BY song.song_rd DESC
+            ORDER BY song.song_rd DESC, song.song_act DESC, song.id_song DESC
             LIMIT 40
         ";
         $result_song = $conn->query($sql_song);
