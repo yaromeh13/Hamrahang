@@ -62,6 +62,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 remote { repository.buildVideoRow() },
                 remote { repository.buildMusicVideoRow() },
                 remote { repository.buildTopSongsRow() },
+                remote { repository.buildLatestSongsRow() },
                 remote { repository.buildArtistRow() },
                 remote { repository.buildLatestAlbumsRow() },
                 local(repository.observePlaybackHistorySongsRow()),
