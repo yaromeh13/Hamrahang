@@ -3,6 +3,10 @@ package ir.hamrahang.app.ui.video
 import android.content.ComponentName
 import android.content.res.Configuration
 import android.content.Intent
+import android.graphics.Color
+import android.util.TypedValue
+import android.view.ViewGroup
+import androidx.core.widget.NestedScrollView
 import android.os.Bundle
 import android.view.View
 import android.widget.ImageButton
@@ -164,8 +168,37 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
     }
 
     private fun applyOrientationLayout(orientation: Int) {
-        view?.findViewById<MaterialToolbar>(R.id.videoDetailToolbar)?.isVisible =
-            orientation != Configuration.ORIENTATION_LANDSCAPE
+        val root = view ?: return
+        val landscape = orientation == Configuration.ORIENTATION_LANDSCAPE
+        val toolbar = root.findViewById<MaterialToolbar>(R.id.videoDetailToolbar)
+        val scroll = root.findViewById<NestedScrollView>(R.id.videoDetailScroll)
+
+        // Keep the existing toolbar and its click handlers, but overlay it on the video in landscape.
+        toolbar.isVisible = true
+        toolbar.title = if (landscape) "" else mediaTitle
+        toolbar.setBackgroundColor(
+            if (landscape) Color.TRANSPARENT else TypedValue().let { value ->
+                requireContext().theme.resolveAttribute(
+                    com.google.android.material.R.attr.colorSurface, value, true
+                )
+                value.data
+            }
+        )
+        toolbar.navigationIcon?.mutate()?.setTint(Color.WHITE)
+        toolbar.menu.findItem(R.id.action_more)?.icon?.mutate()?.setTint(Color.WHITE)
+
+        val params = scroll.layoutParams as ViewGroup.MarginLayoutParams
+        val topMargin = if (landscape) 0 else TypedValue().let { value ->
+            requireContext().theme.resolveAttribute(
+                com.google.android.material.R.attr.actionBarSize, value, true
+            )
+            if (value.resourceId != 0) resources.getDimensionPixelSize(value.resourceId)
+            else TypedValue.complexToDimensionPixelSize(value.data, resources.displayMetrics)
+        }
+        if (params.topMargin != topMargin) {
+            params.topMargin = topMargin
+            scroll.layoutParams = params
+        }
     }
 
     private fun loadMediaDetails() {
