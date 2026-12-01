@@ -8737,7 +8737,8 @@ if (!empty($_SESSION['loggedin'])) {
                 ...(ncs ? { ncs } : {}),
                 ...(ncp ? { ncp } : {}),
                 ...(ncm ? { ncm } : {}),
-                ...(ncv ? { ncv } : {})
+                ...(ncv ? { ncv } : {}),
+                ...(ncl ? { ncl } : {})
             },
             items: timeline
         };
