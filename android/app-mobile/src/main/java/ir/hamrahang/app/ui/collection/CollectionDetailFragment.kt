@@ -331,7 +331,8 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
             title = selected.displayTitle(),
             subtitle = selected.owner?.name.orEmpty(),
             artwork = selected.thumb,
-            count = ownerItems.size
+            count = 0,
+            showCount = false
         )
         bindBookmark(selected.id.toLongOrNull(), ContentType.LIVE)
         bindAbout(
@@ -341,26 +342,38 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
         detailLyricsBody = null
         binding.detailLyricsSection.isVisible = false
         binding.detailLyricsSectionLand.isVisible = false
-        bindTracks(
-            HomeSection(
-                id = "live_audio_$id",
-                title = selected.displayTitle(),
-                source = PlaybackSource.LIVE,
-                style = CardStyle.SQUARE,
-                cards = listOf(
-                    HomeCard(
-                        id = selected.id,
-                        title = selected.displayTitle(),
-                        subtitle = selected.owner?.name.orEmpty(),
-                        image = selected.thumb,
-                        contentType = ContentType.LIVE,
-                        playCount = null
-                    )
+
+        // A Live Audio detail represents one radio station, not an album or
+        // playlist collection. Keep its selected item as the Play target, but
+        // do not render a duplicate card under a Tracks section.
+        section = HomeSection(
+            id = "live_audio_$id",
+            title = selected.displayTitle(),
+            source = PlaybackSource.LIVE,
+            style = CardStyle.SQUARE,
+            cards = listOf(
+                HomeCard(
+                    id = selected.id,
+                    title = selected.displayTitle(),
+                    subtitle = selected.owner?.name.orEmpty(),
+                    image = selected.thumb,
+                    contentType = ContentType.LIVE,
+                    playCount = null
                 )
             )
         )
-        binding.tracksTitle.text = getString(R.string.collection_tracks)
-        binding.tracksTitleLand.text = getString(R.string.collection_tracks)
+        binding.tracksTitle.isVisible = false
+        binding.tracksTitleLand.isVisible = false
+        binding.tracks.isVisible = false
+        binding.tracksLand.isVisible = false
+        binding.empty.isVisible = false
+        binding.emptyLand.isVisible = false
+        binding.playAll.contentDescription = getString(R.string.media_play)
+        binding.playAllLand.contentDescription = getString(R.string.media_play)
+        binding.playAll.isEnabled = true
+        binding.playAllLand.isEnabled = true
+        refreshContentVisibility()
+        updateSingleMediaPlayButton()
     }
 
     private suspend fun loadPlaylist(id: String) {
