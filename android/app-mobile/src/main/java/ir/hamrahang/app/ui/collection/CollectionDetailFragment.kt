@@ -1,6 +1,7 @@
 package ir.hamrahang.app.ui.collection
 
 import android.os.Bundle
+import android.content.res.Configuration
 import android.content.ComponentName
 import android.view.View
 import androidx.core.os.ConfigurationCompat
@@ -60,6 +61,7 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
     private var collectionArtists: List<Artist> = emptyList()
     private var collectionType: ContentType? = null
     private var detailLyricsBody: String? = null
+    private var contentLoaded = false
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var mediaController: MediaController? = null
     private val directExecutor = Executor { command -> command.run() }
@@ -88,34 +90,63 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
         }
         binding.tracks.layoutManager = LinearLayoutManager(requireContext())
         binding.tracks.isNestedScrollingEnabled = false
-        binding.playAll.setOnClickListener {
-            val current = section ?: return@setOnClickListener
-            if (current.cards.isEmpty()) return@setOnClickListener
-            val type = collectionType
-            val selectedId = current.cards.firstOrNull()?.id
-            if ((type == ContentType.SONG || type == ContentType.PODCAST) && selectedId != null) {
-                if (isSelectedAudioCurrent(selectedId, type)) {
-                    val controller = mediaController
-                    if (controller != null) {
-                        if (controller.isPlaying) controller.pause() else controller.play()
-                    } else {
-                        PlayerManager.toggle()
-                    }
-                } else {
-                    PlaybackStarter.open(requireContext(), current, 0)
-                }
-                updateSingleMediaPlayButton()
-            } else {
-                PlaybackStarter.open(requireContext(), current, 0)
-            }
-        }
-        binding.bookmark.setOnClickListener { toggleBookmark() }
-        binding.detailLyrics.setOnClickListener {
-            val body = detailLyricsBody ?: return@setOnClickListener
-            (activity as? ir.hamrahang.app.MainActivity)?.openStaticLyrics(collectionTitleText, body)
-        }
+        binding.tracksLand.layoutManager = LinearLayoutManager(requireContext())
+        binding.tracksLand.isNestedScrollingEnabled = false
 
+        binding.landBack.setOnClickListener { parentFragmentManager.popBackStack() }
+        binding.landMore.setOnClickListener { showCollectionMore() }
+        binding.playAll.setOnClickListener { onPlayAllClicked() }
+        binding.playAllLand.setOnClickListener { onPlayAllClicked() }
+        binding.bookmark.setOnClickListener { toggleBookmark() }
+        binding.bookmarkLand.setOnClickListener { toggleBookmark() }
+        binding.detailLyrics.setOnClickListener { openLyricsDetail() }
+        binding.detailLyricsLand.setOnClickListener { openLyricsDetail() }
+
+        applyOrientationLayout(resources.configuration.orientation)
         loadCollection()
+    }
+
+    private fun onPlayAllClicked() {
+        val current = section ?: return
+        if (current.cards.isEmpty()) return
+        val type = collectionType
+        val selectedId = current.cards.firstOrNull()?.id
+        if ((type == ContentType.SONG || type == ContentType.PODCAST) && selectedId != null) {
+            if (isSelectedAudioCurrent(selectedId, type)) {
+                val controller = mediaController
+                if (controller != null) {
+                    if (controller.isPlaying) controller.pause() else controller.play()
+                } else PlayerManager.toggle()
+                updateSingleMediaPlayButton()
+            } else PlaybackStarter.open(requireContext(), current, 0)
+        } else PlaybackStarter.open(requireContext(), current, 0)
+    }
+
+    private fun openLyricsDetail() {
+        val body = detailLyricsBody ?: return
+        (activity as? ir.hamrahang.app.MainActivity)?.openStaticLyrics(collectionTitleText, body)
+    }
+
+    private fun isAlbumDetail(): Boolean =
+        requireArguments().getString(ARG_KIND) == KIND_ALBUM
+
+    fun onHostConfigurationChanged(newConfig: Configuration) {
+        if (_binding != null) applyOrientationLayout(newConfig.orientation)
+    }
+
+    private fun applyOrientationLayout(orientation: Int) {
+        val landscapeAlbum = isAlbumDetail() &&
+            orientation == Configuration.ORIENTATION_LANDSCAPE
+        binding.content.isVisible = contentLoaded && !landscapeAlbum
+        binding.landscapeRoot.isVisible = contentLoaded && landscapeAlbum
+        binding.toolbar.isVisible = !landscapeAlbum
+    }
+
+    private fun refreshContentVisibility() {
+        contentLoaded = true
+        binding.loading.isVisible = false
+        binding.error.isVisible = false
+        applyOrientationLayout(resources.configuration.orientation)
     }
 
     private fun loadCollection() {
@@ -126,10 +157,13 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
             return
         }
 
+        contentLoaded = false
         viewLifecycleOwner.lifecycleScope.launch {
             binding.loading.isVisible = true
             binding.content.isVisible = false
+            binding.landscapeRoot.isVisible = false
             binding.error.isVisible = false
+            applyOrientationLayout(resources.configuration.orientation)
             try {
                 when (kind) {
                     KIND_ALBUM -> loadAlbum(id)
@@ -228,13 +262,15 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
             cards = listOf(HomeCard(id, title, subtitle, artwork, type, artists, playCount))
         )
         binding.playAll.contentDescription = getString(R.string.media_play)
+        binding.playAllLand.contentDescription = getString(R.string.media_play)
         binding.tracksTitle.isVisible = false
+        binding.tracksTitleLand.isVisible = false
         binding.tracks.isVisible = false
+        binding.tracksLand.isVisible = false
         binding.empty.isVisible = false
-        binding.loading.isVisible = false
-        binding.content.isVisible = true
-        binding.error.isVisible = false
         binding.playAll.isEnabled = true
+        binding.playAllLand.isEnabled = true
+        refreshContentVisibility()
         updateSingleMediaPlayButton()
     }
 
@@ -304,20 +340,32 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
         collectionTitleText = title
         collectionArtworkUrl = artwork
         binding.collectionTitle.text = title
+        binding.collectionTitleLand.text = title
         binding.collectionSubtitle.text = subtitle
+        binding.collectionSubtitleLand.text = subtitle
         binding.collectionSubtitle.isVisible = subtitle.isNotBlank()
+        binding.collectionSubtitleLand.isVisible = subtitle.isNotBlank()
         binding.toolbar.title = title
-        binding.trackCount.text = getString(
+        val countText = getString(
             R.string.collection_track_count,
             NumberFormat.getIntegerInstance().format(count)
         )
+        binding.trackCount.text = countText
+        binding.trackCountLand.text = countText
         binding.trackCount.isVisible = showCount
+        binding.trackCountLand.isVisible = showCount
         Glide.with(binding.collectionArtwork)
             .load(artwork?.takeIf { it.isNotBlank() })
             .placeholder(R.drawable.bg_artwork_placeholder)
             .error(R.drawable.bg_artwork_placeholder)
             .centerCrop()
             .into(binding.collectionArtwork)
+        Glide.with(binding.collectionArtworkLand)
+            .load(artwork?.takeIf { it.isNotBlank() })
+            .placeholder(R.drawable.bg_artwork_placeholder)
+            .error(R.drawable.bg_artwork_placeholder)
+            .centerInside()
+            .into(binding.collectionArtworkLand)
 
         // Match the player: derive the whole screen's color atmosphere from its thumbnail.
         ArtworkAtmosphere.apply(requireView(), artwork)
@@ -329,8 +377,12 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
             .take(10)
         val text = lines.joinToString("\n") { it.text }
         binding.detailLyrics.text = text
-        binding.detailLyrics.typeface = LyricsTypography.forText(requireContext(), text)
+        binding.detailLyricsLand.text = text
+        val lyricsTypeface = LyricsTypography.forText(requireContext(), text)
+        binding.detailLyrics.typeface = lyricsTypeface
+        binding.detailLyricsLand.typeface = lyricsTypeface
         binding.detailLyricsSection.isVisible = text.isNotBlank()
+        binding.detailLyricsSectionLand.isVisible = text.isNotBlank()
     }
 
     private fun bindAbout(
@@ -348,17 +400,24 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
             .orEmpty()
 
         binding.aboutReleaseDate.text = release
+        binding.aboutReleaseDateLand.text = release
         binding.aboutReleaseRow.isVisible = releaseRaw.isNotEmpty()
+        binding.aboutReleaseRowLand.isVisible = releaseRaw.isNotEmpty()
 
         binding.aboutGenres.text = genreText
+        binding.aboutGenresLand.text = genreText
         binding.aboutGenresRow.isVisible = genreText.isNotEmpty()
+        binding.aboutGenresRowLand.isVisible = genreText.isNotEmpty()
 
         // TextView renders embedded newline characters as separate lines/paragraphs.
         binding.aboutDescription.text = details
+        binding.aboutDescriptionLand.text = details
         binding.aboutDescriptionRow.isVisible = details.isNotEmpty()
+        binding.aboutDescriptionRowLand.isVisible = details.isNotEmpty()
 
-        binding.aboutSection.isVisible =
-            releaseRaw.isNotEmpty() || genreText.isNotEmpty() || details.isNotEmpty()
+        val hasAbout = releaseRaw.isNotEmpty() || genreText.isNotEmpty() || details.isNotEmpty()
+        binding.aboutSection.isVisible = hasAbout
+        binding.aboutSectionLand.isVisible = hasAbout
     }
 
     private fun showCollectionMore() {
@@ -383,6 +442,7 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
         collectionFavoriteId = id
         collectionFavoriteType = type
         binding.bookmark.isVisible = id != null
+        binding.bookmarkLand.isVisible = id != null
         if (id == null) return
 
         bookmarked = FavoriteManager.isFavorite(id, type)
@@ -393,6 +453,7 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
         val id = collectionFavoriteId ?: return
         val type = collectionFavoriteType ?: return
         binding.bookmark.isEnabled = false
+        binding.bookmarkLand.isEnabled = false
         viewLifecycleOwner.lifecycleScope.launch {
             try {
                 bookmarked = FavoriteManager.toggle(id, type)
@@ -401,12 +462,13 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
                 android.util.Log.e("CollectionDetail", "Failed to update bookmark", error)
             } finally {
                 _binding?.bookmark?.isEnabled = true
+                _binding?.bookmarkLand?.isEnabled = true
             }
         }
     }
 
     private fun updateBookmarkButton() {
-        _binding?.bookmark?.let { button ->
+        listOfNotNull(_binding?.bookmark, _binding?.bookmarkLand).forEach { button ->
             button.setText(
                 if (bookmarked) R.string.collection_bookmarked
                 else R.string.collection_bookmark
@@ -422,37 +484,41 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
         section = next
         binding.playAll.contentDescription = getString(R.string.collection_play_all)
         binding.tracksTitle.isVisible = true
+        binding.tracksTitleLand.isVisible = true
         binding.tracks.isVisible = true
-        binding.tracks.adapter = SongListAdapter(
-            section = next,
-            onClick = { clicked, index ->
-                PlaybackStarter.open(requireContext(), clicked, index)
-            },
-            onMore = { clicked, index ->
-                val card = clicked.cards.getOrNull(index)
-                val type = card?.contentType
-                if (card != null && type != null) {
-                    MoreSheetDialogFragment.show(
-                        parentFragmentManager,
-                        PlaybackItem(
-                            id = card.id,
-                            title = card.title,
-                            artwork = card.image,
-                            artists = card.artists,
-                            contentType = type,
-                            playCount = card.playCount
-                        )
-                    )
-                }
-            }
-        )
-        binding.loading.isVisible = false
-        binding.content.isVisible = true
-        binding.error.isVisible = false
+        binding.tracksLand.isVisible = true
+        binding.tracks.adapter = createTracksAdapter(next)
+        binding.tracksLand.adapter = createTracksAdapter(next)
         binding.empty.isVisible = next.cards.isEmpty()
         binding.playAll.isEnabled = next.cards.isNotEmpty()
+        binding.playAllLand.isEnabled = next.cards.isNotEmpty()
+        refreshContentVisibility()
         updateSingleMediaPlayButton()
     }
+
+    private fun createTracksAdapter(next: HomeSection) = SongListAdapter(
+        section = next,
+        onClick = { clicked, index ->
+            PlaybackStarter.open(requireContext(), clicked, index)
+        },
+        onMore = { clicked, index ->
+            val card = clicked.cards.getOrNull(index)
+            val type = card?.contentType
+            if (card != null && type != null) {
+                MoreSheetDialogFragment.show(
+                    parentFragmentManager,
+                    PlaybackItem(
+                        id = card.id,
+                        title = card.title,
+                        artwork = card.image,
+                        artists = card.artists,
+                        contentType = type,
+                        playCount = card.playCount
+                    )
+                )
+            }
+        }
+    )
 
     private fun isSelectedAudioCurrent(id: String, type: ContentType): Boolean {
         val current = PlayerManager.getCurrentMedia() ?: return false
@@ -460,14 +526,17 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
     }
 
     private fun updateSingleMediaPlayButton() {
-        val button = _binding?.playAll ?: return
+        val buttons = listOfNotNull(_binding?.playAll, _binding?.playAllLand)
+        if (buttons.isEmpty()) return
         val type = collectionType
         val id = section?.cards?.firstOrNull()?.id
         val isSingleAudio = type == ContentType.SONG || type == ContentType.PODCAST
         val isCurrent = isSingleAudio && id != null && isSelectedAudioCurrent(id, type!!)
         val isPlaying = isCurrent && (mediaController?.isPlaying ?: PlayerManager.isPlaying())
-        button.setIconResource(if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play)
-        button.contentDescription = getString(if (isPlaying) R.string.media_pause else R.string.media_play)
+        buttons.forEach { button ->
+            button.setIconResource(if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play)
+            button.contentDescription = getString(if (isPlaying) R.string.media_pause else R.string.media_play)
+        }
     }
 
     override fun onStart() {
@@ -502,8 +571,12 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
 
     private fun showError() {
         _binding?.let {
+            contentLoaded = false
             it.loading.isVisible = false
             it.content.isVisible = false
+            it.landscapeRoot.isVisible = false
+            it.toolbar.isVisible = resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE ||
+                !isAlbumDetail()
             it.error.isVisible = true
         }
     }
