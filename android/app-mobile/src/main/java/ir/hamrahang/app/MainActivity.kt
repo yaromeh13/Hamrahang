@@ -686,12 +686,15 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun applyContentInsets() {
+        val immersiveDetail = isLandscape() && supportFragmentManager.fragments.any {
+            it.isVisible && it is CollectionDetailFragment
+        }
         val immersiveArtist = supportFragmentManager.fragments.any {
             it.isVisible && it is ArtistFragment
         }
         binding.content.setPadding(
             systemLeftInset,
-            if (immersiveArtist) 0 else systemTopInset,
+            if (immersiveArtist || immersiveDetail) 0 else systemTopInset,
             systemRightInset,
             0
         )
