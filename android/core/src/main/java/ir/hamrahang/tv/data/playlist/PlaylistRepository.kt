@@ -12,6 +12,7 @@ import ir.hamrahang.tv.data.song.SongRepository
 import ir.hamrahang.tv.data.podcast.PodcastRepository
 import ir.hamrahang.tv.data.musicvideo.MusicVideoRepository
 import ir.hamrahang.tv.data.video.VideoRepository
+import ir.hamrahang.tv.data.live.LiveRepository
 import ir.hamrahang.tv.network.ApiClient
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
@@ -116,6 +117,8 @@ class PlaylistRepository(context: Context) {
                     "podcast" -> result.add(PlaylistMedia.PodcastItem(PodcastRepository().getPodcast(row.itemId)))
                     "musicvideo" -> result.add(PlaylistMedia.MusicVideoItem(MusicVideoRepository().getMusicVideo(row.itemId)))
                     "video" -> result.add(PlaylistMedia.VideoItem(VideoRepository().getVideo(row.itemId)))
+                    "live" -> LiveRepository().resolveByIds(listOf(row.itemId)).firstOrNull()
+                        ?.let { result.add(PlaylistMedia.LiveChannelItem(it)) }
                 }
             } catch (error: CancellationException) {
                 throw error
@@ -169,7 +172,7 @@ class PlaylistRepository(context: Context) {
     suspend fun addItem(playlist: PlaylistEntity, item: PlaybackItem): Boolean {
         val type = item.contentType.apiKey
         require(type in PLAYABLE_TYPES) { "unsupported_item_type" }
-        val publicId = item.id.toLongOrNull()?.takeIf { it > 0L }
+        val publicId = (item.publicId ?: item.id).toLongOrNull()?.takeIf { it > 0L }
             ?: throw IllegalArgumentException("invalid_item_id")
 
         val items = dao.getItems(playlist.localId)
@@ -410,7 +413,20 @@ class PlaylistRepository(context: Context) {
                 )
             }
         }
+        dto.lives.orEmpty().forEachIndexed { index, item ->
+            val id = item.id ?: return@forEachIndexed
+            remoteItems.add(
+                PlaylistItemEntity(
+                    localPlaylistId = playlist.localId,
+                    itemType = "live",
+                    itemId = id,
+                    position = item.position ?: (dto.songs.orEmpty().size + dto.videos.orEmpty().size + index),
+                    synced = true
+                )
+            )
+        }
         if (remoteItems.isNotEmpty()) dao.upsertItems(remoteItems)
+        LiveRepository().cacheResolved(dto.lives.orEmpty())
     }
 
     private suspend fun applyServerPlaylist(
@@ -433,6 +449,6 @@ class PlaylistRepository(context: Context) {
 
     companion object {
         private val syncMutex = Mutex()
-        private val PLAYABLE_TYPES = setOf("song", "podcast", "musicvideo", "video")
+        private val PLAYABLE_TYPES = setOf("song", "podcast", "musicvideo", "video", "live")
     }
 }
