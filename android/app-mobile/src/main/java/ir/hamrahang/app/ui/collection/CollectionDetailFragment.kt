@@ -77,6 +77,9 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
     private var collectionTitleText = ""
     private var collectionArtworkUrl: String? = null
     private var collectionArtists: List<Artist> = emptyList()
+    private var artistsSection: HomeSection? = null
+    private var artistsPortraitWidth = -1
+    private var artistsLandscapeWidth = -1
     private var collectionType: ContentType? = null
     private var detailLyricsBody: String? = null
     private var selectedLiveAudio: LiveItem? = null
@@ -194,6 +197,13 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
                     artwork.layoutParams = params
                 }
             }
+        }
+
+        // Bind only the RecyclerView belonging to the currently visible layout.
+        // The other orientation's root is GONE and therefore may never receive
+        // a layout pass while this screen is open.
+        if (contentLoaded && collectionArtists.isNotEmpty()) {
+            bindVisibleArtistsRecycler(landscapeDetail)
         }
     }
 
@@ -636,7 +646,11 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
         val visible = uniqueArtists.isNotEmpty()
         binding.artistsSection.isVisible = visible
         binding.artistsSectionLand.isVisible = visible
+
         if (!visible) {
+            artistsSection = null
+            artistsPortraitWidth = -1
+            artistsLandscapeWidth = -1
             binding.artistsCards.adapter = null
             binding.artistsCardsLand.adapter = null
             return
@@ -651,42 +665,60 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
                 contentType = null
             )
         }
-        val artistSection = HomeSection(
+        artistsSection = HomeSection(
             id = "collection_artists",
             title = getString(R.string.section_artists),
             source = PlaybackSource.HOME,
             style = CardStyle.CIRCLE,
             cards = cards
         )
+        artistsPortraitWidth = -1
+        artistsLandscapeWidth = -1
+        binding.artistsCards.adapter = null
+        binding.artistsCardsLand.adapter = null
+    }
 
-        fun bindRecycler(recycler: androidx.recyclerview.widget.RecyclerView) {
-            recycler.layoutManager = LinearLayoutManager(
-                requireContext(),
-                LinearLayoutManager.HORIZONTAL,
-                false
-            )
-            // Use the measured RecyclerView width; in landscape it occupies only
-            // the content column beside the artwork, not the full display width.
-            recycler.doOnLayout {
-                val available = recycler.width -
-                    recycler.paddingLeft - recycler.paddingRight
-                val cardWidth = (
-                    available / CardMetrics.visibleCards(resources.configuration, CardStyle.CIRCLE)
-                ).toInt()
-                recycler.adapter = CardAdapter(
-                    section = artistSection,
-                    cardWidth = cardWidth,
-                    onClick = { _, index ->
-                        artistSection.cards.getOrNull(index)?.let { card ->
-                            (activity as? ir.hamrahang.app.MainActivity)?.openArtist(card.id)
-                        }
+    /**
+     * Measures and binds only the active orientation's artist row. This avoids
+     * creating an adapter with a zero width for a RecyclerView inside a GONE root.
+     */
+    private fun bindVisibleArtistsRecycler(landscape: Boolean) {
+        val artistSection = artistsSection ?: return
+        val recycler = if (landscape) binding.artistsCardsLand else binding.artistsCards
+        recycler.layoutManager = recycler.layoutManager ?: LinearLayoutManager(
+            requireContext(),
+            LinearLayoutManager.HORIZONTAL,
+            false
+        )
+
+        recycler.doOnLayout {
+            if (_binding == null || !contentLoaded) return@doOnLayout
+            val currentlyLandscape =
+                resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+            if (currentlyLandscape != landscape) return@doOnLayout
+
+            val available = recycler.width -
+                recycler.paddingLeft - recycler.paddingRight
+            if (available <= 0) return@doOnLayout
+
+            val cardWidth = (
+                available / CardMetrics.visibleCards(resources.configuration, CardStyle.CIRCLE)
+            ).toInt().coerceAtLeast(1)
+            val previousWidth = if (landscape) artistsLandscapeWidth else artistsPortraitWidth
+            if (recycler.adapter != null && previousWidth == cardWidth) return@doOnLayout
+
+            recycler.adapter = CardAdapter(
+                section = artistSection,
+                cardWidth = cardWidth,
+                onClick = { _, index ->
+                    artistSection.cards.getOrNull(index)?.let { card ->
+                        (activity as? ir.hamrahang.app.MainActivity)?.openArtist(card.id)
                     }
-                )
-            }
+                }
+            )
+            if (landscape) artistsLandscapeWidth = cardWidth
+            else artistsPortraitWidth = cardWidth
         }
-
-        bindRecycler(binding.artistsCards)
-        bindRecycler(binding.artistsCardsLand)
     }
 
     private fun bindAbout(
