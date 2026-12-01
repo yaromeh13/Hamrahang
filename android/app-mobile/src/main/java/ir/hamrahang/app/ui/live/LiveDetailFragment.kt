@@ -52,7 +52,9 @@ class LiveDetailFragment : Fragment(R.layout.fragment_live_detail_mobile) {
                 !it.isVideo && (it.owner?.id ?: 0L) == ownerId
             }
             title.text = selected.displayTitle()
-            owner.text = selected.owner?.name?.takeIf { it.isNotBlank() }
+            owner.text = selected.owner
+                ?.takeIf { it.id != 0L }
+                ?.name?.takeIf { it.isNotBlank() }
                 ?.let { getString(R.string.live_detail_owner) + ": " + it }
                 .orEmpty()
             owner.isVisible = owner.text.isNotBlank()
