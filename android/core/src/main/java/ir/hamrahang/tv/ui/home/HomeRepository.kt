@@ -195,6 +195,23 @@ class HomeRepository(
         }
     }
 
+    /** Latest podcasts share /song/latest with songs and are filtered by meta.type. */
+    suspend fun buildLatestPodcastsRow(): HomeFeedSection? {
+        return try {
+            val podcasts = podcastRepository.getLatestPodcasts()
+            if (podcasts.isEmpty()) null
+            else HomeFeedSection.Podcasts(
+                title = null,
+                items = podcasts,
+                sessionId = "home_latest_podcasts",
+                sessionTitle = "Latest Podcasts",
+                sessionSource = PlaybackSource.HOME
+            )
+        } catch (e: Exception) {
+            null
+        }
+    }
+
     /** Top music videos come from /video/top; the shared video endpoint is filtered by type. */
     suspend fun buildTopMusicVideosRow(): HomeFeedSection? {
         return try {
