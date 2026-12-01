@@ -80,6 +80,13 @@ object DetailPlaybackQueueStore {
 
     fun get(token: String?): DetailPlaybackQueue? = token?.let(queues::get)
 
+    fun duplicate(token: String?): String? {
+        val queue = get(token) ?: return null
+        val copy = java.util.UUID.randomUUID().toString()
+        queues[copy] = queue
+        return copy
+    }
+
     fun remove(token: String?) {
         if (!token.isNullOrBlank()) queues.remove(token)
     }
