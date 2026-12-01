@@ -169,6 +169,80 @@ function remote_json($qjs, array $query = array(), $body = null)
 $mode = isset($_GET['mode']) ? (string) $_GET['mode'] : '';
 
 
+/*
+ * ============================================================================
+ * HAMRAHANG HOST UPDATE — SERVER-SIDE POLICY AND WORKFLOW
+ * ============================================================================
+ *
+ * PURPOSE
+ * This section lets an authorized administrator deploy selected website files
+ * from the GitHub repository (branch: main) to their predefined locations on
+ * this hosting account. It also provides destination checks and management of
+ * the backups created by deployments.
+ *
+ * SECURITY POLICY
+ * - The file map below is the ONLY allowed list of source files and targets.
+ *   Browser requests may choose a key from this map, but may never provide an
+ *   arbitrary filesystem path or destination filename.
+ * - Every Host Update endpoint requires a signed-in administrator with act 9
+ *   or higher. Write operations additionally require POST and a valid CSRF
+ *   token. Backup-history listing is read-only and uses GET.
+ * - A request for an unknown file key is rejected; it must not be used to
+ *   access files outside the predefined map.
+ *
+ * DEPLOYMENT SCENARIO
+ * 1. The administrator selects one or more files in the Host Update page.
+ * 2. PHP downloads each selected source file from the configured GitHub
+ *    repository's main branch and rejects failed, empty, or oversized downloads.
+ * 3. PHP checks that the mapped destination directory is present and writable,
+ *    blocks a destination that is a symbolic link, and checks the directory's
+ *    resolved path.
+ * 4. If the destination file already exists, PHP first copies it to a backup
+ *    in the SAME directory. The backup name is:
+ *       original-name.YYYYMMDD-HHMMSS.bak
+ *    Existing backups are not intentionally overwritten. If backup creation
+ *    fails, deployment stops before replacing the original file.
+ * 5. The downloaded content is written to a temporary file in the destination
+ *    directory. Only after the complete write succeeds is that file renamed
+ *    over the destination. The existing file permissions are copied when
+ *    replacing an existing file.
+ * 6. PHP returns an individual success or error result for every selected
+ *    file. A multi-file deployment is processed file by file, not as one
+ *    all-or-nothing transaction; a failure on one file does not undo files
+ *    that were already deployed successfully.
+ *
+ * BACKUP HISTORY / RESTORE / DELETE
+ * - History lists only backup files matching the exact destination filename
+ *   and the timestamped .bak naming convention; newest backups appear first.
+ * - Restore accepts only a matching backup belonging to the selected mapped
+ *   file. Before restoring, the current destination is copied to a new backup
+ *   so that the pre-restore version can also be recovered.
+ * - Delete permanently removes only the selected matching backup file.
+ * - Restore and Delete require POST, administrator act 9+, and a valid CSRF
+ *   token. Listing history is read-only.
+ *
+ * DESTINATION CHECK
+ * The host_check endpoint reports whether each mapped destination exists,
+ * is a regular readable file, and has the expected basename. It also returns
+ * the resolved path for diagnostics. This is a presence/name/readability
+ * check; it does NOT compare file contents with GitHub or validate PHP syntax.
+ *
+ * IMPORTANT OPERATIONAL LIMITS
+ * - This updater does not run php -l or any other language-specific validation
+ *   before deploying PHP files. A syntactically invalid PHP source could
+ *   therefore break the affected endpoint after replacement.
+ * - Backups are stored beside the live files. Their protection from direct
+ *   HTTP access depends on web-server rules; chmod(0600) alone is not a
+ *   assurance that the web server cannot serve them.
+ * - The updater does not automatically roll back a deployment if the new
+ *   file later causes an application/runtime error.
+ *
+ * Keep this policy comment synchronized with the implementation whenever
+ * the allowlist, deployment flow, permissions, backup rules, or endpoints
+ * are changed.
+ * ============================================================================
+ */
+
 /* ---- Host Update: fixed GitHub-to-host allowlist ---- */
 function host_update_map()
 {
