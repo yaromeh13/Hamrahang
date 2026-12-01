@@ -615,7 +615,7 @@ class MainActivity : AppCompatActivity() {
     fun openLiveDetail(liveId: String) {
         val id = liveId.trim()
         if (id.isEmpty()) return
-        openCollectionDetail(LiveDetailFragment.newInstance(id), "live_$id")
+        openCollectionDetail(CollectionDetailFragment.newLiveAudio(id), "live_$id")
     }
 
     fun openVideoDetail(
