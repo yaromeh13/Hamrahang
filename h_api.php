@@ -448,6 +448,10 @@
         return isset($map[$int]) ? $map[$int] : null;
     }
     
+    function IsPlaylistItemType($type) {
+        return in_array((int)$type, [0, 1, 2, 3, 7], true);
+    }
+
     function PublicIdToReal($publicId, $IDHM) {
         return (int)$publicId - (int)$IDHM;
     }
@@ -2555,7 +2559,7 @@ $stmt->execute();*/
                 $typeStr = is_object($it) ? ($it->type ?? 'song') : ($it['type'] ?? 'song');
                 $pubId   = is_object($it) ? (int)($it->id ?? 0) : (int)($it['id'] ?? 0);
                 $itemType = ContentTypeToInt($typeStr);
-                if ($itemType === null || $itemType > 3 || $pubId <= 0) continue;
+                if ($itemType === null || !IsPlaylistItemType($itemType) || $pubId <= 0) continue;
         
                 $realId = PublicIdToReal($pubId, $IDHM);
                 if ($realId <= 0) continue;
@@ -2638,7 +2642,7 @@ $stmt->execute();*/
                     $pubId    = is_object($it) ? (int)($it->id ?? 0) : (int)($it['id'] ?? 0);
                     $itemType = ContentTypeToInt($typeStr);
                     $realId   = PublicIdToReal($pubId, $IDHM);
-                    if ($itemType === null || $itemType > 3 || $realId <= 0) continue;
+                    if ($itemType === null || !IsPlaylistItemType($itemType) || $realId <= 0) continue;
                     $key = $itemType . ':' . $realId;
                     if (isset($seen[$key])) {continue;}
                     if ($pos >= $maxItems) {
@@ -2702,7 +2706,7 @@ $stmt->execute();*/
             $itemType = ContentTypeToInt($typeStr);
             $realId   = PublicIdToReal($pubId, $IDHM);
         
-            if ($realPl <= 0 || $itemType === null || $itemType > 3 || $realId <= 0) {
+            if ($realPl <= 0 || $itemType === null || !IsPlaylistItemType($itemType) || $realId <= 0) {
                 echo json_encode(['error' => 'invalid']);
                 exit();
             }
@@ -2809,7 +2813,7 @@ $stmt->execute();*/
                 $pubId   = is_object($it) ? (int)($it->id ?? 0) : (int)($it['id'] ?? 0);
                 $itemType = ContentTypeToInt($typeStr);
                 $realId   = PublicIdToReal($pubId, $IDHM);
-                if ($itemType === null || $itemType > 3 || $realId <= 0) continue;
+                if ($itemType === null || !IsPlaylistItemType($itemType) || $realId <= 0) continue;
         
                 $key = $itemType . ':' . $realId;
                 if (isset($seen[$key])) continue;
@@ -2865,7 +2869,7 @@ $stmt->execute();*/
             $itemType = ContentTypeToInt($typeStr);
             $realId   = PublicIdToReal($pubId, $IDHM);
         
-            if ($realPl <= 0 || $itemType === null || $itemType > 3 || $realId <= 0) {
+            if ($realPl <= 0 || $itemType === null || !IsPlaylistItemType($itemType) || $realId <= 0) {
                 echo json_encode(['error' => 'invalid']);
                 exit();
             }
@@ -6175,7 +6179,7 @@ $stmt->execute();*/
                             $pid = isset($it->id) ? (int)$it->id : 0;
                             $typeStr = isset($it->type) ? strtolower(trim((string)$it->type)) : 'song';
                             $typeInt = ContentTypeToInt($typeStr);
-                            if ($typeInt === null || $typeInt > 3) continue;
+                            if ($typeInt === null || !IsPlaylistItemType($typeInt)) continue;
                             $rid = PublicIdToReal($pid, $IDHM);
                             if ($rid <= 0) continue;
                             $insI->bind_param('iiiii', $realId, $typeInt, $rid, $pos, $now);
@@ -8291,7 +8295,7 @@ $stmt->execute();*/
                         $pid = isset($it->id) ? (int)$it->id : 0;
                         $typeStr = isset($it->type) ? strtolower(trim((string)$it->type)) : 'song';
                         $typeInt = ContentTypeToInt($typeStr);
-                        if ($typeInt === null || $typeInt > 3) continue;
+                        if ($typeInt === null || !IsPlaylistItemType($typeInt)) continue;
                         $rid = PublicIdToReal($pid, $IDHM);
                         if ($rid <= 0) continue;
                         $itemRows[] = [$typeInt, $rid, $pos++];
@@ -11304,6 +11308,7 @@ $stmt->execute();*/
     
         $pl["songs"]  = [];
         $pl["videos"] = [];
+        $pl["lives"]  = [];
     
         $sql_items = "
             SELECT item_type, item_id, position
@@ -11320,17 +11325,20 @@ $stmt->execute();*/
         // realId => [ position, ... ]  (اگر تکرار نادر بود آخرین position)
         $songPos  = []; // type 0,1
         $videoPos = []; // type 2,3
+        $livePos  = []; // type 7
     
         while ($it = $result_items->fetch_assoc()) {
             $t   = (int)$it["item_type"];
             $rid = (int)$it["item_id"];
             $pos = (int)$it["position"];
-            if ($rid <= 0 || $t < 0 || $t > 3) continue;
+            if ($rid <= 0 || !IsPlaylistItemType($t)) continue;
     
             if ($t === 0 || $t === 1) {
                 $songPos[$rid] = $pos;
-            } else {
+            } elseif ($t === 2 || $t === 3) {
                 $videoPos[$rid] = $pos;
+            } elseif ($t === 7) {
+                $livePos[$rid] = $pos;
             }
         }
     
@@ -11375,7 +11383,27 @@ $stmt->execute();*/
             });
         }
     
-        $pl["meta"]["nci"] = count($pl["songs"]) + count($pl["videos"]);
+        // ---- live table ----
+        if (count($livePos)) {
+            $in = implode(',', array_map('intval', array_keys($livePos)));
+            $res = $conn->query("
+                SELECT * FROM live
+                WHERE id_live IN ($in) AND live_act != 0
+            ");
+            if ($res) {
+                while ($rl = $res->fetch_assoc()) {
+                    $rid = (int)$rl["id_live"];
+                    $card = LIVE_CARD($rl);
+                    $card["position"] = $livePos[$rid];
+                    $pl["lives"][] = $card;
+                }
+            }
+            usort($pl["lives"], function ($a, $b) {
+                return ($a["position"] ?? 0) <=> ($b["position"] ?? 0);
+            });
+        }
+
+        $pl["meta"]["nci"] = count($pl["songs"]) + count($pl["videos"]) + count($pl["lives"]);
     
         return ["playlist" => $pl];
     }
