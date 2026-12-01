@@ -1022,6 +1022,14 @@ h2{font-size:16px;margin:0 0 10px}
 
 
 /* Host update UI */
+
+.host-file-details{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:3px}
+.host-file-detail{font-size:11px;color:var(--muted);white-space:nowrap}
+.host-file-detail b{font-weight:650;color:#c5c8d4}
+.host-file-detail .detail-sep{color:#55596a;padding:0 3px}
+.host-file-updated{font-variant-numeric:tabular-nums}
+@media(max-width:600px){.host-file-details{gap:4px 9px}.host-file-detail{font-size:10.5px}}
+
 .host-update-entry{margin-top:18px}
 .host-update-entry .host-update-card{display:flex;align-items:center;gap:15px;padding:17px 18px}
 .host-update-icon{width:46px;height:46px;flex:none;border-radius:14px;display:grid;place-items:center;
@@ -1436,56 +1444,56 @@ h2{font-size:16px;margin:0 0 10px}
                 <label class="host-file-row" data-host-file-row>
                   <input class="host-file-check" type="checkbox" value="index.php" data-host-file checked>
                   <span class="host-file-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/></svg></span>
-                  <span class="host-file-main"><span class="host-file-name">index.php</span><span class="host-file-path">/index.php</span></span>
+                  <span class="host-file-main"><span class="host-file-name">index.php</span><span class="host-file-path">/index.php</span><span class="host-file-details"><span class="host-file-detail">Lines: <b data-file-lines="index.php">—</b></span><span class="host-file-detail">Last updated: <b class="host-file-updated" data-file-updated="index.php">—</b></span></span></span>
                   <span class="host-file-meta"><span class="host-file-tag">PHP</span><span class="host-file-tag">Main page</span></span>
                   <button class="btn btn-ghost btn-sm" type="button" data-host-toggle="index.php">Select</button>
                 </label>
                 <label class="host-file-row" data-host-file-row>
                   <input class="host-file-check" type="checkbox" value="main.css" data-host-file checked>
                   <span class="host-file-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 4h14v16H5z"/><path d="M8 8h8M8 12h5M8 16h8"/></svg></span>
-                  <span class="host-file-main"><span class="host-file-name">main.css</span><span class="host-file-path">/main.css</span></span>
+                  <span class="host-file-main"><span class="host-file-name">main.css</span><span class="host-file-path">/main.css</span><span class="host-file-details"><span class="host-file-detail">Lines: <b data-file-lines="main.css">—</b></span><span class="host-file-detail">Last updated: <b class="host-file-updated" data-file-updated="main.css">—</b></span></span></span>
                   <span class="host-file-meta"><span class="host-file-tag">CSS</span><span class="host-file-tag">Website styles</span></span>
                   <button class="btn btn-ghost btn-sm" type="button" data-host-toggle="main.css">Select</button>
                 </label>
                 <label class="host-file-row" data-host-file-row>
                   <input class="host-file-check" type="checkbox" value="tv.css" data-host-file checked>
                   <span class="host-file-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 4h14v16H5z"/><path d="M8 8h8M8 12h5M8 16h8"/></svg></span>
-                  <span class="host-file-main"><span class="host-file-name">tv.css</span><span class="host-file-path">/tv.css</span></span>
+                  <span class="host-file-main"><span class="host-file-name">tv.css</span><span class="host-file-path">/tv.css</span><span class="host-file-details"><span class="host-file-detail">Lines: <b data-file-lines="tv.css">—</b></span><span class="host-file-detail">Last updated: <b class="host-file-updated" data-file-updated="tv.css">—</b></span></span></span>
                   <span class="host-file-meta"><span class="host-file-tag">CSS</span><span class="host-file-tag">TV styles</span></span>
                   <button class="btn btn-ghost btn-sm" type="button" data-host-toggle="tv.css">Select</button>
                 </label>
                 <label class="host-file-row" data-host-file-row>
                   <input class="host-file-check" type="checkbox" value="spatial_navigation.js" data-host-file checked>
                   <span class="host-file-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h12v18H6z"/><path d="m9 9 2 3-2 3M13 15h3"/></svg></span>
-                  <span class="host-file-main"><span class="host-file-name">spatial_navigation.js</span><span class="host-file-path">/spatial_navigation.js</span></span>
+                  <span class="host-file-main"><span class="host-file-name">spatial_navigation.js</span><span class="host-file-path">/spatial_navigation.js</span><span class="host-file-details"><span class="host-file-detail">Lines: <b data-file-lines="spatial_navigation.js">—</b></span><span class="host-file-detail">Last updated: <b class="host-file-updated" data-file-updated="spatial_navigation.js">—</b></span></span></span>
                   <span class="host-file-meta"><span class="host-file-tag">JS</span><span class="host-file-tag">Remote navigation</span></span>
                   <button class="btn btn-ghost btn-sm" type="button" data-host-toggle="spatial_navigation.js">Select</button>
                 </label>
                 <label class="host-file-row" data-host-file-row>
                   <input class="host-file-check" type="checkbox" value="tvdebug.js" data-host-file checked>
                   <span class="host-file-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h12v18H6z"/><path d="m9 9 2 3-2 3M13 15h3"/></svg></span>
-                  <span class="host-file-main"><span class="host-file-name">tvdebug.js</span><span class="host-file-path">/tvdebug.js</span></span>
+                  <span class="host-file-main"><span class="host-file-name">tvdebug.js</span><span class="host-file-path">/tvdebug.js</span><span class="host-file-details"><span class="host-file-detail">Lines: <b data-file-lines="tvdebug.js">—</b></span><span class="host-file-detail">Last updated: <b class="host-file-updated" data-file-updated="tvdebug.js">—</b></span></span></span>
                   <span class="host-file-meta"><span class="host-file-tag">JS</span><span class="host-file-tag">TV diagnostics</span></span>
                   <button class="btn btn-ghost btn-sm" type="button" data-host-toggle="tvdebug.js">Select</button>
                 </label>
                 <label class="host-file-row" data-host-file-row>
                   <input class="host-file-check" type="checkbox" value="ha.php" data-host-file>
                   <span class="host-file-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/></svg></span>
-                  <span class="host-file-main"><span class="host-file-name">ha.php</span><span class="host-file-path">/ha.php</span></span>
+                  <span class="host-file-main"><span class="host-file-name">ha.php</span><span class="host-file-path">/ha.php</span><span class="host-file-details"><span class="host-file-detail">Lines: <b data-file-lines="ha.php">—</b></span><span class="host-file-detail">Last updated: <b class="host-file-updated" data-file-updated="ha.php">—</b></span></span></span>
                   <span class="host-file-meta"><span class="host-file-tag">PHP</span><span class="host-file-tag">API</span></span>
                   <button class="btn btn-ghost btn-sm" type="button" data-host-toggle="ha.php">Select</button>
                 </label>
                 <label class="host-file-row" data-host-file-row>
                   <input class="host-file-check" type="checkbox" value="h_api.php" data-host-file>
                   <span class="host-file-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/></svg></span>
-                  <span class="host-file-main"><span class="host-file-name">h_api.php</span><span class="host-file-path">/h_api.php</span></span>
+                  <span class="host-file-main"><span class="host-file-name">h_api.php</span><span class="host-file-path">/h_api.php</span><span class="host-file-details"><span class="host-file-detail">Lines: <b data-file-lines="h_api.php">—</b></span><span class="host-file-detail">Last updated: <b class="host-file-updated" data-file-updated="h_api.php">—</b></span></span></span>
                   <span class="host-file-meta"><span class="host-file-tag">PHP</span><span class="host-file-tag">API core</span></span>
                   <button class="btn btn-ghost btn-sm" type="button" data-host-toggle="h_api.php">Select</button>
                 </label>
                 <label class="host-file-row" data-host-file-row>
                   <input class="host-file-check" type="checkbox" value="tv-api.php" data-host-file>
                   <span class="host-file-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/></svg></span>
-                  <span class="host-file-main"><span class="host-file-name">tv-api.php</span><span class="host-file-path">/tv-api.php</span></span>
+                  <span class="host-file-main"><span class="host-file-name">tv-api.php</span><span class="host-file-path">/tv-api.php</span><span class="host-file-details"><span class="host-file-detail">Lines: <b data-file-lines="tv-api.php">—</b></span><span class="host-file-detail">Last updated: <b class="host-file-updated" data-file-updated="tv-api.php">—</b></span></span></span>
                   <span class="host-file-meta"><span class="host-file-tag">PHP</span><span class="host-file-tag">TV API</span></span>
                   <button class="btn btn-ghost btn-sm" type="button" data-host-toggle="tv-api.php">Select</button>
                 </label>
