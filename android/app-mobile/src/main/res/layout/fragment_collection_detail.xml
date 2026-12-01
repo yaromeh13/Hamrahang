@@ -106,7 +106,7 @@
                     app:strokeWidth="1dp" />
 
                 <TextView
-                    android:id="@+id/trackCount"
+                    android:id="@+id/collectionMeta"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="12dp"
@@ -409,7 +409,7 @@
                     app:strokeWidth="1dp" />
 
                 <TextView
-                    android:id="@+id/trackCountLand"
+                    android:id="@+id/collectionMetaLand"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="12dp"
