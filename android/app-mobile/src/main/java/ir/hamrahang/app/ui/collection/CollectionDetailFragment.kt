@@ -80,6 +80,8 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
     private var artistsSection: HomeSection? = null
     private var artistsPortraitWidth = -1
     private var artistsLandscapeWidth = -1
+    private var artistsPortraitLayoutListener: View.OnLayoutChangeListener? = null
+    private var artistsLandscapeLayoutListener: View.OnLayoutChangeListener? = null
     private var collectionType: ContentType? = null
     private var detailLyricsBody: String? = null
     private var selectedLiveAudio: LiveItem? = null
@@ -508,10 +510,9 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
         val favoriteId = playlist.remoteId?.toLongOrNull()
             ?: playlist.localId.removePrefix("remote_").toLongOrNull()
         bindBookmark(favoriteId, ContentType.PLAYLIST)
-        val playlistDescription = playlist.remoteId?.let { remoteId ->
-            runCatching { ApiClient.api.getPlaylist(remoteId).playlist?.meta?.des }.getOrNull()
-        }
-        bindAbout(description = playlistDescription)
+        // Render the collection and its artist row before making the optional
+        // network request for the playlist description.
+        bindAbout()
         bindTracks(
             HomeSection(
                 id = "playlist_${playlist.localId}",
@@ -521,6 +522,11 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
                 cards = playlistItems
             )
         )
+
+        val playlistDescription = playlist.remoteId?.let { remoteId ->
+            runCatching { ApiClient.api.getPlaylist(remoteId).playlist?.meta?.des }.getOrNull()
+        }
+        if (_binding != null) bindAbout(description = playlistDescription)
     }
 
     private fun bindHeader(
@@ -641,7 +647,23 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
      * Reuses Home's circular artist cards and sizing so Collection looks and
      * behaves exactly like the Artists row on Home.
      */
+    private fun clearPendingArtistLayoutListeners() {
+        _binding?.artistsCards?.let { recycler ->
+            artistsPortraitLayoutListener?.let(recycler::removeOnLayoutChangeListener)
+        }
+        _binding?.artistsCardsLand?.let { recycler ->
+            artistsLandscapeLayoutListener?.let(recycler::removeOnLayoutChangeListener)
+        }
+        artistsPortraitLayoutListener = null
+        artistsLandscapeLayoutListener = null
+    }
+
+    /**
+     * Reuses Home's circular artist cards and sizing so Collection looks and
+     * behaves exactly like the Artists row on Home.
+     */
     private fun bindArtistsSection(artists: List<Artist>) {
+        clearPendingArtistLayoutListeners()
         val uniqueArtists = artists.distinctBy { it.id }
         val visible = uniqueArtists.isNotEmpty()
         binding.artistsSection.isVisible = visible
@@ -667,33 +689,44 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
     }
 
     /**
-     * Measures and binds only the active orientation's artist row. This avoids
-     * creating an adapter with a zero width for a RecyclerView inside a GONE root.
+     * Binds the active orientation's artist row as soon as its RecyclerView
+     * has a usable width. A layout-change listener remains installed while the
+     * view is zero-sized, instead of silently abandoning the bind.
      */
     private fun bindVisibleArtistsRecycler(landscape: Boolean) {
         val artistSection = artistsSection ?: return
         val recycler = if (landscape) binding.artistsCardsLand else binding.artistsCards
+        val inactiveRecycler = if (landscape) binding.artistsCards else binding.artistsCardsLand
+        val inactiveListener = if (landscape) {
+            artistsPortraitLayoutListener
+        } else {
+            artistsLandscapeLayoutListener
+        }
+        inactiveListener?.let(inactiveRecycler::removeOnLayoutChangeListener)
+        if (landscape) artistsPortraitLayoutListener = null
+        else artistsLandscapeLayoutListener = null
+
         recycler.layoutManager = recycler.layoutManager ?: LinearLayoutManager(
             requireContext(),
             LinearLayoutManager.HORIZONTAL,
             false
         )
 
-        recycler.doOnLayout {
-            if (_binding == null || !contentLoaded) return@doOnLayout
+        fun bindWhenMeasured() {
+            if (_binding == null || !contentLoaded || artistsSection !== artistSection) return
             val currentlyLandscape =
                 resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-            if (currentlyLandscape != landscape) return@doOnLayout
+            if (currentlyLandscape != landscape) return
 
             val available = recycler.width -
                 recycler.paddingLeft - recycler.paddingRight
-            if (available <= 0) return@doOnLayout
+            if (available <= 0) return
 
             val cardWidth = (
                 available / CardMetrics.visibleCards(resources.configuration, CardStyle.CIRCLE)
             ).toInt().coerceAtLeast(1)
             val previousWidth = if (landscape) artistsLandscapeWidth else artistsPortraitWidth
-            if (recycler.adapter != null && previousWidth == cardWidth) return@doOnLayout
+            if (recycler.adapter != null && previousWidth == cardWidth) return
 
             recycler.adapter = CardAdapter(
                 section = artistSection,
@@ -707,6 +740,50 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
             if (landscape) artistsLandscapeWidth = cardWidth
             else artistsPortraitWidth = cardWidth
         }
+
+        val availableNow = recycler.width - recycler.paddingLeft - recycler.paddingRight
+        if (availableNow > 0) {
+            bindWhenMeasured()
+            return
+        }
+
+        val existingListener = if (landscape) {
+            artistsLandscapeLayoutListener
+        } else {
+            artistsPortraitLayoutListener
+        }
+        if (existingListener != null) return
+
+        lateinit var listener: View.OnLayoutChangeListener
+        listener = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            if (_binding == null || !contentLoaded) {
+                recycler.removeOnLayoutChangeListener(listener)
+                if (landscape) artistsLandscapeLayoutListener = null
+                else artistsPortraitLayoutListener = null
+                return@OnLayoutChangeListener
+            }
+
+            val currentlyLandscape =
+                resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+            if (currentlyLandscape != landscape) {
+                recycler.removeOnLayoutChangeListener(listener)
+                if (landscape) artistsLandscapeLayoutListener = null
+                else artistsPortraitLayoutListener = null
+                return@OnLayoutChangeListener
+            }
+
+            val available = recycler.width - recycler.paddingLeft - recycler.paddingRight
+            if (available > 0) {
+                recycler.removeOnLayoutChangeListener(listener)
+                if (landscape) artistsLandscapeLayoutListener = null
+                else artistsPortraitLayoutListener = null
+                bindWhenMeasured()
+            }
+        }
+
+        if (landscape) artistsLandscapeLayoutListener = listener
+        else artistsPortraitLayoutListener = listener
+        recycler.addOnLayoutChangeListener(listener)
     }
 
     private fun bindAbout(
@@ -948,6 +1025,7 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
     }
 
     override fun onDestroyView() {
+        clearPendingArtistLayoutListeners()
         _binding = null
         super.onDestroyView()
     }
