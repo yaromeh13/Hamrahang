@@ -277,6 +277,36 @@ function host_update_write($fileKey, array $entry, $content)
     );
 }
 
+/* ---- verify mapped host files exist at their exact destinations ---- */
+if ($mode === 'host_check') {
+    $adm = admin_session();
+    if ($adm === null || (int) $adm['act'] < 9) {
+        send_json(array('error' => 'forbidden'), 403);
+    }
+    $map = host_update_map();
+    $results = array();
+    foreach ($map as $key => $entry) {
+        $target = $entry['target'];
+        $exists = is_file($target);
+        $readable = $exists && is_readable($target);
+        $actualName = basename($target);
+        $expectedName = basename($entry['source']);
+        $nameMatches = ($actualName === $expectedName);
+        $realPath = $exists ? realpath($target) : false;
+        $results[$key] = array(
+            'ok' => ($exists && $readable && $nameMatches),
+            'exists' => $exists,
+            'readable' => $readable,
+            'name_matches' => $nameMatches,
+            'expected_name' => $expectedName,
+            'actual_name' => $actualName,
+            'path' => $entry['label'],
+            'real_path' => ($realPath !== false ? $realPath : '')
+        );
+    }
+    send_json(array('ok' => true, 'results' => $results));
+}
+
 /* ---- deploy selected allowlisted files; administrator level 9 only ---- */
 if ($mode === 'host_update') {
     $adm = admin_session();
@@ -1177,6 +1207,11 @@ h2{font-size:16px;margin:0 0 10px}
 .host-file-detail b{font-weight:650;color:#c5c8d4}
 .host-file-detail .detail-sep{color:#55596a;padding:0 3px}
 .host-file-updated{font-variant-numeric:tabular-nums}
+.host-path-check{display:inline-flex;align-items:center;gap:3px;margin-left:4px;font-size:10px;font-weight:700}
+.host-path-check.is-ok{color:#39d98a}
+.host-path-check.is-error{color:#ff7373}
+.host-path-check svg{width:12px;height:12px;display:block;stroke:currentColor;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+
 @media(max-width:600px){.host-file-details{gap:4px 9px}.host-file-detail{font-size:10.5px}}
 
 .host-update-entry{margin-top:18px}
@@ -1593,63 +1628,63 @@ h2{font-size:16px;margin:0 0 10px}
                 <label class="host-file-row" data-host-file-row>
                   <input class="host-file-check" type="checkbox" value="index.php" data-host-file checked>
                   <span class="host-file-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/></svg></span>
-                  <span class="host-file-main"><span class="host-file-name">index.php</span><span class="host-file-path">GitHub: /index.php</span><span class="host-file-details"><span class="host-file-detail">Lines: <b data-file-lines="index.php">—</b></span><span class="host-file-detail">Last updated: <b class="host-file-updated" data-file-updated="index.php">—</b></span><span class="host-file-detail host-file-destination">Host: <b>/CDN/index.php</b></span></span></span>
+                  <span class="host-file-main"><span class="host-file-name">index.php</span><span class="host-file-path">GitHub: /index.php</span><span class="host-file-details"><span class="host-file-detail">Lines: <b data-file-lines="index.php">—</b></span><span class="host-file-detail">Last updated: <b class="host-file-updated" data-file-updated="index.php">—</b></span><span class="host-file-detail host-file-destination">Host: <b>/CDN/index.php</b> <span class="host-path-check" data-host-check="index.php" aria-live="polite">Checking…</span></span></span></span>
                   <span class="host-file-meta"><span class="host-file-tag">PHP</span><span class="host-file-tag">Main page</span></span>
                   <button class="btn btn-ghost btn-sm" type="button" data-host-toggle="index.php">Select</button>
                 </label>
                 <label class="host-file-row" data-host-file-row>
                   <input class="host-file-check" type="checkbox" value="index.html" data-host-file>
                   <span class="host-file-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/></svg></span>
-                  <span class="host-file-main"><span class="host-file-name">index.html</span><span class="host-file-path">GitHub: /index.html</span><span class="host-file-details"><span class="host-file-detail">Lines: <b data-file-lines="index.html">—</b></span><span class="host-file-detail">Last updated: <b class="host-file-updated" data-file-updated="index.html">—</b></span><span class="host-file-detail host-file-destination">Host: <b>/tv/index.html</b></span></span></span>
+                  <span class="host-file-main"><span class="host-file-name">index.html</span><span class="host-file-path">GitHub: /index.html</span><span class="host-file-details"><span class="host-file-detail">Lines: <b data-file-lines="index.html">—</b></span><span class="host-file-detail">Last updated: <b class="host-file-updated" data-file-updated="index.html">—</b></span><span class="host-file-detail host-file-destination">Host: <b>/tv/index.html</b> <span class="host-path-check" data-host-check="index.html" aria-live="polite">Checking…</span></span></span></span>
                   <span class="host-file-meta"><span class="host-file-tag">HTML</span><span class="host-file-tag">TV entry page</span></span>
                   <button class="btn btn-ghost btn-sm" type="button" data-host-toggle="index.html">Select</button>
                 </label>
                 <label class="host-file-row" data-host-file-row>
                   <input class="host-file-check" type="checkbox" value="main.css" data-host-file>
                   <span class="host-file-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 4h14v16H5z"/><path d="M8 8h8M8 12h5M8 16h8"/></svg></span>
-                  <span class="host-file-main"><span class="host-file-name">main.css</span><span class="host-file-path">GitHub: /main.css</span><span class="host-file-details"><span class="host-file-detail">Lines: <b data-file-lines="main.css">—</b></span><span class="host-file-detail">Last updated: <b class="host-file-updated" data-file-updated="main.css">—</b></span><span class="host-file-detail host-file-destination">Host: <b>/main.css</b></span></span></span>
+                  <span class="host-file-main"><span class="host-file-name">main.css</span><span class="host-file-path">GitHub: /main.css</span><span class="host-file-details"><span class="host-file-detail">Lines: <b data-file-lines="main.css">—</b></span><span class="host-file-detail">Last updated: <b class="host-file-updated" data-file-updated="main.css">—</b></span><span class="host-file-detail host-file-destination">Host: <b>/main.css</b> <span class="host-path-check" data-host-check="main.css" aria-live="polite">Checking…</span></span></span></span>
                   <span class="host-file-meta"><span class="host-file-tag">CSS</span><span class="host-file-tag">Website styles</span></span>
                   <button class="btn btn-ghost btn-sm" type="button" data-host-toggle="main.css">Select</button>
                 </label>
                 <label class="host-file-row" data-host-file-row>
                   <input class="host-file-check" type="checkbox" value="tv.css" data-host-file checked>
                   <span class="host-file-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 4h14v16H5z"/><path d="M8 8h8M8 12h5M8 16h8"/></svg></span>
-                  <span class="host-file-main"><span class="host-file-name">tv.css</span><span class="host-file-path">GitHub: /tv.css</span><span class="host-file-details"><span class="host-file-detail">Lines: <b data-file-lines="tv.css">—</b></span><span class="host-file-detail">Last updated: <b class="host-file-updated" data-file-updated="tv.css">—</b></span><span class="host-file-detail host-file-destination">Host: <b>/tv/tv.css</b></span></span></span>
+                  <span class="host-file-main"><span class="host-file-name">tv.css</span><span class="host-file-path">GitHub: /tv.css</span><span class="host-file-details"><span class="host-file-detail">Lines: <b data-file-lines="tv.css">—</b></span><span class="host-file-detail">Last updated: <b class="host-file-updated" data-file-updated="tv.css">—</b></span><span class="host-file-detail host-file-destination">Host: <b>/tv/tv.css</b> <span class="host-path-check" data-host-check="tv.css" aria-live="polite">Checking…</span></span></span></span>
                   <span class="host-file-meta"><span class="host-file-tag">CSS</span><span class="host-file-tag">TV styles</span></span>
                   <button class="btn btn-ghost btn-sm" type="button" data-host-toggle="tv.css">Select</button>
                 </label>
                 <label class="host-file-row" data-host-file-row>
                   <input class="host-file-check" type="checkbox" value="spatial_navigation.js" data-host-file>
                   <span class="host-file-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h12v18H6z"/><path d="m9 9 2 3-2 3M13 15h3"/></svg></span>
-                  <span class="host-file-main"><span class="host-file-name">spatial_navigation.js</span><span class="host-file-path">GitHub: /spatial_navigation.js</span><span class="host-file-details"><span class="host-file-detail">Lines: <b data-file-lines="spatial_navigation.js">—</b></span><span class="host-file-detail">Last updated: <b class="host-file-updated" data-file-updated="spatial_navigation.js">—</b></span><span class="host-file-detail host-file-destination">Host: <b>/tv/js/spatial_navigation.js</b></span></span></span>
+                  <span class="host-file-main"><span class="host-file-name">spatial_navigation.js</span><span class="host-file-path">GitHub: /spatial_navigation.js</span><span class="host-file-details"><span class="host-file-detail">Lines: <b data-file-lines="spatial_navigation.js">—</b></span><span class="host-file-detail">Last updated: <b class="host-file-updated" data-file-updated="spatial_navigation.js">—</b></span><span class="host-file-detail host-file-destination">Host: <b>/tv/js/spatial_navigation.js</b> <span class="host-path-check" data-host-check="spatial_navigation.js" aria-live="polite">Checking…</span></span></span></span>
                   <span class="host-file-meta"><span class="host-file-tag">JS</span><span class="host-file-tag">Remote navigation</span></span>
                   <button class="btn btn-ghost btn-sm" type="button" data-host-toggle="spatial_navigation.js">Select</button>
                 </label>
                 <label class="host-file-row" data-host-file-row>
                   <input class="host-file-check" type="checkbox" value="tvdebug.js" data-host-file>
                   <span class="host-file-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h12v18H6z"/><path d="m9 9 2 3-2 3M13 15h3"/></svg></span>
-                  <span class="host-file-main"><span class="host-file-name">tvdebug.js</span><span class="host-file-path">GitHub: /tvdebug.js</span><span class="host-file-details"><span class="host-file-detail">Lines: <b data-file-lines="tvdebug.js">—</b></span><span class="host-file-detail">Last updated: <b class="host-file-updated" data-file-updated="tvdebug.js">—</b></span><span class="host-file-detail host-file-destination">Host: <b>/tv/tvdebug.js</b></span></span></span>
+                  <span class="host-file-main"><span class="host-file-name">tvdebug.js</span><span class="host-file-path">GitHub: /tvdebug.js</span><span class="host-file-details"><span class="host-file-detail">Lines: <b data-file-lines="tvdebug.js">—</b></span><span class="host-file-detail">Last updated: <b class="host-file-updated" data-file-updated="tvdebug.js">—</b></span><span class="host-file-detail host-file-destination">Host: <b>/tv/tvdebug.js</b> <span class="host-path-check" data-host-check="tvdebug.js" aria-live="polite">Checking…</span></span></span></span>
                   <span class="host-file-meta"><span class="host-file-tag">JS</span><span class="host-file-tag">TV diagnostics</span></span>
                   <button class="btn btn-ghost btn-sm" type="button" data-host-toggle="tvdebug.js">Select</button>
                 </label>
                 <label class="host-file-row" data-host-file-row>
                   <input class="host-file-check" type="checkbox" value="ha.php" data-host-file>
                   <span class="host-file-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/></svg></span>
-                  <span class="host-file-main"><span class="host-file-name">ha.php</span><span class="host-file-path">GitHub: /ha.php</span><span class="host-file-details"><span class="host-file-detail">Lines: <b data-file-lines="ha.php">—</b></span><span class="host-file-detail">Last updated: <b class="host-file-updated" data-file-updated="ha.php">—</b></span><span class="host-file-detail host-file-destination">Host: <b>/ha.php</b></span></span></span>
+                  <span class="host-file-main"><span class="host-file-name">ha.php</span><span class="host-file-path">GitHub: /ha.php</span><span class="host-file-details"><span class="host-file-detail">Lines: <b data-file-lines="ha.php">—</b></span><span class="host-file-detail">Last updated: <b class="host-file-updated" data-file-updated="ha.php">—</b></span><span class="host-file-detail host-file-destination">Host: <b>/ha.php</b> <span class="host-path-check" data-host-check="ha.php" aria-live="polite">Checking…</span></span></span></span>
                   <span class="host-file-meta"><span class="host-file-tag">PHP</span><span class="host-file-tag">API</span></span>
                   <button class="btn btn-ghost btn-sm" type="button" data-host-toggle="ha.php">Select</button>
                 </label>
                 <label class="host-file-row" data-host-file-row>
                   <input class="host-file-check" type="checkbox" value="h_api.php" data-host-file>
                   <span class="host-file-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/></svg></span>
-                  <span class="host-file-main"><span class="host-file-name">h_api.php</span><span class="host-file-path">GitHub: /h_api.php</span><span class="host-file-details"><span class="host-file-detail">Lines: <b data-file-lines="h_api.php">—</b></span><span class="host-file-detail">Last updated: <b class="host-file-updated" data-file-updated="h_api.php">—</b></span><span class="host-file-detail host-file-destination">Host: <b>/int/h_api.php</b></span></span></span>
+                  <span class="host-file-main"><span class="host-file-name">h_api.php</span><span class="host-file-path">GitHub: /h_api.php</span><span class="host-file-details"><span class="host-file-detail">Lines: <b data-file-lines="h_api.php">—</b></span><span class="host-file-detail">Last updated: <b class="host-file-updated" data-file-updated="h_api.php">—</b></span><span class="host-file-detail host-file-destination">Host: <b>/int/h_api.php</b> <span class="host-path-check" data-host-check="h_api.php" aria-live="polite">Checking…</span></span></span></span>
                   <span class="host-file-meta"><span class="host-file-tag">PHP</span><span class="host-file-tag">API core</span></span>
                   <button class="btn btn-ghost btn-sm" type="button" data-host-toggle="h_api.php">Select</button>
                 </label>
                 <label class="host-file-row" data-host-file-row>
                   <input class="host-file-check" type="checkbox" value="tv-api.php" data-host-file>
                   <span class="host-file-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/></svg></span>
-                  <span class="host-file-main"><span class="host-file-name">tv-api.php</span><span class="host-file-path">GitHub: /tv-api.php</span><span class="host-file-details"><span class="host-file-detail">Lines: <b data-file-lines="tv-api.php">—</b></span><span class="host-file-detail">Last updated: <b class="host-file-updated" data-file-updated="tv-api.php">—</b></span><span class="host-file-detail host-file-destination">Host: <b>/tv/tv-api.php</b></span></span></span>
+                  <span class="host-file-main"><span class="host-file-name">tv-api.php</span><span class="host-file-path">GitHub: /tv-api.php</span><span class="host-file-details"><span class="host-file-detail">Lines: <b data-file-lines="tv-api.php">—</b></span><span class="host-file-detail">Last updated: <b class="host-file-updated" data-file-updated="tv-api.php">—</b></span><span class="host-file-detail host-file-destination">Host: <b>/tv/tv-api.php</b> <span class="host-path-check" data-host-check="tv-api.php" aria-live="polite">Checking…</span></span></span></span>
                   <span class="host-file-meta"><span class="host-file-tag">PHP</span><span class="host-file-tag">TV API</span></span>
                   <button class="btn btn-ghost btn-sm" type="button" data-host-toggle="tv-api.php">Select</button>
                 </label>
@@ -7531,7 +7566,36 @@ function renderHostUpdateSelection() {
   const count = document.getElementById('hostUpdateCount');
   if (count) count.innerHTML = '<b>' + selected + '</b> of ' + rows.filter(function (input) { return !input.disabled; }).length + ' available files selected';
 }
-function openHostUpdatePage() {
+async function verifyHostFilePaths() {
+  const markers = Array.prototype.slice.call(document.querySelectorAll('[data-host-check]'));
+  markers.forEach(function (marker) {
+    marker.classList.remove('is-ok', 'is-error');
+    marker.textContent = 'Checking…';
+  });
+  try {
+    const response = await request('host_check');
+    if (!response || !response.results) throw new Error('Invalid check response');
+    markers.forEach(function (marker) {
+      const result = response.results[marker.getAttribute('data-host-check')];
+      if (result && result.ok) {
+        marker.classList.add('is-ok');
+        marker.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8 3.2 3.2L13 4.5"/></svg> Verified';
+        marker.title = 'File exists, is readable, and its filename matches the configured name.';
+      } else {
+        marker.classList.add('is-error');
+        marker.textContent = result ? (result.exists ? 'Check failed' : 'Not found') : 'No result';
+        marker.title = result ? ('Exists: ' + result.exists + ', readable: ' + result.readable + ', filename matches: ' + result.name_matches) : 'The server did not return a result for this file.';
+      }
+    });
+  } catch (error) {
+    markers.forEach(function (marker) {
+      marker.classList.add('is-error');
+      marker.textContent = 'Check unavailable';
+      marker.title = 'Could not verify the destination on the host. Open the page again or check server permissions.';
+    });
+  }
+}
+async function openHostUpdatePage() {
   if (!isAct9()) return;
   const search = document.getElementById('searchZone');
   const item = document.getElementById('itemZone');
@@ -7541,6 +7605,7 @@ function openHostUpdatePage() {
   search.hidden = true;
   if (item) item.hidden = true;
   renderHostUpdateSelection();
+  verifyHostFilePaths();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 function closeHostUpdatePage() {
