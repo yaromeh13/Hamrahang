@@ -43,7 +43,8 @@ data class HomeCard(
     /** Null for items that cannot be played yet (artist, album, playlist). */
     val contentType: ContentType?,
     val artists: List<Artist> = emptyList(),
-    val playCount: Long? = null
+    val playCount: Long? = null,
+    val liveItem: LiveItem? = null
 )
 
 data class HomeSection(
