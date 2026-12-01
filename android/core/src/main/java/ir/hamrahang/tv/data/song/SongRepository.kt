@@ -95,7 +95,8 @@ class SongRepository {
 
         return try {
 
-            val dto = ApiClient.api.getTopSongs()
+            // The song endpoint is shared with podcasts; keep this repository song-only.
+            val dto = ApiClient.api.getTopSongs().filter { it.meta?.type != "podcast" }
 
             dto.forEach { song ->
                 song.artists?.forEach { DatabaseUpdater.artist.syncMini(it.toArtistDto()) }
@@ -122,7 +123,8 @@ class SongRepository {
 
     suspend fun getLatestSongs(): List<Song> {
         return try {
-            val dto = ApiClient.api.getLatestSongs()
+            // The song endpoint is shared with podcasts; keep this repository song-only.
+            val dto = ApiClient.api.getLatestSongs().filter { it.meta?.type != "podcast" }
 
             dto.forEach { song ->
                 song.artists?.forEach { DatabaseUpdater.artist.syncMini(it.toArtistDto()) }
@@ -141,7 +143,9 @@ class SongRepository {
 
     suspend fun getAll(): List<Song> {
 
-        return dao.getAll().map { entity ->
+        return dao.getAll()
+            .filter { SongEntityMapper.jsonToMeta(it.meta)?.type != "podcast" }
+            .map { entity ->
 
             val artists =
                 artistRepository.getByIds(
@@ -161,6 +165,7 @@ class SongRepository {
     ): List<Song> {
         val map =
             dao.getByIds(ids)
+                .filter { SongEntityMapper.jsonToMeta(it.meta)?.type != "podcast" }
                 .associateBy {
                     it.id
                 }
