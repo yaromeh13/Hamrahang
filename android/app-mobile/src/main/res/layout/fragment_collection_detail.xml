@@ -431,6 +431,16 @@
                 android:clipToPadding="false"
                 android:nestedScrollingEnabled="false"
                 android:overScrollMode="never" />
+
+            <TextView
+                android:id="@+id/emptyLand"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:padding="24dp"
+                android:text="@string/collection_empty"
+                android:textColor="#BFFFFFFF"
+                android:visibility="gone" />
             <LinearLayout
                 android:id="@+id/detailLyricsSectionLand"
                 android:layout_width="match_parent"
