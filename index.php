@@ -1266,7 +1266,7 @@ h2{font-size:16px;margin:0 0 10px}
 
 @media(max-width:600px){.host-file-details{gap:4px 9px}.host-file-detail{font-size:10.5px}}
 
-.host-backup-panel{display:block;flex:none;min-width:0;box-sizing:border-box;width:calc(100% - 50px);margin:10px 0 2px 50px;padding:12px 14px;border:1px solid var(--line);border-radius:11px;background:var(--surface-2,rgba(255,255,255,.025))}
+.host-backup-panel{display:block;min-width:0;box-sizing:border-box;width:calc(100% - 50px);margin:10px 0 2px 50px;padding:12px 14px;border:1px solid var(--line);border-radius:11px;background:var(--surface-2,rgba(255,255,255,.025))}
 .host-backup-list{display:flex;flex-direction:column;gap:8px}
 .host-backup-item{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--line)}
 .host-backup-item:last-child{border-bottom:0}
@@ -1297,7 +1297,13 @@ h2{font-size:16px;margin:0 0 10px}
 .host-file-list{display:flex;flex-direction:column;gap:8px}
 .host-file-row{display:flex;flex-direction:column;align-items:stretch;gap:0;padding:12px 14px;border:1px solid var(--line);
   background:#0f1017;border-radius:13px;transition:border-color .16s,background .16s}
-.host-file-row-main{display:flex;align-items:center;gap:12px;width:100%;min-width:0}
+.host-file-row-main{display:grid;grid-template-columns:19px 38px minmax(220px,1fr) auto auto;align-items:center;column-gap:12px;row-gap:8px;width:100%;min-width:0;box-sizing:border-box}
+.host-file-main{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-width:0;width:100%;flex:initial;gap:2px}
+.host-file-name,.host-file-path{display:block;max-width:100%;white-space:normal;overflow-wrap:anywhere;word-break:normal}
+.host-file-details{display:flex;align-items:center;gap:4px 10px;flex-wrap:wrap;min-width:0}
+.host-file-row .host-file-meta{justify-self:end}
+.host-file-row .host-history-toggle{justify-self:end}
+.host-backup-panel[hidden]{display:none!important}
 
 .host-file-row.is-selected{border-color:#1db95475;background:#1db9540d}
 .host-file-check{width:19px;height:19px;flex:none;accent-color:var(--accent);cursor:pointer}
