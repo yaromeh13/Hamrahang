@@ -608,16 +608,17 @@ class MainActivity : AppCompatActivity() {
         mediaId: String,
         type: ContentType,
         section: HomeSection? = null,
-        index: Int = 0
+        index: Int = 0,
+        queueToken: String? = null
     ) {
         val id = mediaId.trim()
         if (id.isEmpty()) return
-        val queueToken = section?.let { DetailPlaybackQueueStore.putSection(it, index) }
+        val activeQueueToken = queueToken ?: section?.let { DetailPlaybackQueueStore.putSection(it, index) }
         val fragment = when (type) {
-            ContentType.SONG -> CollectionDetailFragment.newSong(id, queueToken)
-            ContentType.PODCAST -> CollectionDetailFragment.newPodcast(id, queueToken)
+            ContentType.SONG -> CollectionDetailFragment.newSong(id, activeQueueToken)
+            ContentType.PODCAST -> CollectionDetailFragment.newPodcast(id, activeQueueToken)
             else -> {
-                DetailPlaybackQueueStore.remove(queueToken)
+                DetailPlaybackQueueStore.remove(activeQueueToken)
                 return
             }
         }
