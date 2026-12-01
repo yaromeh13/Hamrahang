@@ -629,7 +629,7 @@ Do not fill these sections with assumed behavior. Document each scenario after r
 
 ### 21.3 Song and Podcast detail
 - Reuse the mobile collection-detail visual surface as a single-media detail page: artwork, title, artist names, Play, bookmark, More, and available release date, genres, and description.
-- Do not show track count, Tracks heading, or track list for Song/Podcast. Play starts a one-item session through existing PlaybackStarter/PlaybackManager.
+- Do not show track count, Tracks heading, or track list for Song/Podcast. When the detail was opened from a row or More > Go to ..., Play starts the preserved originating row queue at the selected Song/Podcast index through existing PlaybackStarter/PlaybackManager. Use a one-item session only when no originating queue context exists.
 - Load through SongRepository.getSong(id) and PodcastRepository.getPodcast(id), preserving cache/offline behavior.
 - Keep Album and Playlist pages, their track lists and Play all behavior unchanged. Do not change track-row behavior inside Album/Playlist detail pages.
 
@@ -649,7 +649,7 @@ Acceptance:
 3. With Audio auto-play enabled, Song and Podcast cards play using the existing section queue; Live Audio/Radio cards use LivePlayback and the existing sibling-station queue.
 4. With Audio auto-play disabled, Song, Podcast, and Live Audio/Radio cards open the selected item's matching detail page without starting or replacing playback or changing the active session/queue/source.
 5. The Audio auto-play behavior is identical in Home, Live, See All, and favorite lists; the screen containing a card does not change which preference applies.
-6. Detail-page Play starts only the selected Song/Podcast or Live station through its existing playback path.
+6. Detail-page Play starts the preserved originating row queue at the selected Song/Podcast or Live station when queue context exists; otherwise it starts the selected item through its existing playback path.
 7. Album/Playlist behavior and all visual/video card behavior remain governed by their own existing rules.
 8. No shared `:core` or Android TV behavior changes.
 
