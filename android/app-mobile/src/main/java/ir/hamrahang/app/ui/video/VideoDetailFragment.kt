@@ -165,7 +165,21 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
         view.findViewById<ImageButton>(R.id.videoDetailSettings).apply {
             setImageResource(androidx.media3.ui.R.drawable.exo_styled_controls_settings)
             isEnabled = false
-            setOnClickListener { showSourceSettings() }
+            setOnClickListener {
+                if (hasUserRequestedPlayback && isSelectedMediaCurrent()) {
+                    MoreSheetDialogFragment.showPlaybackSources(
+                        parentFragmentManager,
+                        PlaybackItem(
+                            id = mediaId,
+                            publicId = mediaId.removePrefix("live_"),
+                            title = mediaTitle,
+                            artwork = artworkUrl,
+                            artists = artists,
+                            contentType = mediaType
+                        )
+                    )
+                }
+            }
         }
         view.findViewById<ImageButton>(R.id.videoDetailFullscreen).apply {
             isEnabled = false
@@ -563,21 +577,6 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
         super.onSaveInstanceState(outState)
     }
 
-    private fun showSourceSettings() {
-        val sources = PlayerManager.getCurrentMedia()?.sources.orEmpty()
-        if (sources.isEmpty()) {
-            Toast.makeText(requireContext(), R.string.video_detail_no_sources, Toast.LENGTH_SHORT).show()
-            return
-        }
-        val labels = sources.mapIndexed { index, source ->
-            source.bit?.takeIf { it.isNotBlank() } ?: source.type?.takeIf { it.isNotBlank() }
-                ?: source.mime?.takeIf { it.isNotBlank() }
-                ?: getString(R.string.settings_video_quality) + " " + (index + 1)
-        }.toTypedArray()
-        AlertDialog.Builder(requireContext()).setTitle(R.string.video_detail_settings)
-            .setItems(labels) { _, which -> PlayerManager.switchToSource(sources[which]) }
-            .setNegativeButton(android.R.string.cancel, null).show()
-    }
 
     companion object {
         private const val ARG_ID = "media_id"
