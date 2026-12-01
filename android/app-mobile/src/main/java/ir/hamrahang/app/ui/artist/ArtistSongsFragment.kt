@@ -13,6 +13,8 @@ import ir.hamrahang.app.ui.home.HomeCard
 import ir.hamrahang.app.ui.home.HomeSection
 import ir.hamrahang.app.ui.home.SongListAdapter
 import ir.hamrahang.app.ui.MoreSheetDialogFragment
+import ir.hamrahang.app.ui.AudioAutoPlayPreferences
+import ir.hamrahang.app.MainActivity
 import ir.hamrahang.app.ui.player.PlaybackStarter
 import ir.hamrahang.tv.data.local.ContentType
 import ir.hamrahang.tv.data.artist.ArtistRepository
@@ -62,7 +64,14 @@ class ArtistSongsFragment : Fragment(R.layout.fragment_see_all) {
                 binding.grid.adapter = SongListAdapter(
                     section = section,
                     onClick = { clicked, index ->
-                        PlaybackStarter.open(requireContext(), clicked, index)
+                        val card = clicked.cards.getOrNull(index)
+                        if (card != null && !AudioAutoPlayPreferences.isEnabled(requireContext())) {
+                            (activity as? MainActivity)?.openAudioDetail(
+                                card.id, ContentType.SONG, clicked, index
+                            )
+                        } else {
+                            PlaybackStarter.open(requireContext(), clicked, index)
+                        }
                     },
                     onMore = { clicked, index ->
                         val card = clicked.cards.getOrNull(index)
