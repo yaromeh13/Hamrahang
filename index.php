@@ -239,16 +239,14 @@ function host_update_write($fileKey, array $entry, $content)
         return array('ok' => false, 'error' => 'destination_path_check_failed', 'path' => $entry['label']);
     }
 
-    $backupDir = rtrim(sys_get_temp_dir(), DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'hamrahang-host-update-backups';
-    if (!is_dir($backupDir) && !@mkdir($backupDir, 0700, true) && !is_dir($backupDir)) {
-        return array('ok' => false, 'error' => 'backup_directory_failed', 'path' => $entry['label']);
-    }
-
     $backup = '';
     if (is_file($target)) {
-        $backup = $backupDir . DIRECTORY_SEPARATOR
-            . preg_replace('/[^a-zA-Z0-9._-]/', '_', $fileKey)
-            . '.' . date('Ymd-His') . '.bak';
+        // Keep the backup beside its original file; the suffix contains only the date and time.
+        $backup = $dir . DIRECTORY_SEPARATOR
+            . basename($target) . '.' . date('Ymd-His') . '.bak';
+        if (file_exists($backup)) {
+            return array('ok' => false, 'error' => 'backup_already_exists', 'path' => $entry['label']);
+        }
         if (!@copy($target, $backup)) {
             return array('ok' => false, 'error' => 'backup_failed', 'path' => $entry['label']);
         }
