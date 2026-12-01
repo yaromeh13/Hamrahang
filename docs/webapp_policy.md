@@ -441,7 +441,7 @@ Acceptance:
 4. If data is involved, read `h_api.php` and one real JSON body first.
 5. Keep playback on `getPlayableSources` indexes.
 6. Keep page lyrics bound to their item; do not let the player overwrite them.
-7. Persist only through the keys in section 5. Do not write the catalog into `localStorage`.
+7. Persist only through the documented keys in sections 5 and 7.6. Do not write the catalog into `localStorage`.
 8. Update this file when a route, storage key, player/lyric rule, or card click path changes.
 
 ---
