@@ -10108,7 +10108,7 @@ $stmt->execute();*/
                 $QACT = 'album.album_act != 0';
                 break;
             case 'top':
-                $QACT = 'album.album_act = 2';
+                $QACT = 'album.album_act IN (2, 3)';
                 break;
             case 'promoted':
                 // Promoted albums are explicitly marked with act 3.
