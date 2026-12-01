@@ -40,7 +40,7 @@ class AlbumAdapter(
         val item = items[position]
         holder.title.text = item.displayTitle()
 
-        TvImageLoader.request(holder.cover, item.thumb, R.drawable.ic_album_disk)
+        TvImageLoader.request(holder.cover, item.thumb, R.drawable.ic_album)
             .transform(CenterCrop(), RoundedCorners(7))
             .into(holder.cover)
 
