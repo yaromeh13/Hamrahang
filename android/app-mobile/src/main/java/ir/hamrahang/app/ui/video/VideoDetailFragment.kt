@@ -137,7 +137,7 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
         }
 
         view.findViewById<MaterialToolbar>(R.id.videoDetailToolbar).apply {
-            title = if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) "" else mediaTitle
+            title = ""
             setNavigationOnClickListener { parentFragmentManager.popBackStack() }
             setOnMenuItemClickListener { item ->
                 if (item.itemId == R.id.action_more) {
@@ -243,8 +243,8 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
         val scroll = root.findViewById<NestedScrollView>(R.id.videoDetailScroll)
 
         // Keep the existing toolbar and its click handlers, but overlay it on the video in landscape.
-        toolbar.isVisible = !isInlineVideoPlaying() || inlineControlsVisible
-        toolbar.title = if (landscape) "" else mediaTitle
+        toolbar.isVisible = !landscape || !isInlineVideoPlaying() || inlineControlsVisible
+        toolbar.title = ""
         toolbar.setBackgroundColor(
             if (landscape) Color.TRANSPARENT else TypedValue().let { value ->
                 requireContext().theme.resolveAttribute(
@@ -342,8 +342,7 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
     }
 
     private fun bindMediaText(title: String, subtitle: String, artwork: String?) {
-        view?.findViewById<MaterialToolbar>(R.id.videoDetailToolbar)?.title =
-            if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) "" else title
+        view?.findViewById<MaterialToolbar>(R.id.videoDetailToolbar)?.title = ""
         view?.findViewById<TextView>(R.id.videoDetailTitle)?.text = title
         view?.findViewById<TextView>(R.id.videoDetailSubtitle)?.apply {
             text = subtitle
@@ -517,7 +516,8 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
             controlsHandler.removeCallbacks(playbackTimeRunnable)
         }
         view?.findViewById<MaterialToolbar>(R.id.videoDetailToolbar)?.isVisible =
-            !playbackRequested || inlineControlsVisible
+            resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE ||
+                !playbackRequested || inlineControlsVisible
         if (playbackRequested && !inlineControlsVisible) {
             controlsHandler.removeCallbacks(hideInlineControlsRunnable)
         } else if (!selectedIsCurrent || !playbackRequested) {
@@ -544,7 +544,8 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
     private fun setInlineControlsVisible(visible: Boolean) {
         inlineControlsVisible = visible
         val playing = isInlineVideoPlaying()
-        view?.findViewById<MaterialToolbar>(R.id.videoDetailToolbar)?.isVisible = !playing || visible
+        view?.findViewById<MaterialToolbar>(R.id.videoDetailToolbar)?.isVisible =
+            resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE || !playing || visible
         view?.findViewById<View>(R.id.videoDetailPlayerActions)?.isVisible =
             hasUserRequestedPlayback && isSelectedMediaCurrent() && (!playing || visible)
         view?.findViewById<TextView>(R.id.videoDetailPlaybackTime)?.isVisible =
