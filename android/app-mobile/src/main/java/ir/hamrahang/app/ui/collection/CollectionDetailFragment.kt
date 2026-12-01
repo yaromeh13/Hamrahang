@@ -442,26 +442,30 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
             ContentType.VIDEO, ContentType.MUSICVIDEO, ContentType.LIVE -> R.drawable.bg_placeholder_video
             ContentType.SONG, ContentType.PODCAST, null -> R.drawable.bg_placeholder_song
         }
-        val placeholderDrawable = requireNotNull(
-            requireContext().getDrawable(placeholderRes)
-        ).mutate()
-        if (placeholderDrawable is LayerDrawable && placeholderDrawable.numberOfLayers > 1) {
-            placeholderDrawable.getDrawable(1).mutate().setTint(0xFF9697A1.toInt())
+        fun newArtworkPlaceholder(): LayerDrawable {
+            val drawable = requireNotNull(
+                requireContext().getDrawable(placeholderRes)
+            ).mutate() as LayerDrawable
+            if (drawable.numberOfLayers > 1) {
+                drawable.getDrawable(1).mutate().setTint(0xFF9697A1.toInt())
+            }
+            return drawable
         }
+
+        // Each ImageView must own its own drawable instance. A Drawable has a
+        // single callback, so sharing one placeholder between both views can
+        // prevent the icon from being drawn in one of the orientations.
+        binding.collectionArtwork.background = newArtworkPlaceholder()
+        binding.collectionArtworkLand.background = newArtworkPlaceholder()
+
         val artworkUrl = artwork?.takeIf { it.isNotBlank() }
         Glide.with(binding.collectionArtwork)
             .load(artworkUrl)
-            .placeholder(placeholderDrawable)
-            .error(placeholderDrawable)
-            .fallback(placeholderDrawable)
             .centerCrop()
             .into(binding.collectionArtwork)
         val artworkCornerRadius = (8 * resources.displayMetrics.density).toInt()
         Glide.with(binding.collectionArtworkLand)
             .load(artworkUrl)
-            .placeholder(placeholderDrawable)
-            .error(placeholderDrawable)
-            .fallback(placeholderDrawable)
             .transform(CenterInside(), RoundedCorners(artworkCornerRadius))
             .into(binding.collectionArtworkLand)
 
