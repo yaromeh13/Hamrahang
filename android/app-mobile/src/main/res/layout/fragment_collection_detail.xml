@@ -121,7 +121,7 @@
                 android:layout_height="wrap_content"
                 android:paddingHorizontal="16dp"
                 android:paddingBottom="8dp"
-                android:text="@string/collection_tracks"
+                android:text="@string/tracks"
                 android:textColor="#FFFFFF"
                 android:textSize="19sp"
                 android:textStyle="bold" />
@@ -453,7 +453,7 @@
                 android:layout_height="wrap_content"
                 android:paddingHorizontal="16dp"
                 android:paddingBottom="8dp"
-                android:text="@string/collection_tracks"
+                android:text="@string/tracks"
                 android:textColor="#FFFFFF"
                 android:textSize="19sp"
                 android:textStyle="bold" />
