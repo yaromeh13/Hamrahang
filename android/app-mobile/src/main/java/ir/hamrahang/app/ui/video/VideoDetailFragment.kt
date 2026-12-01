@@ -547,14 +547,22 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
         val label = view?.findViewById<TextView>(R.id.videoDetailPlaybackTime) ?: return
         val position = controller.currentPosition.coerceAtLeast(0L)
         val duration = controller.duration.takeIf { it >= 0L } ?: 0L
-        label.text = "${formatPlaybackTime(position)}/${formatPlaybackTime(duration)}"
+        // Use the same format for both values, based on the full media duration.
+        val includeHours = duration >= 60L * 60L * 1000L
+        label.text = "${formatPlaybackTime(position, includeHours)}/${formatPlaybackTime(duration, includeHours)}"
     }
 
-    private fun formatPlaybackTime(timeMs: Long): String {
+    private fun formatPlaybackTime(timeMs: Long, includeHours: Boolean): String {
         val totalSeconds = timeMs.coerceAtLeast(0L) / 1000L
-        val minutes = totalSeconds / 60L
         val seconds = totalSeconds % 60L
-        return String.format(Locale.US, "%02d:%02d", minutes, seconds)
+        return if (includeHours) {
+            val hours = totalSeconds / 3600L
+            val minutes = (totalSeconds % 3600L) / 60L
+            String.format(Locale.US, "%02d:%02d:%02d", hours, minutes, seconds)
+        } else {
+            val minutes = totalSeconds / 60L
+            String.format(Locale.US, "%02d:%02d", minutes, seconds)
+        }
     }
 
     private fun startSelectedPlayback() {
