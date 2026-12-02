@@ -73,8 +73,11 @@ class HomeFeedRepository(
 
     suspend fun refreshPromoted(): List<HomeFeedEntry> {
         val response = ApiClient.api.getPromotedFeed()
-        if (response.items.any { it.position <= 0 || it.id.isBlank() || it.type !in SUPPORTED_TYPES }) {
-            error("Promoted feed contains an invalid or unsupported item")
+        if (response.items.any {
+                it.position <= 0 || it.id.isBlank() || it.type !in SUPPORTED_TYPES ||
+                    it.name.isNullOrBlank() || it.meta == null
+            }) {
+            error("Promoted feed contains an invalid or incomplete Mini Card")
         }
         if (response.items.map { it.position }.distinct().size != response.items.size) {
             error("Promoted feed contains duplicate positions")
