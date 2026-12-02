@@ -35,7 +35,7 @@ class HeroMetaBinder() {
 
         addItem(
             container,
-            R.drawable.ic_play_arrow,
+            R.drawable.ic_hero_play_count,
             formatCompactCount(meta.ncp)
         )
 
