@@ -9,7 +9,6 @@ import ir.hamrahang.tv.data.local.entity.HomeFeedCacheEntity
 import ir.hamrahang.tv.data.local.entity.HomeFeedItemEntity
 import ir.hamrahang.tv.data.musicvideo.MusicVideoRepository
 import ir.hamrahang.tv.data.podcast.PodcastRepository
-import ir.hamrahang.tv.data.song.SongDto
 import ir.hamrahang.tv.data.song.SongRepository
 import ir.hamrahang.tv.data.video.VideoRepository
 import ir.hamrahang.tv.domain.album.Album
@@ -174,11 +173,11 @@ class HomeFeedRepository(
 
         return items.sortedBy { it.position }.map { item ->
             val content = when (item.type) {
-                "song" -> songs[item.contentId]?.let(HomeFeedContent::SongItem)
-                "podcast" -> podcasts[item.contentId]?.let(HomeFeedContent::PodcastItem)
-                "video" -> videos[item.contentId]?.let(HomeFeedContent::VideoItem)
-                "musicvideo" -> musicVideos[item.contentId]?.let(HomeFeedContent::MusicVideoItem)
-                "album" -> albums[item.contentId]?.let(HomeFeedContent::AlbumItem)
+                "song" -> songs[item.contentId]?.let { HomeFeedContent.SongItem(it) }
+                "podcast" -> podcasts[item.contentId]?.let { HomeFeedContent.PodcastItem(it) }
+                "video" -> videos[item.contentId]?.let { HomeFeedContent.VideoItem(it) }
+                "musicvideo" -> musicVideos[item.contentId]?.let { HomeFeedContent.MusicVideoItem(it) }
+                "album" -> albums[item.contentId]?.let { HomeFeedContent.AlbumItem(it) }
                 else -> null
             }
             HomeFeedEntry(item.position, item.type, item.contentId, content)
