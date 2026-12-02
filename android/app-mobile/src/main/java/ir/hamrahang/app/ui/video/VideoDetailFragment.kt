@@ -715,7 +715,7 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
         } else {
             formatPlaybackTime(durationMs, includeHours)
         }
-        val countText = formatCompactCount(mediaPlayCount)
+        val countText = if (started) null else formatCompactCount(mediaPlayCount)
         if (countText == null) {
             label.text = timeText
         } else {
