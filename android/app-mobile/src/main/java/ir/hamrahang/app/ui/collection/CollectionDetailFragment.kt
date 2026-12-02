@@ -558,9 +558,9 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
         binding.toolbar.title = title
         val countText = SpannableStringBuilder()
         val numberFormat = NumberFormat.getIntegerInstance()
-        fun appendIcon(iconRes: Int) {
+        fun appendIcon(iconRes: Int, sizeDp: Int = 14) {
             val drawable = requireNotNull(requireContext().getDrawable(iconRes)).mutate()
-            val iconSize = (14 * resources.displayMetrics.density).toInt()
+            val iconSize = (sizeDp * resources.displayMetrics.density).toInt()
             drawable.setBounds(0, 0, iconSize, iconSize)
             drawable.setTint(0xFF99FFFFFF.toInt())
             val start = countText.length
@@ -587,13 +587,13 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
         }
         durationSeconds?.takeIf { it > 0L }?.let { duration ->
             appendSeparator()
-            appendIcon(R.drawable.ic_time)
+            appendIcon(R.drawable.ic_time, sizeDp = 24)
             countText.append(" ")
             countText.append(formatCollectionDuration(duration))
         }
         formatCompactCount(playCount)?.let { formattedCount ->
             appendSeparator()
-            appendIcon(R.drawable.ic_play)
+            appendIcon(R.drawable.ic_play, sizeDp = 24)
             countText.append(" ")
             countText.append(formattedCount)
         }
