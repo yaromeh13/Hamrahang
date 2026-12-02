@@ -119,16 +119,30 @@ class LyricsDetailFragment : Fragment(R.layout.fragment_lyrics_detail_mobile) {
             }
         )
 
-        recycler.setOnTouchListener { _, event ->
-            scaleDetector.onTouchEvent(event)
-            val consume = consumePinchGesture || event.pointerCount > 1
-            if (event.actionMasked == android.view.MotionEvent.ACTION_UP ||
-                event.actionMasked == android.view.MotionEvent.ACTION_CANCEL
-            ) {
-                consumePinchGesture = false
+        recycler.addOnItemTouchListener(object : RecyclerView.SimpleOnItemTouchListener() {
+            private fun handleScaleEvent(event: android.view.MotionEvent): Boolean {
+                scaleDetector.onTouchEvent(event)
+                val consume = consumePinchGesture || event.pointerCount > 1
+                if (event.actionMasked == android.view.MotionEvent.ACTION_UP ||
+                    event.actionMasked == android.view.MotionEvent.ACTION_CANCEL
+                ) {
+                    consumePinchGesture = false
+                }
+                return consume
             }
-            consume
-        }
+
+            override fun onInterceptTouchEvent(
+                recyclerView: RecyclerView,
+                event: android.view.MotionEvent
+            ): Boolean = handleScaleEvent(event)
+
+            override fun onTouchEvent(
+                recyclerView: RecyclerView,
+                event: android.view.MotionEvent
+            ) {
+                handleScaleEvent(event)
+            }
+        })
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
