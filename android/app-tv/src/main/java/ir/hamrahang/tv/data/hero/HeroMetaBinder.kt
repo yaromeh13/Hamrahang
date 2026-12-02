@@ -3,6 +3,7 @@ package ir.hamrahang.tv.ui.hero
 import android.widget.LinearLayout
 import ir.hamrahang.tv.R
 import ir.hamrahang.tv.data.MediaMeta
+import ir.hamrahang.tv.util.formatCompactCount
 
 class HeroMetaBinder() {
 
@@ -35,13 +36,13 @@ class HeroMetaBinder() {
         addItem(
             container,
             R.drawable.ic_play_arrow,
-            meta.ncp?.let(::formatCount)
+            formatCompactCount(meta.ncp)
         )
 
         addItem(
             container,
             R.drawable.ic_favorite,
-            meta.lik?.let(::formatCount)
+            formatCompactCount(meta.lik)
         )
 
         addItem(container, R.drawable.ic_language, meta.lan)
@@ -84,18 +85,4 @@ class HeroMetaBinder() {
         }
     }
 
-    private fun formatCount(value: Long): String {
-        return when {
-            value >= 1_000_000_000L ->
-                "%.1fB".format(value / 1_000_000_000f)
-
-            value >= 1_000_000L ->
-                "%.1fM".format(value / 1_000_000f)
-
-            value >= 1_000L ->
-                "%.1fK".format(value / 1_000f)
-
-            else -> value.toString()
-        }
-    }
 }
