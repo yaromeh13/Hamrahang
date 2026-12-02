@@ -34,7 +34,7 @@ class LyricsDetailFragment : Fragment(R.layout.fragment_lyrics_detail_mobile) {
     private var playerMode = false
     private var lyricsTextSizeSp = DEFAULT_LYRICS_TEXT_SIZE_SP
     private var isPinchingLyrics = false
-    private var consumePinchGesture = false
+    private var latestActiveLyricsIndex = -1
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -102,45 +102,59 @@ class LyricsDetailFragment : Fragment(R.layout.fragment_lyrics_detail_mobile) {
             object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
                 override fun onScaleBegin(detector: ScaleGestureDetector): Boolean {
                     isPinchingLyrics = true
-                    consumePinchGesture = true
                     return true
                 }
 
                 override fun onScale(detector: ScaleGestureDetector): Boolean {
-                    lyricsTextSizeSp = (lyricsTextSizeSp * detector.scaleFactor)
+                    val nextSize = (lyricsTextSizeSp * detector.scaleFactor)
                         .coerceIn(MIN_LYRICS_TEXT_SIZE_SP, MAX_LYRICS_TEXT_SIZE_SP)
-                    adapter.setTextSizeSp(lyricsTextSizeSp)
+                    if (kotlin.math.abs(nextSize - lyricsTextSizeSp) >= 0.25f) {
+                        lyricsTextSizeSp = nextSize
+                        adapter.setTextSizeSp(lyricsTextSizeSp)
+                    }
                     return true
                 }
 
                 override fun onScaleEnd(detector: ScaleGestureDetector) {
                     isPinchingLyrics = false
+                    val activeIndex = latestActiveLyricsIndex
+                    if (activeIndex >= 0) {
+                        recycler.post {
+                            if (recycler.isAttachedToWindow) {
+                                (recycler.layoutManager as? LinearLayoutManager)
+                                    ?.scrollToPositionWithOffset(activeIndex, recycler.height / 3)
+                            }
+                        }
+                    }
                 }
             }
         )
 
         recycler.addOnItemTouchListener(object : RecyclerView.SimpleOnItemTouchListener() {
-            private fun handleScaleEvent(event: android.view.MotionEvent): Boolean {
-                scaleDetector.onTouchEvent(event)
-                val consume = consumePinchGesture || event.pointerCount > 1
-                if (event.actionMasked == android.view.MotionEvent.ACTION_UP ||
-                    event.actionMasked == android.view.MotionEvent.ACTION_CANCEL
-                ) {
-                    consumePinchGesture = false
+            private var lastEventTime = Long.MIN_VALUE
+            private var lastAction = -1
+
+            private fun feedDetector(event: android.view.MotionEvent): Boolean {
+                // RecyclerView may deliver the event to both intercept and touch callbacks.
+                // Feed each physical event to ScaleGestureDetector only once.
+                if (event.eventTime != lastEventTime || event.actionMasked != lastAction) {
+                    lastEventTime = event.eventTime
+                    lastAction = event.actionMasked
+                    scaleDetector.onTouchEvent(event)
                 }
-                return consume
+                return scaleDetector.isInProgress
             }
 
             override fun onInterceptTouchEvent(
                 recyclerView: RecyclerView,
                 event: android.view.MotionEvent
-            ): Boolean = handleScaleEvent(event)
+            ): Boolean = feedDetector(event)
 
             override fun onTouchEvent(
                 recyclerView: RecyclerView,
                 event: android.view.MotionEvent
             ) {
-                handleScaleEvent(event)
+                feedDetector(event)
             }
         })
     }
@@ -180,6 +194,7 @@ class LyricsDetailFragment : Fragment(R.layout.fragment_lyrics_detail_mobile) {
             isVideo = isVideo
         )
         adapter.submit(frame.lines, frame.activeIndex, synced = true)
+        latestActiveLyricsIndex = frame.activeIndex
         recycler.isVisible = frame.lines.any { it.text.isNotBlank() }
         if (frame.activeIndex >= 0 && frame.activeIndex != lastActiveIndex) {
             lastActiveIndex = frame.activeIndex
