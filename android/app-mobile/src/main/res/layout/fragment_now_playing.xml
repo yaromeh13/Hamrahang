@@ -199,6 +199,8 @@
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:contentDescription="@string/play_pause"
                     android:src="@drawable/ic_play"
+                    android:scaleX="1.25"
+                    android:scaleY="1.25"
                     android:tint="#FFFFFF"
                     android:layout_weight="1" />
 
