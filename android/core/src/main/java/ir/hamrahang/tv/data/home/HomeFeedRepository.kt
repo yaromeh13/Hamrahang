@@ -1,6 +1,7 @@
 package ir.hamrahang.tv.data.home
 
 import ir.hamrahang.tv.data.album.AlbumRepository
+import ir.hamrahang.tv.data.local.DatabaseUpdater
 import ir.hamrahang.tv.data.local.DatabaseProvider
 import ir.hamrahang.tv.data.local.DatabaseUpdater
 import ir.hamrahang.tv.data.local.HomeFeedCachePolicy
@@ -83,58 +84,52 @@ class HomeFeedRepository(
         }
         val items = response.items.sortedBy { it.position }
 
-        val songItems = items.filter { it.type == "song" || it.type == "podcast" }
-        val videoItems = items.filter { it.type == "video" || it.type == "musicvideo" }
-        val albumItems = items.filter { it.type == "album" }
-
-        // Resolve card metadata in batches, not one HTTP request per card.
-        val songDtos = if (songItems.isEmpty()) emptyList() else
-            ApiClient.api.resolveSongs(body = ResolveIdsRequest(songItems.map { it.id }))
-        val videoDtos = if (videoItems.isEmpty()) emptyList() else
-            ApiClient.api.resolveVideos(body = ResolveIdsRequest(videoItems.map { it.id }))
-        val albumDtos = if (albumItems.isEmpty()) emptyList() else
-            ApiClient.api.resolveAlbums(body = ResolveIdsRequest(albumItems.map { it.id }))
-
-        songDtos.forEach { dto ->
-            dto.artists.orEmpty().forEach { DatabaseUpdater.artist.syncMini(it.toArtistDto()) }
-            DatabaseUpdater.syncParents(dto.parents)
-            if (dto.meta?.type == "podcast") {
-                DatabaseUpdater.podcast.syncMini(dto)
-            } else {
-                DatabaseUpdater.song.syncMini(dto)
+        // The promoted response already contains every Mini Card. Persist those
+        // DTOs directly into their canonical tables; no per-type resolve requests.
+        items.forEach { item ->
+            when (item.type) {
+                "song", "podcast" -> {
+                    val dto = item.toSongDto()
+                    dto.artists.orEmpty().forEach {
+                        DatabaseUpdater.artist.syncMini(it.toArtistDto())
+                    }
+                    if (item.type == "podcast") {
+                        DatabaseUpdater.podcast.syncMini(dto)
+                    } else {
+                        DatabaseUpdater.song.syncMini(dto)
+                    }
+                }
+                "video", "musicvideo" -> {
+                    val dto = item.toVideoDto()
+                    dto.artists.orEmpty().forEach {
+                        DatabaseUpdater.artist.syncMini(it.toArtistDto())
+                    }
+                    DatabaseUpdater.video.syncMini(dto)
+                }
+                "album" -> {
+                    val dto = item.toAlbumDto()
+                    dto.artists.orEmpty().forEach {
+                        DatabaseUpdater.artist.syncMini(it.toArtistDto())
+                    }
+                    DatabaseUpdater.album.syncMini(dto)
+                }
             }
         }
 
-        videoDtos.forEach { dto ->
-            dto.artists.orEmpty().forEach { DatabaseUpdater.artist.syncMini(it.toArtistDto()) }
-            dto.songs.orEmpty().forEach { DatabaseUpdater.song.syncMini(it) }
-            if (dto.meta?.type == "musicvideo") {
-                DatabaseUpdater.musicvideo.syncMini(dto)
-            } else {
-                DatabaseUpdater.video.syncMini(dto)
+        // A feed is not published unless every Mini Card was stored locally.
+        val storedKeys = buildSet {
+            items.forEach { item ->
+                when (item.type) {
+                    "song" -> if (songRepository.getByIds(listOf(item.id)).isNotEmpty()) add("song:${item.id}")
+                    "podcast" -> if (podcastRepository.getByIds(listOf(item.id)).isNotEmpty()) add("podcast:${item.id}")
+                    "video" -> if (videoRepository.getByIds(listOf(item.id)).isNotEmpty()) add("video:${item.id}")
+                    "musicvideo" -> if (musicVideoRepository.getByIds(listOf(item.id)).isNotEmpty()) add("musicvideo:${item.id}")
+                    "album" -> if (albumRepository.getByIds(listOf(item.id)).isNotEmpty()) add("album:${item.id}")
+                }
             }
         }
-
-        albumDtos.forEach { dto ->
-            dto.artists.orEmpty().forEach { DatabaseUpdater.artist.syncMini(it.toArtistDto()) }
-            dto.songs.orEmpty().forEach { DatabaseUpdater.song.syncMini(it) }
-            DatabaseUpdater.album.syncMini(dto)
-        }
-
-        val resolvedKeys = buildSet {
-            songDtos.forEach { dto ->
-                val type = if (dto.meta?.type == "podcast") "podcast" else "song"
-                dto.id?.let { add("$type:$it") }
-            }
-            videoDtos.forEach { dto ->
-                val type = if (dto.meta?.type == "musicvideo") "musicvideo" else "video"
-                dto.id?.let { add("$type:$it") }
-            }
-            albumDtos.forEach { add("album:${it.id}") }
-        }
-        // Do not publish a new ordered feed if a card failed to resolve under its expected type.
-        if (items.any { "${it.type}:${it.id}" !in resolvedKeys }) {
-            error("Promoted feed could not resolve every item")
+        if (items.any { "${it.type}:${it.id}" !in storedKeys }) {
+            error("Promoted feed could not store every Mini Card")
         }
 
         val entities = items.map {
