@@ -146,7 +146,7 @@ class LyricsDetailFragment : Fragment(R.layout.fragment_lyrics_detail_mobile) {
                     lastY1 = y1
                     scaleDetector.onTouchEvent(event)
                 }
-                return scaleDetector.isInProgress
+                return scaleDetector.isInProgress || event.pointerCount > 1
             }
 
             override fun onInterceptTouchEvent(
