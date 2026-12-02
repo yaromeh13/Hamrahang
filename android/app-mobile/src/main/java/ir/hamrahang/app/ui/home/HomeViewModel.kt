@@ -36,7 +36,7 @@ data class HomeData(
 ) {
     val isEmpty: Boolean
         get() = sections.isEmpty() && playlists.isEmpty() &&
-            favoritePlaylists.isEmpty() && liveChannels.isEmpty() && promotedFeed.isEmpty()
+            favoritePlaylists.isEmpty() && liveChannels.isEmpty() && promotedFeed.none { it.content != null }
 }
 
 class HomeViewModel(application: Application) : AndroidViewModel(application) {
