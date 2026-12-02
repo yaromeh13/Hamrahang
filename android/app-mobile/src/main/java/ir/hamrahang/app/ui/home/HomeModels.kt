@@ -262,7 +262,7 @@ private fun HomeFeedSection.toUi(context: Context): HomeSection {
         }
         is HomeFeedSection.Albums -> {
             style = CardStyle.SQUARE
-            cards = items.map { HomeCard(it.id, it.displayTitle(), "", it.thumb, null) }
+            cards = items.map { HomeCard(it.id, it.displayTitle(), "", it.thumb, ContentType.ALBUM) }
         }
     }
     val titleRes = sectionTitle(sessionId)
