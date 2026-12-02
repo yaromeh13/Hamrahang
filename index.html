@@ -5999,14 +5999,17 @@ try {
             group = groups[i];
             for (j = 0; j < response[group].length; j++) {
                 item = response[group][j];
-                if (!item || item.id == null) { throw new Error('Promoted item has no id'); }
+                if (!item || item.id == null || String(item.id) === '') {
+                    throw new Error('Promoted item has no id');
+                }
                 id = String(item.id);
                 type = group === 'album' ? 'album' :
                     String(item.meta && item.meta.type ? item.meta.type : '');
                 pos = Number(item.position);
                 if (HOME_PROMOTED_TYPES.indexOf(type) < 0 ||
-                    !pos || Math.floor(pos) !== pos || positions['p' + pos]) {
-                    throw new Error('Invalid promoted type or position');
+                    !pos || Math.floor(pos) !== pos || positions['p' + pos] ||
+                    !item.name || (type !== 'album' && (!item.meta || typeof item.meta !== 'object'))) {
+                    throw new Error('Invalid promoted item, type, or position');
                 }
                 positions['p' + pos] = true;
                 item.id = id;
