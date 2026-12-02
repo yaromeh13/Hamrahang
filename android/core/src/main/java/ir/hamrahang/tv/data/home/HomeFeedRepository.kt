@@ -118,15 +118,16 @@ class HomeFeedRepository(
 
         // A feed is not published unless every Mini Card was stored locally.
         val storedKeys = buildSet {
-            items.forEach { item ->
-                when (item.type) {
-                    "song" -> if (songRepository.getByIds(listOf(item.id)).isNotEmpty()) add("song:${item.id}")
-                    "podcast" -> if (podcastRepository.getByIds(listOf(item.id)).isNotEmpty()) add("podcast:${item.id}")
-                    "video" -> if (videoRepository.getByIds(listOf(item.id)).isNotEmpty()) add("video:${item.id}")
-                    "musicvideo" -> if (musicVideoRepository.getByIds(listOf(item.id)).isNotEmpty()) add("musicvideo:${item.id}")
-                    "album" -> if (albumRepository.getByIds(listOf(item.id)).isNotEmpty()) add("album:${item.id}")
-                }
-            }
+            songRepository.getByIds(items.filter { it.type == "song" }.map { it.id })
+                .forEach { add("song:${it.id}") }
+            podcastRepository.getByIds(items.filter { it.type == "podcast" }.map { it.id })
+                .forEach { add("podcast:${it.id}") }
+            videoRepository.getByIds(items.filter { it.type == "video" }.map { it.id })
+                .forEach { add("video:${it.id}") }
+            musicVideoRepository.getByIds(items.filter { it.type == "musicvideo" }.map { it.id })
+                .forEach { add("musicvideo:${it.id}") }
+            albumRepository.getByIds(items.filter { it.type == "album" }.map { it.id })
+                .forEach { add("album:${it.id}") }
         }
         if (items.any { "${it.type}:${it.id}" !in storedKeys }) {
             error("Promoted feed could not store every Mini Card")
