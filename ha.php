@@ -7035,8 +7035,8 @@ if (!empty($_SESSION['loggedin'])) {
     }
 
 
-    // Ordered heterogeneous Home feed. Only references and the successful
-    // fetch time are persisted; media cards remain in their normal SN tables.
+    // Ordered heterogeneous Home feed. The endpoint returns full Mini Cards,
+    // so merge them directly into SN without any follow-up resolve requests.
     const HOME_PROMOTED_CACHE_KEY = 'ha_home_promoted_v1';
     const HOME_FEED_TTL_ENABLED = false;
     const HOME_FEED_TTL_MILLIS = 60 * 60 * 1000;
@@ -7055,33 +7055,24 @@ if (!empty($_SESSION['loggedin'])) {
     }
 
     function PromotedItemExists(item) {
-        const table = item.type;
-        return !!(SN[table] && SN[table][item.id]);
+        return !!(SN[item.type] && SN[item.type][item.id]);
     }
 
-    async function ResolvePromotedItems(items, strict) {
+    function StorePromotedMiniCards(items) {
         const groups = { song: [], video: [], album: [] };
         items.forEach((item) => {
-            const endpoint = (item.type === 'song' || item.type === 'podcast')
-                ? 'song'
-                : (item.type === 'video' || item.type === 'musicvideo')
-                    ? 'video' : item.type;
-            if (groups[endpoint]) groups[endpoint].push(item);
+            if (item.type === 'song' || item.type === 'podcast') groups.song.push(item);
+            else if (item.type === 'video' || item.type === 'musicvideo') groups.video.push(item);
+            else if (item.type === 'album') groups.album.push(item);
         });
 
-        for (const endpoint of ['song', 'video', 'album']) {
-            const group = groups[endpoint];
-            if (!group.length) continue;
-            const ids = group.map(item => item.id);
-            try {
-                const resolved = await gjs([endpoint, 'resolve'], { ids });
-                if (!Array.isArray(resolved)) throw new Error('Invalid resolve response: ' + endpoint);
-                const missing = group.filter(item => !PromotedItemExists(item));
-                if (missing.length) throw new Error('Unresolved promoted items: ' + missing.length);
-            } catch (e) {
-                if (strict) throw e;
-                console.warn('Promoted cached content resolve failed:', endpoint, e && e.message ? e.message : e);
-            }
+        if (groups.song.length) mergeResolvedItems('song', groups.song);
+        if (groups.video.length) mergeResolvedItems('video', groups.video);
+        if (groups.album.length) mergeResolvedItems('album', groups.album);
+
+        const missing = items.filter(item => !PromotedItemExists(item));
+        if (missing.length) {
+            throw new Error('Promoted Mini Cards could not be stored: ' + missing.length);
         }
     }
 
@@ -7101,6 +7092,7 @@ if (!empty($_SESSION['loggedin'])) {
                 }
 
                 const freshItems = response.items.map(item => ({
+                    ...item,
                     position: Number(item.position),
                     type: String(item.type || ''),
                     id: String(item.id == null ? '' : item.id)
@@ -7108,14 +7100,15 @@ if (!empty($_SESSION['loggedin'])) {
 
                 if (freshItems.some(item =>
                     !Number.isInteger(item.position) || item.position < 1 ||
-                    !item.id || HOME_PROMOTED_TYPES.indexOf(item.type) === -1
-                )) throw new Error('Promoted feed contains invalid items');
+                    !item.id || HOME_PROMOTED_TYPES.indexOf(item.type) === -1 ||
+                    !item.name || !item.meta
+                )) throw new Error('Promoted feed contains incomplete Mini Cards');
 
                 if (new Set(freshItems.map(item => item.position)).size !== freshItems.length) {
                     throw new Error('Promoted feed contains duplicate positions');
                 }
 
-                await ResolvePromotedItems(freshItems, true);
+                StorePromotedMiniCards(freshItems);
                 items = freshItems;
                 try {
                     localStorage.setItem(HOME_PROMOTED_CACHE_KEY, JSON.stringify({
@@ -7132,7 +7125,13 @@ if (!empty($_SESSION['loggedin'])) {
         }
 
         if (!Array.isArray(items) || !items.length) return [];
-        await ResolvePromotedItems(items, false);
+        try {
+            StorePromotedMiniCards(items);
+        } catch (e) {
+            console.warn('Promoted cached Mini Cards restore failed:', e && e.message ? e.message : e);
+            return [];
+        }
+
         return items
             .filter(PromotedItemExists)
             .sort((a, b) => Number(a.position) - Number(b.position))
