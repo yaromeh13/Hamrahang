@@ -10,11 +10,23 @@
         <item name="mediaRouteTheme">@style/Theme.Hamrahang.MediaRouter</item>
     </style>
 
-    <!-- Dark Cast device picker / controller dialogs, matching AppDialogStyle colors. -->
+    <!-- Cast dialogs reuse the app's custom AlertDialog colors and typography. -->
     <style name="Theme.Hamrahang.MediaRouter" parent="Theme.MediaRouter">
         <item name="isLightTheme">false</item>
         <item name="colorPrimary">#202027</item>
+        <item name="colorAccent">#BB231A</item>
+        <item name="android:colorAccent">#BB231A</item>
         <item name="android:colorBackground">#202027</item>
+        <item name="mediaRouteHeaderTextAppearance">@style/TextAppearance.Hamrahang.MediaRouter.Header</item>
+        <item name="mediaRouteBodyTextAppearance">@style/TextAppearance.Hamrahang.MediaRouter.Body</item>
+    </style>
+
+    <style name="TextAppearance.Hamrahang.MediaRouter.Header" parent="TextAppearance.MediaRouter.Dynamic.Header">
+        <item name="android:textColor">#FFFFFF</item>
+    </style>
+
+    <style name="TextAppearance.Hamrahang.MediaRouter.Body" parent="TextAppearance.MediaRouter.Dynamic.Body">
+        <item name="android:textColor">#D0D0D6</item>
     </style>
 
     <!-- Default (non-Persian) keeps the system font. -->
