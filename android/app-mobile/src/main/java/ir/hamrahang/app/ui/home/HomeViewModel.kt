@@ -4,6 +4,8 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import ir.hamrahang.tv.data.home.HomeRepository
+import ir.hamrahang.tv.data.home.HomeFeedEntry
+import ir.hamrahang.tv.data.home.HomeFeedRepository
 import ir.hamrahang.tv.data.live.LiveItem
 import ir.hamrahang.tv.data.live.LiveRepository
 import ir.hamrahang.tv.data.local.ContentType
@@ -29,16 +31,18 @@ data class HomeData(
     val sections: List<HomeFeedSection> = emptyList(),
     val playlists: List<PlaylistEntity> = emptyList(),
     val favoritePlaylists: List<PlaylistEntity> = emptyList(),
-    val liveChannels: List<LiveItem> = emptyList()
+    val liveChannels: List<LiveItem> = emptyList(),
+    val promotedFeed: List<HomeFeedEntry> = emptyList()
 ) {
     val isEmpty: Boolean
         get() = sections.isEmpty() && playlists.isEmpty() &&
-            favoritePlaylists.isEmpty() && liveChannels.isEmpty()
+            favoritePlaylists.isEmpty() && liveChannels.isEmpty() && promotedFeed.isEmpty()
 }
 
 class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = HomeRepository()
+    private val homeFeedRepository = HomeFeedRepository()
     private val playlistRepository = PlaylistRepository(application)
     private val liveRepository = LiveRepository()
 
@@ -55,6 +59,12 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         job?.cancel()
         _data.value = HomeData()
         job = viewModelScope.launch {
+            launch {
+                val promoted = runCatching {
+                    homeFeedRepository.getPromotedFeed()
+                }.getOrDefault(emptyList())
+                _data.value = _data.value.copy(promotedFeed = promoted)
+            }
             launch { runCatching { playlistRepository.refreshFromServer() } }
 
             // To add, remove or reorder Home sections, edit this list.
