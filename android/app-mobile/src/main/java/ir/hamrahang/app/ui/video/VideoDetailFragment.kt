@@ -51,7 +51,7 @@ import ir.hamrahang.app.ui.home.toUi
 import ir.hamrahang.app.ui.live.LivePlayback
 import ir.hamrahang.app.ui.player.PlaybackStarter
 import ir.hamrahang.app.ui.player.VideoActivity
-import ir.hamrahang.app.util.formatCompactCount
+import ir.hamrahang.tv.util.formatCompactCount
 import ir.hamrahang.tv.data.local.ContentType
 import ir.hamrahang.tv.data.live.LiveItem
 import ir.hamrahang.tv.data.live.LiveRepository
