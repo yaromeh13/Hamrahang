@@ -17,6 +17,12 @@ class LyricsDetailAdapter(
 
     private var lines: List<LyricsLine> = emptyList()
     private var activeIndex = -1
+    private var textSizeSp = 18f
+
+    fun setTextSizeSp(size: Float) {
+        textSizeSp = size.coerceIn(14f, 38f)
+        notifyDataSetChanged()
+    }
 
     fun submit(next: List<LyricsLine>, active: Int, synced: Boolean) {
         lines = next
@@ -44,7 +50,7 @@ class LyricsDetailAdapter(
             )
             minHeight = (52 * density).toInt()
             setTextColor(Color.WHITE)
-            textSize = 18f
+            textSize = textSizeSp
         }
         return LineHolder(text)
     }
@@ -56,6 +62,7 @@ class LyricsDetailAdapter(
         val active = position == activeIndex
         holder.text.apply {
             text = line.text
+            textSize = this@LyricsDetailAdapter.textSizeSp
             typeface = LyricsTypography.forText(context, line.text, bold = active)
             alpha = if (playerMode && activeIndex >= 0 && !active) 0.62f else 1f
             isClickable = playerMode && line.timeMs != null
