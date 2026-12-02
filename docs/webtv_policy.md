@@ -185,10 +185,24 @@ For more complex helpers, add a short subsection describing:
 ### 4.1 Local data
 
 - `SN` is the Web TV's local data/store object used by the application.
+- Song and Podcast records share `SN.song`; `meta.type` preserves the subtype.
+- Video and Music Video records share `SN.video`; `meta.type` preserves the subtype.
+- Album records remain in `SN.album`.
 - Live records are available through `SN.live`.
 - The latest Live record IDs are available through `SN.latest_live`.
 - Rendering should use locally available data first where the existing flow supports it.
 - A missing or incomplete record may be resolved through the existing item-resolution flow; a failed resolution must not crash unrelated content rendering.
+
+### 4.1.1 Home and Promoted feed
+
+- The Home cache key is `ha_home`. It stores list references only; full media records remain in their normal `SN` tables.
+- Cached list keys are `promoted`, `top_video`, `top_song`, `latest_song`, `latest_video`, `top_artist`, and `top_playlist`.
+- `SN.promoted` is an ordered mixed list of references shaped as `{ id, type, position }`. The type is the actual subtype: `song`, `podcast`, `video`, `musicvideo`, or `album`.
+- The Promoted API response is grouped into canonical `song`, `video`, and `album` arrays. Podcast is stored in `SN.song`; Music Video is stored in `SN.video`.
+- The client restores the mixed order by sorting the globally unique `position` values. It must not infer the order from the grouped response arrays.
+- A cached reference is usable only when its full record exists in the corresponding `SN` table. Missing records must not prevent a fresh API request.
+- Promoted cards are rendered in one mixed carousel. Playable references are passed to the existing playlist-context helper in Promoted order; albums remain navigable but are not added to the playback queue.
+- Keep this flow ES5-compatible for legacy TV browsers. Do not use `async/await`, arrow functions, spread syntax, `Map`, `Set`, or modern-only array helpers in this section.
 
 ### 4.2 API rules
 
