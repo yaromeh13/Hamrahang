@@ -9,6 +9,8 @@ import android.view.ViewGroup
 import android.view.MotionEvent
 import android.view.ViewConfiguration
 import androidx.core.widget.NestedScrollView
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -34,6 +36,9 @@ import com.google.common.util.concurrent.ListenableFuture
 import ir.hamrahang.app.R
 import ir.hamrahang.app.playback.MobilePlaybackService
 import ir.hamrahang.app.ui.MoreSheetDialogFragment
+import ir.hamrahang.app.ui.collection.CollectionArtistsBinder
+import ir.hamrahang.app.ui.home.CardAdapter
+import ir.hamrahang.app.ui.home.CardMetrics
 import ir.hamrahang.app.ui.home.CardStyle
 import ir.hamrahang.app.ui.home.HomeCard
 import ir.hamrahang.app.ui.home.HomeSection
@@ -47,6 +52,7 @@ import ir.hamrahang.tv.data.live.LiveItem
 import ir.hamrahang.tv.data.live.LiveRepository
 import ir.hamrahang.tv.data.musicvideo.MusicVideoRepository
 import ir.hamrahang.tv.data.video.VideoRepository
+import ir.hamrahang.tv.domain.artist.Artist
 import ir.hamrahang.tv.favorite.FavoriteManager
 import ir.hamrahang.tv.playback.PlaybackItem
 import ir.hamrahang.tv.playback.PlaybackSource
@@ -353,11 +359,43 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
             isVisible = subtitle.isNotBlank()
         }
         updatePlaybackTime()
+        bindArtistsSection()
         view?.findViewById<ImageView>(R.id.videoDetailPoster)?.let { poster ->
             Glide.with(poster).load(artwork?.takeIf { it.isNotBlank() })
                 .placeholder(R.drawable.bg_placeholder_video)
                 .error(R.drawable.bg_placeholder_video)
                 .centerCrop().into(poster)
+        }
+    }
+
+    private fun bindArtistsSection() {
+        val section = CollectionArtistsBinder.createSection(requireContext(), artists)
+        val container = view?.findViewById<View>(R.id.videoDetailArtistsSection) ?: return
+        val recycler = view?.findViewById<RecyclerView>(R.id.videoDetailArtistsCards) ?: return
+        if (section == null) {
+            container.isVisible = false
+            recycler.adapter = null
+            return
+        }
+
+        container.isVisible = true
+        recycler.layoutManager = recycler.layoutManager ?: LinearLayoutManager(
+            requireContext(), LinearLayoutManager.HORIZONTAL, false
+        )
+        recycler.adapter = null
+        recycler.doOnLayout {
+            if (!isAdded || view == null || recycler.width <= 0) return@doOnLayout
+            val visibleCards = CardMetrics.visibleCards(resources.configuration, CardStyle.CIRCLE)
+            val cardWidth = (recycler.width / visibleCards).toInt().coerceAtLeast(1)
+            recycler.adapter = CardAdapter(
+                section = section,
+                cardWidth = cardWidth,
+                onClick = { _, index ->
+                    section.cards.getOrNull(index)?.let { card ->
+                        (activity as? ir.hamrahang.app.MainActivity)?.openArtist(card.id)
+                    }
+                }
+            )
         }
     }
 
