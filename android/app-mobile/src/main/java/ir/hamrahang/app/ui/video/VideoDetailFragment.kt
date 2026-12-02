@@ -722,7 +722,7 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
             val text = SpannableStringBuilder(timeText)
             text.append("  ")
             val icon = requireNotNull(requireContext().getDrawable(R.drawable.ic_play)).mutate()
-            val iconSize = (12 * resources.displayMetrics.density).toInt()
+            val iconSize = (24 * resources.displayMetrics.density).toInt()
             icon.setBounds(0, 0, iconSize, iconSize)
             icon.setTint(0xCCFFFFFF.toInt())
             val iconStart = text.length
