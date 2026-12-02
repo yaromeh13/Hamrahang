@@ -4,6 +4,8 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import ir.hamrahang.tv.data.home.HomeRepository
+import ir.hamrahang.tv.data.home.HomeFeedEntry
+import ir.hamrahang.tv.data.home.HomeFeedRepository
 import ir.hamrahang.tv.domain.home.HomeFeedSection
 import ir.hamrahang.tv.data.local.entity.PlaylistEntity
 import ir.hamrahang.tv.data.local.ContentType
@@ -22,14 +24,19 @@ import kotlinx.coroutines.Job
 class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repo = HomeRepository()
+    private val homeFeedRepository = HomeFeedRepository()
     private val playlistRepository = PlaylistRepository(application)
 
     private val _rows = MutableStateFlow<List<ContentRow>>(emptyList())
     private val _playlists = MutableStateFlow<List<PlaylistEntity>>(emptyList())
+    private val _promotedFeed = MutableStateFlow<List<HomeFeedEntry>>(emptyList())
     private var rowsJob: Job? = null
 
     val rows: StateFlow<List<ContentRow>>
         get() = _rows
+
+    val promotedFeed: StateFlow<List<HomeFeedEntry>>
+        get() = _promotedFeed
 
     init {
         refreshContent()
@@ -58,6 +65,11 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     fun refreshContent() {
         rowsJob?.cancel()
         rowsJob = viewModelScope.launch {
+            launch {
+                _promotedFeed.value = runCatching {
+                    homeFeedRepository.getPromotedFeed()
+                }.getOrDefault(emptyList())
+            }
             val mainRows = buildList {
                 repo.buildTopMusicVideosRow()?.let { add(it.toContentRow()) }
                 repo.buildTopSongsRow()?.let { add(it.toContentRow()) }
