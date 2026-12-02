@@ -10145,7 +10145,11 @@ $stmt->execute();*/
                 ? 'song'
                 : (($type === 'video' || $type === 'musicvideo') ? 'video' : 'album');
             $real_id = $promoted_row['real_id'];
-            if (!isset($cards_by_id[$table][$real_id])) continue;
+            if (!isset($cards_by_id[$table][$real_id])) {
+                http_response_code(500);
+                echo json_encode(['error' => 'card_not_found'], JSON_UNESCAPED_UNICODE);
+                exit();
+            }
 
             $card = $cards_by_id[$table][$real_id];
             $card['position'] = $promoted_row['position'];
