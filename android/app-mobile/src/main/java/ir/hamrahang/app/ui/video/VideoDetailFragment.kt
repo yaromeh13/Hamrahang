@@ -58,7 +58,9 @@ import ir.hamrahang.tv.favorite.FavoriteManager
 import ir.hamrahang.tv.playback.PlaybackItem
 import ir.hamrahang.tv.playback.PlaybackSource
 import ir.hamrahang.tv.player.PlayerManager
+import ir.hamrahang.tv.lyrics.LyricsEngine
 import ir.hamrahang.tv.lyrics.LyricsParser
+import ir.hamrahang.tv.lyrics.LyricsScope
 import ir.hamrahang.app.ui.player.LyricsTypography
 import ir.hamrahang.tv.util.displayTitle
 import ir.hamrahang.tv.util.formatDisplayDate
@@ -105,6 +107,7 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
     private var hasDisplayedVideoFrame = false
     private var artists = emptyList<ir.hamrahang.tv.domain.artist.Artist>()
     private var detailLyricsBody: String? = null
+    private val lyricsEngine = LyricsEngine()
 
     private val playerListener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) = updatePlayerSurface()
@@ -435,9 +438,13 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
     }
 
     private fun bindLyricsPreview() {
-        val lines = LyricsParser.parse(detailLyricsBody).lines
-            .filterNot { it.isIntro }
-            .take(10)
+        // Same engine as the player and the full lyrics page (CARD scope hides intro lines).
+        lyricsEngine.load(detailLyricsBody)
+        val lines = lyricsEngine.frame(
+            positionMs = 0L,
+            preferences = LyricsEngine.defaultPreferences(LyricsScope.CARD),
+            scope = LyricsScope.CARD
+        ).lines.take(10)
         val text = lines.joinToString("\n") { it.text }
         view?.findViewById<TextView>(R.id.videoDetailLyrics)?.apply {
             this.text = text

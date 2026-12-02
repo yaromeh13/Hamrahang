@@ -42,7 +42,9 @@ import ir.hamrahang.app.ui.player.PlaybackStarter
 import ir.hamrahang.tv.data.album.AlbumRepository
 import ir.hamrahang.tv.data.artist.ArtistRepository
 import ir.hamrahang.tv.data.local.ContentType
+import ir.hamrahang.tv.lyrics.LyricsEngine
 import ir.hamrahang.tv.lyrics.LyricsParser
+import ir.hamrahang.tv.lyrics.LyricsScope
 import ir.hamrahang.tv.data.playlist.PlaylistMedia
 import ir.hamrahang.tv.data.playlist.PlaylistRepository
 import ir.hamrahang.tv.data.musicvideo.MusicVideoRepository
@@ -85,6 +87,7 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
     private var artistsLandscapeLayoutListener: View.OnLayoutChangeListener? = null
     private var collectionType: ContentType? = null
     private var detailLyricsBody: String? = null
+    private val lyricsEngine = LyricsEngine()
     private var selectedLiveAudio: LiveItem? = null
     private var liveAudioOwnerItems: List<LiveItem> = emptyList()
     private var playlistLiveItems: List<LiveItem> = emptyList()
@@ -632,9 +635,13 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
     }
 
     private fun bindLyricsPreview() {
-        val lines = LyricsParser.parse(detailLyricsBody).lines
-            .filterNot { it.isIntro }
-            .take(10)
+        // Same engine as the player and the full lyrics page (CARD scope hides intro lines).
+        lyricsEngine.load(detailLyricsBody)
+        val lines = lyricsEngine.frame(
+            positionMs = 0L,
+            preferences = LyricsEngine.defaultPreferences(LyricsScope.CARD),
+            scope = LyricsScope.CARD
+        ).lines.take(10)
         val text = lines.joinToString("\n") { it.text }
         binding.detailLyrics.text = text
         binding.detailLyricsLand.text = text
