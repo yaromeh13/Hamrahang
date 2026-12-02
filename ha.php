@@ -7096,21 +7096,41 @@ if (!empty($_SESSION['loggedin'])) {
     async function LoadPromotedHomeFeed() {
         try {
             const response = await gjs(['media', 'promoted']);
-            if (!response || response.error || !Array.isArray(response.items)) {
+            if (!response || response.error ||
+                !Array.isArray(response.song) ||
+                !Array.isArray(response.video) ||
+                !Array.isArray(response.album)) {
                 throw new Error(response && response.error ? response.error : 'Invalid promoted feed');
             }
 
-            // API order is authoritative; do not store or sort by position on the client.
-            const freshItems = response.items.map(item => ({
-                ...item,
-                type: String(item.type || ''),
-                id: String(item.id == null ? '' : item.id)
-            }));
+            // The API groups cards by canonical table. Restore the mixed feed
+            // using the globally unique position; subtype comes from meta.type.
+            const freshItems = [];
+            ['song', 'video', 'album'].forEach(group => {
+                response[group].forEach(item => {
+                    const type = group === 'album'
+                        ? 'album'
+                        : String(item && item.meta && item.meta.type || '');
+                    freshItems.push({
+                        ...item,
+                        type: type,
+                        id: String(item && item.id != null ? item.id : ''),
+                        position: Number(item && item.position)
+                    });
+                });
+            });
 
             if (freshItems.some(item =>
                 !item.id || HOME_PROMOTED_TYPES.indexOf(item.type) === -1 ||
-                !item.name || !item.meta
+                !Number.isInteger(item.position) || item.position <= 0 ||
+                !item.name || (item.type !== 'album' && !item.meta)
             )) throw new Error('Promoted feed contains incomplete Mini Cards');
+
+            if (new Set(freshItems.map(item => item.position)).size !== freshItems.length) {
+                throw new Error('Promoted feed contains duplicate positions');
+            }
+
+            freshItems.sort((a, b) => a.position - b.position);
 
             StorePromotedMiniCards(freshItems.map(item => ({
                 ...item,
@@ -7121,7 +7141,7 @@ if (!empty($_SESSION['loggedin'])) {
                     : item.artists
             })));
 
-            // SN.promoted contains references only; card data remains in its type table.
+            // SN.promoted remains references only; card data stays in its current SN tables.
             SN.promoted = freshItems.map(item => ({ id: item.id, type: item.type }));
             SaveHomeCache();
         } catch (e) {
