@@ -1,11 +1,11 @@
 package ir.hamrahang.tv.data.home
 
+import androidx.room.withTransaction
 import ir.hamrahang.tv.data.album.AlbumRepository
 import ir.hamrahang.tv.data.local.DatabaseProvider
 import ir.hamrahang.tv.data.local.DatabaseUpdater
 import ir.hamrahang.tv.data.local.HomeFeedCachePolicy
 import ir.hamrahang.tv.data.local.dao.HomeFeedDao
-import androidx.room.withTransaction
 import ir.hamrahang.tv.data.local.entity.HomeFeedCacheEntity
 import ir.hamrahang.tv.data.local.entity.HomeFeedItemEntity
 import ir.hamrahang.tv.data.musicvideo.MusicVideoRepository
@@ -35,9 +35,14 @@ data class HomeFeedEntry(
     val content: HomeFeedContent?
 )
 
+private data class PositionedPromotedItem(
+    val item: HomeFeedItemDto,
+    val type: String
+)
+
 /**
  * Shared ordered Home feed repository for Android Mobile and Android TV.
- * Feed references are stored separately from the canonical media tables.
+ * API groups are unpacked here; canonical Room tables and feed references stay unchanged.
  */
 class HomeFeedRepository(
     private val dao: HomeFeedDao = DatabaseProvider.database().homeFeedDao(),
@@ -50,6 +55,7 @@ class HomeFeedRepository(
 
     companion object {
         const val PROMOTED_FEED = "promoted"
+        private val SUPPORTED_TYPES = setOf("song", "podcast", "video", "musicvideo", "album")
     }
 
     suspend fun getPromotedFeed(forceRefresh: Boolean = false): List<HomeFeedEntry> {
@@ -73,41 +79,52 @@ class HomeFeedRepository(
 
     suspend fun refreshPromoted(): List<HomeFeedEntry> {
         val response = ApiClient.api.getPromotedFeed()
-        if (response.items.any {
-                it.position <= 0 || it.id.isBlank() || it.type !in SUPPORTED_TYPES ||
-                    it.name.isNullOrBlank() || it.meta == null
+        val items = buildList {
+            response.song.forEach { add(PositionedPromotedItem(it, it.meta?.type.orEmpty())) }
+            response.video.forEach { add(PositionedPromotedItem(it, it.meta?.type.orEmpty())) }
+            response.album.forEach { add(PositionedPromotedItem(it, "album")) }
+        }
+
+        if (items.any { entry ->
+                val item = entry.item
+                entry.type !in SUPPORTED_TYPES ||
+                    (entry.type != "album" && item.meta == null) ||
+                    item.position <= 0 || item.id.isBlank() || item.name.isNullOrBlank()
             }) {
             error("Promoted feed contains an invalid or incomplete Mini Card")
         }
-        if (response.items.map { it.position }.distinct().size != response.items.size) {
+        if (items.map { it.item.position }.distinct().size != items.size) {
             error("Promoted feed contains duplicate positions")
         }
-        val items = response.items.sortedBy { it.position }
 
-        // The promoted response already contains every Mini Card. Persist those
-        // DTOs directly into their canonical tables; no per-type resolve requests.
-        items.flatMap { it.artists.orEmpty() }
+        val orderedItems = items.sortedBy { it.item.position }
+
+        // Sync all artists once, then write each card directly to its canonical Room table.
+        orderedItems.flatMap { it.item.artists.orEmpty() }
             .distinctBy { it.id }
             .forEach { DatabaseUpdater.artist.syncMini(it.toArtistDto()) }
 
-        items.forEach { item ->
-            when (item.type) {
-                "song" -> DatabaseUpdater.song.syncMini(item.toSongDto())
-                "podcast" -> DatabaseUpdater.podcast.syncMini(item.toSongDto())
-                "video", "musicvideo" -> DatabaseUpdater.video.syncMini(item.toVideoDto())
+        orderedItems.forEach { entry ->
+            val item = entry.item
+            when (entry.type) {
+                "song" -> DatabaseUpdater.song.syncMini(item.toSongDto("song"))
+                "podcast" -> DatabaseUpdater.podcast.syncMini(item.toSongDto("podcast"))
+                "video" -> DatabaseUpdater.video.syncMini(item.toVideoDto("video"))
+                "musicvideo" -> DatabaseUpdater.musicvideo.syncMini(item.toVideoDto("musicvideo"))
                 "album" -> DatabaseUpdater.album.syncMini(item.toAlbumDto())
             }
         }
 
-        val entities = items.map {
+        val entities = orderedItems.map { entry ->
             HomeFeedItemEntity(
                 feedKey = PROMOTED_FEED,
-                position = it.position,
-                type = it.type,
-                contentId = it.id
+                position = entry.item.position,
+                type = entry.type,
+                contentId = entry.item.id
             )
         }
-        // Verify all Mini Cards with one batched local read per content type.
+
+        // Verify every card using batched reads from the canonical local tables.
         val resolvedFeed = resolveLocalFeed(entities)
         if (resolvedFeed.any { it.content == null }) {
             error("Promoted feed could not store every Mini Card")
@@ -154,6 +171,4 @@ class HomeFeedRepository(
             HomeFeedEntry(item.position, item.type, item.contentId, content)
         }
     }
-
-    private val SUPPORTED_TYPES = setOf("song", "podcast", "video", "musicvideo", "album")
 }
