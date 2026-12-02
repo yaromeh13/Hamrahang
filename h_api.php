@@ -10087,15 +10087,19 @@ $stmt->execute();*/
         ";
 
         $result_promoted = $conn->query($sql_promoted);
-        if ($result_promoted) {
-            $position = 1;
-            while ($row = $result_promoted->fetch_assoc()) {
-                $promoted[] = [
-                    'position' => $position++,
-                    'type' => $row['item_type'],
-                    'id' => (string)((int)$row['item_id'] + (int)$IDHM)
-                ];
-            }
+        if (!$result_promoted) {
+            http_response_code(500);
+            echo json_encode(['error' => 'query_failed'], JSON_UNESCAPED_UNICODE);
+            exit();
+        }
+
+        $position = 1;
+        while ($row = $result_promoted->fetch_assoc()) {
+            $promoted[] = [
+                'position' => $position++,
+                'type' => $row['item_type'],
+                'id' => (string)((int)$row['item_id'] + (int)$IDHM)
+            ];
         }
 
         echo json_encode(['items' => $promoted], JSON_UNESCAPED_UNICODE);
