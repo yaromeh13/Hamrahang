@@ -8,6 +8,7 @@ import ir.hamrahang.tv.data.local.ContentType
 import ir.hamrahang.tv.data.local.entity.PlaylistEntity
 import ir.hamrahang.tv.domain.artist.Artist
 import ir.hamrahang.tv.domain.home.HomeFeedSection
+import ir.hamrahang.tv.data.home.HomeFeedContent
 import ir.hamrahang.tv.domain.video.Video
 import ir.hamrahang.tv.playback.PlaybackSource
 import ir.hamrahang.tv.util.displayTitle
@@ -94,6 +95,37 @@ object DetailPlaybackQueueStore {
 }
 
 fun HomeData.toUi(context: Context): List<HomeSection> = buildList {
+    if (promotedFeed.isNotEmpty()) {
+        val promotedCards = promotedFeed.mapNotNull { entry ->
+            when (val item = entry.content) {
+                is HomeFeedContent.SongItem -> HomeCard(
+                    item.value.id, item.value.displayTitle(), names(item.value.artists),
+                    item.value.thumb, ContentType.SONG, item.value.artists, item.value.meta?.ncp
+                )
+                is HomeFeedContent.PodcastItem -> HomeCard(
+                    item.value.id, item.value.displayTitle(), names(item.value.artists),
+                    item.value.thumb, ContentType.PODCAST, item.value.artists, item.value.meta?.ncp
+                )
+                is HomeFeedContent.VideoItem -> videoCard(item.value, ContentType.VIDEO)
+                is HomeFeedContent.MusicVideoItem -> videoCard(item.value, ContentType.MUSICVIDEO)
+                is HomeFeedContent.AlbumItem -> HomeCard(
+                    item.value.id, item.value.displayTitle(), "", item.value.thumb, ContentType.ALBUM
+                )
+                null -> null
+            }
+        }
+        if (promotedCards.isNotEmpty()) {
+            add(
+                HomeSection(
+                    id = "home_promoted",
+                    title = context.getString(R.string.section_promoted),
+                    source = PlaybackSource.HOME,
+                    style = CardStyle.WIDE,
+                    cards = promotedCards
+                )
+            )
+        }
+    }
     sections
         .filterNot { row -> LibraryCategory.entries.any { it.sectionId == row.sessionId } }
         .forEach { add(it.toUi(context)) }
