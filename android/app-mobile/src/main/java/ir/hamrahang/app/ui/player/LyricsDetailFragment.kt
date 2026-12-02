@@ -99,16 +99,18 @@ class LyricsDetailFragment : Fragment(R.layout.fragment_lyrics_detail_mobile) {
             requireContext(),
             object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
                 override fun onScaleBegin(detector: ScaleGestureDetector): Boolean {
+                    recycler.parent?.requestDisallowInterceptTouchEvent(true)
                     return true
                 }
 
                 override fun onScale(detector: ScaleGestureDetector): Boolean {
                     val nextSize = (lyricsTextSizeSp * detector.scaleFactor)
                         .coerceIn(MIN_LYRICS_TEXT_SIZE_SP, MAX_LYRICS_TEXT_SIZE_SP)
-                    if (kotlin.math.abs(nextSize - lyricsTextSizeSp) >= 0.25f) {
-                        lyricsTextSizeSp = nextSize
-                        adapter.setTextSizeSp(lyricsTextSizeSp)
-                    }
+                    // Always accumulate the raw size: each event's scaleFactor is only ~1.01, so
+                    // dropping sub-threshold steps here made the size never change. The adapter
+                    // applies its own 0.25sp threshold against the size it last rendered.
+                    lyricsTextSizeSp = nextSize
+                    adapter.setTextSizeSp(lyricsTextSizeSp)
                     return true
                 }
 
