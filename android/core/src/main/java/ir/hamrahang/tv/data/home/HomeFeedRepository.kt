@@ -1,7 +1,6 @@
 package ir.hamrahang.tv.data.home
 
 import ir.hamrahang.tv.data.album.AlbumRepository
-import ir.hamrahang.tv.data.artist.ArtistRepository
 import ir.hamrahang.tv.data.local.DatabaseProvider
 import ir.hamrahang.tv.data.local.DatabaseUpdater
 import ir.hamrahang.tv.data.local.HomeFeedCachePolicy
@@ -47,7 +46,6 @@ class HomeFeedRepository(
     private val videoRepository: VideoRepository = VideoRepository(),
     private val musicVideoRepository: MusicVideoRepository = MusicVideoRepository(),
     private val albumRepository: AlbumRepository = AlbumRepository(),
-    private val artistRepository: ArtistRepository = ArtistRepository()
 ) {
 
     companion object {
@@ -77,14 +75,13 @@ class HomeFeedRepository(
 
     suspend fun refreshPromoted(): List<HomeFeedEntry> {
         val response = ApiClient.api.getPromotedFeed()
-        val items = response.items
-            .filter { it.position > 0 && it.id.isNotBlank() && it.type in SUPPORTED_TYPES }
-            .distinctBy { it.position }
-            .sortedBy { it.position }
-
-        if (items.map { it.position }.distinct().size != items.size) {
+        if (response.items.any { it.position <= 0 || it.id.isBlank() || it.type !in SUPPORTED_TYPES }) {
+            error("Promoted feed contains an invalid or unsupported item")
+        }
+        if (response.items.map { it.position }.distinct().size != response.items.size) {
             error("Promoted feed contains duplicate positions")
         }
+        val items = response.items.sortedBy { it.position }
 
         val songItems = items.filter { it.type == "song" || it.type == "podcast" }
         val videoItems = items.filter { it.type == "video" || it.type == "musicvideo" }
@@ -124,13 +121,19 @@ class HomeFeedRepository(
             DatabaseUpdater.album.syncMini(dto)
         }
 
-        val resolvedIds = buildSet {
-            songDtos.mapNotNullTo(this) { it.id }
-            videoDtos.mapNotNullTo(this) { it.id }
-            albumDtos.mapTo(this) { it.id }
+        val resolvedKeys = buildSet {
+            songDtos.forEach { dto ->
+                val type = if (dto.meta?.type == "podcast") "podcast" else "song"
+                dto.id?.let { add("$type:$it") }
+            }
+            videoDtos.forEach { dto ->
+                val type = if (dto.meta?.type == "musicvideo") "musicvideo" else "video"
+                dto.id?.let { add("$type:$it") }
+            }
+            albumDtos.forEach { add("album:${it.id}") }
         }
-        // Do not publish a new ordered feed if one or more requested cards failed to resolve.
-        if (items.any { it.id !in resolvedIds }) {
+        // Do not publish a new ordered feed if a card failed to resolve under its expected type.
+        if (items.any { "${it.type}:${it.id}" !in resolvedKeys }) {
             error("Promoted feed could not resolve every item")
         }
 
@@ -182,7 +185,5 @@ class HomeFeedRepository(
         }
     }
 
-    private companion object Types {
-        val SUPPORTED_TYPES = setOf("song", "podcast", "video", "musicvideo", "album")
-    }
+    private val SUPPORTED_TYPES = setOf("song", "podcast", "video", "musicvideo", "album")
 }
