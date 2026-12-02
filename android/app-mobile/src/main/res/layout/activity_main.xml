@@ -79,14 +79,14 @@
         android:id="@+id/bottomNav"
         style="@style/Widget.Hamrahang.BottomNav"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="60dp"
         android:layoutDirection="ltr"
         app:backgroundTint="?attr/colorSurface"
         app:itemBackground="@android:color/transparent"
-        app:itemIconSize="28dp"
+        app:itemIconSize="25dp"
         app:itemIconTint="@color/bottom_nav_icon_tint"
-        app:itemPaddingBottom="2dp"
-        app:itemPaddingTop="2dp"
+        app:itemPaddingBottom="0dp"
+        app:itemPaddingTop="0dp"
         app:labelVisibilityMode="unlabeled"
         app:menu="@menu/bottom_nav" />
 
