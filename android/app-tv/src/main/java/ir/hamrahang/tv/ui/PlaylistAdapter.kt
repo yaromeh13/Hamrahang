@@ -106,13 +106,13 @@ class PlaylistMediaAdapter(
                 title = media.value.displayTitle()
                 subtitle = media.value.artists.joinToString(" · ") { it.displayTitle() }
                 image = media.value.thumb
-                fallback = R.drawable.ic_video
+                fallback = R.drawable.ic_music_video
             }
             is PlaylistMedia.LiveChannelItem -> {
                 title = media.value.title
                 subtitle = media.value.owner?.name.orEmpty()
                 image = media.value.thumb.takeIf { it.isNotBlank() }
-                fallback = if (media.value.isVideo) R.drawable.ic_video else R.drawable.ic_song
+                fallback = if (media.value.isVideo) R.drawable.ic_music_video else R.drawable.ic_song
             }
         }
 

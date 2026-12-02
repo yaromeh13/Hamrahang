@@ -83,7 +83,7 @@ class HeroWidget(
 
                         bindHeroArt(
                             ImageResolver.hero(musicVideo.meta) ?: musicVideo.thumb,
-                            R.drawable.ic_video
+                            R.drawable.ic_music_video
                         )
                         heroMetaBinder.bind(videoMetaContainer, musicVideo.meta)
                         HeroArtistsBinder.bind(

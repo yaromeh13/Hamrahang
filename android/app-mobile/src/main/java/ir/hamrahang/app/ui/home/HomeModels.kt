@@ -26,7 +26,7 @@ enum class LibraryCategory(
 ) {
     SONGS("home_favorite_songs", R.string.library_songs, R.drawable.ic_song, 0xFF315C75.toInt()),
     PODCASTS("home_favorite_podcasts", R.string.library_podcasts, R.drawable.ic_podcast, 0xFF315B50.toInt()),
-    MUSIC_VIDEOS("home_favorite_musicvideos", R.string.library_music_videos, R.drawable.ic_video, 0xFF704044.toInt()),
+    MUSIC_VIDEOS("home_favorite_musicvideos", R.string.library_music_videos, R.drawable.ic_music_video, 0xFF704044.toInt()),
     VIDEOS("home_favorite_videos", R.string.library_videos, R.drawable.ic_video, 0xFF40536D.toInt()),
     ARTISTS("home_favorite_artists", R.string.library_artists, R.drawable.ic_artist, 0xFF315C58.toInt()),
     PLAYLISTS("home_favorite_playlists", R.string.library_playlists, R.drawable.ic_playlist, 0xFF514264.toInt()),
