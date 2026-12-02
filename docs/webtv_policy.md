@@ -65,13 +65,18 @@ The navigation and page transitions must remain usable with directional keys and
 - Focus must remain visible and predictable after content is rendered or refreshed.
 - Empty, unavailable, or failed-to-load content must not break the rest of the page.
 
-### 2.3 Home and content rows
+### 2.3 Home, tabs, and content rows
 
-- Home is composed of content sections/rows.
-- Each row contains cards appropriate to its content type.
-- Card presentation must follow the media type: for example, video cards use a landscape artwork ratio while music-oriented cards use a square artwork ratio.
-- Artwork selection must use the shared thumbnail-resolution helper rather than implementing separate image priority rules inside each row.
-- Missing artwork must have a deliberate fallback and must not leave broken-image UI.
+- The root route renders Home through CRHM(callback) and CRHRenderHome().
+- Home keeps the #hero container at the top, followed by one main-tabs p-top-1 navigation strip, then the content rows.
+- The Home tab strip contains Promoted, Top Video, New Video, Top Song, Latest Song, and Top Artist links. These tabs are the navigation labels for the corresponding content destinations; Home rows must not add a second, independent section-header, title, or See All link above each row.
+- The row order is Promoted, Top Video, Top Songs, Latest Songs, Latest Videos, and Top Artists. Empty lists are skipped.
+- Standard on-demand rows use the existing renderers: CRVN() for video/music-video cards, CRSS() for song cards, and CRAS() for artist cards. Do not build parallel card markup for these rows.
+- Promoted is the exception: CRPM() renders a mixed-media row using its own card markup because its records can have different media subtypes in one ordered list. It uses a landscape 16:9 artwork frame and resolves meta.tmv before meta.tmb.
+- The Promoted row currently renders at most the first four valid references in SN.promoted. Its playable queue excludes albums and retains each playable reference's actual subtype.
+- Standard video cards use a landscape artwork ratio; standard song cards use a square artwork ratio; artist cards use a circular square frame. Live card ratios are documented separately below.
+- Standard media cards should use the shared thumbnail-resolution helper where their renderer currently calls it. Do not assume every specialized renderer uses that helper; inspect its implementation before changing artwork priority.
+- Missing artwork must retain the renderer's intended placeholder and must not leave broken-image UI.
 
 ### 2.4 Live page
 
@@ -148,10 +153,12 @@ This section is the primary inventory of shared JavaScript helpers. Add entries 
 | `liveRoute(item)` | Builds the canonical `/live/{id}/{slug}` route; the numeric ID is the lookup key and the slug is descriptive. |
 | `LoadHomeCache()` / `SaveHomeCache()` | Loads and saves the `ha_home` Home-list cache as references only; references are accepted only when their full records exist in `SN`. |
 | `UPRM(response)` | Validates the grouped Promoted API response, stores full cards in canonical `SN` tables, and builds the mixed `SN.promoted` reference list sorted by global position. |
-| `CRPM()` | Renders the mixed Promoted carousel and restores the ordered playable queue context when a card receives focus or is clicked. |
-| `CRHRenderHome()` / `CRHM(callback)` | Renders the Home rows and refreshes Promoted, Top Video, Top Songs, Latest Songs, Latest Videos, and Top Artists through the existing XHR helper. |
+| `CRPM()` | Renders up to the first four valid mixed Promoted references in a dedicated 16:9 card row; uses tmv before tmb, and restores ordered playable queue context on focus/click (albums are excluded from playback). |
+| `CRHRenderHome()` / `CRHM(callback)` | Renders the Home hero, shared tab strip, Promoted row, and standard Top/Latest/Artist rows; loads cached references first and then refreshes the six Home feeds sequentially through gjs(). |
+| `CRHP(P, QS, callback)` | Renders tabbed listing routes for Promoted, Top/Latest Video, Top/Featured/Latest Song aliases, and Top Artist; selects CRPM(), CRVN(), CRSS(), or CRAS() according to the route. |
+| `gjs(U, callback)` | Performs the Web TV JSON request with XMLHttpRequest to HP + U[0] + '/' + U[1] + '?_qjs=ep'; routes media/promoted responses through UPRM() and sends other supported response groups to their existing store updaters. |
 | `splitLiveMediaIds(ids)` | Splits Live IDs into separate video and audio lists using the cached Live records. |
-| `appendLiveTypeHeader(title)` | Creates one of the fixed ownerless Live section headings with the Live SVG/PNG icon. |
+| `appendLiveTypeHeader(title)` | Creates a Live media-type heading with the Live SVG/PNG icon; used for ownerless Live groups and the Live detail view. |
 | `CRLVCards(ids, mediaType)` | Renders Live cards for one media type, using the appropriate card ratio and artwork fallback. |
 | `CRLV(callback)` | Loads cached/latest Live IDs, resolves incomplete records, groups channels by owner, and renders video/audio rows. |
 | `CRLVDetail(id, callback)` | Resolves a full Live record when needed and renders its single-channel detail view. |
@@ -199,17 +206,23 @@ For more complex helpers, add a short subsection describing:
 
 ### 4.1.1 Home and Promoted feed
 
-- The Home cache key is `ha_home`. It stores list references only; full media records remain in their normal `SN` tables.
-- Cached list keys are `promoted`, `top_video`, `top_song`, `latest_song`, `latest_video`, `top_artist`, and `top_playlist`.
-- `SN.promoted` is an ordered mixed list of references shaped as `{ id, type, position }`. The type is the actual subtype: `song`, `podcast`, `video`, `musicvideo`, or `album`.
-- The Promoted API response is grouped into canonical `song`, `video`, and `album` arrays. Podcast is stored in `SN.song`; Music Video is stored in `SN.video`.
-- The client restores the mixed order by sorting the globally unique `position` values. It must not infer the order from the grouped response arrays.
-- A cached reference is usable only when its full record exists in the corresponding `SN` table. Missing records must not prevent a fresh API request.
-- Promoted cards are rendered in one mixed carousel. Playable references are passed to the existing playlist-context helper in Promoted order; albums remain navigable but are not added to the playback queue.
-- The root route renders the Home rows in this order: Promoted, Top Video, Top Songs, Latest Songs, Latest Videos, and Top Artists. The lists are refreshed sequentially through the existing XHR helper; the UI can first render any cached references whose records are already present in `SN`.
-- `top_playlist` remains a reserved cache key only; this Web TV Home renderer does not currently fetch or render a Top Playlist row.
-- Keep this flow ES5-compatible for legacy TV browsers. Do not use `async/await`, arrow functions, spread syntax, `Map`, `Set`, or modern-only array helpers in this section.
-
+- The Home cache key is ha_home. It stores list references only, plus the savedAt timestamp; full media records remain in their canonical SN tables.
+- Cached list keys are promoted, top_video, top_song, latest_song, latest_video, top_artist, and top_playlist.
+- SN.promoted is an ordered mixed list of references shaped as { id, type, position }. The type is the actual subtype: song, podcast, video, musicvideo, or album.
+- The Promoted API response is grouped into canonical song, video, and album arrays. Podcast records are stored in SN.song; Music Video records are stored in SN.video.
+- UPRM(response) requires all three response arrays, validates item IDs, names, supported subtypes, metadata (for non-albums), and positive unique integer positions. It stores each full record through the corresponding canonical updater and sorts the mixed references by global position; order must never be inferred from grouped response arrays.
+- HomeStoreType(type) delegates subtype-to-table mapping to CanonicalStoreType(). HomeItemExists(ref) checks that the full record is already present in the mapped SN table.
+- LoadHomeCache() reads only ha_home. For ordinary lists it restores IDs only when corresponding records already exist in SN; for Promoted it restores {id,type,position} references and filters out references whose full records are unavailable. It does not restore full media objects from localStorage.
+- SaveHomeCache() writes only list references under ha_home; Promoted entries retain id, actual type, and position. Do not create a separate localStorage key for Promoted or persist a second full-record copy.
+- A cached reference is usable only when its full record exists in the corresponding SN table. A missing record is skipped; the normal Home refresh still requests the feed.
+- CRPM() renders at most the first four valid references in one mixed row. It uses a dedicated card implementation (not CRVN()/CRSS()), with a 16:9 artwork frame and meta.tmv before meta.tmb. Album cards are navigable but are not added to the playback queue.
+- The Promoted playable context is built from the same first-four reference window, retains each actual subtype and position, and is passed to SetPlayListContext() when a playable card receives focus or is clicked.
+- CRHM(callback) loads the ha_home references, renders Home immediately from records already present in SN, then refreshes these routes sequentially: media/promoted, video/top, song/top, song/latest, video/latest, and artist/top. It renders Home again after the refresh sequence completes.
+- Home layout: CRHRenderHome() clears the main content area, adds the #hero container and one shared main-tabs p-top-1 tab strip, then renders Promoted and the remaining rows. It does not add a separate heading or See All link above each Home row.
+- The remaining Home rows reuse the standard renderers: CRVN(ids, 'musicvideo', null) for Top/Latest Video, CRSS(ids, 'song') for Top/Latest Songs, and CRAS(ids) for Top Artists. These renderers own their row/card markup.
+- top_playlist remains a reserved cache key only; the current Home refresh and renderer do not fetch or display a Top Playlist row.
+- The Promoted listing route is /media/promoted and is handled by CRHP('media', 'promoted', ...); the selected tab is marked active in the listing view. Other tab destinations are /video/top, /video/latest, /song/top, /song/latest, and /artist/top.
+- Keep this flow ES5-compatible for legacy TV browsers. Do not use async/await, arrow functions, spread syntax, Map, Set, or modern-only array helpers in this section.
 ### 4.2 API rules
 
 - Canonical API origin: `https://hamrahang.ir`.
