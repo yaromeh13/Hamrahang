@@ -138,6 +138,11 @@ class MainActivity : AppCompatActivity() {
                 binding.landscapeBar.paddingRight,
                 bars.bottom
             )
+            // Keep a compact 56dp navigation content area and add the
+            // system navigation inset outside that usable content height.
+            val bottomNavParams = binding.bottomNav.layoutParams
+            bottomNavParams.height = (56 * resources.displayMetrics.density).toInt() + bars.bottom
+            binding.bottomNav.layoutParams = bottomNavParams
             binding.bottomNav.setPadding(
                 binding.bottomNav.paddingLeft,
                 binding.bottomNav.paddingTop,
