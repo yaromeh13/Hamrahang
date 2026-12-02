@@ -10138,7 +10138,9 @@ $stmt->execute();*/
             }
         }
 
-        $items = [];
+        // Group by canonical media table. The original mixed order is kept
+        // through one globally unique position shared by all three groups.
+        $groups = ['song' => [], 'video' => [], 'album' => []];
         foreach ($promoted_rows as $promoted_row) {
             $type = $promoted_row['type'];
             $table = ($type === 'song' || $type === 'podcast')
@@ -10153,11 +10155,11 @@ $stmt->execute();*/
 
             $card = $cards_by_id[$table][$real_id];
             $card['position'] = $promoted_row['position'];
-            $card['type'] = $type;
-            $items[] = $card;
+            // Subtypes (podcast/musicvideo) are already represented by meta.type.
+            $groups[$table][] = $card;
         }
 
-        echo json_encode(['items' => $items], JSON_UNESCAPED_UNICODE);
+        echo json_encode($groups, JSON_UNESCAPED_UNICODE);
         exit();
     }
 
