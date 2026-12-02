@@ -115,7 +115,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             }
 
             val promotedFeed = flow {
-                emit(emptyList())
+                emit(emptyList<HomeFeedEntry>())
                 emit(homeFeedRepository.getPromotedFeed())
             }.catch { emit(emptyList()) }
 
