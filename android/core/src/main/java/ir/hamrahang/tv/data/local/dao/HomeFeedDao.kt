@@ -4,7 +4,6 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
-import androidx.room.Transaction
 import ir.hamrahang.tv.data.local.entity.HomeFeedCacheEntity
 import ir.hamrahang.tv.data.local.entity.HomeFeedItemEntity
 
@@ -25,15 +24,4 @@ interface HomeFeedDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun putCache(cache: HomeFeedCacheEntity)
-
-    @Transaction
-    suspend fun replaceFeed(
-        feedKey: String,
-        items: List<HomeFeedItemEntity>,
-        cache: HomeFeedCacheEntity
-    ) {
-        deleteItems(feedKey)
-        if (items.isNotEmpty()) insertItems(items)
-        putCache(cache)
-    }
 }
