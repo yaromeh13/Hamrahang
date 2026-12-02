@@ -19,6 +19,9 @@ import ir.hamrahang.tv.data.local.entity.FavoriteEntity
 import ir.hamrahang.tv.data.local.entity.PlaylistEntity
 import ir.hamrahang.tv.data.local.entity.PlaylistItemEntity
 import ir.hamrahang.tv.data.local.entity.LiveEntity
+import ir.hamrahang.tv.data.local.entity.HomeFeedItemEntity
+import ir.hamrahang.tv.data.local.entity.HomeFeedCacheEntity
+import ir.hamrahang.tv.data.local.dao.HomeFeedDao
 import ir.hamrahang.tv.data.local.dao.LiveDao
 import androidx.room.TypeConverters
 import ir.hamrahang.tv.data.local.dao.FavoriteDao
@@ -42,9 +45,11 @@ import ir.hamrahang.tv.data.local.entity.PodcastEntity
         OwnerEntity::class,
         PlaylistEntity::class,
         PlaylistItemEntity::class,
-        LiveEntity::class
+        LiveEntity::class,
+        HomeFeedItemEntity::class,
+        HomeFeedCacheEntity::class
     ],
-    version = 38,
+    version = 39,
     exportSchema = false
 )
 @TypeConverters(RoomConverters::class)
@@ -61,4 +66,5 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun ownerDao(): OwnerDao
     abstract fun playlistDao(): PlaylistDao
     abstract fun liveDao(): LiveDao
+    abstract fun homeFeedDao(): HomeFeedDao
 }
