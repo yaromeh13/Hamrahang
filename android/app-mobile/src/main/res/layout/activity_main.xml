@@ -85,7 +85,7 @@
         app:itemBackground="@android:color/transparent"
         app:itemIconSize="26dp"
         app:itemIconTint="@color/bottom_nav_icon_tint"
-        app:itemPaddingBottom="2dp"
+        app:itemPaddingBottom="8dp"
         app:itemPaddingTop="0dp"
         app:labelVisibilityMode="unlabeled"
         app:menu="@menu/bottom_nav" />
