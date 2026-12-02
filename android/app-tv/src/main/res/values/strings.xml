@@ -175,4 +175,7 @@
     <string name="settings_audio_auto_play">Audio auto-play</string>
     <string name="settings_video_auto_play">Video auto-play</string>
 
+    <string name="tv_remote_pair_title">Pair with phone</string>
+    <string name="tv_remote_pair_message">%1$s wants to play on this TV.\n\nEnter this code on your phone:\n\n%2$s</string>
+    <string name="tv_remote_paired">%1$s is now paired</string>
 </resources>

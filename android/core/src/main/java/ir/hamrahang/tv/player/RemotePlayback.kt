@@ -25,3 +25,14 @@ interface RemotePlayback {
     fun seekTo(positionMs: Long)
     fun stop()
 }
+
+/**
+ * Set on the TV app while it is acting as a Hamrahang receiver for a phone. When non-null,
+ * queue decisions (end of item, skip, final source failure) belong to the phone instead of the
+ * TV's own PlaybackManager queue.
+ */
+interface ReceiverEvents {
+    fun onEnded()
+    fun onFailed()
+    fun onSkip(direction: Int)
+}

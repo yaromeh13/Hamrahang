@@ -353,6 +353,7 @@ object PlaybackManager {
     }
 
     fun next(fromError: Boolean = false) {
+        PlayerManager.receiverEvents?.let { it.onSkip(+1); return }
         val session = _session.value ?: return
         if (session.items.isEmpty()) return
 
@@ -373,6 +374,7 @@ object PlaybackManager {
     }
 
     fun previous() {
+        PlayerManager.receiverEvents?.let { it.onSkip(-1); return }
         val session = _session.value ?: return
         if (session.items.isEmpty()) return
 

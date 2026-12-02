@@ -1,39 +1,70 @@
 package ir.hamrahang.app.cast
 
 import ir.hamrahang.tv.player.RemotePlayback
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+/** A playback target the phone can hand the current item to (Cast device or Hamrahang TV). */
+interface RemoteTarget : RemotePlayback {
+    /** Ends the session without resuming local playback (used when switching targets). */
+    fun endSessionSilently()
+
+    /** User-initiated disconnect: stops the remote and resumes locally from where it was. */
+    fun disconnect()
+}
 
 /**
  * Selects which remote transport receives PlayerManager commands.
  *
- * Google Cast remains the default transport. The LAN receiver can be registered
- * and selected independently without replacing or disabling the Cast bridge.
+ * Google Cast and the Hamrahang TV LAN receiver are independent transports. Exactly one is
+ * active at a time: a transport calls [activate] when its session is ready (which silently ends
+ * the previous one) and [deactivate] when it ends. The router forwards player commands to the
+ * active transport and publishes its name for the UI.
  */
 object RemotePlaybackRouter : RemotePlayback {
-
+    @Volatile private var active: RemoteTarget? = null
     private var castTransport: RemotePlayback? = null
-    private var selectedTransport: RemotePlayback? = null
+
+    private val _label = MutableStateFlow<String?>(null)
+    /** Name of the device currently playing, or null when playing on the phone. */
+    val connectedLabel: StateFlow<String?> = _label.asStateFlow()
 
     @Synchronized
     fun registerCast(transport: RemotePlayback) {
         castTransport = transport
-        if (selectedTransport == null) selectedTransport = transport
+    }
+
+    /** Kept for the Cast bridge; activation itself happens in [activate]. */
+    fun selectCast() = Unit
+
+    @Synchronized
+    fun selected(): RemotePlayback? = active
+
+    override val isConnected: Boolean get() = active?.isConnected == true
+
+    fun isActive(target: RemoteTarget): Boolean = active === target
+
+    @Synchronized
+    fun activate(target: RemoteTarget, label: String?) {
+        val previous = active
+        active = target
+        _label.value = label ?: ""
+        if (previous != null && previous !== target) previous.endSessionSilently()
     }
 
     @Synchronized
-    fun selectCast() {
-        selectedTransport = castTransport
+    fun deactivate(target: RemoteTarget) {
+        if (active === target) {
+            active = null
+            _label.value = null
+        }
     }
 
-    @Synchronized
-    fun select(transport: RemotePlayback?) {
-        selectedTransport = transport
+    /** Disconnects whichever target is active; local playback resumes. */
+    fun disconnectActive() {
+        active?.disconnect()
     }
-
-    @Synchronized
-    fun selected(): RemotePlayback? = selectedTransport
-
-    override val isConnected: Boolean
-        get() = selectedTransport?.isConnected == true
 
     override fun load(
         url: String,
@@ -45,24 +76,13 @@ object RemotePlaybackRouter : RemotePlayback {
         startMs: Long,
         autoPlay: Boolean
     ) {
-        selectedTransport?.takeIf { it.isConnected }?.load(
+        active?.takeIf { it.isConnected }?.load(
             url, mime, title, artist, artworkUrl, isVideo, startMs, autoPlay
         )
     }
 
-    override fun play() {
-        selectedTransport?.takeIf { it.isConnected }?.play()
-    }
-
-    override fun pause() {
-        selectedTransport?.takeIf { it.isConnected }?.pause()
-    }
-
-    override fun seekTo(positionMs: Long) {
-        selectedTransport?.takeIf { it.isConnected }?.seekTo(positionMs)
-    }
-
-    override fun stop() {
-        selectedTransport?.stop()
-    }
+    override fun play() { active?.takeIf { it.isConnected }?.play() }
+    override fun pause() { active?.takeIf { it.isConnected }?.pause() }
+    override fun seekTo(positionMs: Long) { active?.takeIf { it.isConnected }?.seekTo(positionMs) }
+    override fun stop() { active?.stop() }
 }

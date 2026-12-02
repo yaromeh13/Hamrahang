@@ -14,7 +14,6 @@ import com.google.android.gms.cast.framework.media.RemoteMediaClient
 import com.google.android.gms.common.images.WebImage
 import ir.hamrahang.tv.player.PlaybackState
 import ir.hamrahang.tv.player.PlayerManager
-import ir.hamrahang.tv.player.RemotePlayback
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,7 +24,7 @@ import java.util.concurrent.Executors
  * receiver streams the item URL itself. Safe on devices without Google Play services
  * (initialisation just fails and Cast stays unavailable).
  */
-object CastBridge : RemotePlayback {
+object CastBridge : RemoteTarget {
 
     var castContext: CastContext? = null
         private set
@@ -85,8 +84,12 @@ object CastBridge : RemotePlayback {
         override fun onSessionEnded(s: CastSession, error: Int) {
             val position = lastPositionMs
             val playing = lastWasPlaying
+            // Only resume locally when Cast was still the active target (not when another
+            // target such as a Hamrahang TV took over).
+            val wasActive = RemotePlaybackRouter.isActive(CastBridge)
             detach()
-            PlayerManager.onRemoteSessionEnded(position, playing)
+            if (wasActive) PlayerManager.onRemoteSessionEnded(position, playing)
+            RemotePlaybackRouter.deactivate(CastBridge)
         }
 
         override fun onSessionSuspended(s: CastSession, reason: Int) = Unit
@@ -136,6 +139,7 @@ object CastBridge : RemotePlayback {
         }
         _deviceName.value = s.castDevice?.friendlyName
         _connected.value = true
+        RemotePlaybackRouter.activate(this, s.castDevice?.friendlyName)
     }
 
     private fun detachClient() {
@@ -187,6 +191,15 @@ object CastBridge : RemotePlayback {
             .setCurrentTime(startMs)
             .build()
         remoteClient.load(request)
+    }
+
+    override fun disconnect() {
+        castContext?.sessionManager?.endCurrentSession(true)
+    }
+
+    override fun endSessionSilently() {
+        client?.stop()
+        castContext?.sessionManager?.endCurrentSession(true)
     }
 
     override fun play() {

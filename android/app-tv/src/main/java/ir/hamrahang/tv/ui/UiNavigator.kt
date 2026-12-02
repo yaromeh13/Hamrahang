@@ -20,6 +20,19 @@ object UiNavigator {
     private var activity: FragmentActivity? = null
     private var pendingDetailSession: PlaybackSession? = null
 
+    /** The activity currently hosting the UI, or null when the app UI is not up. */
+    fun currentActivity(): FragmentActivity? = activity
+
+    /** Shows the player for media pushed from a phone (no local queue behind it). */
+    fun openRemotePlayer(isVideo: Boolean) {
+        val act = activity as? MainActivity ?: return
+        if (isVideo) {
+            if (!act.isPlayerFullscreen) openFullscreenPlayer()
+        } else if (act.supportFragmentManager.findFragmentById(R.id.contentContainer) !is PlaybackFragment) {
+            openPlayback()
+        }
+    }
+
     fun init(activity: FragmentActivity) {
         this.activity = activity
     }

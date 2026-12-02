@@ -31,5 +31,6 @@ class App : Application() {
         PlaybackArtwork.listener = BackgroundManager::set
         PlaybackManager.init(this)
         HomeChannelPublisher.publish(this)
+        ir.hamrahang.tv.remote.TvRemoteReceiver.start(this)
     }
 }

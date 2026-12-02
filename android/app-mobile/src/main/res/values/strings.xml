@@ -279,4 +279,21 @@
     <string name="lyrics_text_larger_label" translatable="false">A+</string>
     <string name="lyrics_text_smaller_label" translatable="false">A−</string>
     <string name="cast_unavailable">Cast is not available on this device</string>
+    <string name="remote_picker_title">Play on</string>
+    <string name="remote_connected_header">Connected</string>
+    <string name="remote_playing_on">Playing on %1$s</string>
+    <string name="remote_disconnect">Tap to disconnect</string>
+    <string name="remote_section_tv">Hamrahang TV</string>
+    <string name="remote_section_cast">Cast devices</string>
+    <string name="remote_searching">Looking for TVs on this network…</string>
+    <string name="remote_no_cast">No Cast devices found</string>
+    <string name="remote_paired">Paired</string>
+    <string name="remote_needs_pairing">Needs pairing</string>
+    <string name="remote_connecting">Connecting to %1$s…</string>
+    <string name="remote_connect_failed">Could not connect to the TV. Open the Hamrahang app on it and try again.</string>
+    <string name="remote_pair_failed">Pairing failed or the code expired</string>
+    <string name="remote_pair_title">Pair with %1$s</string>
+    <string name="remote_pair_message">Enter the code shown on the TV.</string>
+    <string name="remote_pair_wrong">Wrong code. Check the TV and try again.</string>
+    <string name="remote_pair_hint">6-digit code</string>
 </resources>

@@ -174,4 +174,7 @@
     <string name="settings_audio_auto_play">پخش خودکار صدا</string>
     <string name="settings_video_auto_play">پخش خودکار ویدیو</string>
 
+    <string name="tv_remote_pair_title">جفت‌سازی با گوشی</string>
+    <string name="tv_remote_pair_message">%1$s می‌خواهد روی این تلویزیون پخش کند.\n\nاین کد را در گوشی وارد کنید:\n\n%2$s</string>
+    <string name="tv_remote_paired">%1$s جفت شد</string>
 </resources>

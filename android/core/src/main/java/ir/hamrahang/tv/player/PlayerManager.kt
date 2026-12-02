@@ -29,6 +29,9 @@ object PlayerManager {
     /** Set by the mobile app when Cast is available; null on TV (no behavior change). */
     var remote: RemotePlayback? = null
 
+    /** Set by the TV app while a phone controls it; see [ReceiverEvents]. */
+    var receiverEvents: ReceiverEvents? = null
+
     /** True while the current item plays on the remote device instead of the local ExoPlayer. */
     private var routedRemote = false
 
@@ -144,6 +147,7 @@ object PlayerManager {
                     Player.STATE_ENDED -> {
                         cancelLoadingTimeout()
                         stopProgressUpdates()
+                        receiverEvents?.let { it.onEnded(); return }
                         PlaybackManager.next()
                     }
                 }
@@ -217,7 +221,8 @@ object PlayerManager {
     fun play(
         context: Context,
         media: PlayerMedia,
-        autoPlay: Boolean = true
+        autoPlay: Boolean = true,
+        startPositionMs: Long = 0L
     ) {
         getPlayer(context)
         currentMedia = media
@@ -264,7 +269,7 @@ object PlayerManager {
             return
         }
 
-        playCurrentUrl(autoplay = currentAutoPlay)
+        playCurrentUrl(startPositionMs = startPositionMs, autoplay = currentAutoPlay)
     }
     private fun playCurrentUrl(
         startPositionMs: Long = 0L,
@@ -496,8 +501,14 @@ object PlayerManager {
     fun onRemoteSessionStarted() {
         if (currentMedia == null) return
         val activePlayer = player
-        val position = activePlayer?.currentPosition ?: 0L
-        val autoplay = activePlayer?.playWhenReady ?: currentAutoPlay
+        // Switching from one remote target to another continues from the remote position.
+        val position = if (routedRemote) PlayerState.uiState.value.position
+        else activePlayer?.currentPosition ?: 0L
+        val autoplay = if (routedRemote) {
+            PlayerState.uiState.value.playbackState != PlaybackState.PAUSED
+        } else {
+            activePlayer?.playWhenReady ?: currentAutoPlay
+        }
         currentAutoPlay = autoplay
         playCurrentUrl(startPositionMs = position, autoplay = autoplay)
     }
@@ -555,6 +566,7 @@ object PlayerManager {
             )
             //player?.stop()
             //player?.clearMediaItems()
+            receiverEvents?.let { it.onFailed(); return }
 
             /*PlayerState.setPlaybackState(
                 PlaybackState.ERROR

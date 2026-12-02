@@ -1,0 +1,381 @@
+package ir.hamrahang.tv.remote
+
+import android.app.AlertDialog
+import android.content.Context
+import android.net.nsd.NsdManager
+import android.net.nsd.NsdServiceInfo
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
+import android.util.Log
+import ir.hamrahang.tv.R
+import ir.hamrahang.tv.data.MediaSource
+import ir.hamrahang.tv.player.MediaType
+import ir.hamrahang.tv.player.PlaybackArtwork
+import ir.hamrahang.tv.player.PlaybackState
+import ir.hamrahang.tv.player.PlayerManager
+import ir.hamrahang.tv.player.PlayerMedia
+import ir.hamrahang.tv.player.PlayerState
+import ir.hamrahang.tv.player.ReceiverEvents
+import ir.hamrahang.tv.ui.UiNavigator
+import ir.hamrahang.tv.ui.message.MessageManager
+import org.json.JSONObject
+import java.io.BufferedReader
+import java.io.BufferedWriter
+import java.io.InputStreamReader
+import java.io.OutputStreamWriter
+import java.net.ServerSocket
+import java.net.Socket
+import java.util.UUID
+import java.util.concurrent.Executors
+
+/**
+ * Lets a phone running the Hamrahang mobile app use this TV app as a playback target.
+ * Advertises itself on the local network (NSD), accepts one controller at a time, pairs once
+ * with a code shown on screen, and plays what the phone sends with the normal TV player UI.
+ * It only works while the TV app process is alive (the app must have been opened on the TV).
+ */
+object TvRemoteReceiver {
+    private const val TAG = "TvRemoteReceiver"
+    private const val PREFS = "tv_remote_receiver"
+    private const val KEY_TV_ID = "tv_id"
+
+    private val main = Handler(Looper.getMainLooper())
+    private lateinit var app: Context
+    private var server: ServerSocket? = null
+    private var started = false
+    private var tvId = ""
+    private var tvName = ""
+
+    @Volatile private var activeConnection: Connection? = null
+    private var pairing: PendingPairing? = null
+    private var pairingDialog: AlertDialog? = null
+
+    private class PendingPairing(
+        val code: String,
+        val nonce: String,
+        val deviceId: String,
+        val deviceName: String,
+        val expiresAt: Long,
+        var attempts: Int = 0
+    )
+
+    fun start(context: Context) {
+        if (started) return
+        started = true
+        app = context.applicationContext
+        val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        tvId = prefs.getString(KEY_TV_ID, null) ?: UUID.randomUUID().toString().also {
+            prefs.edit().putString(KEY_TV_ID, it).apply()
+        }
+        tvName = Settings.Global.getString(app.contentResolver, "device_name")
+            ?.takeIf { it.isNotBlank() } ?: Build.MODEL ?: "Android TV"
+        Thread({ runServer() }, "tv-remote-accept").apply { isDaemon = true }.start()
+    }
+
+    /** Removes every paired phone; each must pair again. */
+    fun forgetAllDevices() {
+        trustPrefs().edit().clear().apply()
+        activeConnection?.close()
+    }
+
+    // ---- Server / discovery ----
+
+    private fun runServer() {
+        val socket = try { ServerSocket(0) } catch (e: Exception) {
+            Log.e(TAG, "Cannot open server socket", e); return
+        }
+        server = socket
+        registerService(socket.localPort)
+        while (!socket.isClosed) {
+            try {
+                val client = socket.accept()
+                Thread({ Connection(client).run() }, "tv-remote-conn").apply { isDaemon = true }.start()
+            } catch (e: Exception) {
+                if (!socket.isClosed) Log.w(TAG, "accept failed", e)
+            }
+        }
+    }
+
+    private fun registerService(port: Int) {
+        try {
+            val info = NsdServiceInfo().apply {
+                serviceName = "Hamrahang-$tvName"
+                serviceType = RemoteProtocol.SERVICE_TYPE.removeSuffix(".")
+                setPort(port)
+                setAttribute(RemoteProtocol.ATTR_TV_ID, tvId)
+                setAttribute(RemoteProtocol.ATTR_TV_NAME, tvName)
+            }
+            val nsd = app.getSystemService(Context.NSD_SERVICE) as NsdManager
+            nsd.registerService(info, NsdManager.PROTOCOL_DNS_SD, object : NsdManager.RegistrationListener {
+                override fun onServiceRegistered(info: NsdServiceInfo) = Unit
+                override fun onRegistrationFailed(info: NsdServiceInfo, errorCode: Int) {
+                    Log.w(TAG, "NSD registration failed: $errorCode")
+                }
+                override fun onServiceUnregistered(info: NsdServiceInfo) = Unit
+                override fun onUnregistrationFailed(info: NsdServiceInfo, errorCode: Int) = Unit
+            })
+        } catch (e: Exception) {
+            Log.w(TAG, "NSD unavailable", e)
+        }
+    }
+
+    // ---- Trusted devices ----
+
+    private fun trustPrefs() = app.getSharedPreferences("tv_remote_trust", Context.MODE_PRIVATE)
+
+    private fun secretFor(deviceId: String): ByteArray? =
+        trustPrefs().getString("dev_$deviceId", null)?.substringBefore('|')
+            ?.let { runCatching { RemoteCrypto.fromHex(it) }.getOrNull() }
+
+    private fun trust(deviceId: String, name: String, secret: ByteArray) {
+        trustPrefs().edit().putString("dev_$deviceId", RemoteCrypto.toHex(secret) + "|" + name).apply()
+    }
+
+    // ---- Pairing UI (main thread) ----
+
+    private fun showPairingCode(code: String, deviceName: String) {
+        main.post {
+            dismissPairing()
+            val act = UiNavigator.currentActivity()
+            val message = app.getString(R.string.tv_remote_pair_message, deviceName, code)
+            if (act == null || act.isFinishing) {
+                MessageManager.info(message, 60_000)
+                return@post
+            }
+            pairingDialog = AlertDialog.Builder(act)
+                .setTitle(R.string.tv_remote_pair_title)
+                .setMessage(message)
+                .setCancelable(true)
+                .setOnCancelListener { pairing = null }
+                .show()
+        }
+    }
+
+    private fun dismissPairing() {
+        pairingDialog?.dismiss()
+        pairingDialog = null
+    }
+
+    // ---- Playback on the TV (main thread) ----
+
+    private val receiverEvents = object : ReceiverEvents {
+        override fun onEnded() { activeConnection?.sendNow(RemoteProtocol.msg(RemoteProtocol.T_FINISHED)) }
+        override fun onFailed() { activeConnection?.sendNow(RemoteProtocol.msg(RemoteProtocol.T_ERROR)) }
+        override fun onSkip(direction: Int) {
+            activeConnection?.sendNow(RemoteProtocol.msg(RemoteProtocol.T_SKIP) { put("dir", direction) })
+        }
+    }
+
+    private fun handleCommand(message: JSONObject) {
+        when (message.optString("t")) {
+            RemoteProtocol.T_LOAD -> load(message)
+            RemoteProtocol.T_PLAY -> PlayerManager.resume()
+            RemoteProtocol.T_PAUSE -> PlayerManager.pause()
+            RemoteProtocol.T_SEEK -> PlayerManager.seekTo(message.optLong("pos"))
+            RemoteProtocol.T_STOP -> PlayerManager.stop()
+            RemoteProtocol.T_LYRICS -> {
+                val body = message.optString("body").takeIf { it.isNotBlank() } ?: return
+                PlayerState.updatePlaybackInfo { copy(lyrics = body) }
+            }
+        }
+    }
+
+    private fun load(message: JSONObject) {
+        val url = message.optString("url")
+        if (!url.startsWith("http://") && !url.startsWith("https://")) return
+        val isVideo = message.optBoolean("video")
+        val artwork = message.optString("art").takeIf { it.isNotBlank() }
+        val lyrics = message.optString("lyrics").takeIf { it.isNotBlank() }
+        val media = PlayerMedia(
+            id = message.optString("id").takeIf { it.isNotBlank() },
+            title = message.optString("title"),
+            artist = message.optString("artist"),
+            artwork = artwork,
+            sources = listOf(MediaSource(url = url, mime = message.optString("mime").takeIf { it.isNotBlank() })),
+            type = if (isVideo) MediaType.VIDEO else MediaType.AUDIO
+        )
+        PlayerManager.receiverEvents = receiverEvents
+        PlayerManager.play(
+            app,
+            media,
+            autoPlay = message.optBoolean("auto", true),
+            startPositionMs = message.optLong("start")
+        )
+        PlayerState.updatePlaybackInfo { copy(lyrics = lyrics, lyricsEntries = emptyList()) }
+        PlaybackArtwork.show(artwork)
+        UiNavigator.openRemotePlayer(isVideo)
+    }
+
+    private fun onControllerGone(connection: Connection) {
+        if (activeConnection === connection) {
+            activeConnection = null
+            main.post {
+                if (PlayerManager.receiverEvents === receiverEvents) PlayerManager.receiverEvents = null
+            }
+        }
+    }
+
+    // ---- One controller connection ----
+
+    private class Connection(private val socket: Socket) {
+        private val reader = BufferedReader(InputStreamReader(socket.getInputStream(), Charsets.UTF_8))
+        private val writer = BufferedWriter(OutputStreamWriter(socket.getOutputStream(), Charsets.UTF_8))
+        private val sender = Executors.newSingleThreadExecutor()
+        private var deviceId = ""
+        private var deviceName = ""
+        private var nonce = ""
+        @Volatile private var authenticated = false
+        @Volatile private var closed = false
+        private var reporter: Runnable? = null
+        private var lastState: PlaybackState? = null
+        private var lastPosition = -1L
+
+        fun run() {
+            try {
+                socket.soTimeout = 0
+                while (!closed) {
+                    val message = RemoteProtocol.read(reader) ?: break
+                    handle(message)
+                }
+            } catch (e: Exception) {
+                Log.d(TAG, "connection ended: ${e.message}")
+            } finally {
+                close()
+            }
+        }
+
+        private fun handle(message: JSONObject) {
+            when (message.optString("t")) {
+                RemoteProtocol.T_HELLO -> {
+                    deviceId = message.optString("id")
+                    deviceName = message.optString("name").ifBlank { "Phone" }
+                    nonce = RemoteCrypto.randomHex(16)
+                    val paired = deviceId.isNotBlank() && secretFor(deviceId) != null
+                    sendNow(RemoteProtocol.msg(RemoteProtocol.T_CHALLENGE) {
+                        put("nonce", nonce); put("paired", paired)
+                        put("tvId", tvId); put("tvName", tvName); put("v", RemoteProtocol.PROTOCOL_VERSION)
+                    })
+                }
+                RemoteProtocol.T_AUTH -> authenticate(message.optString("mac"))
+                RemoteProtocol.T_PAIR_REQUEST -> startPairing()
+                RemoteProtocol.T_PAIR_CONFIRM -> confirmPairing(message.optString("proof"))
+                RemoteProtocol.T_BYE -> close()
+                else -> if (authenticated) main.post { handleCommand(message) }
+            }
+        }
+
+        private fun authenticate(mac: String) {
+            val secret = secretFor(deviceId)
+            val ok = secret != null && nonce.isNotEmpty() && runCatching {
+                RemoteCrypto.constantTimeEquals(
+                    RemoteCrypto.fromHex(mac),
+                    RemoteCrypto.fromHex(RemoteCrypto.sessionMac(secret, nonce, deviceId))
+                )
+            }.getOrDefault(false)
+            if (!ok) {
+                sendNow(RemoteProtocol.msg(RemoteProtocol.T_AUTH_FAILED))
+                close()
+                return
+            }
+            authenticated = true
+            val previous = activeConnection
+            activeConnection = this
+            if (previous !== this) previous?.close()
+            sendNow(RemoteProtocol.msg(RemoteProtocol.T_READY))
+            startReporting()
+        }
+
+        private fun startPairing() {
+            if (deviceId.isBlank()) { close(); return }
+            main.post {
+                val existing = pairing
+                if (existing != null && existing.expiresAt > System.currentTimeMillis()) {
+                    sendNow(RemoteProtocol.msg(RemoteProtocol.T_PAIR_FAILED) { put("reason", "busy") })
+                    return@post
+                }
+                val code = RemoteCrypto.randomCode(RemoteProtocol.PAIRING_CODE_DIGITS)
+                val pairingNonce = RemoteCrypto.randomHex(16)
+                pairing = PendingPairing(
+                    code, pairingNonce, deviceId, deviceName,
+                    System.currentTimeMillis() + RemoteProtocol.PAIRING_TIMEOUT_MS
+                )
+                showPairingCode(code, deviceName)
+                sendNow(RemoteProtocol.msg(RemoteProtocol.T_PAIR_CHALLENGE) { put("nonce", pairingNonce) })
+            }
+        }
+
+        private fun confirmPairing(proof: String) {
+            main.post {
+                val pending = pairing
+                if (pending == null || pending.deviceId != deviceId ||
+                    pending.expiresAt < System.currentTimeMillis()
+                ) {
+                    sendNow(RemoteProtocol.msg(RemoteProtocol.T_PAIR_FAILED) { put("reason", "expired") })
+                    return@post
+                }
+                val expected = RemoteCrypto.pairingProof(pending.code, pending.nonce, pending.deviceId)
+                val ok = proof.length == expected.length &&
+                    RemoteCrypto.constantTimeEquals(proof.toByteArray(), expected.toByteArray())
+                if (!ok) {
+                    pending.attempts++
+                    if (pending.attempts >= RemoteProtocol.MAX_PAIRING_ATTEMPTS) {
+                        pairing = null
+                        dismissPairing()
+                    }
+                    sendNow(RemoteProtocol.msg(RemoteProtocol.T_PAIR_FAILED) { put("reason", "wrong_code") })
+                    return@post
+                }
+                val secret = RemoteCrypto.randomBytes(32)
+                trust(pending.deviceId, pending.deviceName, secret)
+                pairing = null
+                dismissPairing()
+                val masked = RemoteCrypto.xor(secret, RemoteCrypto.pairingMask(pending.code, pending.nonce))
+                sendNow(RemoteProtocol.msg(RemoteProtocol.T_PAIR_OK) { put("secret", RemoteCrypto.toHex(masked)) })
+                MessageManager.info(app.getString(R.string.tv_remote_paired, pending.deviceName))
+            }
+        }
+
+        /** Pushes player state and progress to the phone while it is connected. */
+        private fun startReporting() {
+            val task = object : Runnable {
+                override fun run() {
+                    if (closed || activeConnection !== this@Connection) return
+                    val ui = PlayerState.uiState.value
+                    if (ui.playbackState != lastState) {
+                        lastState = ui.playbackState
+                        sendNow(RemoteProtocol.msg(RemoteProtocol.T_STATE) { put("s", ui.playbackState.name) })
+                    }
+                    if (ui.position != lastPosition) {
+                        lastPosition = ui.position
+                        sendNow(RemoteProtocol.msg(RemoteProtocol.T_PROGRESS) {
+                            put("pos", ui.position); put("dur", ui.duration)
+                        })
+                    }
+                    main.postDelayed(this, 500L)
+                }
+            }
+            reporter = task
+            main.post(task)
+        }
+
+        fun sendNow(message: JSONObject) {
+            if (closed) return
+            try {
+                sender.execute {
+                    try { RemoteProtocol.send(writer, message) } catch (_: Exception) { close() }
+                }
+            } catch (_: Exception) { }
+        }
+
+        fun close() {
+            if (closed) return
+            closed = true
+            reporter?.let { main.removeCallbacks(it) }
+            runCatching { socket.close() }
+            sender.shutdown()
+            onControllerGone(this)
+        }
+    }
+}

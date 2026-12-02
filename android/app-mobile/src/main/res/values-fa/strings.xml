@@ -271,4 +271,21 @@
     <string name="lyrics_text_larger">بزرگ‌تر کردن متن</string>
     <string name="lyrics_text_smaller">کوچک‌تر کردن متن</string>
     <string name="cast_unavailable">پخش روی تلویزیون در این دستگاه در دسترس نیست</string>
+    <string name="remote_picker_title">پخش روی</string>
+    <string name="remote_connected_header">متصل</string>
+    <string name="remote_playing_on">در حال پخش روی %1$s</string>
+    <string name="remote_disconnect">برای قطع اتصال ضربه بزنید</string>
+    <string name="remote_section_tv">همراهنگ تی‌وی</string>
+    <string name="remote_section_cast">دستگاه‌های Cast</string>
+    <string name="remote_searching">در حال جست‌وجوی تلویزیون در این شبکه…</string>
+    <string name="remote_no_cast">دستگاه Cast پیدا نشد</string>
+    <string name="remote_paired">جفت‌شده</string>
+    <string name="remote_needs_pairing">نیاز به جفت‌سازی</string>
+    <string name="remote_connecting">در حال اتصال به %1$s…</string>
+    <string name="remote_connect_failed">اتصال به تلویزیون ممکن نشد. اپ همراهنگ را روی آن باز کنید و دوباره تلاش کنید.</string>
+    <string name="remote_pair_failed">جفت‌سازی ناموفق بود یا کد منقضی شد</string>
+    <string name="remote_pair_title">جفت‌سازی با %1$s</string>
+    <string name="remote_pair_message">کدی را که روی تلویزیون نمایش داده شده وارد کنید.</string>
+    <string name="remote_pair_wrong">کد اشتباه است. تلویزیون را بررسی کنید و دوباره تلاش کنید.</string>
+    <string name="remote_pair_hint">کد ۶ رقمی</string>
 </resources>

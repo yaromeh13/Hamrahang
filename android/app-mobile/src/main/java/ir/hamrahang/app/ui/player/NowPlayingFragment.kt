@@ -224,13 +224,14 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
 
         listOf(R.id.nowPlayingCast, R.id.nowPlayingCastLand).forEach { id ->
             view.findViewById<ImageButton>(id).setOnClickListener {
-                ir.hamrahang.app.cast.CastDialogs.show(requireActivity())
+                ir.hamrahang.app.cast.RemotePicker.show(requireActivity())
             }
         }
-        // Highlight the cast buttons while a Cast session is connected.
+        // Highlight the cast buttons while a Cast device or Hamrahang TV is connected.
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                ir.hamrahang.app.cast.CastBridge.connected.collect { connected ->
+                ir.hamrahang.app.cast.RemotePlaybackRouter.connectedLabel.collect { label ->
+                    val connected = label != null
                     val tint = android.content.res.ColorStateList.valueOf(
                         if (connected) android.graphics.Color.parseColor("#BB231A") else android.graphics.Color.WHITE
                     )

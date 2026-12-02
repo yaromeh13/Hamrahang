@@ -33,7 +33,8 @@ class MainActivity : BaseActivity(),
     NavFragment.NavCallback {
     private lateinit var binding: ActivityMainBinding
     private var lastBackPressTime: Long = 0L
-    private var isPlayerFullscreen = false
+    var isPlayerFullscreen = false
+        private set
     private var recoverySyncJob: Job? = null
     private var apiReachable = false
 
