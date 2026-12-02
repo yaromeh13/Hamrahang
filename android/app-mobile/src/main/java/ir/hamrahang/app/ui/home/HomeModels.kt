@@ -45,7 +45,9 @@ data class HomeCard(
     val contentType: ContentType?,
     val artists: List<Artist> = emptyList(),
     val playCount: Long? = null,
-    val liveItem: LiveItem? = null
+    val liveItem: LiveItem? = null,
+    /** Original one-based position in a mixed server feed, when applicable. */
+    val feedPosition: Int? = null
 )
 
 data class HomeSection(
@@ -100,16 +102,19 @@ fun HomeData.toUi(context: Context): List<HomeSection> = buildList {
             when (val item = entry.content) {
                 is HomeFeedContent.SongItem -> HomeCard(
                     item.value.id, item.value.displayTitle(), names(item.value.artists),
-                    item.value.thumb, ContentType.SONG, item.value.artists, item.value.meta?.ncp
+                    item.value.thumb, ContentType.SONG, item.value.artists, item.value.meta?.ncp,
+                    feedPosition = entry.position
                 )
                 is HomeFeedContent.PodcastItem -> HomeCard(
                     item.value.id, item.value.displayTitle(), names(item.value.artists),
-                    item.value.thumb, ContentType.PODCAST, item.value.artists, item.value.meta?.ncp
+                    item.value.thumb, ContentType.PODCAST, item.value.artists, item.value.meta?.ncp,
+                    feedPosition = entry.position
                 )
-                is HomeFeedContent.VideoItem -> videoCard(item.value, ContentType.VIDEO)
-                is HomeFeedContent.MusicVideoItem -> videoCard(item.value, ContentType.MUSICVIDEO)
+                is HomeFeedContent.VideoItem -> videoCard(item.value, ContentType.VIDEO).copy(feedPosition = entry.position)
+                is HomeFeedContent.MusicVideoItem -> videoCard(item.value, ContentType.MUSICVIDEO).copy(feedPosition = entry.position)
                 is HomeFeedContent.AlbumItem -> HomeCard(
-                    item.value.id, item.value.displayTitle(), "", item.value.thumb, ContentType.ALBUM
+                    item.value.id, item.value.displayTitle(), "", item.value.thumb, ContentType.ALBUM,
+                    feedPosition = entry.position
                 )
                 null -> null
             }
