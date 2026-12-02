@@ -2,6 +2,7 @@ package ir.hamrahang.app.cast
 
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.view.ViewGroup
 import android.widget.Toast
 import androidx.fragment.app.FragmentActivity
 import androidx.mediarouter.app.MediaRouteChooserDialogFragment
@@ -53,6 +54,15 @@ class HamrahangCastChooserDialogFragment : MediaRouteChooserDialogFragment() {
 class HamrahangCastControllerDialogFragment : MediaRouteControllerDialogFragment() {
     override fun onStart() {
         super.onStart()
+        dialog?.window?.let { window ->
+            // The dynamic Cast controller uses a tall window by default.
+            // Keep its content-sized popup bounds so the rounded background
+            // surrounds the dialog instead of filling the screen behind it.
+            window.setLayout(
+                window.attributes.width,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        }
         applyHamrahangDialogBackground()
     }
 }
