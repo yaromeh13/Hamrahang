@@ -24,6 +24,7 @@ class App : Application() {
             override fun error(text: String) = toast(text)
         }
         PlaybackManager.init(this)
+        PlayerManager.remote = ir.hamrahang.app.cast.RemotePlaybackRouter
         ir.hamrahang.app.cast.CastBridge.init(this)
     }
 
