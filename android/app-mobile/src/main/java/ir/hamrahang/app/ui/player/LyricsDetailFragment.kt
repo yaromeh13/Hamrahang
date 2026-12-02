@@ -133,13 +133,31 @@ class LyricsDetailFragment : Fragment(R.layout.fragment_lyrics_detail_mobile) {
         recycler.addOnItemTouchListener(object : RecyclerView.SimpleOnItemTouchListener() {
             private var lastEventTime = Long.MIN_VALUE
             private var lastAction = -1
+            private var lastPointerCount = -1
+            private var lastX0 = Float.NaN
+            private var lastY0 = Float.NaN
+            private var lastX1 = Float.NaN
+            private var lastY1 = Float.NaN
 
             private fun feedDetector(event: android.view.MotionEvent): Boolean {
-                // RecyclerView may deliver the event to both intercept and touch callbacks.
-                // Feed each physical event to ScaleGestureDetector only once.
-                if (event.eventTime != lastEventTime || event.actionMasked != lastAction) {
+                // Avoid processing the same event twice while still accepting distinct
+                // MOVE events that happen to share the same millisecond timestamp.
+                val x0 = if (event.pointerCount > 0) event.getX(0) else Float.NaN
+                val y0 = if (event.pointerCount > 0) event.getY(0) else Float.NaN
+                val x1 = if (event.pointerCount > 1) event.getX(1) else Float.NaN
+                val y1 = if (event.pointerCount > 1) event.getY(1) else Float.NaN
+                val duplicate = event.eventTime == lastEventTime &&
+                    event.actionMasked == lastAction &&
+                    event.pointerCount == lastPointerCount &&
+                    x0 == lastX0 && y0 == lastY0 && x1 == lastX1 && y1 == lastY1
+                if (!duplicate) {
                     lastEventTime = event.eventTime
                     lastAction = event.actionMasked
+                    lastPointerCount = event.pointerCount
+                    lastX0 = x0
+                    lastY0 = y0
+                    lastX1 = x1
+                    lastY1 = y1
                     scaleDetector.onTouchEvent(event)
                 }
                 return scaleDetector.isInProgress
