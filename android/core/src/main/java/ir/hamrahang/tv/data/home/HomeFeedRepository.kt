@@ -60,7 +60,7 @@ class HomeFeedRepository(
 
         if (shouldFetch) {
             try {
-                refreshPromoted()
+                return refreshPromoted()
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
@@ -68,9 +68,7 @@ class HomeFeedRepository(
             }
         }
 
-        return resolveLocalFeed(
-            if (shouldFetch) dao.getItems(PROMOTED_FEED) else cachedItems
-        )
+        return resolveLocalFeed(cachedItems)
     }
 
     suspend fun refreshPromoted(): List<HomeFeedEntry> {
