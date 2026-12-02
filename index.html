@@ -5927,8 +5927,23 @@ try {
                         }
                     }
                 } else {
-                    SN[key] = value.slice(0);
+                    var tableName = key.indexOf('video') >= 0 ? 'video' :
+                        (key.indexOf('song') >= 0 ? 'song' :
+                        (key.indexOf('artist') >= 0 ? 'artist' : 'playlist'));
+                    SN[key] = [];
+                    for (var k = 0; k < value.length; k++) {
+                        if (SN[tableName] && SN[tableName][value[k]]) {
+                            SN[key].push(value[k]);
+                        }
+                    }
                 }
+            }
+            if (isArray(SN.promoted)) {
+                var validPromoted = [];
+                for (var m = 0; m < SN.promoted.length; m++) {
+                    if (HomeItemExists(SN.promoted[m])) { validPromoted.push(SN.promoted[m]); }
+                }
+                SN.promoted = validPromoted;
             }
             return true;
         } catch (e) {
