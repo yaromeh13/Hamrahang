@@ -6031,7 +6031,7 @@ try {
 
     function CRPM() {
         var refs = isArray(SN.promoted) ? SN.promoted.slice(0, 4) : [];
-        var section, head, title, outer;
+        var section, outer;
         var i, ref, item, type, card, box, link, art, placeholder;
         var thumb, image, name, artistText, artistLink, meta, queue = [];
         var playable = [];
@@ -6039,12 +6039,8 @@ try {
         if (!refs.length) { return; }
 
         section = OA(document.createElement('div'), {
-            className: 'section-carousel-container p-top-3 promoted-section'
+            className: 'section-carousel-container p-top-1 promoted-section'
         });
-        head = OA(document.createElement('div'), { className: 'section-header' });
-        title = OA(document.createElement('h2'), { className: 'title', innerHTML: 'Promoted' });
-        head.appendChild(title);
-        section.appendChild(head);
         outer = OA(document.createElement('div'), { className: 'container video promoted-container' });
         section.appendChild(outer);
 
@@ -6150,7 +6146,7 @@ try {
             { key: 'latest_video', label: 'Latest Videos', href: '/video/latest', type: 'video' },
             { key: 'top_artist', label: 'Top Artists', href: '/artist/top', type: 'artist' }
         ];
-        var i, row, ids, head, heading, link;
+        var i, row, ids;
         var hero, tab, ha0, ha1, ha2, ha3, ha5, ha6;
 
         MCNT.innerHTML = '';
@@ -6185,17 +6181,6 @@ try {
             row = rows[i];
             ids = SN[row.key];
             if (!isArray(ids) || !ids.length) { continue; }
-
-            head = OA(document.createElement('div'), { className: 'section-header p-top-3' });
-            heading = OA(document.createElement('h2'), { className: 'title', innerHTML: row.label });
-            link = OA(document.createElement('a'), {
-                className: 'see-all',
-                innerHTML: 'See All',
-                href: row.href
-            });
-            head.appendChild(heading);
-            head.appendChild(link);
-            MCNT.appendChild(head);
 
             if (row.type === 'video') {
                 CRVN(ids, 'musicvideo', null);
