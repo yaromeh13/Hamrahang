@@ -30,6 +30,7 @@
     <string name="section_history_songs">اخیراً پخش‌شده</string>
     <string name="section_history_musicvideos">موزیک ویدیوهای اخیر</string>
     <string name="section_history_videos">ویدیوهای اخیر</string>
+    <string name="section_promoted">ویژه</string>
     <string name="section_top_songs">برترین آهنگ‌ها</string>
     <string name="section_latest_songs">آخرین آهنگ‌ها</string>
     <string name="section_latest_podcasts">آخرین پادکست‌ها</string>
