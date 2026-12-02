@@ -6734,6 +6734,7 @@ if (!empty($_SESSION['loggedin'])) {
         for (const i of Arr_sm) {
             await gjs(i);
         }
+        SaveHomeCache();
         LoadProfile();
         LoadSettingsFromStorage();
         ensurePlayer();
@@ -7035,27 +7036,43 @@ if (!empty($_SESSION['loggedin'])) {
     }
 
 
-    // Ordered heterogeneous Home feed. The endpoint returns full Mini Cards,
-    // so merge them directly into SN without any follow-up resolve requests.
-    const HOME_PROMOTED_CACHE_KEY = 'ha_home_promoted_v1';
-    const HOME_FEED_TTL_ENABLED = false;
-    const HOME_FEED_TTL_MILLIS = 60 * 60 * 1000;
+    // Home lists are cached together as references only. Full card records stay in their
+    // normal SN tables; promoted keeps its original mixed order through { id, type } refs.
+    const HOME_CACHE_KEY = 'ha_home';
+    const HOME_LIST_KEYS = [
+        'promoted',
+        'top_video',
+        'top_song',
+        'latest_song',
+        'latest_video',
+        'top_artist',
+        'top_playlist'
+    ];
     const HOME_PROMOTED_TYPES = ['song', 'podcast', 'video', 'musicvideo', 'album'];
 
-    function ReadPromotedHomeCache() {
+    function SaveHomeCache() {
+        const cache = { savedAt: Date.now() };
+        HOME_LIST_KEYS.forEach((key) => {
+            const value = key === 'promoted' ? SN.promoted : SN[key];
+            if (Array.isArray(value)) {
+                cache[key] = key === 'promoted'
+                    ? value.map(item => ({ id: item.id, type: item.type }))
+                    : value.slice();
+            } else {
+                cache[key] = [];
+            }
+        });
+
         try {
-            const raw = localStorage.getItem(HOME_PROMOTED_CACHE_KEY);
-            if (!raw) return null;
-            const cache = JSON.parse(raw);
-            if (!cache || !Array.isArray(cache.items)) return null;
-            return cache;
+            localStorage.setItem(HOME_CACHE_KEY, JSON.stringify(cache));
         } catch (e) {
-            return null;
+            console.warn('Home cache save failed:', e && e.message ? e.message : e);
         }
     }
 
     function PromotedItemExists(item) {
-        return !!(SN[item.type] && SN[item.type][item.id]);
+        return !!(item && item.id != null && item.type &&
+            SN[item.type] && SN[item.type][item.id]);
     }
 
     function StorePromotedMiniCards(items) {
@@ -7077,72 +7094,42 @@ if (!empty($_SESSION['loggedin'])) {
     }
 
     async function LoadPromotedHomeFeed() {
-        const cache = ReadPromotedHomeCache();
-        const cachedItems = cache && Array.isArray(cache.items) ? cache.items : null;
-        const cacheFresh = HOME_FEED_TTL_ENABLED && cache &&
-            Number(cache.savedAt) > 0 &&
-            Date.now() - Number(cache.savedAt) < HOME_FEED_TTL_MILLIS;
-
-        let items = cachedItems;
-        if (!cacheFresh) {
-            try {
-                const response = await gjs(['media', 'promoted']);
-                if (!response || response.error || !Array.isArray(response.items)) {
-                    throw new Error(response && response.error ? response.error : 'Invalid promoted feed');
-                }
-
-                const freshItems = response.items.map(item => ({
-                    ...item,
-                    position: Number(item.position),
-                    type: String(item.type || ''),
-                    id: String(item.id == null ? '' : item.id)
-                })).sort((a, b) => a.position - b.position);
-
-                if (freshItems.some(item =>
-                    !Number.isInteger(item.position) || item.position < 1 ||
-                    !item.id || HOME_PROMOTED_TYPES.indexOf(item.type) === -1 ||
-                    !item.name || !item.meta
-                )) throw new Error('Promoted feed contains incomplete Mini Cards');
-
-                if (new Set(freshItems.map(item => item.position)).size !== freshItems.length) {
-                    throw new Error('Promoted feed contains duplicate positions');
-                }
-
-                StorePromotedMiniCards(freshItems.map(item => ({
-                    ...item,
-                    artists: Array.isArray(item.artists)
-                        ? item.artists.map(artist =>
-                            artist && typeof artist === 'object' ? { ...artist } : artist
-                        )
-                        : item.artists
-                })));
-                items = freshItems;
-                try {
-                    localStorage.setItem(HOME_PROMOTED_CACHE_KEY, JSON.stringify({
-                        savedAt: Date.now(),
-                        items: freshItems
-                    }));
-                } catch (e) {
-                    console.warn('Promoted feed cache save failed:', e && e.message ? e.message : e);
-                }
-            } catch (e) {
-                console.warn('Promoted feed refresh failed:', e && e.message ? e.message : e);
-                items = cachedItems;
-            }
-        }
-
-        if (!Array.isArray(items) || !items.length) return [];
         try {
-            StorePromotedMiniCards(items);
+            const response = await gjs(['media', 'promoted']);
+            if (!response || response.error || !Array.isArray(response.items)) {
+                throw new Error(response && response.error ? response.error : 'Invalid promoted feed');
+            }
+
+            // API order is authoritative; do not store or sort by position on the client.
+            const freshItems = response.items.map(item => ({
+                ...item,
+                type: String(item.type || ''),
+                id: String(item.id == null ? '' : item.id)
+            }));
+
+            if (freshItems.some(item =>
+                !item.id || HOME_PROMOTED_TYPES.indexOf(item.type) === -1 ||
+                !item.name || !item.meta
+            )) throw new Error('Promoted feed contains incomplete Mini Cards');
+
+            StorePromotedMiniCards(freshItems.map(item => ({
+                ...item,
+                artists: Array.isArray(item.artists)
+                    ? item.artists.map(artist =>
+                        artist && typeof artist === 'object' ? { ...artist } : artist
+                    )
+                    : item.artists
+            })));
+
+            // SN.promoted contains references only; card data remains in its type table.
+            SN.promoted = freshItems.map(item => ({ id: item.id, type: item.type }));
+            SaveHomeCache();
         } catch (e) {
-            console.warn('Promoted cached Mini Cards restore failed:', e && e.message ? e.message : e);
-            return [];
+            console.warn('Promoted feed refresh failed:', e && e.message ? e.message : e);
+            if (!Array.isArray(SN.promoted)) SN.promoted = [];
         }
 
-        return items
-            .filter(PromotedItemExists)
-            .sort((a, b) => Number(a.position) - Number(b.position))
-            .map(item => ({ id: item.id, type: item.type, position: item.position }));
+        return SN.promoted.filter(PromotedItemExists);
     }
 
     async function CRHP(P, QS) {
