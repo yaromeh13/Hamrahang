@@ -12,13 +12,19 @@
         android:id="@+id/imgIcon"
         android:layout_width="18dp"
         android:layout_height="18dp"
+        android:layout_gravity="center_vertical"
+        android:gravity="center"
+        android:scaleType="fitCenter"
         android:color="#B0FFFFFF"/>
 
     <TextView
         android:id="@+id/txtValue"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:layout_gravity="center_vertical"
         android:layout_marginStart="6dp"
+        android:includeFontPadding="false"
+        android:gravity="center_vertical"
         android:textColor="#DDFFFFFF"
         android:textSize="14sp"/>
 
