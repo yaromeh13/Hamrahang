@@ -9536,6 +9536,7 @@ try {
         QS = QS || 'top';
 
         var routeMap = {
+            'media_promoted': { a: 7, key: 'promoted',       fetch: ['media', 'promoted'] },
             'video_top':      { a: 1, key: 'top_video',      fetch: ['video', 'top'] },
             'video_latest':   { a: 2, key: 'latest_video',   fetch: ['video', 'latest'] },
             'song_top':       { a: 3, key: 'top_song',       fetch: ['song', 'top'] },
@@ -9547,7 +9548,9 @@ try {
         };
             
         // مسیرهای اختصاصی (جزئیات یک آیتم، نه لیست) که خودشون fetch مستقل دارن
-        if (P == 'video' && !routeMap['video_' + QS]) {
+        if (P == 'media' && QS === 'promoted') {
+            // Promoted is a dedicated listing route, not a video detail.
+        } else if (P == 'video' && !routeMap['video_' + QS]) {
             CREP('video', QS, callback);
             return;
         }
@@ -9595,16 +9598,18 @@ try {
             MCNT.appendChild(hero);
     
             var tab = OA(document.createElement("div"), {className: "main-tabs p-top-1"});
+            var ha0 = OA(document.createElement("a"), {className: "item" + (a == 7 ? ' active' : ''), href: "/media/promoted", innerHTML: "Promoted"});
             var ha1 = OA(document.createElement("a"), {className: "item" + (a == 1 ? ' active' : ''), href: "/video/top", innerHTML: "Top Video"});
             var ha2 = OA(document.createElement("a"), {className: "item" + (a == 2 ? ' active' : ''), href: "/video/latest", innerHTML: "New Video"});
             var ha3 = OA(document.createElement("a"), {className: "item" + (a == 3 ? ' active' : ''), href: "/song/top", innerHTML: "Top Song"});
             var ha5 = OA(document.createElement("a"), {className: "item" + (a == 5 ? ' active' : ''), href: "/song/latest", innerHTML: "Latest Song"});
             var ha6 = OA(document.createElement("a"), {className: "item" + (a == 6 ? ' active' : ''), href: "/artist/top", innerHTML: "Top Artist"});
     
-            tab.appendChild(ha1); tab.appendChild(ha2); tab.appendChild(ha3); tab.appendChild(ha5); tab.appendChild(ha6);
+            tab.appendChild(ha0); tab.appendChild(ha1); tab.appendChild(ha2); tab.appendChild(ha3); tab.appendChild(ha5); tab.appendChild(ha6);
             MCNT.appendChild(tab);
     
-            if (P == 'video') { CRVN(ar, 'musicvideo', null); }
+            if (P == 'media' && QS === 'promoted') { CRPM(); }
+            else if (P == 'video') { CRVN(ar, 'musicvideo', null); }
             if (P == 'song')  { CRSS(ar, 'song'); }
             if (P == 'artist') { CRAS(ar); }            
 
