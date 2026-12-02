@@ -12,6 +12,9 @@ import androidx.core.widget.NestedScrollView
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import android.os.Bundle
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ImageSpan
 import android.os.Handler
 import android.os.Looper
 import android.view.View
@@ -48,6 +51,7 @@ import ir.hamrahang.app.ui.home.toUi
 import ir.hamrahang.app.ui.live.LivePlayback
 import ir.hamrahang.app.ui.player.PlaybackStarter
 import ir.hamrahang.app.ui.player.VideoActivity
+import ir.hamrahang.app.util.formatCompactCount
 import ir.hamrahang.tv.data.local.ContentType
 import ir.hamrahang.tv.data.live.LiveItem
 import ir.hamrahang.tv.data.live.LiveRepository
@@ -98,6 +102,7 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
     private var mediaTitle = ""
     private var mediaSubtitle = ""
     private var mediaDurationSeconds: Long? = null
+    private var mediaPlayCount: Long? = null
     private var artworkUrl: String? = null
     private var mediaType = ContentType.VIDEO
     private var favoriteId: Long? = null
@@ -292,6 +297,7 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
                         if (live != null) {
                             mediaTitle = live.displayTitle()
                             mediaDurationSeconds = null
+                            mediaPlayCount = null
                             mediaSubtitle = live.owner?.takeIf { it.id != 0L }?.name.orEmpty()
                             artworkUrl = live.thumb
                             bindMediaText(mediaTitle, mediaSubtitle, artworkUrl)
@@ -311,6 +317,7 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
                     ContentType.MUSICVIDEO -> {
                         val video = MusicVideoRepository().getMusicVideo(mediaId)
                         mediaDurationSeconds = video.meta?.dur
+                        mediaPlayCount = video.meta?.ncp
                         artists = video.artists
                         mediaTitle = video.displayTitle()
                         mediaSubtitle = artists.joinToString(" · ") { it.displayTitle() }
@@ -328,6 +335,7 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
                     else -> {
                         val video = VideoRepository().getVideo(mediaId)
                         mediaDurationSeconds = video.meta?.dur
+                        mediaPlayCount = video.meta?.ncp
                         artists = video.artists
                         mediaTitle = video.displayTitle()
                         mediaSubtitle = artists.joinToString(" · ") { it.displayTitle() }
@@ -701,11 +709,32 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
             return
         }
         val includeHours = durationMs >= 60L * 60L * 1000L
-        label.text = if (started) {
+        val timeText = if (started) {
             val position = controller?.currentPosition?.coerceAtLeast(0L) ?: 0L
             "${formatPlaybackTime(position, includeHours)}/${formatPlaybackTime(durationMs, includeHours)}"
         } else {
             formatPlaybackTime(durationMs, includeHours)
+        }
+        val countText = formatCompactCount(mediaPlayCount)
+        if (countText == null) {
+            label.text = timeText
+        } else {
+            val text = SpannableStringBuilder(timeText)
+            text.append("  ")
+            val icon = requireNotNull(requireContext().getDrawable(R.drawable.ic_play)).mutate()
+            val iconSize = (12 * resources.displayMetrics.density).toInt()
+            icon.setBounds(0, 0, iconSize, iconSize)
+            icon.setTint(0xCCFFFFFF.toInt())
+            val iconStart = text.length
+            text.append(" ")
+            text.setSpan(
+                ImageSpan(icon, ImageSpan.ALIGN_CENTER),
+                iconStart,
+                text.length,
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+            )
+            text.append(" ").append(countText)
+            label.text = text
         }
         label.isVisible = true
     }
