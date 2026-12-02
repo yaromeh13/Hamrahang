@@ -3,6 +3,9 @@ package ir.hamrahang.app.ui.video
 import android.content.ComponentName
 import android.content.res.Configuration
 import android.content.Intent
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.drawable.Drawable
 import android.graphics.Color
 import android.util.TypedValue
 import android.view.ViewGroup
@@ -728,7 +731,7 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
             val iconStart = text.length
             text.append(" ")
             text.setSpan(
-                ImageSpan(icon, ImageSpan.ALIGN_CENTER),
+                VerticallyCenteredImageSpan(icon),
                 iconStart,
                 text.length,
                 Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
@@ -858,5 +861,38 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
                 putString(ARG_CONTENT_TYPE, contentType.name)
             }
         }
+    }
+}
+
+/** Draws metadata icons centered against the text's font metrics without changing line height. */
+private class VerticallyCenteredImageSpan(drawable: Drawable) :
+    ImageSpan(drawable, ImageSpan.ALIGN_BASELINE) {
+
+    override fun getSize(
+        paint: Paint,
+        text: CharSequence,
+        start: Int,
+        end: Int,
+        fm: Paint.FontMetricsInt?
+    ): Int = drawable.bounds.width()
+
+    override fun draw(
+        canvas: Canvas,
+        text: CharSequence,
+        start: Int,
+        end: Int,
+        x: Float,
+        top: Int,
+        y: Int,
+        bottom: Int,
+        paint: Paint
+    ) {
+        val image = drawable
+        val metrics = paint.fontMetricsInt
+        val imageTop = y + (metrics.ascent + metrics.descent - image.bounds.height()) / 2
+        canvas.save()
+        canvas.translate(x, imageTop.toFloat())
+        image.draw(canvas)
+        canvas.restore()
     }
 }
