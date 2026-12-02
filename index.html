@@ -6151,8 +6151,34 @@ try {
             { key: 'top_artist', label: 'Top Artists', href: '/artist/top', type: 'artist' }
         ];
         var i, row, ids, head, heading, link;
+        var hero, tab, ha0, ha1, ha2, ha3, ha5, ha6;
 
         MCNT.innerHTML = '';
+
+        // Keep the original Home hero and tab bar. Promoted is an added
+        // section, not a replacement for the existing Home page structure.
+        hero = OA(document.createElement("div"), {
+            className: "page-detail-header-container",
+            id: "hero"
+        });
+        MCNT.appendChild(hero);
+
+        tab = OA(document.createElement("div"), { className: "main-tabs p-top-1" });
+        ha0 = OA(document.createElement("a"), { className: "item", href: "/media/promoted", innerHTML: "Promoted" });
+        ha1 = OA(document.createElement("a"), { className: "item", href: "/video/top", innerHTML: "Top Video" });
+        ha2 = OA(document.createElement("a"), { className: "item", href: "/video/latest", innerHTML: "New Video" });
+        ha3 = OA(document.createElement("a"), { className: "item", href: "/song/top", innerHTML: "Top Song" });
+        ha5 = OA(document.createElement("a"), { className: "item", href: "/song/latest", innerHTML: "Latest Song" });
+        ha6 = OA(document.createElement("a"), { className: "item", href: "/artist/top", innerHTML: "Top Artist" });
+        tab.appendChild(ha0);
+        tab.appendChild(ha1);
+        tab.appendChild(ha2);
+        tab.appendChild(ha3);
+        tab.appendChild(ha5);
+        tab.appendChild(ha6);
+        MCNT.appendChild(tab);
+
+        // Promoted stays first, while the original Home hero and navigation remain.
         CRPM();
 
         for (i = 0; i < rows.length; i++) {
