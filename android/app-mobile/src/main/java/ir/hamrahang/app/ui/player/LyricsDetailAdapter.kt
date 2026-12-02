@@ -20,7 +20,9 @@ class LyricsDetailAdapter(
     private var textSizeSp = 18f
 
     fun setTextSizeSp(size: Float) {
-        textSizeSp = size.coerceIn(14f, 38f)
+        val nextSize = size.coerceIn(14f, 38f)
+        if (kotlin.math.abs(nextSize - textSizeSp) < 0.25f) return
+        textSizeSp = nextSize
         notifyDataSetChanged()
     }
 
