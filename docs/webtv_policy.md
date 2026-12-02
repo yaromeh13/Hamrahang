@@ -146,6 +146,10 @@ This section is the primary inventory of shared JavaScript helpers. Add entries 
 | `resolveHeroBgUrl(e)` | Converts the hero artwork key into its image URL. |
 | `liveMediaType(item)` | Reads the top-level `media_type`; only `video` is video, and missing/other values default to audio. |
 | `liveRoute(item)` | Builds the canonical `/live/{id}/{slug}` route; the numeric ID is the lookup key and the slug is descriptive. |
+| `LoadHomeCache()` / `SaveHomeCache()` | Loads and saves the `ha_home` Home-list cache as references only; references are accepted only when their full records exist in `SN`. |
+| `UPRM(response)` | Validates the grouped Promoted API response, stores full cards in canonical `SN` tables, and builds the mixed `SN.promoted` reference list sorted by global position. |
+| `CRPM()` | Renders the mixed Promoted carousel and restores the ordered playable queue context when a card receives focus or is clicked. |
+| `CRHRenderHome()` / `CRHM(callback)` | Renders the Home rows and refreshes Promoted, Top Video, Top Songs, Latest Songs, Latest Videos, and Top Artists through the existing XHR helper. |
 | `splitLiveMediaIds(ids)` | Splits Live IDs into separate video and audio lists using the cached Live records. |
 | `appendLiveTypeHeader(title)` | Creates one of the fixed ownerless Live section headings with the Live SVG/PNG icon. |
 | `CRLVCards(ids, mediaType)` | Renders Live cards for one media type, using the appropriate card ratio and artwork fallback. |
@@ -202,6 +206,8 @@ For more complex helpers, add a short subsection describing:
 - The client restores the mixed order by sorting the globally unique `position` values. It must not infer the order from the grouped response arrays.
 - A cached reference is usable only when its full record exists in the corresponding `SN` table. Missing records must not prevent a fresh API request.
 - Promoted cards are rendered in one mixed carousel. Playable references are passed to the existing playlist-context helper in Promoted order; albums remain navigable but are not added to the playback queue.
+- The root route renders the Home rows in this order: Promoted, Top Video, Top Songs, Latest Songs, Latest Videos, and Top Artists. The lists are refreshed sequentially through the existing XHR helper; the UI can first render any cached references whose records are already present in `SN`.
+- `top_playlist` remains a reserved cache key only; this Web TV Home renderer does not currently fetch or render a Top Playlist row.
 - Keep this flow ES5-compatible for legacy TV browsers. Do not use `async/await`, arrow functions, spread syntax, `Map`, `Set`, or modern-only array helpers in this section.
 
 ### 4.2 API rules
