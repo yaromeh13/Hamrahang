@@ -122,7 +122,7 @@ cast-media-player{position:absolute;inset:0;width:100%;height:100%;background:#0
       artwork.style.display="none";
     }
     var type=(mediaInfo.contentType||"").toLowerCase();
-    var video=type.indexOf("video/")===0 || type.indexOf("application/x-mpegurl")===0 && !!mediaInfo.metadata && mediaInfo.metadata.metadataType===2;
+    var video=type.indexOf("video/")===0 || type.indexOf("application/x-mpegurl")===0 && !!mediaInfo.metadata && mediaInfo.metadata.metadataType===1;
     body.className=video?"video-mode":"audio-mode";
     connection.textContent="CONNECTED";
     setText(status,video?"VIDEO":"AUDIO");
@@ -140,19 +140,19 @@ cast-media-player{position:absolute;inset:0;width:100%;height:100%;background:#0
   }
   function updatePlayState(){
     if(!player)return;
-    var paused=player.isPaused?player.isPaused():true;
+    var paused=player.getPlayerState()!==cast.framework.messages.PlayerState.PLAYING;
     toggle.textContent=paused?"▶":"Ⅱ";
     toggle.setAttribute("aria-label",paused?"Play":"Pause");
     setText(status,paused?"PAUSED":"PLAYING");
   }
   function playPause(){
     if(!player||!loaded)return;
-    if(player.isPaused())player.play();else player.pause();
+    if(player.getPlayerState()===cast.framework.messages.PlayerState.PLAYING)player.pause();else player.play();
   }
   function seekToValue(){
     if(!player||!duration)return;
     var seconds=(Number(seek.value)/1000)*duration;
-    player.seek({currentTime:seconds});
+    player.seek(seconds);
   }
   byId("toggle").addEventListener("click",playPause);
   seek.addEventListener("input",function(){
@@ -182,7 +182,7 @@ cast-media-player{position:absolute;inset:0;width:100%;height:100%;background:#0
         event.preventDefault();
       }else if(loaded&&duration){
         var pos=player.getCurrentTimeSec?player.getCurrentTimeSec():0;
-        player.seek({currentTime:Math.max(0,Math.min(duration,pos+(key===39?10:-10)))});
+        player.seek(Math.max(0,Math.min(duration,pos+(key===39?10:-10))));
         event.preventDefault();
       }
     }
