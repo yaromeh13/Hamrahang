@@ -10041,11 +10041,11 @@ $stmt->execute();*/
     }
     
 
-    // Combined promoted Home feed. Keep one global order across all media types.
+    // Combined promoted Home feed. Return complete Mini Cards in one response.
     if ($Page === "media" && $QJS === 'ep' && $Q1 === 'promoted') {
         header('Content-Type: application/json; charset=utf-8');
 
-        $promoted = [];
+        $promoted_rows = [];
         $sql_promoted = "
             SELECT 'song' AS item_type, id_song AS item_id, song_rd AS release_date,
                    song_act AS item_act
@@ -10093,16 +10093,71 @@ $stmt->execute();*/
             exit();
         }
 
-        $position = 1;
+        $ids_by_table = ['song' => [], 'video' => [], 'album' => []];
         while ($row = $result_promoted->fetch_assoc()) {
-            $promoted[] = [
-                'position' => $position++,
-                'type' => $row['item_type'],
-                'id' => (string)((int)$row['item_id'] + (int)$IDHM)
+            $item_type = $row['item_type'];
+            $item_id = (int)$row['item_id'];
+            $promoted_rows[] = [
+                'position' => count($promoted_rows) + 1,
+                'type' => $item_type,
+                'id' => (string)($item_id + (int)$IDHM),
+                'real_id' => $item_id
             ];
+            $table = ($item_type === 'song' || $item_type === 'podcast')
+                ? 'song'
+                : (($item_type === 'video' || $item_type === 'musicvideo') ? 'video' : 'album');
+            $ids_by_table[$table][] = $item_id;
         }
 
-        echo json_encode(['items' => $promoted], JSON_UNESCAPED_UNICODE);
+        // Fetch each media table in batches; then build the same Mini Card
+        // payload used by the regular Home feeds.
+        $cards_by_id = ['song' => [], 'video' => [], 'album' => []];
+        foreach (['song', 'video', 'album'] as $table) {
+            $ids = array_values(array_unique($ids_by_table[$table]));
+            if (!$ids) continue;
+
+            $in = implode(',', array_map('intval', $ids));
+            $result_cards = $conn->query("SELECT * FROM `$table` WHERE id_`$table` IN ($in)");
+            // Table primary-key names differ from the table names.
+            if (!$result_cards) {
+                $pk = ($table === 'song') ? 'id_song' : (($table === 'video') ? 'id_video' : 'id_album');
+                $result_cards = $conn->query("SELECT * FROM `$table` WHERE $pk IN ($in)");
+            }
+            if (!$result_cards) {
+                http_response_code(500);
+                echo json_encode(['error' => 'card_query_failed'], JSON_UNESCAPED_UNICODE);
+                exit();
+            }
+
+            while ($card_row = $result_cards->fetch_assoc()) {
+                $real_id = ($table === 'song') ? (int)$card_row['id_song']
+                    : (($table === 'video') ? (int)$card_row['id_video'] : (int)$card_row['id_album']);
+                if ($table === 'song') {
+                    $cards_by_id[$table][$real_id] = SONG_CARD($card_row);
+                } elseif ($table === 'video') {
+                    $cards_by_id[$table][$real_id] = VIDEO_CARD($card_row);
+                } else {
+                    $cards_by_id[$table][$real_id] = ALBUM_CARD($card_row);
+                }
+            }
+        }
+
+        $items = [];
+        foreach ($promoted_rows as $promoted_row) {
+            $type = $promoted_row['type'];
+            $table = ($type === 'song' || $type === 'podcast')
+                ? 'song'
+                : (($type === 'video' || $type === 'musicvideo') ? 'video' : 'album');
+            $real_id = $promoted_row['real_id'];
+            if (!isset($cards_by_id[$table][$real_id])) continue;
+
+            $card = $cards_by_id[$table][$real_id];
+            $card['position'] = $promoted_row['position'];
+            $card['type'] = $type;
+            $items[] = $card;
+        }
+
+        echo json_encode(['items' => $items], JSON_UNESCAPED_UNICODE);
         exit();
     }
 
