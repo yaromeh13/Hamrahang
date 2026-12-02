@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="theme-color" content="#09090d">
+<title>Hamrahang Cast</title>
+<style>
+:root{color-scheme:dark;--bg:#09090d;--panel:#17171f;--muted:#a3a3ad;--red:#ed2538;--white:#f7f7fa}
+*{box-sizing:border-box}
+html,body{width:100%;height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--white);font-family:Arial,Helvetica,sans-serif}
+body{position:relative}
+cast-media-player{position:absolute;inset:0;width:100%;height:100%;background:#000;--splash-image:url("");--splash-color:#09090d;--theme-hue:350;--progress-color:var(--red)}
+.audio-mode cast-media-player{opacity:0;pointer-events:none}
+#ambient{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 35%,#29202a 0%,#111017 45%,#08080b 100%);transition:opacity .35s}
+#ambient:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(5,5,8,.35),rgba(5,5,8,.05) 50%,rgba(5,5,8,.4)),linear-gradient(0deg,#08080bf2,transparent 65%)}
+#artwork{position:absolute;width:min(42vh,34vw);height:min(42vh,34vw);left:50%;top:43%;transform:translate(-50%,-50%);object-fit:cover;border-radius:18px;box-shadow:0 24px 80px #0009;background:#222;opacity:0;transition:opacity .35s}
+.audio-mode #artwork{opacity:1}
+#shade{position:absolute;inset:0;background:linear-gradient(0deg,rgba(5,5,8,.96),rgba(5,5,8,.2) 55%,rgba(5,5,8,.48));pointer-events:none}
+#topbar{position:absolute;left:5vw;right:5vw;top:5vh;display:flex;align-items:center;justify-content:space-between;z-index:2}
+.brand{font-size:clamp(18px,2.1vw,30px);font-weight:800;letter-spacing:.02em}
+.brand span{color:var(--red)}
+#connection{font-size:14px;color:#d1d1d8;background:#ffffff12;border:1px solid #ffffff20;border-radius:30px;padding:9px 15px}
+#content{position:absolute;left:8vw;right:8vw;bottom:19vh;z-index:2;display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px}
+#eyebrow{font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:var(--red);font-weight:700}
+#title{font-size:clamp(25px,4vw,54px);line-height:1.12;margin:0;max-width:85vw;text-shadow:0 2px 20px #0008}
+#artist{font-size:clamp(15px,1.8vw,22px);color:#c6c6ce;margin:0}
+#status{font-size:13px;color:#b9b9c2;min-height:18px}
+#controls{position:absolute;left:8vw;right:8vw;bottom:5vh;z-index:3;display:flex;flex-direction:column;align-items:center;gap:13px}
+#timeline{width:min(780px,84vw);display:flex;align-items:center;gap:13px;color:#d0d0d7;font-size:12px;font-variant-numeric:tabular-nums}
+#seek{flex:1;accent-color:var(--red);height:5px;cursor:pointer;min-width:0}
+#buttons{display:flex;align-items:center;justify-content:center;gap:22px}
+.control{width:52px;height:52px;border:1px solid #ffffff25;border-radius:50%;background:#ffffff12;color:white;font-size:20px;display:grid;place-items:center;cursor:pointer;outline:none}
+.control.primary{width:64px;height:64px;background:var(--red);border-color:var(--red);font-size:25px;box-shadow:0 8px 30px #ed253855}
+.control:focus{outline:3px solid white;outline-offset:5px;transform:scale(1.06)}
+.control:disabled{opacity:.3;cursor:default}
+#hint{position:absolute;right:5vw;bottom:4vh;color:#ffffff70;font-size:11px;z-index:2}
+#empty{position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:radial-gradient(ellipse at center,#1d1924,#09090d 70%);gap:14px}
+#emptyLogo{font-size:clamp(32px,5vw,64px);font-weight:800;letter-spacing:.02em}
+#emptyLogo span{color:var(--red)}
+#emptyText{font-size:16px;color:#aaaab5}
+.hidden{display:none!important}
+.video-mode #ambient,.video-mode #artwork{opacity:0}
+.video-mode #shade{background:linear-gradient(0deg,rgba(5,5,8,.94),transparent 58%,rgba(5,5,8,.35))}
+@media(max-aspect-ratio:4/3){#artwork{width:54vw;height:54vw}#content{bottom:22vh}#controls{bottom:4vh}}
+</style>
+<script src="https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js"></script>
+</head>
+<body class="audio-mode">
+<cast-media-player></cast-media-player>
+<div id="ambient"></div>
+<img id="artwork" alt="Album artwork">
+<div id="shade"></div>
+<header id="topbar">
+  <div class="brand">HAMRA<span>HANG</span></div>
+  <div id="connection">READY TO CAST</div>
+</header>
+<main id="content">
+  <div id="eyebrow">NOW PLAYING</div>
+  <h1 id="title">Welcome to Hamrahang</h1>
+  <p id="artist">Cast your music or video from your phone</p>
+  <div id="status">Waiting for media…</div>
+</main>
+<section id="controls" class="hidden" aria-label="Playback controls">
+  <div id="timeline">
+    <span id="current">00:00</span>
+    <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Seek">
+    <span id="duration">00:00</span>
+  </div>
+  <div id="buttons">
+    <button class="control" id="previous" type="button" aria-label="Previous" title="Previous" disabled>‹|</button>
+    <button class="control primary" id="toggle" type="button" aria-label="Play or pause" title="Play or pause">Ⅱ</button>
+    <button class="control" id="next" type="button" aria-label="Next" title="Next" disabled>|›</button>
+  </div>
+</section>
+<div id="hint">Use your TV remote or your phone to control playback</div>
+<div id="empty">
+  <div id="emptyLogo">HAMRA<span>HANG</span></div>
+  <div id="emptyText">Ready to play · Connect from the Hamrahang app</div>
+</div>
+<script>
+(function(){
+  "use strict";
+  var context, player, mediaInfo=null, duration=0, seeking=false, loaded=false;
+  var byId=function(id){return document.getElementById(id);};
+  var body=document.body;
+  var title=byId("title"), artist=byId("artist"), status=byId("status");
+  var seek=byId("seek"), current=byId("current"), total=byId("duration");
+  var toggle=byId("toggle"), controls=byId("controls"), empty=byId("empty");
+  var artwork=byId("artwork"), connection=byId("connection");
+
+  function formatTime(value){
+    value=Math.max(0,Math.floor(Number(value)||0));
+    var h=Math.floor(value/3600),m=Math.floor((value%3600)/60),s=value%60;
+    function pad(n){return n<10?"0"+n:String(n);}
+    return h>0?pad(h)+":"+pad(m)+":"+pad(s):pad(m)+":"+pad(s);
+  }
+  function setText(el,value){el.textContent=value==null?"":String(value);}
+  function getMetadata(info){
+    var md=info&&info.metadata?info.metadata:{};
+    return {
+      title:md.title||md.metadata||"Hamrahang",
+      artist:md.artist||md.subtitle||md.albumName||"",
+      image:md.images&&md.images.length?md.images[0].url:""
+    };
+  }
+  function updateMedia(){
+    if(!player)return;
+    mediaInfo=player.getMediaInformation?player.getMediaInformation():null;
+    if(!mediaInfo)return;
+    loaded=true;
+    empty.classList.add("hidden");
+    controls.classList.remove("hidden");
+    var md=getMetadata(mediaInfo);
+    setText(title,md.title);
+    setText(artist,md.artist);
+    if(md.image){
+      artwork.src=md.image;
+      artwork.style.display="block";
+    }else{
+      artwork.removeAttribute("src");
+      artwork.style.display="none";
+    }
+    var type=(mediaInfo.contentType||"").toLowerCase();
+    var video=type.indexOf("video/")===0 || type.indexOf("application/x-mpegurl")===0 && !!mediaInfo.metadata && mediaInfo.metadata.metadataType===2;
+    body.className=video?"video-mode":"audio-mode";
+    connection.textContent="CONNECTED";
+    setText(status,video?"VIDEO":"AUDIO");
+    updateProgress();
+    updatePlayState();
+  }
+  function updateProgress(){
+    if(!player||seeking)return;
+    var pos=player.getCurrentTimeSec?player.getCurrentTimeSec():0;
+    duration=player.getDurationSec?player.getDurationSec():0;
+    current.textContent=formatTime(pos);
+    total.textContent=formatTime(duration);
+    seek.max=1000;
+    seek.value=duration>0?Math.round(Math.max(0,Math.min(1,pos/duration))*1000):0;
+  }
+  function updatePlayState(){
+    if(!player)return;
+    var paused=player.isPaused?player.isPaused():true;
+    toggle.textContent=paused?"▶":"Ⅱ";
+    toggle.setAttribute("aria-label",paused?"Play":"Pause");
+    setText(status,paused?"PAUSED":"PLAYING");
+  }
+  function playPause(){
+    if(!player||!loaded)return;
+    if(player.isPaused())player.play();else player.pause();
+  }
+  function seekToValue(){
+    if(!player||!duration)return;
+    var seconds=(Number(seek.value)/1000)*duration;
+    player.seek({currentTime:seconds});
+  }
+  byId("toggle").addEventListener("click",playPause);
+  seek.addEventListener("input",function(){
+    seeking=true;
+    current.textContent=formatTime((Number(seek.value)/1000)*duration);
+  });
+  seek.addEventListener("change",function(){seekToValue();seeking=false;});
+  seek.addEventListener("blur",function(){seeking=false;});
+
+  function focusables(){
+    return Array.prototype.slice.call(document.querySelectorAll("button:not(:disabled),input:not(:disabled)"))
+      .filter(function(el){return el.offsetWidth||el.offsetHeight;});
+  }
+  document.addEventListener("keydown",function(event){
+    var key=event.keyCode||event.which;
+    if(key===13||key===23){ // Enter / DPAD center
+      if(document.activeElement&&document.activeElement.click&&document.activeElement!==document.body){
+        document.activeElement.click();event.preventDefault();
+      }else if(loaded){playPause();event.preventDefault();}
+      return;
+    }
+    if(key===37||key===39){
+      var list=focusables(),index=list.indexOf(document.activeElement);
+      if(list.length){
+        if(index<0)index=key===39?-1:list.length;
+        list[(index+(key===39?1:-1)+list.length)%list.length].focus();
+        event.preventDefault();
+      }else if(loaded&&duration){
+        var pos=player.getCurrentTimeSec?player.getCurrentTimeSec():0;
+        player.seek({currentTime:Math.max(0,Math.min(duration,pos+(key===39?10:-10)))});
+        event.preventDefault();
+      }
+    }
+    if(key===8||key===27||key===10009){ // Back: do not terminate the Cast session
+      event.preventDefault();
+    }
+  });
+
+  function startReceiver(){
+    if(!window.cast||!cast.framework)return;
+    context=cast.framework.CastReceiverContext.getInstance();
+    player=context.getPlayerManager();
+    var events=cast.framework.events.EventType;
+    player.addEventListener(events.PLAYER_LOAD_COMPLETE,updateMedia);
+    player.addEventListener(events.MEDIA_STATUS,function(){updateMedia();updatePlayState();});
+    player.addEventListener(events.TIME_UPDATE,updateProgress);
+    player.addEventListener(events.PLAYER_LOADING,function(){
+      connection.textContent="LOADING";
+      setText(status,"Loading media…");
+    });
+    player.addEventListener(events.PLAYER_ERROR,function(){
+      connection.textContent="PLAYBACK ERROR";
+      setText(status,"Unable to play this media");
+    });
+    context.addEventListener(cast.framework.system.EventType.READY,function(){
+      connection.textContent="READY";
+    });
+    context.start();
+  }
+
+  if(document.readyState==="loading"){
+    document.addEventListener("DOMContentLoaded",startReceiver);
+  }else{
+    startReceiver();
+  }
+})();
+</script>
+</body>
+</html>
