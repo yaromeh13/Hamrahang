@@ -322,6 +322,31 @@ object DatabaseProvider {
         }
     }
 
+
+    private val MIGRATION_38_39 = object : Migration(38, 39) {
+        override fun migrate(database: SupportSQLiteDatabase) {
+            database.execSQL("""
+                CREATE TABLE IF NOT EXISTS home_feed_items (
+                    feedKey TEXT NOT NULL,
+                    position INTEGER NOT NULL,
+                    type TEXT NOT NULL,
+                    contentId TEXT NOT NULL,
+                    PRIMARY KEY(feedKey, position)
+                )
+            """.trimIndent())
+            database.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_home_feed_items_feedKey ON home_feed_items(feedKey)"
+            )
+            database.execSQL("""
+                CREATE TABLE IF NOT EXISTS home_feed_cache (
+                    feedKey TEXT NOT NULL,
+                    lastFetchedAt INTEGER NOT NULL,
+                    PRIMARY KEY(feedKey)
+                )
+            """.trimIndent())
+        }
+    }
+
     fun init(context: Context) {
         db = Room.databaseBuilder(
             context.applicationContext,
@@ -338,7 +363,8 @@ object DatabaseProvider {
                 MIGRATION_34_35,
                 MIGRATION_35_36,
                 MIGRATION_36_37,
-                MIGRATION_37_38
+                MIGRATION_37_38,
+                MIGRATION_38_39
             )
             // Never erase a user's offline library to recover from an unknown schema.
             // Missing migration paths now fail visibly instead of silently deleting data.
