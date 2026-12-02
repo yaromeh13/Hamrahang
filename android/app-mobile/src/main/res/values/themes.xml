@@ -7,6 +7,14 @@
         <item name="android:colorBackground">#1E1E1E</item>
         <item name="android:indeterminateTint">#FFFFFF</item>
         <item name="bottomNavigationStyle">@style/Widget.Hamrahang.BottomNav</item>
+        <item name="mediaRouteTheme">@style/Theme.Hamrahang.MediaRouter</item>
+    </style>
+
+    <!-- Dark Cast device picker / controller dialogs, matching AppDialogStyle colors. -->
+    <style name="Theme.Hamrahang.MediaRouter" parent="Theme.MediaRouter">
+        <item name="isLightTheme">false</item>
+        <item name="colorPrimary">#202027</item>
+        <item name="android:colorBackground">#202027</item>
     </style>
 
     <!-- Default (non-Persian) keeps the system font. -->

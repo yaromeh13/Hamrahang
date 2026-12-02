@@ -24,6 +24,7 @@ class App : Application() {
             override fun error(text: String) = toast(text)
         }
         PlaybackManager.init(this)
+        ir.hamrahang.app.cast.CastBridge.init(this)
     }
 
     private fun toast(text: String) {

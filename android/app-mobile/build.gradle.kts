@@ -60,4 +60,7 @@ dependencies {
     implementation(libs.glide)
     implementation(libs.glide.transform)
     implementation(libs.androidx.palette)
+    // Google Cast sender (phone acts as remote; receiver streams the URL itself).
+    implementation(libs.androidx.mediarouter)
+    implementation(libs.play.services.cast.framework)
 }

@@ -269,4 +269,5 @@
     <string name="more_playlist_add_failed">افزودن آیتم به پلی‌لیست انجام نشد</string>
     <string name="lyrics_text_larger">بزرگ‌تر کردن متن</string>
     <string name="lyrics_text_smaller">کوچک‌تر کردن متن</string>
+    <string name="cast_unavailable">پخش روی تلویزیون در این دستگاه در دسترس نیست</string>
 </resources>

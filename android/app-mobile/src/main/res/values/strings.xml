@@ -277,4 +277,5 @@
     <string name="lyrics_text_smaller">Smaller lyrics text</string>
     <string name="lyrics_text_larger_label" translatable="false">A+</string>
     <string name="lyrics_text_smaller_label" translatable="false">A−</string>
+    <string name="cast_unavailable">Cast is not available on this device</string>
 </resources>

@@ -49,8 +49,6 @@
                     android:layout_height="48dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:contentDescription="Cast"
-                    android:enabled="false"
-                    android:alpha="0.4"
                     android:src="@drawable/ic_cast"
                     android:tint="#FFFFFF" />
             </LinearLayout>
@@ -410,8 +408,6 @@
                     android:layout_height="36dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:contentDescription="Cast"
-                    android:enabled="false"
-                    android:alpha="0.4"
                     android:src="@drawable/ic_cast"
                     android:tint="#FFFFFF" />
             </LinearLayout>
