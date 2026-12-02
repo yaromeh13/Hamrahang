@@ -10117,12 +10117,8 @@ $stmt->execute();*/
             if (!$ids) continue;
 
             $in = implode(',', array_map('intval', $ids));
-            $result_cards = $conn->query("SELECT * FROM `$table` WHERE id_`$table` IN ($in)");
-            // Table primary-key names differ from the table names.
-            if (!$result_cards) {
-                $pk = ($table === 'song') ? 'id_song' : (($table === 'video') ? 'id_video' : 'id_album');
-                $result_cards = $conn->query("SELECT * FROM `$table` WHERE $pk IN ($in)");
-            }
+            $pk = ($table === 'song') ? 'id_song' : (($table === 'video') ? 'id_video' : 'id_album');
+            $result_cards = $conn->query("SELECT * FROM `$table` WHERE $pk IN ($in)");
             if (!$result_cards) {
                 http_response_code(500);
                 echo json_encode(['error' => 'card_query_failed'], JSON_UNESCAPED_UNICODE);
