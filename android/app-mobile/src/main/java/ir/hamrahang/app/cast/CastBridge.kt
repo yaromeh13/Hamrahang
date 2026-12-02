@@ -56,7 +56,7 @@ object CastBridge : RemotePlayback {
                     ctx.sessionManager.addSessionManagerListener(sessionListener, CastSession::class.java)
                     // Already connected session (e.g. process restarted while casting).
                     ctx.sessionManager.currentCastSession?.let { attach(it) }
-                    PlayerManager.remote = this
+                    RemotePlaybackRouter.registerCast(this)
                 }
         } catch (_: Throwable) {
             // No Google Play services: Cast stays disabled.
@@ -67,11 +67,13 @@ object CastBridge : RemotePlayback {
 
     private val sessionListener = object : SessionManagerListener<CastSession> {
         override fun onSessionStarted(s: CastSession, sessionId: String) {
+            RemotePlaybackRouter.selectCast()
             attach(s)
             PlayerManager.onRemoteSessionStarted()
         }
 
         override fun onSessionResumed(s: CastSession, wasSuspended: Boolean) {
+            RemotePlaybackRouter.selectCast()
             attach(s)
             if (!wasSuspended) PlayerManager.onRemoteSessionStarted()
         }
