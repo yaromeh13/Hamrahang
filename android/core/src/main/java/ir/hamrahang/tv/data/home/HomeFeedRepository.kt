@@ -86,33 +86,16 @@ class HomeFeedRepository(
 
         // The promoted response already contains every Mini Card. Persist those
         // DTOs directly into their canonical tables; no per-type resolve requests.
+        items.flatMap { it.artists.orEmpty() }
+            .distinctBy { it.id }
+            .forEach { DatabaseUpdater.artist.syncMini(it.toArtistDto()) }
+
         items.forEach { item ->
             when (item.type) {
-                "song", "podcast" -> {
-                    val dto = item.toSongDto()
-                    dto.artists.orEmpty().forEach {
-                        DatabaseUpdater.artist.syncMini(it.toArtistDto())
-                    }
-                    if (item.type == "podcast") {
-                        DatabaseUpdater.podcast.syncMini(dto)
-                    } else {
-                        DatabaseUpdater.song.syncMini(dto)
-                    }
-                }
-                "video", "musicvideo" -> {
-                    val dto = item.toVideoDto()
-                    dto.artists.orEmpty().forEach {
-                        DatabaseUpdater.artist.syncMini(it.toArtistDto())
-                    }
-                    DatabaseUpdater.video.syncMini(dto)
-                }
-                "album" -> {
-                    val dto = item.toAlbumDto()
-                    dto.artists.orEmpty().forEach {
-                        DatabaseUpdater.artist.syncMini(it.toArtistDto())
-                    }
-                    DatabaseUpdater.album.syncMini(dto)
-                }
+                "song" -> DatabaseUpdater.song.syncMini(item.toSongDto())
+                "podcast" -> DatabaseUpdater.podcast.syncMini(item.toSongDto())
+                "video", "musicvideo" -> DatabaseUpdater.video.syncMini(item.toVideoDto())
+                "album" -> DatabaseUpdater.album.syncMini(item.toAlbumDto())
             }
         }
 
