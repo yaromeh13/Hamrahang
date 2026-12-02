@@ -39,7 +39,7 @@ import ir.hamrahang.app.ui.player.ArtworkAtmosphere
 import ir.hamrahang.app.ui.player.LyricsTypography
 import ir.hamrahang.app.ui.MoreSheetDialogFragment
 import ir.hamrahang.app.ui.player.PlaybackStarter
-import ir.hamrahang.app.util.formatCompactCount
+import ir.hamrahang.tv.util.formatCompactCount
 import ir.hamrahang.tv.data.album.AlbumRepository
 import ir.hamrahang.tv.data.artist.ArtistRepository
 import ir.hamrahang.tv.data.local.ContentType
