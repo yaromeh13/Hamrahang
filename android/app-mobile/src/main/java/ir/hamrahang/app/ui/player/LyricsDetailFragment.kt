@@ -33,9 +33,7 @@ class LyricsDetailFragment : Fragment(R.layout.fragment_lyrics_detail_mobile) {
     private var lastActiveIndex = Int.MIN_VALUE
     private var playerMode = false
     private var lyricsTextSizeSp = DEFAULT_LYRICS_TEXT_SIZE_SP
-    private var isPinchingLyrics = false
-    private var latestActiveLyricsIndex = -1
-
+    
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         playerMode = requireArguments().getBoolean(ARG_PLAYER)
@@ -101,7 +99,6 @@ class LyricsDetailFragment : Fragment(R.layout.fragment_lyrics_detail_mobile) {
             requireContext(),
             object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
                 override fun onScaleBegin(detector: ScaleGestureDetector): Boolean {
-                    isPinchingLyrics = true
                     return true
                 }
 
@@ -115,18 +112,7 @@ class LyricsDetailFragment : Fragment(R.layout.fragment_lyrics_detail_mobile) {
                     return true
                 }
 
-                override fun onScaleEnd(detector: ScaleGestureDetector) {
-                    isPinchingLyrics = false
-                    val activeIndex = latestActiveLyricsIndex
-                    if (activeIndex >= 0) {
-                        recycler.post {
-                            if (recycler.isAttachedToWindow) {
-                                (recycler.layoutManager as? LinearLayoutManager)
-                                    ?.scrollToPositionWithOffset(activeIndex, recycler.height / 3)
-                            }
-                        }
-                    }
-                }
+                override fun onScaleEnd(detector: ScaleGestureDetector) = Unit
             }
         )
 
@@ -212,12 +198,11 @@ class LyricsDetailFragment : Fragment(R.layout.fragment_lyrics_detail_mobile) {
             isVideo = isVideo
         )
         adapter.submit(frame.lines, frame.activeIndex, synced = true)
-        latestActiveLyricsIndex = frame.activeIndex
         recycler.isVisible = frame.lines.any { it.text.isNotBlank() }
         if (frame.activeIndex >= 0 && frame.activeIndex != lastActiveIndex) {
             lastActiveIndex = frame.activeIndex
             recycler.post {
-                if (recycler.isAttachedToWindow && !isPinchingLyrics) {
+                if (recycler.isAttachedToWindow) {
                     recycler.smoothScrollToPosition(frame.activeIndex)
                 }
             }
