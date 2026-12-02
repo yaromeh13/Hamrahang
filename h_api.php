@@ -10040,6 +10040,68 @@ $stmt->execute();*/
         return $album_obj;
     }
     
+
+    // Combined promoted Home feed. Keep one global order across all media types.
+    if ($Page === "media" && $QJS === 'ep' && $Q1 === 'promoted') {
+        header('Content-Type: application/json; charset=utf-8');
+
+        $promoted = [];
+        $sql_promoted = "
+            SELECT 'song' AS item_type, id_song AS item_id, song_rd AS release_date,
+                   song_act AS item_act
+            FROM song
+            WHERE song_act = 3
+              AND COALESCE(JSON_UNQUOTE(JSON_EXTRACT(song_data, '$.typ')), '0') != '2'
+
+            UNION ALL
+
+            SELECT 'podcast' AS item_type, id_song AS item_id, song_rd AS release_date,
+                   song_act AS item_act
+            FROM song
+            WHERE song_act = 3
+              AND JSON_UNQUOTE(JSON_EXTRACT(song_data, '$.typ')) = '2'
+
+            UNION ALL
+
+            SELECT
+                CASE
+                    WHEN JSON_UNQUOTE(JSON_EXTRACT(video_data, '$.typ')) = '2'
+                    THEN 'video'
+                    ELSE 'musicvideo'
+                END AS item_type,
+                id_video AS item_id,
+                video_rd AS release_date,
+                video_act AS item_act
+            FROM video
+            WHERE video_act = 3
+
+            UNION ALL
+
+            SELECT 'album' AS item_type, id_album AS item_id, album_rd AS release_date,
+                   album_act AS item_act
+            FROM album
+            WHERE album_act = 3
+
+            ORDER BY release_date DESC, item_act DESC, item_id DESC, item_type ASC
+            LIMIT 100
+        ";
+
+        $result_promoted = $conn->query($sql_promoted);
+        if ($result_promoted) {
+            $position = 1;
+            while ($row = $result_promoted->fetch_assoc()) {
+                $promoted[] = [
+                    'position' => $position++,
+                    'type' => $row['item_type'],
+                    'id' => (string)((int)$row['item_id'] + (int)$IDHM)
+                ];
+            }
+        }
+
+        echo json_encode(['items' => $promoted], JSON_UNESCAPED_UNICODE);
+        exit();
+    }
+
     if ($Page == "album" && $QJS == 'ep') {
     
         // resolve
