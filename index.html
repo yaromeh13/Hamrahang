@@ -5363,6 +5363,12 @@ try {
         } catch (eSvgUi) {}
     }
 
+    function CanonicalStoreType(type) {
+        if (type === 'podcast') { return 'song'; }
+        if (type === 'musicvideo') { return 'video'; }
+        return type;
+    }
+
     function UARDB(type, ar) {
     
         var i;
@@ -5372,6 +5378,7 @@ try {
     
         if (typeof SN === 'undefined' || !SN) { return ids; }
         if (!type || typeof type !== 'string') { return ids; }
+        type = CanonicalStoreType(type);
         if (!ar || !isArray(ar)) { return ids; }
         if (!SN[type] || typeof SN[type] !== 'object' || isArray(SN[type])) { SN[type] = {}; }
     
@@ -5414,6 +5421,34 @@ try {
     
         return ids;
     }
+
+    // Migrate any in-memory data left by the former split tables.
+    // Podcast and Music Video records are now stored in their canonical tables.
+    (function MigrateLegacyMediaTables() {
+        var legacy, id, item;
+
+        legacy = SN.podcast;
+        if (legacy && typeof legacy === 'object' && !isArray(legacy)) {
+            for (id in legacy) {
+                if (legacy.hasOwnProperty(id)) {
+                    item = legacy[id];
+                    if (item && item.id != null) { UARDB('song', [item]); }
+                }
+            }
+        }
+        if (SN.podcast) { delete SN.podcast; }
+
+        legacy = SN.musicvideo;
+        if (legacy && typeof legacy === 'object' && !isArray(legacy)) {
+            for (id in legacy) {
+                if (legacy.hasOwnProperty(id)) {
+                    item = legacy[id];
+                    if (item && item.id != null) { UARDB('video', [item]); }
+                }
+            }
+        }
+        if (SN.musicvideo) { delete SN.musicvideo; }
+    })();
     
     function UART(Q, callback) {
     
@@ -5443,11 +5478,11 @@ try {
             }
     
             if (found.musicvideos && isArray(found.musicvideos)) {
-                found.musicvideos = UARDB('musicvideo',found.musicvideos);
+                found.musicvideos = UARDB('video', found.musicvideos);
             }
     
             if (found.podcasts && isArray(found.podcasts)) {
-                found.podcasts = UARDB('podcast',found.podcasts);
+                found.podcasts = UARDB('song', found.podcasts);
             }
     
             var isUpdate = !!SN.artist[id];
@@ -5555,157 +5590,101 @@ try {
 
         var found = null;
         var id = Q[1];
-        var table = null;
-    
-        if (!SN.song || typeof SN.song !== 'object' || isArray(SN.song)) {SN.song = {};}
-        if (!SN.podcast || typeof SN.podcast !== 'object' || isArray(SN.podcast)) {SN.podcast = {};}
 
-        // Q[1] = Song/Podcast Object
+        if (!SN.song || typeof SN.song !== 'object' || isArray(SN.song)) { SN.song = {}; }
+
+        // Song and Podcast share SN.song; meta.type preserves the subtype.
         if (typeof id === 'object' && id !== null) {
-    
             found = id;
             id = found.id;
             found.full = true;
-    
+
             if (found.artists && isArray(found.artists)) {
                 found.artists = UARDB('artist', found.artists);
             }
-    
-            table = (found.meta && found.meta.type === 'podcast') ? 'podcast' : 'song';
-    
-            var isUpdate = !!SN[table][id];
-            SN[table][id] = found;
-    
-            log((isUpdate ? "Updated: " : "Added: ") + table, id);
-    
-            if (callback) {callback(true, found);}
+
+            var isUpdate = !!SN.song[id];
+            SN.song[id] = found;
+            log((isUpdate ? "Updated: " : "Added: ") + 'song', id);
+
+            if (callback) { callback(true, found); }
             return;
         }
-   
-        // Q[1] = Song/Podcast ID → اول توی هر دو جدول بگرد
-        if (SN.song[id]) { table = 'song'; } 
-        else if (SN.podcast[id]) { table = 'podcast'; }
-    
-        if (table) {
-            found = SN[table][id];
-            if (found && found.full) {
-                log("Found Full " + table + ":", id);
-                if (callback) {callback(true, found);}
-                return;
-            }
+
+        found = SN.song[id];
+        if (found && found.full) {
+            log("Found Full song:", id);
+            if (callback) { callback(true, found); }
+            return;
         }
-    
+
         log(found ? "Found Without Full Data → API:" : "Not Found → API:", id);
-             
+
         gjs(Q, function (success, jd) {
-   
             if (!success || !jd || (!jd.song && !jd.podcast)) {
-                if (callback) {callback(false, null);}
+                if (callback) { callback(false, null); }
                 return;
             }
-    
-            var resolvedTable = null;
-            if (SN.song[id]) {
-                resolvedTable = 'song';
-            } else if (SN.podcast[id]) {
-                resolvedTable = 'podcast';
-            }
-    
-            if (!resolvedTable) {
-                if (callback) {callback(false, null);}
-                return;
-            }
-    
-            found = SN[resolvedTable][id];
-    
+
+            found = SN.song[id];
             if (!found) {
-                if (callback) {callback(false, null);}
+                if (callback) { callback(false, null); }
                 return;
             }
-    
-            if (callback) {callback(true, found);}
+
+            if (callback) { callback(true, found); }
         });
     }
-    
+
     function UVID(Q, callback) {
-    
+
         var found = null;
         var id = Q[1];
-        var table = null;
-    
-        if (!SN.video || typeof SN.video !== 'object' || isArray(SN.video)) {SN.video = {};}
-        if (!SN.musicvideo || typeof SN.musicvideo !== 'object' || isArray(SN.musicvideo)) {SN.musicvideo = {};}
-    
-        // Q[1] = Video/MusicVideo Object (داده‌ی کامل از API)
+
+        if (!SN.video || typeof SN.video !== 'object' || isArray(SN.video)) { SN.video = {}; }
+
+        // Video and Music Video share SN.video; meta.type preserves the subtype.
         if (typeof id === 'object' && id !== null) {
-    
             found = id;
             id = found.id;
             found.full = true;
-    
+
             if (found.artists && isArray(found.artists)) {
                 found.artists = UARDB('artist', found.artists);
             }
-    
-            table = (found.meta && found.meta.type === 'musicvideo') ? 'musicvideo' : 'video';
-    
-            var isUpdate = !!SN[table][id];
-            SN[table][id] = found;
-    
-            log((isUpdate ? "Updated: " : "Added: ") + table, id);
-    
-            if (callback) {callback(true, found);}
+
+            var isUpdate = !!SN.video[id];
+            SN.video[id] = found;
+            log((isUpdate ? "Updated: " : "Added: ") + 'video', id);
+
+            if (callback) { callback(true, found); }
             return;
         }
-    
-        // Q[1] = Video/MusicVideo ID → اول توی هر دو جدول بگرد
-        if (SN.video[id]) {
-            table = 'video';
-        } else if (SN.musicvideo[id]) {
-            table = 'musicvideo';
+
+        found = SN.video[id];
+        if (found && found.full) {
+            if (callback) { callback(true, found); }
+            return;
         }
-    
-        if (table) {
-            found = SN[table][id];
-    
-            if (found && found.full) {
-                if (callback) {callback(true, found);}
-                return;
-            }
-        }
-    
+
         log(found ? "Found Without Full Data → API:" : "Not Found → API:", id);
-    
+
         gjs(Q, function (success, jd) {
-    
             if (!success || !jd || (!jd.video && !jd.musicvideo)) {
-                if (callback) {callback(false, null);}
+                if (callback) { callback(false, null); }
                 return;
             }
-    
-            var resolvedTable = null;
-            if (SN.video[id]) {
-                resolvedTable = 'video';
-            } else if (SN.musicvideo[id]) {
-                resolvedTable = 'musicvideo';
-            }
-    
-            if (!resolvedTable) {
-                if (callback) {callback(false, null);}
-                return;
-            }
-    
-            found = SN[resolvedTable][id];
-    
+
+            found = SN.video[id];
             if (!found) {
-                if (callback) {callback(false, null);}
+                if (callback) { callback(false, null); }
                 return;
             }
-    
-            if (callback) {callback(true, found);}
+
+            if (callback) { callback(true, found); }
         });
     }
-    
+
     function ULIV(Q, callback) {
         var value = Q ? Q[1] : null;
         var item;
@@ -5796,7 +5775,7 @@ try {
                 SN[q + '_video'].push(item.id);
     
                 // Add Video If Not Exists
-                UARDB('musicvideo', [item]);
+                UARDB('video', [item]);
             }
         }
     
@@ -7840,9 +7819,9 @@ try {
             if (isArray(item.artists)) { item.artists = UARDB('artist', item.artists); }
 
             if (endpoint === 'song') {
-                UARDB((item.meta && item.meta.type === 'podcast') ? 'podcast' : 'song', [item]);
+                UARDB('song', [item]);
             } else if (endpoint === 'video') {
-                UARDB((item.meta && item.meta.type === 'video') ? 'video' : 'musicvideo', [item]);
+                UARDB('video', [item]);
             } else if (endpoint === 'live') {
                 item.full = true;
                 UARDB('live', [item]);
@@ -7866,10 +7845,10 @@ try {
 
         function isPresent(id) {
             if (type === 'song' || type === 'podcast') {
-                return !!((SN.song && SN.song[id]) || (SN.podcast && SN.podcast[id]));
+                return !!(SN.song && SN.song[id]);
             }
             if (type === 'video' || type === 'musicvideo') {
-                return !!((SN.video && SN.video[id]) || (SN.musicvideo && SN.musicvideo[id]));
+                return !!(SN.video && SN.video[id]);
             }
             if (type === 'live') {
                 return !!(SN.live && SN.live[id] && SN.live[id].full);
@@ -9682,7 +9661,8 @@ try {
         for (i = 0; i < ar.length; i++) {
     
             id = ar[i];
-            e = SN[T] ? SN[T][id] : null;
+            var storeType = CanonicalStoreType(T);
+            e = SN[storeType] ? SN[storeType][id] : null;
     
             if (!e) {
                 log("CRVN: " + T + " not found:", id);
@@ -9801,8 +9781,8 @@ try {
     
             if (T == 'song') { e = SN.song ? SN.song[id] : null; url = HS; }
             if (T == 'album') { e = SN.album ? SN.album[id] : null; url = HL; }
-            // پادکست‌ها مثل آهنگ رفتار می‌کنن (USNG هم همین‌طور ذخیره‌شون می‌کنه)
-            if (T == 'podcast') { e = SN.podcast ? SN.podcast[id] : null; url = HS; }
+            // Podcast records share SN.song; meta.type keeps their subtype.
+            if (T == 'podcast') { e = SN.song ? SN.song[id] : null; url = HS; }
     
             if (!e) {
                 log("CRSS: " + T + " not found:", id);
@@ -11444,7 +11424,8 @@ try {
         if (id === null || id === undefined || !T) { return; }
 
         // Data not loaded yet: fetch once, then retry
-        if (!SN[T] || !SN[T][id]) {
+        var storeType = CanonicalStoreType(T);
+        if (!SN[storeType] || !SN[storeType][id]) {
             if (ctx._retried) {
                 CRBW(null, null, 'alert', { title: 'خطا', message: 'اطلاعات پیدا نشد. دوباره تلاش کنید.' });
                 return;
@@ -11456,7 +11437,7 @@ try {
             return;
         }
 
-        CRBW_open(SN[T][id], id, T, c, ctx);
+        CRBW_open(SN[storeType][id], id, T, c, ctx);
     }
 
     function CRBW_open(e, id, T, c, ctx) {
@@ -13542,11 +13523,11 @@ function removeFromPlayQueue(itemId, itemType) {
         }
     
         if (type === 'podcast') {
-            return SN.podcast && SN.podcast[id] ? SN.podcast[id] : null;
+            return SN.song && SN.song[id] ? SN.song[id] : null;
         }
     
         if (type === 'musicvideo') {
-            return SN.musicvideo && SN.musicvideo[id] ? SN.musicvideo[id] : null;
+            return SN.video && SN.video[id] ? SN.video[id] : null;
         }
     
         if (type === 'video') {
