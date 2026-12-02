@@ -5807,6 +5807,10 @@ try {
             }
             if (typeof saveOwnersToLocal === 'function') { saveOwnersToLocal(); }
         }
+
+        if (p === 'song' || p === 'video' || p === 'artist') {
+            SaveHomeCache();
+        }
     
         return;
     }
@@ -5878,6 +5882,214 @@ try {
         });
     }
 
+
+    /* ---------------------------------------------------------
+       Promoted Home Feed + reference-only Home cache (ES5)
+       --------------------------------------------------------- */
+    var HOME_CACHE_KEY = 'ha_home';
+    var HOME_LIST_KEYS = [
+        'promoted', 'top_video', 'top_song', 'latest_song',
+        'latest_video', 'top_artist', 'top_playlist'
+    ];
+    var HOME_PROMOTED_TYPES = ['song', 'podcast', 'video', 'musicvideo', 'album'];
+
+    function HomeStoreType(type) {
+        return CanonicalStoreType(type);
+    }
+
+    function HomeItemExists(ref) {
+        var table;
+        if (!ref || ref.id == null || !ref.type) { return false; }
+        table = SN[HomeStoreType(ref.type)];
+        return !!(table && table[ref.id]);
+    }
+
+    function LoadHomeCache() {
+        var raw, cache, i, key, value;
+        try {
+            raw = localStorage.getItem(HOME_CACHE_KEY);
+            if (!raw) { return false; }
+            cache = parseJSON(raw);
+            if (!cache || typeof cache !== 'object') { return false; }
+            for (i = 0; i < HOME_LIST_KEYS.length; i++) {
+                key = HOME_LIST_KEYS[i];
+                value = cache[key];
+                if (!isArray(value)) { continue; }
+                if (key === 'promoted') {
+                    SN.promoted = [];
+                    for (var j = 0; j < value.length; j++) {
+                        if (value[j] && value[j].id != null && value[j].type) {
+                            SN.promoted.push({
+                                id: String(value[j].id),
+                                type: String(value[j].type),
+                                position: value[j].position != null ? Number(value[j].position) : j
+                            });
+                        }
+                    }
+                } else {
+                    SN[key] = value.slice(0);
+                }
+            }
+            return true;
+        } catch (e) {
+            log('Home cache load failed:', e.message || e);
+            return false;
+        }
+    }
+
+    function SaveHomeCache() {
+        var cache = { savedAt: new Date().getTime() };
+        var i, key, value, j, ref;
+        for (i = 0; i < HOME_LIST_KEYS.length; i++) {
+            key = HOME_LIST_KEYS[i];
+            value = key === 'promoted' ? SN.promoted : SN[key];
+            if (!isArray(value)) {
+                cache[key] = [];
+                continue;
+            }
+            cache[key] = [];
+            for (j = 0; j < value.length; j++) {
+                ref = value[j];
+                if (key === 'promoted') {
+                    if (ref && ref.id != null && ref.type) {
+                        cache[key].push({
+                            id: ref.id,
+                            type: ref.type,
+                            position: ref.position != null ? ref.position : j
+                        });
+                    }
+                } else if (ref != null) {
+                    cache[key].push(ref);
+                }
+            }
+        }
+        try {
+            localStorage.setItem(HOME_CACHE_KEY, stringifyJSON(cache));
+        } catch (e) {
+            log('Home cache save failed:', e.message || e);
+        }
+    }
+
+    function UPRM(response) {
+        var groups = ['song', 'video', 'album'];
+        var items = [];
+        var positions = {};
+        var i, j, group, item, type, id, pos, refs = [];
+        if (!response || !isArray(response.song) ||
+            !isArray(response.video) || !isArray(response.album)) {
+            throw new Error('Invalid promoted response');
+        }
+
+        for (i = 0; i < groups.length; i++) {
+            group = groups[i];
+            for (j = 0; j < response[group].length; j++) {
+                item = response[group][j];
+                if (!item || item.id == null) { throw new Error('Promoted item has no id'); }
+                id = String(item.id);
+                type = group === 'album' ? 'album' :
+                    String(item.meta && item.meta.type ? item.meta.type : '');
+                pos = Number(item.position);
+                if (HOME_PROMOTED_TYPES.indexOf(type) < 0 ||
+                    !pos || Math.floor(pos) !== pos || positions['p' + pos]) {
+                    throw new Error('Invalid promoted type or position');
+                }
+                positions['p' + pos] = true;
+                item.id = id;
+                item.position = pos;
+                if (item.artists && isArray(item.artists)) {
+                    item.artists = UARDB('artist', item.artists);
+                }
+                UARDB(group, [item]);
+                items.push({ id: id, type: type, position: pos });
+            }
+        }
+
+        items.sort(function (a, b) { return a.position - b.position; });
+        for (i = 0; i < items.length; i++) { refs.push(items[i]); }
+        SN.promoted = refs;
+        SaveHomeCache();
+        return refs;
+    }
+
+    function CRPM() {
+        var refs = isArray(SN.promoted) ? SN.promoted : [];
+        var section, head, title, outer, inner, temp, oldTarget;
+        var i, ref, item, type, card, anchor, queue;
+        var rendered = 0;
+        if (!refs.length) { return; }
+
+        section = OA(document.createElement('div'), { className: 'section-carousel-container p-top-3 promoted-section' });
+        head = OA(document.createElement('div'), { className: 'section-header' });
+        title = OA(document.createElement('h2'), { className: 'title', innerHTML: 'Promoted' });
+        head.appendChild(title);
+        section.appendChild(head);
+        outer = OA(document.createElement('div'), { className: 'container promoted-container' });
+        section.appendChild(outer);
+        queue = [];
+
+        for (i = 0; i < refs.length; i++) {
+            ref = refs[i];
+            if (!HomeItemExists(ref)) { continue; }
+            type = ref.type;
+            item = SN[HomeStoreType(type)][ref.id];
+            if (type !== 'album') {
+                queue.push({ id: ref.id, type: type, position: ref.position != null ? ref.position : i });
+            }
+
+            temp = document.createElement('div');
+            oldTarget = MCNT;
+            try {
+                MCNT = temp;
+                if (type === 'video' || type === 'musicvideo') {
+                    CRVN([ref.id], type, null);
+                } else if (type === 'song' || type === 'podcast' || type === 'album') {
+                    CRSS([ref.id], type);
+                }
+            } catch (eRender) {
+                log('Promoted card render failed:', ref.id, eRender.message || eRender);
+            } finally {
+                MCNT = oldTarget;
+            }
+
+            if (!temp.firstChild || !temp.firstChild.firstChild) { continue; }
+            card = temp.firstChild.firstChild.firstChild;
+            if (!card || String(card.className).indexOf('item-box') < 0) { continue; }
+
+            anchor = card.getElementsByTagName('a')[0];
+            if (anchor && type !== 'album') {
+                (function (a, selected, allRows) {
+                    a.addEventListener('focus', function () {
+                        SetPlayListContext(allRows, 'song', selected);
+                    }, false);
+                    a.addEventListener('click', function () {
+                        SetPlayListContext(allRows, 'song', selected);
+                    }, false);
+                })(anchor, { id: ref.id, type: type }, queue);
+            }
+            outer.appendChild(card);
+            rendered++;
+        }
+
+        if (rendered) { MCNT.appendChild(section); }
+    }
+
+    function CRHM(callback) {
+        var cached;
+        LoadHomeCache();
+        cached = isArray(SN.promoted) && SN.promoted.length;
+        if (cached) { CRPM(); }
+
+        gjs(['media', 'promoted'], function (success) {
+            if (success) {
+                // Replace the cached row only after the new feed is validated and stored.
+                var old = getByClass('promoted-section', MCNT);
+                if (old && old.parentNode) { old.parentNode.removeChild(old); }
+                CRPM();
+            }
+            CRHP('video', 'top', callback);
+        });
+    }
+
     function gjs(U, callback) {
     
         if (!U || !isArray(U) || U.length < 2) {
@@ -5903,6 +6115,12 @@ try {
                         return;
                     }
                     
+                    if (U[0] === 'media' && U[1] === 'promoted') {
+                        UPRM(jd);
+                        if (callback) { callback(true, jd); }
+                        return;
+                    }
+
                     if (jd.video) {
                         UVID(['video', jd.video]);
                     } else if (jd.musicvideo) {
@@ -7202,6 +7420,9 @@ try {
                 break;
             case 'library':
                 CRLB(LPS[2], LPS[3], done);
+                break;
+            case '':
+                CRHM(done);
                 break;
             default:
                 CRHP(LPS[1], QS, done);
