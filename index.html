@@ -6030,65 +6030,116 @@ try {
     }
 
     function CRPM() {
-        var refs = isArray(SN.promoted) ? SN.promoted : [];
-        var section, head, title, outer, inner, temp, oldTarget;
-        var i, ref, item, type, card, anchor, queue;
-        var rendered = 0;
+        var refs = isArray(SN.promoted) ? SN.promoted.slice(0, 4) : [];
+        var section, head, title, outer;
+        var i, ref, item, type, card, box, link, art, placeholder;
+        var thumb, image, name, artistText, artistLink, meta, queue = [];
+        var playable = [];
+
         if (!refs.length) { return; }
 
-        section = OA(document.createElement('div'), { className: 'section-carousel-container p-top-3 promoted-section' });
+        section = OA(document.createElement('div'), {
+            className: 'section-carousel-container p-top-3 promoted-section'
+        });
         head = OA(document.createElement('div'), { className: 'section-header' });
         title = OA(document.createElement('h2'), { className: 'title', innerHTML: 'Promoted' });
         head.appendChild(title);
         section.appendChild(head);
-        outer = OA(document.createElement('div'), { className: 'container promoted-container' });
+        outer = OA(document.createElement('div'), { className: 'container video promoted-container' });
         section.appendChild(outer);
-        queue = [];
+
+        // Build the queue from the complete promoted order before rendering cards.
+        for (i = 0; i < refs.length; i++) {
+            ref = refs[i];
+            if (ref && ref.type !== 'album' && IsPlayableType(ref.type) && HomeItemExists(ref)) {
+                playable.push({
+                    id: ref.id,
+                    type: ref.type,
+                    position: ref.position != null ? ref.position : i
+                });
+            }
+        }
 
         for (i = 0; i < refs.length; i++) {
             ref = refs[i];
             if (!HomeItemExists(ref)) { continue; }
+
             type = ref.type;
             item = SN[HomeStoreType(type)][ref.id];
-            if (type !== 'album') {
-                queue.push({ id: ref.id, type: type, position: ref.position != null ? ref.position : i });
-            }
+            meta = item.meta || {};
 
-            temp = document.createElement('div');
-            oldTarget = MCNT;
-            try {
-                MCNT = temp;
-                if (type === 'video' || type === 'musicvideo') {
-                    CRVN([ref.id], type, null);
-                } else if (type === 'song' || type === 'podcast' || type === 'album') {
-                    CRSS([ref.id], type);
+            card = OA(document.createElement('div'), {
+                className: 'item-box promoted-item',
+                'data-type': type,
+                'data-id': ref.id
+            });
+            card._item = item;
+            card._type = type;
+
+            box = OA(document.createElement('div'), { className: 'box' });
+            link = OA(document.createElement('a'), {
+                href: (type === 'video' || type === 'musicvideo' ? HV :
+                    (type === 'album' ? HL : HS)) + item.id + '/' + (item.url || '')
+            });
+            link._item = item;
+            link._type = type;
+            link.addEventListener('focus', function () {
+                if (IsPlayableType(this._type)) {
+                    SetPlayListContext(playable, 'song', this._item);
                 }
-            } catch (eRender) {
-                log('Promoted card render failed:', ref.id, eRender.message || eRender);
-            } finally {
-                MCNT = oldTarget;
+                UHERO(this._item, this._type);
+            }, false);
+            link.addEventListener('click', function () {
+                if (IsPlayableType(this._type)) {
+                    SetPlayListContext(playable, 'song', this._item);
+                }
+            }, false);
+
+            art = OA(document.createElement('div'), {
+                className: 'artwork ratio ratio-16x9'
+            });
+            placeholder = OA(document.createElement('span'), { className: 'placeholder' });
+            art.appendChild(placeholder);
+
+            // Promoted uses landscape artwork: tmv has priority over tmb.
+            thumb = meta.tmv || meta.tmb || '';
+            if (thumb) {
+                image = OA(document.createElement('img'), {
+                    src: UT + thumb + '.jpg'
+                });
+                art.appendChild(image);
             }
 
-            if (!temp.firstChild || !temp.firstChild.firstChild) { continue; }
-            card = temp.firstChild.firstChild.firstChild;
-            if (!card || String(card.className).indexOf('item-box') < 0) { continue; }
+            link.appendChild(art);
+            box.appendChild(link);
+            card.appendChild(box);
 
-            anchor = card.getElementsByTagName('a')[0];
-            if (anchor && type !== 'album') {
-                (function (a, selected, allRows) {
-                    a.addEventListener('focus', function () {
-                        SetPlayListContext(allRows, 'song', selected);
-                    }, false);
-                    a.addEventListener('click', function () {
-                        SetPlayListContext(allRows, 'song', selected);
-                    }, false);
-                })(anchor, { id: ref.id, type: type }, queue);
+            name = OA(document.createElement('div'), {
+                className: 'text1',
+                innerHTML: item.name || ''
+            });
+            card.appendChild(name);
+
+            artistText = OA(document.createElement('div'), { className: 'text2' });
+            if (item.artists && item.artists.length) {
+                var artistRef = item.artists[0];
+                var artistId = typeof artistRef === 'object' ? artistRef.id : artistRef;
+                var artist = SN.artist && SN.artist[artistId] ? SN.artist[artistId] :
+                    (typeof artistRef === 'object' ? artistRef : null);
+                if (artist && artist.name) {
+                    artistLink = OA(document.createElement('a'), {
+                        href: HA + (artist.url || artistId),
+                        innerHTML: artist.name
+                    });
+                    artistText.appendChild(artistLink);
+                }
             }
+            if (artistText.firstChild) { card.appendChild(artistText); }
+
             outer.appendChild(card);
-            rendered++;
         }
 
-        if (rendered) { MCNT.appendChild(section); }
+        if (outer.firstChild) { MCNT.appendChild(section); }
     }
 
     function CRHRenderHome() {
