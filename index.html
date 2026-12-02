@@ -6088,21 +6088,77 @@ try {
         if (rendered) { MCNT.appendChild(section); }
     }
 
-    function CRHM(callback) {
-        var cached;
-        LoadHomeCache();
-        cached = isArray(SN.promoted) && SN.promoted.length;
-        if (cached) { CRPM(); }
+    function CRHRenderHome() {
+        var rows = [
+            { key: 'top_video', label: 'Top Video', href: '/video/top', type: 'video' },
+            { key: 'top_song', label: 'Top Songs', href: '/song/top', type: 'song' },
+            { key: 'latest_song', label: 'Latest Songs', href: '/song/latest', type: 'song' },
+            { key: 'latest_video', label: 'Latest Videos', href: '/video/latest', type: 'video' },
+            { key: 'top_artist', label: 'Top Artists', href: '/artist/top', type: 'artist' }
+        ];
+        var i, row, ids, head, heading, link;
 
-        gjs(['media', 'promoted'], function (success) {
-            if (success) {
-                // Replace the cached row only after the new feed is validated and stored.
-                var old = getByClass('promoted-section', MCNT);
-                if (old && old.parentNode) { old.parentNode.removeChild(old); }
-                CRPM();
+        MCNT.innerHTML = '';
+        CRPM();
+
+        for (i = 0; i < rows.length; i++) {
+            row = rows[i];
+            ids = SN[row.key];
+            if (!isArray(ids) || !ids.length) { continue; }
+
+            head = OA(document.createElement('div'), { className: 'section-header p-top-3' });
+            heading = OA(document.createElement('h2'), { className: 'title', innerHTML: row.label });
+            link = OA(document.createElement('a'), {
+                className: 'see-all',
+                innerHTML: 'See All',
+                href: row.href
+            });
+            head.appendChild(heading);
+            head.appendChild(link);
+            MCNT.appendChild(head);
+
+            if (row.type === 'video') {
+                CRVN(ids, 'musicvideo', null);
+            } else if (row.type === 'song') {
+                CRSS(ids, 'song');
+            } else if (row.type === 'artist') {
+                CRAS(ids);
             }
-            CRHP('video', 'top', callback);
-        });
+        }
+
+        ADE();
+        try { sn.makeFocusable('main'); } catch (e) {}
+    }
+
+    function CRHM(callback) {
+        var routes = [
+            ['media', 'promoted'],
+            ['video', 'top'],
+            ['song', 'top'],
+            ['song', 'latest'],
+            ['video', 'latest'],
+            ['artist', 'top']
+        ];
+        var index = 0;
+
+        LoadHomeCache();
+        CRHRenderHome();
+
+        // Refresh in a fixed order so the final Home layout and API request
+        // behavior are deterministic on older TV browsers.
+        function refreshNext() {
+            if (index >= routes.length) {
+                CRHRenderHome();
+                if (callback) { callback(); }
+                return;
+            }
+            var route = routes[index++];
+            gjs(route, function () {
+                refreshNext();
+            });
+        }
+
+        refreshNext();
     }
 
     function gjs(U, callback) {
