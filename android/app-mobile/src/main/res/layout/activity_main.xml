@@ -83,7 +83,7 @@
         android:layoutDirection="ltr"
         app:backgroundTint="?attr/colorSurface"
         app:itemBackground="@android:color/transparent"
-        app:itemIconSize="24dp"
+        app:itemIconSize="26dp"
         app:itemIconTint="@color/bottom_nav_icon_tint"
         app:itemPaddingBottom="0dp"
         app:itemPaddingTop="0dp"
