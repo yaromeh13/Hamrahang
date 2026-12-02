@@ -11,6 +11,7 @@
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
         android:background="?attr/colorSurface"
+        app:contentInsetEndWithActions="16dp"
         app:navigationContentDescription="@string/back"
         app:navigationIcon="@drawable/ic_back_chevron"
         app:titleTextColor="#FFFFFF" />
