@@ -1,7 +1,6 @@
 package ir.hamrahang.tv.data.home
 
 import ir.hamrahang.tv.data.album.AlbumRepository
-import ir.hamrahang.tv.data.local.DatabaseUpdater
 import ir.hamrahang.tv.data.local.DatabaseProvider
 import ir.hamrahang.tv.data.local.DatabaseUpdater
 import ir.hamrahang.tv.data.local.HomeFeedCachePolicy
@@ -99,23 +98,6 @@ class HomeFeedRepository(
             }
         }
 
-        // A feed is not published unless every Mini Card was stored locally.
-        val storedKeys = buildSet {
-            songRepository.getByIds(items.filter { it.type == "song" }.map { it.id })
-                .forEach { add("song:${it.id}") }
-            podcastRepository.getByIds(items.filter { it.type == "podcast" }.map { it.id })
-                .forEach { add("podcast:${it.id}") }
-            videoRepository.getByIds(items.filter { it.type == "video" }.map { it.id })
-                .forEach { add("video:${it.id}") }
-            musicVideoRepository.getByIds(items.filter { it.type == "musicvideo" }.map { it.id })
-                .forEach { add("musicvideo:${it.id}") }
-            albumRepository.getByIds(items.filter { it.type == "album" }.map { it.id })
-                .forEach { add("album:${it.id}") }
-        }
-        if (items.any { "${it.type}:${it.id}" !in storedKeys }) {
-            error("Promoted feed could not store every Mini Card")
-        }
-
         val entities = items.map {
             HomeFeedItemEntity(
                 feedKey = PROMOTED_FEED,
@@ -124,6 +106,12 @@ class HomeFeedRepository(
                 contentId = it.id
             )
         }
+        // Verify all Mini Cards with one batched local read per content type.
+        val resolvedFeed = resolveLocalFeed(entities)
+        if (resolvedFeed.any { it.content == null }) {
+            error("Promoted feed could not store every Mini Card")
+        }
+
         DatabaseProvider.database().withTransaction {
             dao.deleteItems(PROMOTED_FEED)
             if (entities.isNotEmpty()) dao.insertItems(entities)
@@ -135,7 +123,7 @@ class HomeFeedRepository(
             )
         }
 
-        return resolveLocalFeed(entities)
+        return resolvedFeed
     }
 
     private suspend fun resolveLocalFeed(items: List<HomeFeedItemEntity>): List<HomeFeedEntry> {
