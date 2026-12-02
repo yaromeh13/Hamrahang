@@ -16,6 +16,8 @@ import ir.hamrahang.tv.data.video.VideoDto
 import ir.hamrahang.tv.data.video.VideoResponseDto
 import ir.hamrahang.tv.data.live.LiveDto
 import ir.hamrahang.tv.data.playlist.PlaylistEnvelope
+import ir.hamrahang.tv.data.home.HomeFeedResponse
+import ir.hamrahang.tv.data.home.ResolveIdsRequest
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
@@ -24,6 +26,38 @@ import retrofit2.http.POST
 import retrofit2.http.Query
 
 interface ApiService {
+
+    @GET("/")
+    suspend fun getPromotedFeed(
+        @Query("_qjs") qjs: String = "ep",
+        @Query("p") page: String = "media",
+        @Query("q1") action: String = "promoted"
+    ): HomeFeedResponse
+
+    @POST("/")
+    suspend fun resolveSongs(
+        @Query("_qjs") qjs: String = "ep",
+        @Query("p") page: String = "song",
+        @Query("q1") action: String = "resolve",
+        @Body body: ResolveIdsRequest
+    ): List<SongDto>
+
+    @POST("/")
+    suspend fun resolveVideos(
+        @Query("_qjs") qjs: String = "ep",
+        @Query("p") page: String = "video",
+        @Query("q1") action: String = "resolve",
+        @Body body: ResolveIdsRequest
+    ): List<VideoDto>
+
+    @POST("/")
+    suspend fun resolveAlbums(
+        @Query("_qjs") qjs: String = "ep",
+        @Query("p") page: String = "album",
+        @Query("q1") action: String = "resolve",
+        @Body body: ResolveIdsRequest
+    ): List<AlbumDto>
+
 
     @GET("app/ping")
     suspend fun ping(): Response<PingResponse>
