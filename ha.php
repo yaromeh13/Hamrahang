@@ -7034,6 +7034,111 @@ if (!empty($_SESSION['loggedin'])) {
         });
     }
 
+
+    // Ordered heterogeneous Home feed. Only references and the successful
+    // fetch time are persisted; media cards remain in their normal SN tables.
+    const HOME_PROMOTED_CACHE_KEY = 'ha_home_promoted_v1';
+    const HOME_FEED_TTL_ENABLED = false;
+    const HOME_FEED_TTL_MILLIS = 60 * 60 * 1000;
+    const HOME_PROMOTED_TYPES = ['song', 'podcast', 'video', 'musicvideo', 'album'];
+
+    function ReadPromotedHomeCache() {
+        try {
+            const raw = localStorage.getItem(HOME_PROMOTED_CACHE_KEY);
+            if (!raw) return null;
+            const cache = JSON.parse(raw);
+            if (!cache || !Array.isArray(cache.items)) return null;
+            return cache;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    function PromotedItemExists(item) {
+        const table = item.type;
+        return !!(SN[table] && SN[table][item.id]);
+    }
+
+    async function ResolvePromotedItems(items, strict) {
+        const groups = { song: [], video: [], album: [] };
+        items.forEach((item) => {
+            const endpoint = (item.type === 'song' || item.type === 'podcast')
+                ? 'song'
+                : (item.type === 'video' || item.type === 'musicvideo')
+                    ? 'video' : item.type;
+            if (groups[endpoint]) groups[endpoint].push(item);
+        });
+
+        for (const endpoint of ['song', 'video', 'album']) {
+            const group = groups[endpoint];
+            if (!group.length) continue;
+            const ids = group.map(item => item.id);
+            try {
+                const resolved = await gjs([endpoint, 'resolve'], { ids });
+                if (!Array.isArray(resolved)) throw new Error('Invalid resolve response: ' + endpoint);
+                const missing = group.filter(item => !PromotedItemExists(item));
+                if (missing.length) throw new Error('Unresolved promoted items: ' + missing.length);
+            } catch (e) {
+                if (strict) throw e;
+                console.warn('Promoted cached content resolve failed:', endpoint, e && e.message ? e.message : e);
+            }
+        }
+    }
+
+    async function LoadPromotedHomeFeed() {
+        const cache = ReadPromotedHomeCache();
+        const cachedItems = cache && Array.isArray(cache.items) ? cache.items : null;
+        const cacheFresh = HOME_FEED_TTL_ENABLED && cache &&
+            Number(cache.savedAt) > 0 &&
+            Date.now() - Number(cache.savedAt) < HOME_FEED_TTL_MILLIS;
+
+        let items = cachedItems;
+        if (!cacheFresh) {
+            try {
+                const response = await gjs(['media', 'promoted']);
+                if (!response || response.error || !Array.isArray(response.items)) {
+                    throw new Error(response && response.error ? response.error : 'Invalid promoted feed');
+                }
+
+                const freshItems = response.items.map(item => ({
+                    position: Number(item.position),
+                    type: String(item.type || ''),
+                    id: String(item.id == null ? '' : item.id)
+                })).sort((a, b) => a.position - b.position);
+
+                if (freshItems.some(item =>
+                    !Number.isInteger(item.position) || item.position < 1 ||
+                    !item.id || HOME_PROMOTED_TYPES.indexOf(item.type) === -1
+                )) throw new Error('Promoted feed contains invalid items');
+
+                if (new Set(freshItems.map(item => item.position)).size !== freshItems.length) {
+                    throw new Error('Promoted feed contains duplicate positions');
+                }
+
+                await ResolvePromotedItems(freshItems, true);
+                items = freshItems;
+                try {
+                    localStorage.setItem(HOME_PROMOTED_CACHE_KEY, JSON.stringify({
+                        savedAt: Date.now(),
+                        items: freshItems
+                    }));
+                } catch (e) {
+                    console.warn('Promoted feed cache save failed:', e && e.message ? e.message : e);
+                }
+            } catch (e) {
+                console.warn('Promoted feed refresh failed:', e && e.message ? e.message : e);
+                items = cachedItems;
+            }
+        }
+
+        if (!Array.isArray(items) || !items.length) return [];
+        await ResolvePromotedItems(items, false);
+        return items
+            .filter(PromotedItemExists)
+            .sort((a, b) => Number(a.position) - Number(b.position))
+            .map(item => ({ id: item.id, type: item.type, position: item.position }));
+    }
+
     async function CRHP(P, QS) {
     
         const tabsConfig = [
@@ -7045,6 +7150,7 @@ if (!empty($_SESSION['loggedin'])) {
     
         const routeMap = {
             // ---- داده‌های عمومی ----
+            'promoted':       { key: 'promoted',       label: 'Promoted',           type: 'mixed' },
             'video_top':      { key: 'top_video',      label: null,                href: '/video/top',      fetch: ['video', 'top'],      type: 'musicvideo' },
             'song_top':       { key: 'top_song',       label: 'Top Songs',         href: '/song/top',       fetch: ['song', 'top'],       type: 'song' },
             'song_latest':    { key: 'latest_song',    label: 'New Tracks',        href: '/song/latest',    fetch: ['song', 'latest'],    type: 'song' },
@@ -7065,6 +7171,7 @@ if (!empty($_SESSION['loggedin'])) {
 
         // ترتیب کامل صفحه هوم (همه‌چیز از اینجا مدیریت می‌شود)
         const homeOrder = [
+            'promoted',
             'video_top',
             'song_top',
             'song_latest',
@@ -7173,6 +7280,24 @@ if (!empty($_SESSION['loggedin'])) {
                 const route = routeMap[key];
                 if (!route) continue;
         
+                // ---- Combined promoted feed ----
+                if (route.type === 'mixed') {
+                    const promotedItems = await LoadPromotedHomeFeed();
+                    if (!promotedItems.length) continue;
+
+                    if (route.label) {
+                        const hed = OA(document.createElement('div'), { className: 'section-header m-top-3' });
+                        hed.append(OA(document.createElement('h2'), {
+                            className: 'title',
+                            innerHTML: route.label
+                        }));
+                        MCNT.append(hed);
+                    }
+
+                    CRSC(promotedItems, 'mixed', null, { aspectRatio: '16:9' });
+                    continue;
+                }
+
                 // ---- بخش‌های کاربر ----
                 if (route.type === 'user') {
                     const data = getUserData(route.source, route.itemType);
@@ -12151,24 +12276,26 @@ const PROFILE_KEY = 'ha_profile';
         const sec = OA(document.createElement("section"), {className: "section-carousel-container m-top-1"});
         const isVideoish = aspectRatio === '16:9';
         const sec_div = OA(document.createElement("div"), {className: "carousel-container " + (isVideoish ? "video" : "")});
-        ar.forEach((id) => {
-            // id ممکن است object با id باشد
-            if (id && typeof id === 'object' && id.id != null) id = id.id;
+        ar.forEach((entry) => {
+            const cardType = T === 'mixed' && entry && typeof entry === 'object'
+                ? entry.type : T;
+            const id = entry && typeof entry === 'object' && entry.id != null
+                ? entry.id : entry;
             
             let e = null;
             let url = HS;
             let TPS = svg_sng;
             
-            if (T == 'song') {e = SN.song ? SN.song[id] : null; url = HS; }
-            if (T == 'album') {e = SN.album ? SN.album[id] : null; url = HL; }
-            if (T == 'video') {e = SN.video ? SN.video[id] : null; url = HV; }
-            if (T == 'artist') {e = SN.artist ? SN.artist[id] : null; url = HA; }
-            if (T == 'podcast') {e = SN.podcast ? SN.podcast[id] : null; url = HS; }
-            if (T == 'playlist') {e = SN.playlist ? SN.playlist[id] : null; url = HPL; TPS = svg_pls; }
-            if (T == 'musicvideo') {e = SN.musicvideo ? SN.musicvideo[id] : null; url = HV; }
-			if (T == 'live') {e = SN.live ? SN.live[id] : null; url = HLV; TPS = typeof svg_liv !== 'undefined' ? svg_liv : svg_sng; }
+            if (cardType == 'song') {e = SN.song ? SN.song[id] : null; url = HS; }
+            if (cardType == 'album') {e = SN.album ? SN.album[id] : null; url = HL; }
+            if (cardType == 'video') {e = SN.video ? SN.video[id] : null; url = HV; }
+            if (cardType == 'artist') {e = SN.artist ? SN.artist[id] : null; url = HA; }
+            if (cardType == 'podcast') {e = SN.podcast ? SN.podcast[id] : null; url = HS; }
+            if (cardType == 'playlist') {e = SN.playlist ? SN.playlist[id] : null; url = HPL; TPS = svg_pls; }
+            if (cardType == 'musicvideo') {e = SN.musicvideo ? SN.musicvideo[id] : null; url = HV; }
+			if (cardType == 'live') {e = SN.live ? SN.live[id] : null; url = HLV; TPS = typeof svg_liv !== 'undefined' ? svg_liv : svg_sng; }
 
-            if (!e) {console.log("CRSC: " + T + " not found:", id);return;}
+            if (!e) {console.log("CRSC: " + cardType + " not found:", id);return;}
 
             let  artistList = [];
             let  primaryArtistUrl = "";
@@ -12196,27 +12323,27 @@ const PROFILE_KEY = 'ha_profile';
                 }
             }
     
-            const el = OA(document.createElement("div"), {className: (T === "artist" ? "artist-box" : "item-box")});
+            const el = OA(document.createElement("div"), {className: (cardType === "artist" ? "artist-box" : "item-box")});
             const elb = OA(document.createElement("div"), {className: "box"});
             elb._item = e;
-            elb._type = T;
+            elb._type = cardType;
             elb.addEventListener("mouseenter", function () {
                     UHERO(this._item, this._type);
             });
 
             const itemSlug = e.url || String(e.id);
-            const itemHref = T === 'live'
+            const itemHref = cardType === 'live'
                 ? liveRoute(e)
-                : ((T === 'playlist' || T === 'artist')
+                : ((cardType === 'playlist' || cardType === 'artist')
                     ? (url + e.id + '/' + itemSlug)
                     : (url + e.id + '/' + (primaryArtistUrl ? primaryArtistUrl + '-' : '') + itemSlug));
             const ela = OA(document.createElement("a"), {href: itemHref});
-            SetCardAutoPlayTarget(ela, e.id, T, e, ar);
+            SetCardAutoPlayTarget(ela, e.id, cardType, e, ar);
             const art = OA(document.createElement("div"), {className: "artwork ratio " + (isVideoish ? "ratio-16x9" : "ratio-1x1")});
-            const sep = OA(document.createElement("span"), {className: "placeholder " + (T === "artist" ? "rounded-circle" : ""), innerHTML: TPS });
+            const sep = OA(document.createElement("span"), {className: "placeholder " + (cardType === "artist" ? "rounded-circle" : ""), innerHTML: TPS });
             art.append(sep);
             
-            const liveThumb = T === 'live' && e.meta
+            const liveThumb = cardType === 'live' && e.meta
                 ? (liveMediaType(e) === 'video' ? (e.meta.tmv || e.meta.tmb) : e.meta.tmb)
                 : null;
             const srcThumb = liveThumb ? UT + liveThumb + '.jpg' : resolveThumbUrl(e, ART);
@@ -12225,24 +12352,24 @@ const PROFILE_KEY = 'ha_profile';
             ela.append(art);
             elb.append(ela);
             
-            if(T !== "artist"){
+            if(cardType !== "artist"){
                 const mor = OA(document.createElement("div"), {className: "menu",innerHTML: svg_dot});
-                mor.addEventListener("click", ()=>{CRBW(e.id,T);},false);
+                mor.addEventListener("click", ()=>{CRBW(e.id,cardType);},false);
                 
                 const elp = OA(document.createElement("div"), {className: "play",innerHTML: svg_ply});
                 elp._itemId = e.id;
-                elp._itemType = T;
+                elp._itemType = cardType;
                 elp.addEventListener('click', (ev) => {
                     ev.preventDefault();
                     ev.stopPropagation();
                     if (!e) return;
             
-                    if (T === 'song' || T === 'podcast' || T === 'musicvideo' || T === 'video') {
-                        setPlayQueue(ar, e.id, T);
-                    } else if (T === 'live') {
+                    if (cardType === 'song' || cardType === 'podcast' || cardType === 'musicvideo' || cardType === 'video') {
+                        setPlayQueue(ar, e.id, cardType);
+                    } else if (cardType === 'live') {
                         setPlayQueue(ar, e.id, 'live');
-                    } else if (T === 'album' || T === 'playlist') {
-                        playCollectionFromCard(e.id, T);
+                    } else if (cardType === 'album' || cardType === 'playlist') {
+                        playCollectionFromCard(e.id, cardType);
                     }
                 });
                 elb.append(mor, elp);
@@ -12251,7 +12378,7 @@ const PROFILE_KEY = 'ha_profile';
             const dt1 = OA(document.createElement("div"), {className: "text1"});
     
             const dta = OA(document.createElement("a"), {href: itemHref, innerHTML: e.name});
-            SetCardAutoPlayTarget(dta, e.id, T, e, ar);
+            SetCardAutoPlayTarget(dta, e.id, cardType, e, ar);
     
             dt1.append(dta);
     
