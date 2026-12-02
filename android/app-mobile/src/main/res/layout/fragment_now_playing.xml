@@ -170,55 +170,57 @@
                 android:layout_marginTop="12dp"
                 android:gravity="center"
                 android:orientation="horizontal"
-                android:paddingHorizontal="8dp">
+                android:paddingHorizontal="16dp">
 
                 <ImageButton
                     android:id="@+id/nowPlayingShuffle"
-                    android:layout_width="48dp"
+                    android:layout_width=" 0dp"
                     android:layout_height="48dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:contentDescription="Shuffle"
                     android:src="@drawable/ic_player_shuffle"
-                    android:tint="#FFFFFF" />
+                    android:tint="#FFFFFF" android:layout_weight="1"
+                    />
 
                 <ImageButton
                     android:id="@+id/nowPlayingPrev"
-                    android:layout_width="52dp"
+                    android:layout_width=" 0dp"
                     android:layout_height="52dp"
-                    android:layout_marginStart="8dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:contentDescription="Previous"
                     android:src="@drawable/ic_player_previous"
-                    android:tint="#FFFFFF" />
+                    android:tint="#FFFFFF" android:layout_weight="1"
+                    />
 
                 <ImageButton
                     android:id="@+id/nowPlayingPlayPause"
-                    android:layout_width="72dp"
+                    android:layout_width=" 0dp"
                     android:layout_height="72dp"
-                    android:layout_marginHorizontal="12dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:contentDescription="@string/play_pause"
                     android:src="@drawable/ic_play"
-                    android:tint="#FFFFFF" />
+                    android:tint="#FFFFFF" android:layout_weight="1"
+                    />
 
                 <ImageButton
                     android:id="@+id/nowPlayingNext"
-                    android:layout_width="52dp"
+                    android:layout_width=" 0dp"
                     android:layout_height="52dp"
-                    android:layout_marginEnd="8dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:contentDescription="Next"
                     android:src="@drawable/ic_player_next"
-                    android:tint="#FFFFFF" />
+                    android:tint="#FFFFFF" android:layout_weight="1"
+                    />
 
                 <ImageButton
                     android:id="@+id/nowPlayingRepeat"
-                    android:layout_width="48dp"
+                    android:layout_width=" 0dp"
                     android:layout_height="48dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:contentDescription="Repeat"
                     android:src="@drawable/ic_player_repeat"
-                    android:tint="#FFFFFF" />
+                    android:tint="#FFFFFF" android:layout_weight="1"
+                    />
             </LinearLayout>
 
             <!-- Secondary actions -->
