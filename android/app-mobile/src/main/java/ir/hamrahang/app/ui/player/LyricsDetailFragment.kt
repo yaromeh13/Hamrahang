@@ -1,7 +1,6 @@
 package ir.hamrahang.app.ui.player
 
 import android.os.Bundle
-import android.view.ScaleGestureDetector
 import android.view.View
 import androidx.activity.OnBackPressedCallback
 import androidx.core.view.isVisible
@@ -27,6 +26,7 @@ class LyricsDetailFragment : Fragment(R.layout.fragment_lyrics_detail_mobile) {
     private val engine = LyricsEngine()
     private lateinit var toolbar: MaterialToolbar
     private lateinit var recycler: RecyclerView
+    private lateinit var zoomLayout: PinchZoomLayout
     private lateinit var adapter: LyricsDetailAdapter
     private var parsed = ir.hamrahang.tv.lyrics.ParsedLyrics(emptyList())
     private var lastBody: String? = null
@@ -49,7 +49,7 @@ class LyricsDetailFragment : Fragment(R.layout.fragment_lyrics_detail_mobile) {
         recycler.layoutManager = LinearLayoutManager(requireContext())
         recycler.adapter = adapter
         adapter.setTextSizeSp(lyricsTextSizeSp)
-        setupLyricsPinchZoom()
+        setupLyricsPinchZoom(view)
         recycler.itemAnimator = null
         recycler.overScrollMode = View.OVER_SCROLL_NEVER
         recycler.clipToPadding = false
@@ -94,75 +94,26 @@ class LyricsDetailFragment : Fragment(R.layout.fragment_lyrics_detail_mobile) {
         }
     }
 
-    private fun setupLyricsPinchZoom() {
-        val scaleDetector = ScaleGestureDetector(
-            requireContext(),
-            object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
-                override fun onScaleBegin(detector: ScaleGestureDetector): Boolean {
-                    recycler.parent?.requestDisallowInterceptTouchEvent(true)
-                    return true
-                }
-
-                override fun onScale(detector: ScaleGestureDetector): Boolean {
-                    val nextSize = (lyricsTextSizeSp * detector.scaleFactor)
-                        .coerceIn(MIN_LYRICS_TEXT_SIZE_SP, MAX_LYRICS_TEXT_SIZE_SP)
-                    // Always accumulate the raw size: each event's scaleFactor is only ~1.01, so
-                    // dropping sub-threshold steps here made the size never change. The adapter
-                    // applies its own 0.25sp threshold against the size it last rendered.
-                    lyricsTextSizeSp = nextSize
-                    adapter.setTextSizeSp(lyricsTextSizeSp)
-                    return true
-                }
-
-                override fun onScaleEnd(detector: ScaleGestureDetector) = Unit
+    private fun setupLyricsPinchZoom(view: View) {
+        zoomLayout = view.findViewById(R.id.lyricsPinchZoom)
+        zoomLayout.onScaleStep = { factor -> setLyricsTextSize(lyricsTextSizeSp * factor) }
+        toolbar.inflateMenu(R.menu.menu_lyrics_detail)
+        toolbar.setOnMenuItemClickListener { item ->
+            when (item.itemId) {
+                R.id.action_lyrics_larger -> setLyricsTextSize(lyricsTextSizeSp + TEXT_SIZE_STEP_SP)
+                R.id.action_lyrics_smaller -> setLyricsTextSize(lyricsTextSizeSp - TEXT_SIZE_STEP_SP)
+                else -> return@setOnMenuItemClickListener false
             }
-        )
+            true
+        }
+    }
 
-        recycler.addOnItemTouchListener(object : RecyclerView.SimpleOnItemTouchListener() {
-            private var lastEventTime = Long.MIN_VALUE
-            private var lastAction = -1
-            private var lastPointerCount = -1
-            private var lastX0 = Float.NaN
-            private var lastY0 = Float.NaN
-            private var lastX1 = Float.NaN
-            private var lastY1 = Float.NaN
-
-            private fun feedDetector(event: android.view.MotionEvent): Boolean {
-                // Avoid processing the same event twice while still accepting distinct
-                // MOVE events that happen to share the same millisecond timestamp.
-                val x0 = if (event.pointerCount > 0) event.getX(0) else Float.NaN
-                val y0 = if (event.pointerCount > 0) event.getY(0) else Float.NaN
-                val x1 = if (event.pointerCount > 1) event.getX(1) else Float.NaN
-                val y1 = if (event.pointerCount > 1) event.getY(1) else Float.NaN
-                val duplicate = event.eventTime == lastEventTime &&
-                    event.actionMasked == lastAction &&
-                    event.pointerCount == lastPointerCount &&
-                    x0 == lastX0 && y0 == lastY0 && x1 == lastX1 && y1 == lastY1
-                if (!duplicate) {
-                    lastEventTime = event.eventTime
-                    lastAction = event.actionMasked
-                    lastPointerCount = event.pointerCount
-                    lastX0 = x0
-                    lastY0 = y0
-                    lastX1 = x1
-                    lastY1 = y1
-                    scaleDetector.onTouchEvent(event)
-                }
-                return scaleDetector.isInProgress || event.pointerCount > 1
-            }
-
-            override fun onInterceptTouchEvent(
-                recyclerView: RecyclerView,
-                event: android.view.MotionEvent
-            ): Boolean = feedDetector(event)
-
-            override fun onTouchEvent(
-                recyclerView: RecyclerView,
-                event: android.view.MotionEvent
-            ) {
-                feedDetector(event)
-            }
-        })
+    /** Session-only size: never persisted, a new page always starts at the default. */
+    private fun setLyricsTextSize(size: Float) {
+        // Always accumulate the raw size: each pinch event's scaleFactor is only ~1.01, so the
+        // adapter applies its own 0.25sp threshold against what it last rendered.
+        lyricsTextSizeSp = size.coerceIn(MIN_LYRICS_TEXT_SIZE_SP, MAX_LYRICS_TEXT_SIZE_SP)
+        adapter.setTextSizeSp(lyricsTextSizeSp)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -201,7 +152,8 @@ class LyricsDetailFragment : Fragment(R.layout.fragment_lyrics_detail_mobile) {
         )
         adapter.submit(frame.lines, frame.activeIndex, synced = true)
         recycler.isVisible = frame.lines.any { it.text.isNotBlank() }
-        if (frame.activeIndex >= 0 && frame.activeIndex != lastActiveIndex) {
+        // Hold auto-scroll while pinching; lastActiveIndex stays stale so it catches up afterwards.
+        if (frame.activeIndex >= 0 && frame.activeIndex != lastActiveIndex && !zoomLayout.isScaling) {
             lastActiveIndex = frame.activeIndex
             recycler.post {
                 if (recycler.isAttachedToWindow) {
@@ -215,6 +167,7 @@ class LyricsDetailFragment : Fragment(R.layout.fragment_lyrics_detail_mobile) {
         private const val DEFAULT_LYRICS_TEXT_SIZE_SP = 18f
         private const val MIN_LYRICS_TEXT_SIZE_SP = 14f
         private const val MAX_LYRICS_TEXT_SIZE_SP = 38f
+        private const val TEXT_SIZE_STEP_SP = 2f
         private const val STATE_TEXT_SIZE = "lyrics_detail_text_size_sp"
         private const val ARG_PLAYER = "lyrics_player_mode"
         private const val ARG_TITLE = "lyrics_title"

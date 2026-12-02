@@ -273,4 +273,8 @@
     <string name="more_added_to_playlist">Added to Playlist</string>
     <string name="more_already_in_playlist">Already in this Playlist</string>
     <string name="more_playlist_add_failed">Could not add item to Playlist</string>
+    <string name="lyrics_text_larger">Larger lyrics text</string>
+    <string name="lyrics_text_smaller">Smaller lyrics text</string>
+    <string name="lyrics_text_larger_label" translatable="false">A+</string>
+    <string name="lyrics_text_smaller_label" translatable="false">A−</string>
 </resources>
