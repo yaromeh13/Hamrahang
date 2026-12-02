@@ -1,6 +1,7 @@
 package ir.hamrahang.app.ui.player
 
 import android.os.Bundle
+import android.view.ScaleGestureDetector
 import android.view.View
 import androidx.activity.OnBackPressedCallback
 import androidx.core.view.isVisible
@@ -31,10 +32,16 @@ class LyricsDetailFragment : Fragment(R.layout.fragment_lyrics_detail_mobile) {
     private var lastBody: String? = null
     private var lastActiveIndex = Int.MIN_VALUE
     private var playerMode = false
+    private var lyricsTextSizeSp = DEFAULT_LYRICS_TEXT_SIZE_SP
+    private var isPinchingLyrics = false
+    private var consumePinchGesture = false
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         playerMode = requireArguments().getBoolean(ARG_PLAYER)
+        lyricsTextSizeSp = savedInstanceState?.getFloat(STATE_TEXT_SIZE)
+            ?.coerceIn(MIN_LYRICS_TEXT_SIZE_SP, MAX_LYRICS_TEXT_SIZE_SP)
+            ?: DEFAULT_LYRICS_TEXT_SIZE_SP
         toolbar = view.findViewById(R.id.lyricsDetailToolbar)
         recycler = view.findViewById(R.id.lyricsDetailRecycler)
         adapter = LyricsDetailAdapter(playerMode) { line ->
@@ -43,6 +50,8 @@ class LyricsDetailFragment : Fragment(R.layout.fragment_lyrics_detail_mobile) {
         }
         recycler.layoutManager = LinearLayoutManager(requireContext())
         recycler.adapter = adapter
+        adapter.setTextSizeSp(lyricsTextSizeSp)
+        setupLyricsPinchZoom()
         recycler.itemAnimator = null
         recycler.overScrollMode = View.OVER_SCROLL_NEVER
         recycler.clipToPadding = false
@@ -87,6 +96,46 @@ class LyricsDetailFragment : Fragment(R.layout.fragment_lyrics_detail_mobile) {
         }
     }
 
+    private fun setupLyricsPinchZoom() {
+        val scaleDetector = ScaleGestureDetector(
+            requireContext(),
+            object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+                override fun onScaleBegin(detector: ScaleGestureDetector): Boolean {
+                    isPinchingLyrics = true
+                    consumePinchGesture = true
+                    return true
+                }
+
+                override fun onScale(detector: ScaleGestureDetector): Boolean {
+                    lyricsTextSizeSp = (lyricsTextSizeSp * detector.scaleFactor)
+                        .coerceIn(MIN_LYRICS_TEXT_SIZE_SP, MAX_LYRICS_TEXT_SIZE_SP)
+                    adapter.setTextSizeSp(lyricsTextSizeSp)
+                    return true
+                }
+
+                override fun onScaleEnd(detector: ScaleGestureDetector) {
+                    isPinchingLyrics = false
+                }
+            }
+        )
+
+        recycler.setOnTouchListener { _, event ->
+            scaleDetector.onTouchEvent(event)
+            val consume = consumePinchGesture || event.pointerCount > 1
+            if (event.actionMasked == android.view.MotionEvent.ACTION_UP ||
+                event.actionMasked == android.view.MotionEvent.ACTION_CANCEL
+            ) {
+                consumePinchGesture = false
+            }
+            consume
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putFloat(STATE_TEXT_SIZE, lyricsTextSizeSp)
+        super.onSaveInstanceState(outState)
+    }
+
     private fun closePage() {
         parentFragmentManager.popBackStack()
     }
@@ -121,7 +170,7 @@ class LyricsDetailFragment : Fragment(R.layout.fragment_lyrics_detail_mobile) {
         if (frame.activeIndex >= 0 && frame.activeIndex != lastActiveIndex) {
             lastActiveIndex = frame.activeIndex
             recycler.post {
-                if (recycler.isAttachedToWindow) {
+                if (recycler.isAttachedToWindow && !isPinchingLyrics) {
                     recycler.smoothScrollToPosition(frame.activeIndex)
                 }
             }
@@ -129,6 +178,10 @@ class LyricsDetailFragment : Fragment(R.layout.fragment_lyrics_detail_mobile) {
     }
 
     companion object {
+        private const val DEFAULT_LYRICS_TEXT_SIZE_SP = 18f
+        private const val MIN_LYRICS_TEXT_SIZE_SP = 14f
+        private const val MAX_LYRICS_TEXT_SIZE_SP = 38f
+        private const val STATE_TEXT_SIZE = "lyrics_detail_text_size_sp"
         private const val ARG_PLAYER = "lyrics_player_mode"
         private const val ARG_TITLE = "lyrics_title"
         private const val ARG_BODY = "lyrics_body"
