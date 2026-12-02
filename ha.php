@@ -7108,7 +7108,14 @@ if (!empty($_SESSION['loggedin'])) {
                     throw new Error('Promoted feed contains duplicate positions');
                 }
 
-                StorePromotedMiniCards(freshItems);
+                StorePromotedMiniCards(freshItems.map(item => ({
+                    ...item,
+                    artists: Array.isArray(item.artists)
+                        ? item.artists.map(artist =>
+                            artist && typeof artist === 'object' ? { ...artist } : artist
+                        )
+                        : item.artists
+                })));
                 items = freshItems;
                 try {
                     localStorage.setItem(HOME_PROMOTED_CACHE_KEY, JSON.stringify({
