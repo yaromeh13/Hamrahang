@@ -5,6 +5,7 @@ import ir.hamrahang.tv.data.local.DatabaseProvider
 import ir.hamrahang.tv.data.local.DatabaseUpdater
 import ir.hamrahang.tv.data.local.HomeFeedCachePolicy
 import ir.hamrahang.tv.data.local.dao.HomeFeedDao
+import androidx.room.withTransaction
 import ir.hamrahang.tv.data.local.entity.HomeFeedCacheEntity
 import ir.hamrahang.tv.data.local.entity.HomeFeedItemEntity
 import ir.hamrahang.tv.data.musicvideo.MusicVideoRepository
@@ -144,14 +145,16 @@ class HomeFeedRepository(
                 contentId = it.id
             )
         }
-        dao.replaceFeed(
-            feedKey = PROMOTED_FEED,
-            items = entities,
-            cache = HomeFeedCacheEntity(
-                feedKey = PROMOTED_FEED,
-                lastFetchedAt = System.currentTimeMillis()
+        DatabaseProvider.database().withTransaction {
+            dao.deleteItems(PROMOTED_FEED)
+            if (entities.isNotEmpty()) dao.insertItems(entities)
+            dao.putCache(
+                HomeFeedCacheEntity(
+                    feedKey = PROMOTED_FEED,
+                    lastFetchedAt = System.currentTimeMillis()
+                )
             )
-        )
+        }
 
         return resolveLocalFeed(entities)
     }
