@@ -39,6 +39,7 @@ import ir.hamrahang.app.ui.player.ArtworkAtmosphere
 import ir.hamrahang.app.ui.player.LyricsTypography
 import ir.hamrahang.app.ui.MoreSheetDialogFragment
 import ir.hamrahang.app.ui.player.PlaybackStarter
+import ir.hamrahang.app.util.formatCompactCount
 import ir.hamrahang.tv.data.album.AlbumRepository
 import ir.hamrahang.tv.data.artist.ArtistRepository
 import ir.hamrahang.tv.data.local.ContentType
@@ -270,7 +271,8 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
             subtitle = artistNames,
             artwork = album.thumb,
             audioCount = songs.size,
-            durationSeconds = album.meta?.dur
+            durationSeconds = album.meta?.dur,
+            playCount = album.meta?.ncp
         )
         bindBookmark(album.id.toLongOrNull(), ContentType.ALBUM)
         bindAbout(
@@ -332,7 +334,7 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
         bindArtistsSection(collectionArtists)
         bindHeader(
             title, subtitle, artwork, audioCount = 0,
-            durationSeconds = durationSeconds, showCount = false
+            durationSeconds = durationSeconds, showCount = false, playCount = playCount
         )
         bindBookmark(id.toLongOrNull(), type)
         detailLyricsBody = lyricsBody?.takeIf { it.isNotBlank() }
@@ -542,7 +544,8 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
         videoCount: Int = 0,
         durationSeconds: Long? = null,
         metaLabel: String? = null,
-        showCount: Boolean = true
+        showCount: Boolean = true,
+        playCount: Long? = null
     ) {
         collectionTitleText = title
         collectionArtworkUrl = artwork
@@ -587,6 +590,12 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
             appendIcon(R.drawable.ic_time)
             countText.append(" ")
             countText.append(formatCollectionDuration(duration))
+        }
+        formatCompactCount(playCount)?.let { formattedCount ->
+            appendSeparator()
+            appendIcon(R.drawable.ic_play)
+            countText.append(" ")
+            countText.append(formattedCount)
         }
         metaLabel?.trim()?.takeIf { it.isNotEmpty() }?.let { label ->
             appendSeparator()
