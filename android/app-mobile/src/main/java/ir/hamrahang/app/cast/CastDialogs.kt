@@ -76,5 +76,5 @@ private fun androidx.fragment.app.DialogFragment.applyHamrahangCastBackground() 
             Color.parseColor("#2FFFFFFF")
         )
     }
-    dialog?.window?.decorView?.background = background
+    dialog?.window?.setBackgroundDrawable(background)
 }
