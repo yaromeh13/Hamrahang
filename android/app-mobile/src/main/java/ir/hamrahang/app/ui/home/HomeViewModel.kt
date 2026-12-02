@@ -59,12 +59,6 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         job?.cancel()
         _data.value = HomeData()
         job = viewModelScope.launch {
-            launch {
-                val promoted = runCatching {
-                    homeFeedRepository.getPromotedFeed()
-                }.getOrDefault(emptyList())
-                _data.value = _data.value.copy(promotedFeed = promoted)
-            }
             launch { runCatching { playlistRepository.refreshFromServer() } }
 
             // To add, remove or reorder Home sections, edit this list.
@@ -110,7 +104,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 .onStart { emit(emptyList()) }
                 .catch { emit(emptyList()) }
 
-            combine(sections, playlists, favoritePlaylists, liveChannels) { results, own, favorites, lives ->
+            val homeState = combine(sections, playlists, favoritePlaylists, liveChannels) { results, own, favorites, lives ->
                 HomeData(
                     loading = results.any { it.pending },
                     sections = results.mapNotNull { it.section },
@@ -118,6 +112,15 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     favoritePlaylists = favorites,
                     liveChannels = lives
                 )
+            }
+
+            val promotedFeed = flow {
+                emit(emptyList())
+                emit(homeFeedRepository.getPromotedFeed())
+            }.catch { emit(emptyList()) }
+
+            combine(homeState, promotedFeed) { state, promoted ->
+                state.copy(promotedFeed = promoted)
             }.collect { _data.value = it }
         }
     }
