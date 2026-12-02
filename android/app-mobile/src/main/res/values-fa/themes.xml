@@ -5,4 +5,14 @@
         <item name="android:fontFamily">@font/font_family</item>
         <item name="fontFamily">@font/font_family</item>
     </style>
+
+    <style name="TextAppearance.Hamrahang.MediaRouter.Header" parent="TextAppearance.MediaRouter.Dynamic.Header">
+        <item name="android:textColor">#FFFFFF</item>
+        <item name="android:fontFamily">@font/font_family</item>
+    </style>
+
+    <style name="TextAppearance.Hamrahang.MediaRouter.Body" parent="TextAppearance.MediaRouter.Dynamic.Body">
+        <item name="android:textColor">#D0D0D6</item>
+        <item name="android:fontFamily">@font/font_family</item>
+    </style>
 </resources>
