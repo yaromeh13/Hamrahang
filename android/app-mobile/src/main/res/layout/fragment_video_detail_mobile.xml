@@ -178,7 +178,7 @@
                         android:id="@+id/videoDetailDuration"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginHorizontal="18dp"
+                        android:layout_marginHorizontal="10dp"
                         android:layoutDirection="ltr"
                         android:drawableStart="@drawable/ic_time"
                         android:drawablePadding="6dp"
