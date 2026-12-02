@@ -10051,7 +10051,7 @@ $stmt->execute();*/
                    song_act AS item_act
             FROM song
             WHERE song_act = 3
-              AND COALESCE(JSON_UNQUOTE(JSON_EXTRACT(song_data, '$.typ')), '0') != '2'
+              AND COALESCE(CASE WHEN JSON_VALID(song_data) THEN JSON_UNQUOTE(JSON_EXTRACT(song_data, '$.typ')) ELSE NULL END, '0') != '2'
 
             UNION ALL
 
@@ -10059,13 +10059,13 @@ $stmt->execute();*/
                    song_act AS item_act
             FROM song
             WHERE song_act = 3
-              AND JSON_UNQUOTE(JSON_EXTRACT(song_data, '$.typ')) = '2'
+              AND CASE WHEN JSON_VALID(song_data) THEN JSON_UNQUOTE(JSON_EXTRACT(song_data, '$.typ')) ELSE '' END = '2'
 
             UNION ALL
 
             SELECT
                 CASE
-                    WHEN JSON_UNQUOTE(JSON_EXTRACT(video_data, '$.typ')) = '2'
+                    WHEN CASE WHEN JSON_VALID(video_data) THEN JSON_UNQUOTE(JSON_EXTRACT(video_data, '$.typ')) ELSE '0' END = '2'
                     THEN 'video'
                     ELSE 'musicvideo'
                 END AS item_type,
