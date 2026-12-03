@@ -7159,7 +7159,7 @@ if (!empty($_SESSION['loggedin'])) {
         const routeMap = {
             // ---- داده‌های عمومی ----
             'promoted':       { key: 'promoted',       label: null,                 type: 'mixed' },
-            'video_top':      { key: 'top_video',      label: null,                href: '/video/top',      fetch: ['video', 'top'],      type: 'musicvideo' },
+            'video_top':      { key: 'top_video',      label: 'Top Music Videos', href: '/video/top',      fetch: ['video', 'top'],      type: 'musicvideo' },
             'song_top':       { key: 'top_song',       label: 'Top Songs',         href: '/song/top',       fetch: ['song', 'top'],       type: 'song' },
             'song_latest':    { key: 'latest_song',    label: 'New Tracks',        href: '/song/latest',    fetch: ['song', 'latest'],    type: 'song' },
             'video_latest':   { key: 'latest_video',   label: 'New Music Videos',  href: '/video/latest',   fetch: ['video', 'latest'],   type: 'musicvideo' },
