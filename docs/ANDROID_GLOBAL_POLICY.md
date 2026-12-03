@@ -348,7 +348,7 @@ When implementation details in a source file appear to conflict with these appro
 
 ## 8. Images and media artwork
 
-The following artwork-selection contract is shared by every Hamrahang client. It is based on the **rendered image area's aspect ratio**, not the media/content type. The mobile app may use different Fragments, adapters, or image-loading helpers, but those implementation details must not change the selection order.
+The following artwork-selection contract is shared by every Hamrahang client. Artwork-field selection is based on the **rendered image area's aspect ratio**, not the media/content type. The fallback icon is a separate decision: it is selected from the item's actual content type, and Live items are classified by their actual audio/video media type. The mobile app may use different Fragments, adapters, or image-loading helpers, but those implementation details must not change either rule.
 
 | Image area | Artwork priority |
 |---|---|
@@ -358,9 +358,11 @@ The following artwork-selection contract is shared by every Hamrahang client. It
 | Portrait (`9:16`) | `meta.cvr` → `meta.tmv` → `meta.tmp` → other available artwork fields → the item's own preview/placeholder icon |
 
 Rules:
-- The requested image-area ratio always determines the priority, even when the content type is usually displayed in another shape. For example, a Song in a landscape card follows the landscape order.
-- Try each field in order and use the first usable image. If no usable image exists, show the placeholder icon belonging to that item type; never borrow unrelated artist artwork.
-- Track-line rows, where present, use a square image area with their explicit order: `meta.tmb` → `meta.tmv` → `meta.cvr` → the item's own preview/placeholder icon.
+- The requested image-area ratio determines artwork-field priority, even when the content type is usually displayed in another shape. For example, a Song in a landscape card follows the landscape order.
+- Try each field in order and use the first usable image. If no usable image exists, show the fallback icon for the item's actual content type; never borrow unrelated artist artwork.
+- Live is the explicit exception to deriving its fallback icon from aspect ratio: read the Live item's actual `media_type` (or equivalent domain classification). Live Video always uses the TV icon (`ic_tv` in mobile); Live Audio, including a missing/unrecognized media type treated as audio, always uses the Radio icon (`ic_radio` in mobile). This remains true in square, round, landscape, and portrait image areas.
+- For other mobile card types, use their matching dedicated icons: Song `ic_song`, Podcast `ic_podcast`, Music Video `ic_music_video`, Video `ic_video`, Album `ic_album`, Playlist `ic_playlist`, and Artist `ic_artist`. Keep the platform's corresponding resource mapping in its own UI module.
+- Track-line rows, where present, use a square image area with their explicit order: `meta.tmb` → `meta.tmv` → `meta.cvr` → the item's own preview/placeholder icon. The track-line rule changes only artwork-field priority, not the content-type-specific fallback icon.
 - This is a selection contract, not a requirement to create a particular UI component. The consuming app chooses the actual image loader, adapter, view, transformations, and placeholder resource.
 - Shared image URL resolution belongs in `:core`; loading images into Views and selecting UI placeholders belong in `:app-mobile`. Keep URL construction centralized and do not duplicate it in individual screens.
 - Keep image loading asynchronous and lifecycle-aware through the existing image-loading library.
