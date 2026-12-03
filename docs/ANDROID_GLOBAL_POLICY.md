@@ -348,12 +348,26 @@ When implementation details in a source file appear to conflict with these appro
 
 ## 8. Images and media artwork
 
-- Shared image URL resolution belongs in `:core`; loading images into Views and selecting UI placeholders belong in `:app-mobile`.
-- Reuse the existing image resolver and metadata priority rules. Do not duplicate URL construction in individual screens.
+The following artwork-selection contract is shared by every Hamrahang client. It is based on the **rendered image area's aspect ratio**, not the media/content type. The mobile app may use different Fragments, adapters, or image-loading helpers, but those implementation details must not change the selection order.
+
+| Image area | Artwork priority |
+|---|---|
+| Square (`1:1`) | `meta.tmb` → the item's own preview/placeholder icon |
+| Round | Same as square: `meta.tmb` → the item's own preview/placeholder icon |
+| Landscape (`16:9`) | `meta.tmv` → `meta.tmb` → other available artwork fields → the item's own preview/placeholder icon |
+| Portrait (`9:16`) | `meta.cvr` → `meta.tmv` → `meta.tmp` → other available artwork fields → the item's own preview/placeholder icon |
+
+Rules:
+- The requested image-area ratio always determines the priority, even when the content type is usually displayed in another shape. For example, a Song in a landscape card follows the landscape order.
+- Try each field in order and use the first usable image. If no usable image exists, show the placeholder icon belonging to that item type; never borrow unrelated artist artwork.
+- Track-line rows, where present, use a square image area with their explicit order: `meta.tmb` → `meta.tmv` → `meta.cvr` → the item's own preview/placeholder icon.
+- This is a selection contract, not a requirement to create a particular UI component. The consuming app chooses the actual image loader, adapter, view, transformations, and placeholder resource.
+- Shared image URL resolution belongs in `:core`; loading images into Views and selecting UI placeholders belong in `:app-mobile`. Keep URL construction centralized and do not duplicate it in individual screens.
 - Keep image loading asynchronous and lifecycle-aware through the existing image-loading library.
-- Use placeholders and error states without changing the underlying content identity.
-- Do not let a failed artwork request block content metadata, navigation, or playback.
+- A missing or failed image must not change content identity or block metadata, navigation, or playback.
 - Do not change the image/media CDN host or URL format without verifying the existing contract and obtaining approval.
+
+Player artwork, Hero/background artwork, owner/source logos, and other non-card image roles retain their own explicitly documented rules; do not apply the card-ratio table to them automatically.
 
 ## 9. Localization and layout direction
 
