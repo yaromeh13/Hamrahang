@@ -363,10 +363,11 @@ All Hamrahang clients use the same card-artwork priority contract. Selection is 
 | Portrait (`9:16`) | `meta.cvr` → `meta.tmv` → `meta.tmp` → other available artwork fields → the item's own preview/placeholder icon |
 
 Rules:
-- The image-area ratio wins over content type. MusicVideo and Video cards with the same landscape viewport use the same landscape priority; do not give Video `cvr` priority merely because it is a Video.
+- The image-area ratio wins for selecting artwork fields. MusicVideo and Video cards with the same landscape viewport use the same landscape priority; do not give Video `cvr` priority merely because it is a Video.
 - Try fields in order and use the first usable image. Treat null, empty, whitespace-only, and failed image resources as unavailable and continue to the next field where the resolver supports failure fallback.
-- Never borrow unrelated artist artwork. If no usable artwork remains, use the icon for the item's own type (Song `svg_sng`, Album `svg_dsk`, Playlist `svg_pls`, Video/MusicVideo `svg_vdo`, Artist/User `svg_usr`).
-- Track-line rows, where present, use a square image area with their explicit order: `meta.tmb` → `meta.tmv` → `meta.cvr` → the item's own preview/placeholder icon.
+- The fallback icon is selected by the item's actual content type, not by the image-area ratio. Never borrow unrelated artist artwork. Use the platform's matching type icon for Song (`svg_sng`), Album (`svg_dsk`), Playlist (`svg_pls`), Video/MusicVideo (`svg_vdo`), and Artist/User (`svg_usr`); Podcast uses its dedicated Podcast icon where supported.
+- Live is classified by the Live item's actual `media_type` (or equivalent domain classification), independently of image ratio: Live Video always uses a TV icon, and Live Audio always uses a Radio icon. A missing/unrecognized Live media type follows the existing audio fallback and therefore uses the Radio icon. Do not use one generic Live icon for both media types.
+- Track-line rows, where present, use a square image area with their explicit order: `meta.tmb` → `meta.tmv` → `meta.cvr` → the item's own type-specific preview/placeholder icon. The track-line rule changes artwork-field priority only; it does not change the fallback icon identity.
 - The UI supplies the image-area shape; shared `ImageResolver` remains responsible for resolving the metadata key/URL. Do not duplicate URL construction in adapters.
 
 Player artwork, Hero/background artwork, and owner/source logos are separate image roles and retain their dedicated policies below. Do not apply the card-ratio table to them automatically.
@@ -712,7 +713,7 @@ This policy covers Live card data, grouping, artwork, card presentation, incompl
 - Live Video cards use a landscape **16:9** presentation.
 - For Live Video artwork, prefer `meta.tmv`, then fall back to `meta.tmb`.
 - For Live Audio artwork, use `meta.tmb`.
-- If a card has no usable thumbnail or image loading fails, show the Live fallback icon centered in the image viewport.
+- If a card has no usable thumbnail or image loading fails, show a media-type-specific fallback icon centered in the image viewport: TV icon for Live Video and Radio icon for Live Audio. This choice is independent of the square/16:9 viewport ratio; never substitute one generic Live icon for both.
 - The thumbnail fallback must not remove or alter the card's outer focus border, D-pad focus behavior, title, or click handling.
 
 ### D. Selecting and playing a Live card
@@ -790,7 +791,7 @@ The following implementation was re-opened on the `main` branch while this secti
 2. Ownerless and owner-ID-0 cards appear under the fixed Live Video/Live Audio headings, never under Unknown Owner.
 3. An owner with both types has separate Video and Audio rows, with the owner's identity retained.
 4. Audio cards are square; video cards are landscape 16:9.
-5. Video thumbnails prefer `tmv` then `tmb`; audio thumbnails use `tmb`; missing artwork shows the Live icon.
+5. Video thumbnails prefer `tmv` then `tmb`; audio thumbnails use `tmb`; missing artwork shows the TV icon for Live Video and the Radio icon for Live Audio, regardless of image ratio.
 6. Selecting audio opens the internal audio playback flow; selecting video opens the main fullscreen player.
 7. The selected Live item is the current queue item, and queue contents do not mix audio and video.
 8. An incomplete latest/search card is resolved through the existing API contract where needed; a complete local card remains usable if resolution fails.
