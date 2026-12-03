@@ -28,8 +28,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         val binding = FragmentHomeBinding.bind(view)
-        val sectionsAdapter = SectionAdapter(
-            onCardClick = { section, index ->
+        val onCardClick: (HomeSection, Int) -> Unit = { section, index ->
                 if (section.id == FAVORITE_LIVE_TV_SECTION_ID ||
                     section.id == FAVORITE_LIVE_RADIO_SECTION_ID
                 ) {
@@ -81,21 +80,26 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
                         }
                     }
                 }
-            },
-            onSeeAll = { section -> (activity as? MainActivity)?.openSection(section.id) }
-        )
+            }
+        val onSeeAll: (HomeSection) -> Unit = { section ->
+            (activity as? MainActivity)?.openSection(section.id)
+        }
+        val promotedAdapter = SectionAdapter(onCardClick, onSeeAll)
+        val sectionsAdapter = SectionAdapter(onCardClick, onSeeAll)
         val shortcutsAdapter = LibraryShortcutsAdapter { category ->
             (activity as? MainActivity)?.openSection(category.sectionId)
         }
         this.shortcutsAdapter = shortcutsAdapter
         binding.sections.layoutManager = LinearLayoutManager(requireContext())
-        binding.sections.adapter = ConcatAdapter(shortcutsAdapter, sectionsAdapter)
+        binding.sections.adapter = ConcatAdapter(promotedAdapter, shortcutsAdapter, sectionsAdapter)
         binding.retry.setOnClickListener { viewModel.refresh() }
 
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.data.collect { data ->
-                    sectionsAdapter.submit(data.toHomePreview(requireContext()))
+                    val homeSections = data.toHomePreview(requireContext())
+                    promotedAdapter.submit(homeSections.filter { it.id == "home_promoted" })
+                    sectionsAdapter.submit(homeSections.filterNot { it.id == "home_promoted" })
                     binding.loading.isVisible = data.loading && data.isEmpty
                     binding.empty.isVisible = false
                 }
