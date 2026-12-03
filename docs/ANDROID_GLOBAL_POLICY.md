@@ -828,5 +828,16 @@ The fractional values intentionally allow part of the next card to remain visibl
 
 - The orientation-only source of truth is `android/app-mobile/src/main/java/ir/hamrahang/app/ui/home/CardMetrics.kt`.
 - Device width and available space may naturally affect the physical size of each card through the existing layout measurement, but must not select a separate phone/tablet card-count or column-count profile.
+
+### 33.1. Available-width measurement and nested section containers
+
+- Calculate card width from the **actual content width of the horizontal card-row RecyclerView for that specific section**. That RecyclerView's measured width already reflects the constraints imposed by its immediate parent container and all ancestor containers.
+- When a section is nested inside another layout (for example, a landscape split pane, a column, a side panel, or another constrained container), do not calculate its cards from the full screen width, Activity width, outer page RecyclerView width, or a sibling section's width. Use only the nested section's own measured viewport width.
+- Subtract the card-row RecyclerView's own start/end padding (and any explicitly reserved internal space) before calculating the card width. Do not subtract ancestor padding or margins a second time when they are already reflected in the measured child width.
+- Each section must measure and calculate its card width independently. Never keep one mutable, adapter-wide or screen-wide width and reuse it for sections whose available widths may differ.
+- A recycled section ViewHolder must not carry a previous section's measured width into a different section. Recalculate when it is bound to a different section or when its available width changes.
+- Perform or refresh the calculation only when the relevant view has a valid, non-zero measured width. If measurement is not ready yet, wait for that view's layout/size change and retry; do not permanently skip adapter/card setup because an early measurement returned zero.
+- Recalculate when configuration/orientation changes or when the section's own available width changes because its parent/container is resized, replaced, shown/hidden, or otherwise re-laid out. Preserve the section's scroll position when refreshing widths unless the user explicitly requests a reset.
+- These measurement rules affect physical card width only. The canonical orientation-based visible-card targets and See All column counts in section 33 remain unchanged.
 - Do not change card styles, artwork ratios, shared card rendering, navigation, click behavior, autoplay, playback, or data loading as part of this layout policy.
 - Keep this policy mobile-only; Android TV layout rules remain governed by `docs/ANDROID_TV_GLOBAL_POLICY.md`.
