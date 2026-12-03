@@ -116,11 +116,20 @@ class CardAdapter(
     private fun applyItemSize(holder: Holder, host: View?) {
         val root = holder.itemView
         val targetWidth = if (fillCell) ViewGroup.LayoutParams.MATCH_PARENT else cardWidth
+        val targetHeight = if (fillCell) {
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        } else {
+            CardMetrics.cardItemHeightPx(
+                cardWidth,
+                section.style,
+                root.resources.displayMetrics.density
+            )
+        }
         val params = (root.layoutParams as? RecyclerView.LayoutParams)
-            ?: RecyclerView.LayoutParams(targetWidth, ViewGroup.LayoutParams.WRAP_CONTENT)
-        if (params.width != targetWidth || params.height != ViewGroup.LayoutParams.WRAP_CONTENT) {
+            ?: RecyclerView.LayoutParams(targetWidth, targetHeight)
+        if (params.width != targetWidth || params.height != targetHeight) {
             params.width = targetWidth
-            params.height = ViewGroup.LayoutParams.WRAP_CONTENT
+            params.height = targetHeight
             root.layoutParams = params
         }
         val imageWidth = imageContentWidth(holder, host).coerceAtLeast(1)
