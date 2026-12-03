@@ -494,6 +494,16 @@ Do not fill these sections with assumed behavior. Document each scenario after r
 - Keep English and Persian section titles in the mobile string resources. Do not copy Android TV labels or behavior into this flow.
 
 
+### 15.1. Home section order, dynamic rows, and independent card styles
+
+- Home section order is flexible; there is no mandatory fixed sequence for its rows. The feed may reorder existing sections as the product evolves.
+- Home may include additional sections driven by the user's usage and activity, such as Recently Played and Bookmarks. These are valid Home feed sections and must follow the same shared section/card presentation rules.
+- Every Home section must explicitly choose its own `CardStyle` according to the content and the intended visual presentation. A section's position, title, source, or content category alone does not determine its card style.
+- The same content type may appear in different Home sections with different card styles when the presentation calls for it. Examples: Recently Played Music Videos may use `WIDE` (16:9), Bookmarked Artists may use `CIRCLE`, and Bookmarked Live Audio may use `SQUARE` (1:1).
+- The selected `CardStyle` is authoritative for the card image area's dimensions and aspect ratio. Artwork selection, crop/scale behavior, and fallback must follow the global artwork contract in section 8 for that style. Do not reuse artwork selection solely because another section displays the same content item.
+- Adding or reordering Home sections must not change the data contract, card behavior, or style of unrelated sections. Keep section-specific data mapping and presentation decisions explicit.
+
+
 ## 16. Favorite live channels: separate Home sections and shared See All
 
 - Followed live channels are separated by their existing `LiveItem.isVideo` value; do not add API fields or another repository.
