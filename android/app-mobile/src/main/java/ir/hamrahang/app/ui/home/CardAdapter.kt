@@ -113,6 +113,14 @@ class CardAdapter(
         super.onBindViewHolder(holder, position, payloads)
     }
 
+    override fun onViewRecycled(holder: Holder) {
+        // A shared pool can move this holder to another row. Cancel its previous
+        // image request before it is rebound to a different card.
+        Glide.with(holder.cardImage).clear(holder.cardImage)
+        holder.cardImage.setImageDrawable(null)
+        super.onViewRecycled(holder)
+    }
+
     private fun applyItemSize(holder: Holder, host: View?) {
         val root = holder.itemView
         val targetWidth = if (fillCell) ViewGroup.LayoutParams.MATCH_PARENT else cardWidth
