@@ -25,6 +25,8 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
 
     private val viewModel: HomeViewModel by activityViewModels()
     private var shortcutsAdapter: LibraryShortcutsAdapter? = null
+    private var promotedSectionsAdapter: SectionAdapter? = null
+    private var homeSectionsAdapter: SectionAdapter? = null
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         val binding = FragmentHomeBinding.bind(view)
@@ -86,6 +88,8 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
         }
         val promotedAdapter = SectionAdapter(onCardClick, onSeeAll)
         val sectionsAdapter = SectionAdapter(onCardClick, onSeeAll)
+        promotedSectionsAdapter = promotedAdapter
+        homeSectionsAdapter = sectionsAdapter
         val shortcutsAdapter = LibraryShortcutsAdapter { category ->
             (activity as? MainActivity)?.openSection(category.sectionId)
         }
@@ -109,11 +113,23 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        refreshOrientationDependentLayouts()
+    }
+
+    fun onHostConfigurationChanged(newConfig: Configuration) {
+        refreshOrientationDependentLayouts()
+    }
+
+    private fun refreshOrientationDependentLayouts() {
         shortcutsAdapter?.updateOrientation()
+        promotedSectionsAdapter?.refreshCardWidths()
+        homeSectionsAdapter?.refreshCardWidths()
     }
 
     override fun onDestroyView() {
         shortcutsAdapter = null
+        promotedSectionsAdapter = null
+        homeSectionsAdapter = null
         super.onDestroyView()
     }
 }
