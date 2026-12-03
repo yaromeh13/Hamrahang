@@ -3,6 +3,7 @@ package ir.hamrahang.app.ui.home
 import android.os.Parcelable
 import android.view.LayoutInflater
 import android.view.ViewGroup
+import androidx.core.view.isVisible
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import ir.hamrahang.app.databinding.ItemSectionBinding
@@ -41,6 +42,7 @@ class SectionAdapter(
         val section = sections[position]
         val binding = holder.binding
         holder.sectionId = section.id
+        binding.sectionHeader.isVisible = section.id != "home_promoted"
         binding.sectionTitle.text = section.title
         binding.seeAll.setOnClickListener { onSeeAll(section) }
 
