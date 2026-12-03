@@ -1,6 +1,7 @@
 package ir.hamrahang.app.ui.home
 
 import android.os.Parcelable
+import kotlin.math.abs
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.core.view.isVisible
@@ -15,14 +16,12 @@ class SectionAdapter(
 
     private var sections: List<HomeSection> = emptyList()
     private val scrollStates = mutableMapOf<String, Parcelable?>()
-    private val recycledPools = mutableMapOf<CardStyle, RecyclerView.RecycledViewPool>()
 
     class Holder(val binding: ItemSectionBinding) : RecyclerView.ViewHolder(binding.root) {
         var sectionId: String? = null
         var section: HomeSection? = null
         var boundSection: HomeSection? = null
         var cardWidth: Int = 0
-        var widthUpdate: Runnable? = null
     }
 
     fun submit(newSections: List<HomeSection>) {
@@ -36,22 +35,11 @@ class SectionAdapter(
             ItemSectionBinding.inflate(LayoutInflater.from(parent.context), parent, false)
         binding.cards.layoutManager =
             LinearLayoutManager(parent.context, LinearLayoutManager.HORIZONTAL, false)
-        // Width updates must not cross-fade or restart the row.
+        // Width-only updates change existing item layout params; no row animation.
         binding.cards.itemAnimator = null
-
-        val holder = Holder(binding)
-        val update = Runnable { updateCards(holder) }
-        holder.widthUpdate = update
-        // A section can be nested in a constrained parent. Re-measure from its own
-        // RecyclerView whenever that viewport obtains or changes its actual width.
-        // Post the update so a rotation cannot rebuild cards inside the layout pass,
-        // and keep only the latest size when several passes arrive back-to-back.
-        binding.cards.addOnLayoutChangeListener { view, left, _, right, _, oldLeft, _, oldRight, _ ->
-            if (right - left == oldRight - oldLeft) return@addOnLayoutChangeListener
-            view.removeCallbacks(update)
-            view.post(update)
-        }
-        return holder
+        binding.cards.isNestedScrollingEnabled = false
+        binding.cards.setHasFixedSize(true)
+        return Holder(binding)
     }
 
     override fun getItemCount(): Int = sections.size
@@ -107,31 +95,30 @@ class SectionAdapter(
         if (currentSection.id != section.id) return
 
         val cards = holder.binding.cards
-        val available = (
-            cards.width - cards.paddingLeft - cards.paddingRight
-        ).coerceAtLeast(0)
-        // Policy: never size cards from screen width. Wait until this row is measured.
-        if (available == 0) return
+        val density = cards.resources.displayMetrics.density
+        // screenWidthDp is available before this nested RecyclerView is measured.
+        val calculatedWidth = CardMetrics.homeCardWidthPx(
+            cards.resources.configuration,
+            density,
+            section.style
+        )
+        if (calculatedWidth <= 0) return
 
-        val measuredCardWidth = (
-            available / CardMetrics.visibleCards(
-                cards.resources.configuration,
-                section.style
-            )
-        ).toInt().coerceAtLeast(1)
-
-        val pool = poolFor(section.style)
-        if (cards.recycledViewPool !== pool) {
-            cards.setRecycledViewPool(pool)
+        val threshold = CardMetrics.widthChangeThresholdPx(density)
+        if (holder.cardWidth > 0 && abs(calculatedWidth - holder.cardWidth) < threshold) {
+            return
         }
 
+        val pool = poolFor(section.style)
+        if (cards.recycledViewPool !== pool) cards.setRecycledViewPool(pool)
+
         val existing = cards.adapter as? CardAdapter
-        // Same section data: only the measured width changed. Keep the adapter,
-        // its view holders, and the user's scroll position.
+        // A rotation updates only dimensions on the existing adapter. Holders,
+        // Glide requests, and the horizontal scroll position remain untouched.
         if (existing != null && holder.boundSection == section) {
-            if (holder.cardWidth == measuredCardWidth) return
-            holder.cardWidth = measuredCardWidth
-            existing.updateCardWidth(measuredCardWidth)
+            holder.cardWidth = calculatedWidth
+            updateCardsRowHeight(cards, calculatedWidth, section)
+            existing.updateCardWidth(calculatedWidth)
             return
         }
 
@@ -141,8 +128,9 @@ class SectionAdapter(
             scrollStates[section.id]
         }
         holder.boundSection = section
-        holder.cardWidth = measuredCardWidth
-        cards.adapter = CardAdapter(section, measuredCardWidth, onCardClick)
+        holder.cardWidth = calculatedWidth
+        updateCardsRowHeight(cards, calculatedWidth, section)
+        cards.adapter = CardAdapter(section, calculatedWidth, onCardClick)
         state?.let { cards.layoutManager?.onRestoreInstanceState(it) }
     }
 
@@ -150,15 +138,31 @@ class SectionAdapter(
         if (itemCount > 0) notifyItemRangeChanged(0, itemCount, PAYLOAD_WIDTH)
     }
 
+    private fun updateCardsRowHeight(
+        cards: RecyclerView,
+        cardWidth: Int,
+        section: HomeSection
+    ) {
+        val desiredHeight = CardMetrics.cardItemHeightPx(
+            cardWidth,
+            section.style,
+            cards.resources.displayMetrics.density
+        ) + cards.paddingTop + cards.paddingBottom
+        val params = cards.layoutParams
+        if (params.height != desiredHeight) {
+            params.height = desiredHeight
+            cards.layoutParams = params
+        }
+    }
+
     private fun poolFor(style: CardStyle): RecyclerView.RecycledViewPool =
-        recycledPools.getOrPut(style) {
+        sharedRecycledPools.getOrPut(style) {
             RecyclerView.RecycledViewPool().apply {
                 setMaxRecycledViews(0, 24)
             }
         }
 
     override fun onViewRecycled(holder: Holder) {
-        holder.widthUpdate?.let { holder.binding.cards.removeCallbacks(it) }
         holder.sectionId?.let {
             scrollStates[it] = holder.binding.cards.layoutManager?.onSaveInstanceState()
         }
@@ -170,5 +174,6 @@ class SectionAdapter(
 
     private companion object {
         const val PAYLOAD_WIDTH = "section-width"
+        val sharedRecycledPools = mutableMapOf<CardStyle, RecyclerView.RecycledViewPool>()
     }
 }
