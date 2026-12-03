@@ -3,7 +3,6 @@ package ir.hamrahang.app.ui.home
 import android.content.res.Configuration
 import android.os.Bundle
 import android.view.View
-import androidx.core.view.doOnNextLayout
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.RecyclerView
 import androidx.fragment.app.Fragment
@@ -30,7 +29,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
     private var promotedSectionsAdapter: SectionAdapter? = null
     private var homeSectionsAdapter: SectionAdapter? = null
     private var sectionsView: RecyclerView? = null
-    private var orientationGeneration = 0
+    private var orientationRefreshRunnable: Runnable? = null
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         val binding = FragmentHomeBinding.bind(view)
@@ -124,27 +123,29 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
      * and drop a refresh that a quicker second rotation has already replaced.
      */
     fun onHostConfigurationChanged(newConfig: Configuration) {
-        scheduleOrientationRefresh(newConfig.orientation)
-    }
-
-    private fun scheduleOrientationRefresh(orientation: Int) {
         val sections = sectionsView ?: return
-        val generation = ++orientationGeneration
-        sections.doOnNextLayout {
-            if (generation != orientationGeneration) return@doOnNextLayout
-            sections.post {
-                if (generation != orientationGeneration || !isAdded) return@post
-                if (resources.configuration.orientation != orientation) return@post
-                shortcutsAdapter?.updateOrientation()
-                promotedSectionsAdapter?.refreshCardWidths()
-                homeSectionsAdapter?.refreshCardWidths()
-            }
+        orientationRefreshRunnable?.let(sections::removeCallbacks)
+
+        val targetOrientation = newConfig.orientation
+        val refresh = Runnable {
+            if (sectionsView !== sections || !isAdded) return@Runnable
+            orientationRefreshRunnable = null
+            if (resources.configuration.orientation != targetOrientation) return@Runnable
+
+            shortcutsAdapter?.updateOrientation()
+            promotedSectionsAdapter?.refreshCardWidths()
+            homeSectionsAdapter?.refreshCardWidths()
         }
-        sections.requestLayout()
+        orientationRefreshRunnable = refresh
+        // Coalesce rapid rotations: only the most recently posted orientation runs.
+        sections.post(refresh)
     }
 
     override fun onDestroyView() {
-        orientationGeneration++
+        sectionsView?.let { view ->
+            orientationRefreshRunnable?.let(view::removeCallbacks)
+        }
+        orientationRefreshRunnable = null
         sectionsView = null
         shortcutsAdapter = null
         promotedSectionsAdapter = null
