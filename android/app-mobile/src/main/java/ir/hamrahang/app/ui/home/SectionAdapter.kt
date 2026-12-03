@@ -66,13 +66,13 @@ class SectionAdapter(
         binding.cards.doOnNextLayout { cards ->
             val adapterPosition = holder.bindingAdapterPosition
             if (adapterPosition == RecyclerView.NO_POSITION) return@doOnNextLayout
-            val currentSection = sections.getOrNull(adapterPosition) ?: return@doOnLayout
-            if (currentSection.id != section.id) return@doOnLayout
+            val currentSection = sections.getOrNull(adapterPosition) ?: return@doOnNextLayout
+            if (currentSection.id != section.id) return@doOnNextLayout
 
             val available = (
                 cards.width - cards.paddingLeft - cards.paddingRight
             ).coerceAtLeast(0)
-            if (available == 0) return@doOnLayout
+            if (available == 0) return@doOnNextLayout
 
             val measuredCardWidth = (
                 available / CardMetrics.visibleCards(
