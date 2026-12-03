@@ -14,7 +14,12 @@ object CardPlaceholders {
             ContentType.SONG -> R.drawable.bg_placeholder_song
             ContentType.PODCAST -> R.drawable.bg_placeholder_podcast
             ContentType.MUSICVIDEO -> R.drawable.bg_placeholder_music_video
-            ContentType.VIDEO, ContentType.LIVE -> R.drawable.bg_placeholder_video
+            ContentType.VIDEO -> R.drawable.bg_placeholder_video
+            ContentType.LIVE -> if (card.liveItem?.isVideo == true) {
+                R.drawable.bg_placeholder_live_tv
+            } else {
+                R.drawable.bg_placeholder_live_radio
+            }
             ContentType.ALBUM -> R.drawable.bg_placeholder_album
             ContentType.PLAYLIST -> R.drawable.bg_placeholder_playlist
             ContentType.ARTIST -> R.drawable.bg_placeholder_artist
