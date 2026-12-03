@@ -89,8 +89,9 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
         val onSeeAll: (HomeSection) -> Unit = { section ->
             (activity as? MainActivity)?.openSection(section.id)
         }
-        val promotedAdapter = SectionAdapter(onCardClick, onSeeAll)
-        val sectionsAdapter = SectionAdapter(onCardClick, onSeeAll)
+        val cardPool = SectionAdapter.newCardPool()
+        val promotedAdapter = SectionAdapter(onCardClick, onSeeAll, cardPool)
+        val sectionsAdapter = SectionAdapter(onCardClick, onSeeAll, cardPool)
         promotedSectionsAdapter = promotedAdapter
         homeSectionsAdapter = sectionsAdapter
         val shortcutsAdapter = LibraryShortcutsAdapter { category ->

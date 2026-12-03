@@ -60,8 +60,12 @@ class CardAdapter(
 
     override fun getItemCount(): Int = section.cards.size
 
+    // Rows share a view pool. A distinct type per style keeps a holder built for
+    // one card shape from ever being reused by another.
+    override fun getItemViewType(position: Int): Int = section.style.ordinal
+
     override fun onBindViewHolder(holder: Holder, position: Int) {
-        applyItemSize(holder, holder.itemView.parent as? View)
+        val (imageWidth, imageHeight) = applyItemSize(holder, holder.itemView.parent as? View)
         val card = section.cards[position]
         holder.cardTypeIcon.isVisible = showTypeIcon
         holder.cardTitle.text = card.title
@@ -91,6 +95,9 @@ class CardAdapter(
             .placeholder(placeholderDrawable)
             .error(placeholderDrawable)
             .fallback(placeholderDrawable)
+            // Crop for the current image box. A recycled view may still report
+            // its previous size until the next layout pass.
+            .override(imageWidth, imageHeight)
         if (section.style == CardStyle.CIRCLE) {
             // Circle for cover, error, and empty state so the dark plate stays round.
             request.transform(CenterCrop(), CircleCrop()).into(holder.cardImage)
@@ -121,7 +128,8 @@ class CardAdapter(
         super.onViewRecycled(holder)
     }
 
-    private fun applyItemSize(holder: Holder, host: View?) {
+    /** Applies the card dimensions and returns the image box size in pixels. */
+    private fun applyItemSize(holder: Holder, host: View?): Pair<Int, Int> {
         val root = holder.itemView
         val targetWidth = if (fillCell) ViewGroup.LayoutParams.MATCH_PARENT else cardWidth
         val targetHeight = if (fillCell) {
@@ -142,12 +150,14 @@ class CardAdapter(
         }
         val imageWidth = imageContentWidth(holder, host).coerceAtLeast(1)
         val imageHeight = (imageWidth * section.style.heightRatio).toInt().coerceAtLeast(1)
-        val imageParams = holder.cardImage.layoutParams ?: return
+        val size = imageWidth to imageHeight
+        val imageParams = holder.cardImage.layoutParams ?: return size
         if (imageParams.height != imageHeight) {
             imageParams.width = ViewGroup.LayoutParams.MATCH_PARENT
             imageParams.height = imageHeight
             holder.cardImage.layoutParams = imageParams
         }
+        return size
     }
 
     private fun imageContentWidth(holder: Holder, host: View?): Int {

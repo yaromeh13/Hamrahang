@@ -11,7 +11,9 @@ import ir.hamrahang.app.databinding.ItemSectionBinding
 
 class SectionAdapter(
     private val onCardClick: (HomeSection, Int) -> Unit,
-    private val onSeeAll: (HomeSection) -> Unit
+    private val onSeeAll: (HomeSection) -> Unit,
+    /** Shared by the rows of one screen; card styles are separated by view type. */
+    private val cardPool: RecyclerView.RecycledViewPool = newCardPool()
 ) : RecyclerView.Adapter<SectionAdapter.Holder>() {
 
     private var sections: List<HomeSection> = emptyList()
@@ -39,6 +41,9 @@ class SectionAdapter(
         binding.cards.itemAnimator = null
         binding.cards.isNestedScrollingEnabled = false
         binding.cards.setHasFixedSize(true)
+        // Set once: swapping pools while cards are attached would move them
+        // into the wrong pool.
+        binding.cards.setRecycledViewPool(cardPool)
         return Holder(binding)
     }
 
@@ -119,9 +124,6 @@ class SectionAdapter(
             }
         }
 
-        val pool = poolFor(section.style)
-        if (cards.recycledViewPool !== pool) cards.setRecycledViewPool(pool)
-
         // A rotation updates only dimensions on the existing adapter. Holders,
         // Glide requests, and the horizontal scroll position remain untouched.
         if (sameBoundSection) {
@@ -164,13 +166,6 @@ class SectionAdapter(
         }
     }
 
-    private fun poolFor(style: CardStyle): RecyclerView.RecycledViewPool =
-        sharedRecycledPools.getOrPut(style) {
-            RecyclerView.RecycledViewPool().apply {
-                setMaxRecycledViews(0, 24)
-            }
-        }
-
     override fun onViewRecycled(holder: Holder) {
         holder.sectionId?.let {
             scrollStates[it] = holder.binding.cards.layoutManager?.onSaveInstanceState()
@@ -181,8 +176,15 @@ class SectionAdapter(
         super.onViewRecycled(holder)
     }
 
-    private companion object {
-        const val PAYLOAD_WIDTH = "section-width"
-        val sharedRecycledPools = mutableMapOf<CardStyle, RecyclerView.RecycledViewPool>()
+    companion object {
+        private const val PAYLOAD_WIDTH = "section-width"
+        private const val MAX_POOLED_CARDS_PER_STYLE = 24
+
+        fun newCardPool(): RecyclerView.RecycledViewPool =
+            RecyclerView.RecycledViewPool().apply {
+                CardStyle.entries.forEach {
+                    setMaxRecycledViews(it.ordinal, MAX_POOLED_CARDS_PER_STYLE)
+                }
+            }
     }
 }
