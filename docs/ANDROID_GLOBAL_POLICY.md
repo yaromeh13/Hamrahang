@@ -103,7 +103,7 @@ The Android project root is `android/`. Open this directory in Android Studio. I
 |---|---|---|
 | `:core` (`android/core/`) | namespace `ir.hamrahang.core` (library) | Shared data models, repositories, Room database, account session, network, ExoPlayer ownership, playback queue, source selection, lyrics parsing and sync, settings and image URL resolution. |
 | `:app-tv` (`android/app-tv/`) | `ir.hamrahang.tv` | Android TV screens, adapters, Leanback, D-pad/remote navigation, Hero, fullscreen TV player UI and Home Channel. Its UI rules are defined only in `docs/ANDROID_TV_GLOBAL_POLICY.md`. |
-| `:app-mobile` (`android/app-mobile/`) | namespace `ir.hamrahang.app`; application ID `app.hamrahang.ir` | The phone application: bottom navigation (Home, Live, Search, Library, Settings), Home feed with "See all", a mini player, a basic video screen and fa/en language selection. Live, Search and Library are placeholders. |
+| `:app-mobile` (`android/app-mobile/`) | namespace `ir.hamrahang.app`; application ID `app.hamrahang.ir` | The phone application: bottom navigation (portrait: Home, Live, Search, Files, Settings; the landscape bar also provides Library and Files), Home feed with "See all", Live, Library and device-files screens, a mini player and full player, video screens and fa/en language selection. Search is currently a placeholder. |
 
 This document governs `:app-mobile` and the shared behavior of `:core` as used by the mobile application. It does not define Android TV UI behavior.
 
@@ -365,7 +365,7 @@ Rules:
 - The same content item may appear in sections with different card styles. Each occurrence must independently follow its own section's selected `CardStyle`; do not cache or reuse an artwork choice/crop that was selected for a different card ratio when that would violate the current card's ratio rules.
 - A section must not implement a private image-selection, crop, or placeholder rule that conflicts with the shared card pipeline. If a genuinely different card presentation is required, document it as an explicit card variant and define its image-ratio contract rather than silently bypassing `CardStyle`.
 - Try each field in order and use the first usable image. If no usable image exists, show the fallback icon for the item's actual content type; never borrow unrelated artist artwork.
-- Live is the explicit exception to deriving its fallback icon from aspect ratio: read the Live item's actual `media_type` (or equivalent domain classification). Live Video always uses the TV icon (`ic_tv` in mobile); Live Audio, including a missing/unrecognized media type treated as audio, always uses the Radio icon (`ic_radio` in mobile). This remains true in square, round, landscape, and portrait image areas.
+- The fallback icon is never derived from the aspect ratio. For Live items, read the item's actual `media_type` (or equivalent domain classification). Live Video always uses the TV icon (`ic_tv` in mobile); Live Audio, including a missing/unrecognized media type treated as audio, always uses the Radio icon (`ic_radio` in mobile). This remains true in square, round, landscape, and portrait image areas.
 - For other mobile card types, use their matching dedicated icons: Song `ic_song`, Podcast `ic_podcast`, Music Video `ic_music_video`, Video `ic_video`, Album `ic_album`, Playlist `ic_playlist`, and Artist `ic_artist`. Keep the platform's corresponding resource mapping in its own UI module.
 - Track-line rows, where present, use a square image area with their explicit order: `meta.tmb` → `meta.tmv` → `meta.cvr` → the item's own preview/placeholder icon. The track-line rule changes only artwork-field priority, not the content-type-specific fallback icon.
 - This is a shared selection and rendering contract for ordinary content cards in the Android mobile app. The standard card UI must use the shared `item_card.xml` layout through `CardAdapter`; screens should provide the card data, `HomeSection`/style configuration, and their own click callback rather than creating a parallel card layout or duplicating image/title/subtitle rendering.
@@ -461,11 +461,6 @@ For substantial behavior or architecture changes that go beyond the explicit req
 | Web entry point | `ha.php` |
 | Web client/reference | `index.html` |
 
-## 14.1 Download flow and Settings
-
-- Downloading is a separate user flow from streaming playback. Do not expose a download-quality preference in the mobile Settings screen.
-- Any download-specific choices and behavior belong to the dedicated download flow and must be implemented there, not by reusing the audio/video streaming-quality controls.
-
 ## 14. Future policy sections
 
 Add verified, user-approved scenarios here as the mobile application evolves. Potential topics include:
@@ -483,12 +478,18 @@ Add verified, user-approved scenarios here as the mobile application evolves. Po
 
 Do not fill these sections with assumed behavior. Document each scenario after reviewing the current implementation and confirming the intended product behavior.
 
+### 14.1 Download flow and Settings
+
+- Downloading is a separate user flow from streaming playback. Do not expose a download-quality preference in the mobile Settings screen.
+- Any download-specific choices and behavior belong to the dedicated download flow and must be implemented there, not by reusing the audio/video streaming-quality controls.
+
 ## 15. Mobile Home favorites previews and shared See All
 
 - Each saved Library category has one canonical section ID, defined by `LibraryCategory.sectionId` in `:app-mobile`.
 - `HomeData.toUi()` builds full section models for favorite songs, podcasts, music videos, videos, artists, albums, playlists, and followed live channels. It is the single mapping used by both Home and See All, including empty destinations.
 - Home previews show at most 10 cards in every section, including each Library collection and every other Home feed row. Favorite records are ordered by `createdAt DESC` in the shared favorites DAO, and repository `getByIds` methods preserve the requested ID order, so a Library preview is the 10 newest items. Other rows keep their existing order and show only the first 10 cards. Apply the preview limit only in the mobile Home presentation mapping (`HomeData.toHomePreview`); never truncate repository results, See All, or the Library tab.
-- See All displays the complete cards list for the requested canonical section ID and uses that section's localized title.
+- See All displays the complete cards list for the requested canonical section ID and uses that section's localized title. Followed live channels are the exception: they use the two live section IDs and the tabbed screen defined in section 16.
+- On Home, the Library shortcuts follow the Promoted section. Portrait shows 6 boxes in 2 columns (Albums and Channels are omitted); landscape shows all 8 boxes in 4 columns. Settings shows all 8 boxes in both orientations.
 - Library shortcuts remain visible in both Home and Settings. They are navigation shortcuts only: clicking one passes its `LibraryCategory.sectionId` to the same `MainActivity.openSection()` path used by Home's See All action.
 - `SeeAllFragment` accepts only the `section_id` argument. Do not maintain a separate category argument, category-to-data mapper, fragment constructor, or parallel Activity navigation method.
 - Keep English and Persian section titles in the mobile string resources. Do not copy Android TV labels or behavior into this flow.
@@ -525,7 +526,7 @@ This registry documents the **current mobile implementation**. It is an implemen
 - The canonical IDs shown for saved collections are defined by `LibraryCategory.sectionId`, except the two followed-live sections, whose IDs are `home_favorite_live_tv` and `home_favorite_live_radio`. Preserve these IDs when routing Home See All and Library to the shared section data path.
 - For each current saved/favorite collection, use the same CardStyle as its matching content family in the registry. This includes favorite/bookmarked Songs, Podcasts, Videos, Music Videos, Artists, Albums, and Playlists. Followed live channels are split by actual media type: TV/video uses `WIDE`; Radio/audio uses `SQUARE`.
 - The Library counterparts are not separate visual categories with independent card-style rules. They reuse the corresponding Home section model and its CardStyle; the Library Live destination exposes TV and Radio tabs for the two live section types.
-- Promoted is a mixed-content presentation row and currently uses `WIDE` for all supported promoted item types. It has no matching saved-collection row in the current Library mapping.
+- Promoted is a mixed-content presentation row without a section header (no title or See All) and currently uses `WIDE` for all supported promoted item types. It has no matching saved-collection row in the current Library mapping.
 - This registry records the current mapping only. If a future activity-based or bookmarked section intentionally needs a different presentation (for example, Recently Played Music Videos as `WIDE`, Bookmarked Artists as `CIRCLE`, or Bookmarked Live Audio as `SQUARE`), define that section's CardStyle explicitly under section 15.1 rather than treating this table as an immutable content-type rule.
 - The selected CardStyle controls the card artwork area and its image-selection behavior. Apply the artwork priorities, crop/scale behavior, and content-specific fallback rules in section 8; do not infer artwork behavior from a row title or copy another row's image choice without checking its CardStyle.
 
@@ -771,7 +772,7 @@ Acceptance:
 | Source | Responsibility |
 |---|---|
 | `android/app-mobile/src/main/java/ir/hamrahang/app/ui/collection/CollectionDetailFragment.kt` | Song/Podcast lyric source selection and 10-line detail preview. |
-| `android/app-mobile/src/main/java/ir/hamrahang/app/ui/player/VideoDetailFragment.kt` | Video/Music Video subtitle/lyric preview; Live remains hidden without API lyrics. |
+| `android/app-mobile/src/main/java/ir/hamrahang/app/ui/video/VideoDetailFragment.kt` | Video/Music Video subtitle/lyric preview; Live remains hidden without API lyrics. |
 | `android/app-mobile/src/main/java/ir/hamrahang/app/ui/player/LyricsDetailFragment.kt` | Shared static/player full-page screen. |
 | `android/app-mobile/src/main/java/ir/hamrahang/app/ui/player/LyricsDetailAdapter.kt` | Full-line rendering, active-line styling and timestamp selection. |
 | `android/app-mobile/src/main/java/ir/hamrahang/app/MainActivity.kt` | Navigation while preserving the previous detail/player fragment. |
@@ -853,10 +854,10 @@ Acceptance:
 
 ### Home — visible cards per horizontal row
 
-| Orientation | Square cards | Wide cards |
-|---|---:|---:|
-| Portrait | 2.3 | 1.2 |
-| Landscape | 5.3 | 2.6 |
+| Orientation | Square cards | Circle cards | Wide cards |
+|---|---:|---:|---:|
+| Portrait | 2.3 | 2.3 | 1.2 |
+| Landscape | 5.3 | 5.3 | 2.6 |
 
 The fractional values intentionally allow part of the next card to remain visible as a horizontal-scroll cue.
 
@@ -867,6 +868,7 @@ The fractional values intentionally allow part of the next card to remain visibl
 | Portrait | 3 | 3 | 2 |
 | Landscape | 4 | 5 | 3 |
 
+- **Intentional list exception:** a See All section whose items are all Songs and/or Podcasts is displayed as a vertical track list (`SongListAdapter`), not as a grid, in both orientations. The grid column counts above do not apply to it; track-line artwork follows section 8.
 - The orientation-only source of truth is `android/app-mobile/src/main/java/ir/hamrahang/app/ui/home/CardMetrics.kt`.
 - Device/window width naturally affects physical card size through the configuration-driven formula in section 33.1; it must not select a separate phone/tablet card-count or column-count profile.
 
@@ -879,6 +881,7 @@ The fractional values intentionally allow part of the next card to remain visibl
 - Do not wait for `RecyclerView.width`, a layout callback, or a non-zero measured width to create or size Home cards. The configuration width is available at initial binding and after an orientation change.
 - Ignore calculated width changes smaller than 2dp. This prevents tiny rounding/layout changes from repeatedly updating card dimensions.
 - Each horizontal row keeps one `CardAdapter` while its section data remains the same. A width change is sent through the width-only `PAYLOAD_WIDTH` path and updates only item/card/image layout parameters. It must not rebind content, restart Glide requests, recreate the adapter, or reset horizontal scroll.
+- Rotation, including repeated rapid rotation, must not rebuild existing Home sections or cards, and their appearance must not depend on the user scrolling. Preserve both vertical page scroll and horizontal row scroll.
 - Coalesce orientation refreshes in `HomeFragment`: remove the previously posted refresh callback and post only the latest one. `MainActivity.onConfigurationChanged` is the single configuration-forwarding path to `HomeFragment.onHostConfigurationChanged`; do not add a second Home fragment configuration callback.
 - Keep each horizontal card strip at a deterministic height derived from the computed artwork height (`card width × CardStyle.heightRatio`) plus the fixed information-row height and card padding. The information row is 36dp, with its existing 6dp top gap.
 - Set each nested horizontal card RecyclerView's `isNestedScrollingEnabled` to false and `setHasFixedSize(true)`.
