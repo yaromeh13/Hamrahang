@@ -112,8 +112,8 @@ fun HomeData.toUi(context: Context): List<HomeSection> = buildList {
                     cardArtwork(item.value.meta, CardStyle.WIDE), ContentType.PODCAST, item.value.artists, item.value.meta?.ncp,
                     feedPosition = entry.position
                 )
-                is HomeFeedContent.VideoItem -> videoCard(item.value, ContentType.VIDEO).copy(feedPosition = entry.position)
-                is HomeFeedContent.MusicVideoItem -> videoCard(item.value, ContentType.MUSICVIDEO).copy(feedPosition = entry.position)
+                is HomeFeedContent.VideoItem -> videoCard(item.value, ContentType.VIDEO, CardStyle.WIDE).copy(feedPosition = entry.position)
+                is HomeFeedContent.MusicVideoItem -> videoCard(item.value, ContentType.MUSICVIDEO, CardStyle.WIDE).copy(feedPosition = entry.position)
                 is HomeFeedContent.AlbumItem -> HomeCard(
                     item.value.id, item.value.displayTitle(), "", cardArtwork(item.value.meta, CardStyle.WIDE), ContentType.ALBUM,
                     feedPosition = entry.position
@@ -317,7 +317,7 @@ private fun HomeFeedSection.toUi(context: Context): HomeSection {
     )
 }
 
-private fun videoCard(video: Video, type: ContentType, style: CardStyle = CardStyle.WIDE) = HomeCard(
+private fun videoCard(video: Video, type: ContentType, style: CardStyle) = HomeCard(
     video.id, video.displayTitle(), names(video.artists), cardArtwork(video.meta, style),
     type, video.artists, video.meta?.ncp
 )
