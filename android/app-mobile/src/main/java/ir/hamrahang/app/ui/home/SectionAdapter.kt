@@ -3,6 +3,7 @@ package ir.hamrahang.app.ui.home
 import android.os.Parcelable
 import android.view.LayoutInflater
 import android.view.ViewGroup
+import androidx.core.view.doOnLayout
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -15,10 +16,11 @@ class SectionAdapter(
 
     private var sections: List<HomeSection> = emptyList()
     private val scrollStates = mutableMapOf<String, Parcelable?>()
-    private var listWidth = 0
 
     class Holder(val binding: ItemSectionBinding) : RecyclerView.ViewHolder(binding.root) {
         var sectionId: String? = null
+        var boundSection: HomeSection? = null
+        var cardWidth: Int = 0
     }
 
     fun submit(newSections: List<HomeSection>) {
@@ -28,7 +30,6 @@ class SectionAdapter(
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
-        listWidth = parent.measuredWidth
         val binding =
             ItemSectionBinding.inflate(LayoutInflater.from(parent.context), parent, false)
         binding.cards.layoutManager =
@@ -41,6 +42,11 @@ class SectionAdapter(
     override fun onBindViewHolder(holder: Holder, position: Int) {
         val section = sections[position]
         val binding = holder.binding
+        val previousSectionId = holder.sectionId
+        if (previousSectionId != null && previousSectionId != section.id) {
+            scrollStates[previousSectionId] =
+                binding.cards.layoutManager?.onSaveInstanceState()
+        }
         holder.sectionId = section.id
         val isPromoted = section.id == "home_promoted"
         binding.sectionHeader.isVisible = !isPromoted
@@ -55,19 +61,49 @@ class SectionAdapter(
             binding.cards.paddingRight,
             binding.cards.paddingBottom
         )
-        val screenWidth =
-            if (listWidth > 0) listWidth else resources.displayMetrics.widthPixels
-        val available = screenWidth - binding.cards.paddingLeft - binding.cards.paddingRight
-        val cardWidth =
-            (available / CardMetrics.visibleCards(resources.configuration, section.style)).toInt()
+        // Measure this row's own RecyclerView after layout. Never reuse the outer
+        // RecyclerView width: holders may be created/recycled at different times.
+        binding.cards.doOnLayout { cards ->
+            val adapterPosition = holder.bindingAdapterPosition
+            if (adapterPosition == RecyclerView.NO_POSITION) return@doOnLayout
+            val currentSection = sections.getOrNull(adapterPosition) ?: return@doOnLayout
+            if (currentSection.id != section.id) return@doOnLayout
 
-        binding.cards.adapter = CardAdapter(section, cardWidth, onCardClick)
-        scrollStates[section.id]?.let { binding.cards.layoutManager?.onRestoreInstanceState(it) }
+            val available = (
+                cards.width - cards.paddingLeft - cards.paddingRight
+            ).coerceAtLeast(0)
+            if (available == 0) return@doOnLayout
+
+            val measuredCardWidth = (
+                available / CardMetrics.visibleCards(
+                    cards.resources.configuration,
+                    section.style
+                )
+            ).toInt()
+
+            if (holder.boundSection != section || holder.cardWidth != measuredCardWidth) {
+                val state = if (holder.boundSection?.id == section.id) {
+                    cards.layoutManager?.onSaveInstanceState()
+                } else {
+                    scrollStates[section.id]
+                }
+                holder.boundSection = section
+                holder.cardWidth = measuredCardWidth
+                cards.adapter = CardAdapter(section, measuredCardWidth, onCardClick)
+                state?.let { cards.layoutManager?.onRestoreInstanceState(it) }
+            }
+        }
+    }
+
+    fun refreshCardWidths() {
+        if (itemCount > 0) notifyItemRangeChanged(0, itemCount)
     }
 
     override fun onViewRecycled(holder: Holder) {
         holder.sectionId?.let {
             scrollStates[it] = holder.binding.cards.layoutManager?.onSaveInstanceState()
         }
+        holder.boundSection = null
+        holder.cardWidth = 0
     }
 }
