@@ -803,3 +803,30 @@ Acceptance:
 4. Playlist detail counts Live Audio as Audio and Live Video as Video, and preserves the order of mixed content.
 5. Selecting Play on a mixed playlist retains the Live stream source and media type in the queue.
 6. Existing playlist data and the SQL schema remain backward compatible.
+
+## 33. Mobile orientation-based card density and grid policy
+
+- Mobile Home card density and See All grid columns are selected by screen orientation only: portrait or landscape. Do not branch these rules by phone/tablet classification, `smallestScreenWidthDp`, or a tablet qualifier.
+- Portrait uses the phone baseline for every Android mobile device, including phones and tablets. Landscape uses the shared landscape baseline for every device, including phones, tablets, and independently running Android automotive displays.
+- The following values are the canonical visible-card counts and grid-column counts. Keep Home and See All aligned with this table unless the user explicitly approves a new policy.
+
+### Home — visible cards per horizontal row
+
+| Orientation | Square cards | Wide cards |
+|---|---:|---:|
+| Portrait | 2.3 | 1.2 |
+| Landscape | 5.3 | 2.6 |
+
+The fractional values intentionally allow part of the next card to remain visible as a horizontal-scroll cue.
+
+### See All — grid columns
+
+| Orientation | Square cards | Circle cards | Wide cards |
+|---|---:|---:|---:|
+| Portrait | 3 | 3 | 2 |
+| Landscape | 4 | 5 | 3 |
+
+- The orientation-only source of truth is `android/app-mobile/src/main/java/ir/hamrahang/app/ui/home/CardMetrics.kt`.
+- Device width and available space may naturally affect the physical size of each card through the existing layout measurement, but must not select a separate phone/tablet card-count or column-count profile.
+- Do not change card styles, artwork ratios, shared card rendering, navigation, click behavior, autoplay, playback, or data loading as part of this layout policy.
+- Keep this policy mobile-only; Android TV layout rules remain governed by `docs/ANDROID_TV_GLOBAL_POLICY.md`.
