@@ -883,6 +883,7 @@ The fractional values intentionally allow part of the next card to remain visibl
 - Keep each horizontal card strip at a deterministic height derived from the computed artwork height (`card width × CardStyle.heightRatio`) plus the fixed information-row height and card padding. The information row is 36dp, with its existing 6dp top gap.
 - Set each nested horizontal card RecyclerView's `isNestedScrollingEnabled` to false and `setHasFixedSize(true)`.
 - Use one shared `RecyclerView.RecycledViewPool` per `CardStyle` across all Home `SectionAdapter` instances, including Promoted and regular Home sections. Do not share pools across different card styles.
+- When a card holder is recycled, clear its Glide request and drawable before it can be reused by another row. A full bind must always start from the current card's artwork and placeholder; an old request must never be allowed to update a recycled holder.
 - Home preview data is capped at 10 cards per section by `HomeData.toHomePreview`. This is a presentation-only limit; See All and the Library tab must continue to receive the complete lists.
 - These rules affect only Home's physical card sizing, row measurement, and recycling. Keep the canonical Home visible-card targets and See All column counts in section 33 unchanged. Do not change card styles, artwork ratios, navigation, click behavior, autoplay, playback, or repository data.
 - Keep this policy mobile-only; Android TV layout rules remain governed by `docs/ANDROID_TV_GLOBAL_POLICY.md`.
