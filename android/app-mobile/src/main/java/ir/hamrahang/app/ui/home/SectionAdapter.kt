@@ -103,21 +103,31 @@ class SectionAdapter(
         )
         if (calculatedWidth <= 0) return
 
-        val threshold = CardMetrics.widthChangeThresholdPx(density)
-        if (holder.cardWidth > 0 && abs(calculatedWidth - holder.cardWidth) < threshold) {
-            return
+        val existing = cards.adapter as? CardAdapter
+        val sameBoundSection = existing != null && holder.boundSection == section
+
+        // Ignore sub-threshold width changes only after confirming that this
+        // RecyclerView still owns an adapter bound to the current section.
+        // notifyDataSetChanged() can rebind a holder to another section while
+        // its previous cardWidth is still populated.
+        if (sameBoundSection) {
+            val threshold = CardMetrics.widthChangeThresholdPx(density)
+            if (holder.cardWidth > 0 &&
+                abs(calculatedWidth - holder.cardWidth) < threshold
+            ) {
+                return
+            }
         }
 
         val pool = poolFor(section.style)
         if (cards.recycledViewPool !== pool) cards.setRecycledViewPool(pool)
 
-        val existing = cards.adapter as? CardAdapter
         // A rotation updates only dimensions on the existing adapter. Holders,
         // Glide requests, and the horizontal scroll position remain untouched.
-        if (existing != null && holder.boundSection == section) {
+        if (sameBoundSection) {
             holder.cardWidth = calculatedWidth
             updateCardsRowHeight(cards, calculatedWidth, section)
-            existing.updateCardWidth(calculatedWidth)
+            existing!!.updateCardWidth(calculatedWidth)
             return
         }
 
