@@ -1,5 +1,6 @@
 package ir.hamrahang.app.ui.library
 
+import android.content.res.Configuration
 import android.os.Bundle
 import android.view.View
 import android.widget.ProgressBar
@@ -161,6 +162,11 @@ class LibraryFragment : Fragment(R.layout.fragment_library_mobile) {
             openVideoDetail -> activity.openVideoDetail(card.id, card.title, card.subtitle, card.image, type)
             else -> PlayerPlaybackStarter.open(requireContext(), section, index)
         }
+    }
+
+    /** Forwarded by MainActivity, which handles orientation changes itself. */
+    fun onHostConfigurationChanged(newConfig: Configuration) {
+        view?.post { sectionsAdapter?.refreshCardWidths() }
     }
 
     override fun onDestroyView() {

@@ -43,6 +43,14 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
             sectionId == FAVORITE_LIVE_RADIO_SECTION_ID
         selectedLiveVideo = sectionId != FAVORITE_LIVE_RADIO_SECTION_ID
 
+        // The grid gets its new width only after the layout pass that follows a
+        // rotation (or when this screen is shown again), so size cells from it.
+        bound.grid.addOnLayoutChangeListener { grid, left, _, right, _, oldLeft, _, oldRight, _ ->
+            if (oldRight - oldLeft > 0 && right - left != oldRight - oldLeft) {
+                grid.post { section?.let(::bindContent) }
+            }
+        }
+
         bound.toolbar.setNavigationOnClickListener { parentFragmentManager.popBackStack() }
         bound.liveTypeTabs.isVisible = isLiveFavorites
         bound.tvTab.setOnClickListener {

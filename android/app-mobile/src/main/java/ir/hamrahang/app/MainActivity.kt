@@ -209,11 +209,20 @@ class MainActivity : AppCompatActivity() {
 
         // MainActivity handles configChanges itself, so forward orientation updates
         // to screens that need to switch between layout/ and layout-land resources.
+        // Home and Library are included while hidden (another tab or See All on
+        // top), otherwise they come back with the previous orientation's sizes.
         supportFragmentManager.fragments
             .filterIsInstance<HomeFragment>()
-            .filter { it.isAdded && !it.isHidden }
+            .filter { it.isAdded }
             .forEach { home ->
                 home.onHostConfigurationChanged(newConfig)
+            }
+
+        supportFragmentManager.fragments
+            .filterIsInstance<LibraryFragment>()
+            .filter { it.isAdded }
+            .forEach { library ->
+                library.onHostConfigurationChanged(newConfig)
             }
 
         supportFragmentManager.fragments
