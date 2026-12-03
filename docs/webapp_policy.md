@@ -60,8 +60,22 @@ Ordinary catalog and user sections render a `section-header` only when their rou
 - Grids: `CRGC` returns the section node; the caller appends it.
 - Horizontal cards: `CRSC`.
 - Track lines: `CRGL` (play state, duration, more-menu).
-- Artwork goes through `resolveThumb` / `resolveThumbUrl`. Missing art keeps the placeholder span; do not leave an `<img>` with an empty `src`.
-- Video-like items prefer `meta.tmv`, then `meta.tmb`. Other items prefer `meta.tmb`. Player spinning art prefers `tmb`, then `tmv`, then `cvr`. Stage background prefers `art`, then `tmv`, then `tmb`.
+#### Card shape, aspect ratio, and artwork priority
+
+Card aspect ratio is the primary rule for choosing artwork. **Choose the image by the card's requested shape, not by the content type.** If an item is rendered in a shape that is not its usual shape (for example, a Song in a 16:9 card), use that shape's image priority.
+
+| Card shape | Artwork priority | Typical use |
+|---|---|---|
+| Square (`1:1`) | `meta.tmb`, then the item's own preview/placeholder icon | General-purpose card used for most content types |
+| Round | Same image priority as square (`1:1`): `meta.tmb`, then the item's own preview/placeholder icon | Artists, users, and people |
+| Landscape (`16:9`) | `meta.tmv` → `meta.tmb` → other available artwork fields → the item's own preview/placeholder icon | Promoted/advertising placements and music videos |
+| Portrait (`9:16`) | `meta.cvr` → `meta.tmv` → `meta.tmp` → other available artwork fields → the item's own preview/placeholder icon | Primarily movies and videos |
+
+- The selected aspect ratio controls the priority even when the item type is not the typical content type for that card shape. Do not override the shape-based priority with a content-type-based preference.
+- For each shape, try the listed fields in order and use the first usable image. If none is available, show the preview icon appropriate to that item type.
+- Artwork resolution continues through `resolveThumb` / `resolveThumbUrl`. Never leave an `<img>` with an empty `src`; retain the appropriate placeholder element instead.
+- These card rules apply to cards rendered by `CRSC` and `CRGC`. Track lines (`CRGL`) are not artwork cards and retain their own compact layout.
+- Player spinning art is separate from card artwork and prefers `tmb`, then `tmv`, then `cvr`. Stage background prefers `art`, then `tmv`, then `tmb`.
 
 ### 2.3 Sidebar hero (desktop only)
 
