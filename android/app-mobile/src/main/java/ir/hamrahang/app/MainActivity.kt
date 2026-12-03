@@ -202,6 +202,13 @@ class MainActivity : AppCompatActivity() {
         // MainActivity handles configChanges itself, so forward orientation updates
         // to screens that need to switch between layout/ and layout-land resources.
         supportFragmentManager.fragments
+            .filterIsInstance<HomeFragment>()
+            .filter { it.isAdded && !it.isHidden }
+            .forEach { home ->
+                home.onHostConfigurationChanged(newConfig)
+            }
+
+        supportFragmentManager.fragments
             .filterIsInstance<ArtistFragment>()
             .filter { it.isAdded && !it.isHidden }
             .forEach { artist ->
