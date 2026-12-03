@@ -482,7 +482,7 @@ Do not fill these sections with assumed behavior. Document each scenario after r
 
 - Each saved Library category has one canonical section ID, defined by `LibraryCategory.sectionId` in `:app-mobile`.
 - `HomeData.toUi()` builds full section models for favorite songs, podcasts, music videos, videos, artists, albums, playlists, and followed live channels. It is the single mapping used by both Home and See All, including empty destinations.
-- Home previews show at most the 20 newest items from each Library collection. Favorite records are ordered by `createdAt DESC` in the shared favorites DAO, and repository `getByIds` methods preserve the requested ID order. Apply the preview limit only in the mobile Home presentation mapping; never truncate repository results or full section data.
+- Home previews show at most 10 cards in every section, including each Library collection and every other Home feed row. Favorite records are ordered by `createdAt DESC` in the shared favorites DAO, and repository `getByIds` methods preserve the requested ID order, so a Library preview is the 10 newest items. Other rows keep their existing order and show only the first 10 cards. Apply the preview limit only in the mobile Home presentation mapping (`HomeData.toHomePreview`); never truncate repository results, See All, or the Library tab.
 - See All displays the complete cards list for the requested canonical section ID and uses that section's localized title.
 - Library shortcuts remain visible in both Home and Settings. They are navigation shortcuts only: clicking one passes its `LibraryCategory.sectionId` to the same `MainActivity.openSection()` path used by Home's See All action.
 - `SeeAllFragment` accepts only the `section_id` argument. Do not maintain a separate category argument, category-to-data mapper, fragment constructor, or parallel Activity navigation method.
@@ -492,7 +492,7 @@ Do not fill these sections with assumed behavior. Document each scenario after r
 ## 16. Favorite live channels: separate Home sections and shared See All
 
 - Followed live channels are separated by their existing `LiveItem.isVideo` value; do not add API fields or another repository.
-- Home displays two independent favorite sections: TV (wide/video cards) and Radio (square/audio cards). Each section has its own See All action and Home preview limit of 20 items.
+- Home displays two independent favorite sections: TV (wide/video cards) and Radio (square/audio cards). Each section has its own See All action and the same Home preview limit of 10 items defined in section 15.
 - Both actions open the same `SeeAllFragment`. The screen exposes TV and Radio tabs and displays the complete followed-channel list for the selected type; the initial tab matches the Home section that was tapped.
 - The Library Live shortcut continues to open the same shared screen, with TV selected initially.
 - Playback uses the existing `LivePlayback` path and existing filtered queue behavior. Do not change playback ownership, API contracts, or `:core` for this presentation-only feature.

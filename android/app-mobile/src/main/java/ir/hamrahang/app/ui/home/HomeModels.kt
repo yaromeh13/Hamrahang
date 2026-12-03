@@ -160,18 +160,17 @@ fun HomeData.toLibrarySections(context: Context): List<HomeSection> {
         .filter { it.cards.isNotEmpty() }
 }
 
-/** Home shows at most 20 cards per saved collection; See All receives the full sections. */
+/** Home shows at most this many cards in every section. See All and Library keep the full list. */
+const val HOME_PREVIEW_CARD_LIMIT = 10
+
+/** Home shows at most [HOME_PREVIEW_CARD_LIMIT] cards per section, including favorites. */
 fun HomeData.toHomePreview(context: Context): List<HomeSection> =
     toUi(context).mapNotNull { section ->
-        if (LibraryCategory.entries.any { it.sectionId == section.id } ||
+        val preview = section.copy(cards = section.cards.take(HOME_PREVIEW_CARD_LIMIT))
+        val savedCollection = LibraryCategory.entries.any { it.sectionId == section.id } ||
             section.id == FAVORITE_LIVE_TV_SECTION_ID ||
             section.id == FAVORITE_LIVE_RADIO_SECTION_ID
-        ) {
-            section.copy(cards = section.cards.take(20))
-                .takeIf { it.cards.isNotEmpty() }
-        } else {
-            section
-        }
+        if (savedCollection) preview.takeIf { it.cards.isNotEmpty() } else preview
     }
 
 private fun HomeData.librarySection(
