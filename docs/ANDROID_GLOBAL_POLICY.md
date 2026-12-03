@@ -881,6 +881,8 @@ The fractional values intentionally allow part of the next card to remain visibl
 - Do not wait for `RecyclerView.width`, a layout callback, or a non-zero measured width to create or size Home cards. The configuration width is available at initial binding and after an orientation change.
 - Ignore calculated width changes smaller than 2dp. This prevents tiny rounding/layout changes from repeatedly updating card dimensions.
 - Section and card updates are applied with `DiffUtil`, not `notifyDataSetChanged`. A page or row resting at its start stays there when items are inserted before the first one.
+- Section rows are identified by section ID; cards by item ID and content type. A changed section updates its existing row through a change payload.
+- The vertical section lists on Home and Library, and the horizontal card rows, have `itemAnimator` disabled.
 - Each horizontal row keeps one `CardAdapter` while its section ID and `CardStyle` remain the same. A width change is sent through the width-only `PAYLOAD_WIDTH` path and updates only item/card/image layout parameters. It must not rebind content, restart Glide requests, recreate the adapter, or reset horizontal scroll.
 - Rotation, including repeated rapid rotation, must not rebuild existing Home sections or cards, and their appearance must not depend on the user scrolling. Preserve both vertical page scroll and horizontal row scroll.
 - Coalesce orientation refreshes in `HomeFragment`: remove the previously posted refresh callback and post only the latest one. `MainActivity.onConfigurationChanged` is the single configuration-forwarding path to `HomeFragment.onHostConfigurationChanged`; do not add a second Home fragment configuration callback.
@@ -890,5 +892,6 @@ The fractional values intentionally allow part of the next card to remain visibl
 - Card artwork requests must pass the current image-box size to Glide (`override`), not rely on the recycled view's measured size.
 - When a card holder is recycled, clear its Glide request and drawable before it can be reused by another row. A full bind must always start from the current card's artwork and placeholder; an old request must never be allowed to update a recycled holder.
 - Home preview data is capped at 10 cards per section by `HomeData.toHomePreview`. This is a presentation-only limit; See All and the Library tab must continue to receive the complete lists.
-- These rules affect only Home's physical card sizing, row measurement, and recycling. Keep the canonical Home visible-card targets and See All column counts in section 33 unchanged. Do not change card styles, artwork ratios, navigation, click behavior, autoplay, playback, or repository data.
+- The Library tab reuses `SectionAdapter` and `CardAdapter`, so the `DiffUtil`, view-type, per-screen pool, artwork `override`, and recycling rules above apply to it as well. The Home preview cap and the Home rotation-forwarding path do not apply to Library.
+- These rules cover only physical card sizing, row measurement, list updates, and recycling. Keep the canonical Home visible-card targets and See All column counts in section 33 unchanged. Do not change card styles, artwork ratios, navigation, click behavior, autoplay, playback, or repository data.
 - Keep this policy mobile-only; Android TV layout rules remain governed by `docs/ANDROID_TV_GLOBAL_POLICY.md`.
