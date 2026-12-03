@@ -100,6 +100,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
         this.shortcutsAdapter = shortcutsAdapter
         sectionsView = binding.sections
         binding.sections.layoutManager = LinearLayoutManager(requireContext())
+        binding.sections.itemAnimator = null
         binding.sections.adapter = ConcatAdapter(promotedAdapter, shortcutsAdapter, sectionsAdapter)
         binding.retry.setOnClickListener { viewModel.refresh() }
 
@@ -107,8 +108,12 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.data.collect { data ->
                     val homeSections = data.toHomePreview(requireContext())
+                    // Sections that arrive above the first row must not push a
+                    // page resting at the top out of view.
+                    val atTop = !binding.sections.canScrollVertically(-1)
                     promotedAdapter.submit(homeSections.filter { it.id == "home_promoted" })
                     sectionsAdapter.submit(homeSections.filterNot { it.id == "home_promoted" })
+                    if (atTop) binding.sections.scrollToPosition(0)
                     binding.loading.isVisible = data.loading && data.isEmpty
                     binding.empty.isVisible = false
                 }

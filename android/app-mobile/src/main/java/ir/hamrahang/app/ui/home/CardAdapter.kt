@@ -8,6 +8,7 @@ import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.core.view.isVisible
+import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
@@ -17,7 +18,7 @@ import com.bumptech.glide.load.resource.bitmap.RoundedCorners
 import ir.hamrahang.app.R
 
 class CardAdapter(
-    private val section: HomeSection,
+    private var section: HomeSection,
     private var cardWidth: Int,
     private val onClick: (HomeSection, Int) -> Unit,
     private val fillCell: Boolean = false
@@ -41,6 +42,26 @@ class CardAdapter(
         if (fillCell || width <= 0 || width == cardWidth) return
         cardWidth = width
         notifyItemRangeChanged(0, itemCount, PAYLOAD_WIDTH)
+    }
+
+    /**
+     * Replace the row data and update only the cards that differ. The caller
+     * keeps one adapter for a section as long as its id and style are the same.
+     */
+    fun submit(newSection: HomeSection) {
+        val old = section.cards
+        val new = newSection.cards
+        val result = DiffUtil.calculateDiff(object : DiffUtil.Callback() {
+            override fun getOldListSize() = old.size
+            override fun getNewListSize() = new.size
+            override fun areItemsTheSame(oldPosition: Int, newPosition: Int) =
+                old[oldPosition].id == new[newPosition].id &&
+                    old[oldPosition].contentType == new[newPosition].contentType
+            override fun areContentsTheSame(oldPosition: Int, newPosition: Int) =
+                old[oldPosition] == new[newPosition]
+        })
+        section = newSection
+        result.dispatchUpdatesTo(this)
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {

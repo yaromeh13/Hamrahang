@@ -50,6 +50,7 @@ class LibraryFragment : Fragment(R.layout.fragment_library_mobile) {
         )
         sectionsAdapter = adapter
         sections.layoutManager = LinearLayoutManager(requireContext())
+        sections.itemAnimator = null
         sections.adapter = adapter
 
         refresh.setOnClickListener { syncLibrary(refresh, loading) }
@@ -59,7 +60,9 @@ class LibraryFragment : Fragment(R.layout.fragment_library_mobile) {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.data.collect { data ->
                     val librarySections = data.toLibrarySections(requireContext())
+                    val atTop = !sections.canScrollVertically(-1)
                     adapter.submit(librarySections)
+                    if (atTop) sections.scrollToPosition(0)
                     loading.isVisible = data.loading && data.isEmpty
                     empty.isVisible = !data.loading && librarySections.isEmpty()
                     sections.isVisible = librarySections.isNotEmpty()

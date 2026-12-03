@@ -4,6 +4,7 @@ import android.os.Parcelable
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.core.view.isVisible
+import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import kotlin.math.abs
@@ -28,8 +29,20 @@ class SectionAdapter(
 
     fun submit(newSections: List<HomeSection>) {
         if (newSections == sections) return
+        val old = sections
+        val result = DiffUtil.calculateDiff(object : DiffUtil.Callback() {
+            override fun getOldListSize() = old.size
+            override fun getNewListSize() = newSections.size
+            override fun areItemsTheSame(oldPosition: Int, newPosition: Int) =
+                old[oldPosition].id == newSections[newPosition].id
+            override fun areContentsTheSame(oldPosition: Int, newPosition: Int) =
+                old[oldPosition] == newSections[newPosition]
+            // A payload keeps the same row holder, and with it the card adapter.
+            override fun getChangePayload(oldPosition: Int, newPosition: Int): Any =
+                PAYLOAD_CONTENT
+        })
         sections = newSections
-        notifyDataSetChanged()
+        result.dispatchUpdatesTo(this)
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
@@ -80,7 +93,7 @@ class SectionAdapter(
     }
 
     override fun onBindViewHolder(holder: Holder, position: Int, payloads: MutableList<Any>) {
-        if (payloads.contains(PAYLOAD_WIDTH)) {
+        if (payloads.isNotEmpty() && payloads.all { it == PAYLOAD_WIDTH }) {
             val section = sections[position]
             holder.sectionId = section.id
             holder.section = section
@@ -109,31 +122,34 @@ class SectionAdapter(
         if (calculatedWidth <= 0) return
 
         val existing = cards.adapter as? CardAdapter
-        val sameBoundSection = existing != null && holder.boundSection == section
+        val bound = holder.boundSection
+        val sameRow = existing != null && bound != null &&
+            bound.id == section.id && bound.style == section.style
 
-        // Ignore sub-threshold width changes only after confirming that this
-        // RecyclerView still owns an adapter bound to the current section.
-        // notifyDataSetChanged() can rebind a holder to another section while
-        // its previous cardWidth is still populated.
-        if (sameBoundSection) {
-            val threshold = CardMetrics.widthChangeThresholdPx(density)
-            if (holder.cardWidth > 0 &&
-                abs(calculatedWidth - holder.cardWidth) < threshold
-            ) {
-                return
+        // Same row: keep the adapter. New data is diffed; a rotation updates only
+        // dimensions, so Glide requests and horizontal scroll remain untouched.
+        if (sameRow) {
+            if (bound != section) {
+                // Keep a row that rests at its start there when cards are
+                // inserted before the first one, such as new playback history.
+                val manager = cards.layoutManager as LinearLayoutManager
+                val atStart = manager.findFirstCompletelyVisibleItemPosition() == 0
+                holder.boundSection = section
+                existing!!.submit(section)
+                if (atStart) manager.scrollToPosition(0)
             }
-        }
-
-        // A rotation updates only dimensions on the existing adapter. Holders,
-        // Glide requests, and the horizontal scroll position remain untouched.
-        if (sameBoundSection) {
-            holder.cardWidth = calculatedWidth
-            updateCardsRowHeight(cards, calculatedWidth, section)
-            existing!!.updateCardWidth(calculatedWidth)
+            // Ignore sub-threshold width changes.
+            if (abs(calculatedWidth - holder.cardWidth) >=
+                CardMetrics.widthChangeThresholdPx(density)
+            ) {
+                holder.cardWidth = calculatedWidth
+                updateCardsRowHeight(cards, calculatedWidth, section)
+                existing!!.updateCardWidth(calculatedWidth)
+            }
             return
         }
 
-        val state = if (holder.boundSection?.id == section.id) {
+        val state = if (bound?.id == section.id) {
             cards.layoutManager?.onSaveInstanceState()
         } else {
             scrollStates[section.id]
@@ -178,6 +194,7 @@ class SectionAdapter(
 
     companion object {
         private const val PAYLOAD_WIDTH = "section-width"
+        private const val PAYLOAD_CONTENT = "section-content"
         private const val MAX_POOLED_CARDS_PER_STYLE = 24
 
         fun newCardPool(): RecyclerView.RecycledViewPool =
