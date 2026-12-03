@@ -11,9 +11,10 @@ object CardPlaceholders {
     fun forCard(section: HomeSection, card: HomeCard): Int {
         if (section.style == CardStyle.CIRCLE) return R.drawable.bg_placeholder_artist
         return when (card.contentType) {
-            ContentType.SONG, ContentType.PODCAST -> R.drawable.bg_placeholder_song
-            ContentType.MUSICVIDEO, ContentType.VIDEO, ContentType.LIVE ->
-                R.drawable.bg_placeholder_video
+            ContentType.SONG -> R.drawable.bg_placeholder_song
+            ContentType.PODCAST -> R.drawable.bg_placeholder_podcast
+            ContentType.MUSICVIDEO -> R.drawable.bg_placeholder_music_video
+            ContentType.VIDEO, ContentType.LIVE -> R.drawable.bg_placeholder_video
             ContentType.ALBUM -> R.drawable.bg_placeholder_album
             ContentType.PLAYLIST -> R.drawable.bg_placeholder_playlist
             ContentType.ARTIST -> R.drawable.bg_placeholder_artist
