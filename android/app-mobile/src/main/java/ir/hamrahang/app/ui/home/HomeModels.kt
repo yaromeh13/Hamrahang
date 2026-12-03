@@ -290,11 +290,11 @@ private fun HomeFeedSection.toUi(context: Context): HomeSection {
         }
         is HomeFeedSection.Videos -> {
             style = CardStyle.WIDE
-            cards = items.map { videoCard(it, ContentType.VIDEO) }
+            cards = items.map { videoCard(it, ContentType.VIDEO, CardStyle.WIDE) }
         }
         is HomeFeedSection.MusicVideos -> {
             style = CardStyle.WIDE
-            cards = items.map { videoCard(it, ContentType.MUSICVIDEO) }
+            cards = items.map { videoCard(it, ContentType.MUSICVIDEO, CardStyle.WIDE) }
         }
         is HomeFeedSection.Artists -> {
             style = CardStyle.CIRCLE
