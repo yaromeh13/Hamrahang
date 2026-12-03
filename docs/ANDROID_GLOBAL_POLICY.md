@@ -829,15 +829,19 @@ The fractional values intentionally allow part of the next card to remain visibl
 - The orientation-only source of truth is `android/app-mobile/src/main/java/ir/hamrahang/app/ui/home/CardMetrics.kt`.
 - Device width and available space may naturally affect the physical size of each card through the existing layout measurement, but must not select a separate phone/tablet card-count or column-count profile.
 
-### 33.1. Available-width measurement and nested section containers
+### 33.1. Configuration-driven Home card sizing and row stability
 
-- Calculate card width from the **actual content width of the horizontal card-row RecyclerView for that specific section**. That RecyclerView's measured width already reflects the constraints imposed by its immediate parent container and all ancestor containers.
-- When a section is nested inside another layout (for example, a landscape split pane, a column, a side panel, or another constrained container), do not calculate its cards from the full screen width, Activity width, outer page RecyclerView width, or a sibling section's width. Use only the nested section's own measured viewport width.
-- Subtract the card-row RecyclerView's own start/end padding (and any explicitly reserved internal space) before calculating the card width. Do not subtract ancestor padding or margins a second time when they are already reflected in the measured child width.
-- Each section must measure and calculate its card width independently. Never keep one mutable, adapter-wide or screen-wide width and reuse it for sections whose available widths may differ.
-- A recycled section ViewHolder must not carry a previous section's measured width into a different section. Recalculate when it is bound to a different section or when its available width changes.
-- Perform or refresh the calculation only when the relevant view has a valid, non-zero measured width. If measurement is not ready yet, wait for that view's layout/size change and retry; do not permanently skip adapter/card setup because an early measurement returned zero.
-- Recalculate when configuration/orientation changes or when the section's own available width changes because its parent/container is resized, replaced, shown/hidden, or otherwise re-laid out. Preserve the section's scroll position when refreshing widths unless the user explicitly requests a reset.
-- These measurement rules affect physical card width only. The canonical orientation-based visible-card targets and See All column counts in section 33 remain unchanged.
-- Do not change card styles, artwork ratios, shared card rendering, navigation, click behavior, autoplay, playback, or data loading as part of this layout policy.
+- Home is a full-width mobile page. Calculate each horizontal Home card width directly from the current window configuration, not from a measured nested RecyclerView width:
+  - Start with `Configuration.screenWidthDp × displayMetrics.density`.
+  - Reserve a fixed total of `16dp + 20dp` for the page inset and the horizontal card-row padding.
+  - Divide the remaining pixel width by the unchanged `CardMetrics.visibleCards(configuration, style)` value.
+- Do not wait for `RecyclerView.width`, a layout callback, or a non-zero measured width to create or size Home cards. The configuration width is available at initial binding and after an orientation change.
+- Ignore calculated width changes smaller than 2dp. This prevents tiny rounding/layout changes from repeatedly updating card dimensions.
+- Each horizontal row keeps one `CardAdapter` while its section data remains the same. A width change is sent through the width-only `PAYLOAD_WIDTH` path and updates only item/card/image layout parameters. It must not rebind content, restart Glide requests, recreate the adapter, or reset horizontal scroll.
+- Coalesce orientation refreshes in `HomeFragment`: remove the previously posted refresh callback and post only the latest one. `MainActivity.onConfigurationChanged` is the single configuration-forwarding path to `HomeFragment.onHostConfigurationChanged`; do not add a second Home fragment configuration callback.
+- Keep each horizontal card strip at a deterministic height derived from the computed artwork height (`card width × CardStyle.heightRatio`) plus the fixed information-row height and card padding. The information row is 36dp, with its existing 6dp top gap.
+- Set each nested horizontal card RecyclerView's `isNestedScrollingEnabled` to false and `setHasFixedSize(true)`.
+- Use one shared `RecyclerView.RecycledViewPool` per `CardStyle` across all Home `SectionAdapter` instances, including Promoted and regular Home sections. Do not share pools across different card styles.
+- Home preview data is capped at 10 cards per section by `HomeData.toHomePreview`. This is a presentation-only limit; See All and the Library tab must continue to receive the complete lists.
+- These rules affect only Home's physical card sizing, row measurement, and recycling. Keep the canonical Home visible-card targets and See All column counts in section 33 unchanged. Do not change card styles, artwork ratios, navigation, click behavior, autoplay, playback, or repository data.
 - Keep this policy mobile-only; Android TV layout rules remain governed by `docs/ANDROID_TV_GLOBAL_POLICY.md`.
