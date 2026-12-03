@@ -23,29 +23,24 @@ class CardAdapter(
     private val fillCell: Boolean = false
 ) : RecyclerView.Adapter<CardAdapter.Holder>() {
 
-    private val promotedLayout = section.id == "home_promoted"
+    private val showTypeIcon = section.id == "home_promoted"
 
     class Holder(
         itemView: View,
         val cardImage: ImageView,
         val cardTitle: TextView,
         val cardSubtitle: TextView,
-        val cardTypeIcon: ImageView?
+        val cardTypeIcon: ImageView
     ) : RecyclerView.ViewHolder(itemView)
 
-    override fun getItemViewType(position: Int): Int = if (promotedLayout) 1 else 0
-
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
-        val layout = if (promotedLayout) R.layout.item_card_promoted else R.layout.item_card
-        val root = LayoutInflater.from(parent.context).inflate(layout, parent, false)
+        val root = LayoutInflater.from(parent.context)
+            .inflate(R.layout.item_card, parent, false)
         val cardImage = root.findViewById<ImageView>(R.id.cardImage)
         val cardTitle = root.findViewById<TextView>(R.id.cardTitle)
         val cardSubtitle = root.findViewById<TextView>(R.id.cardSubtitle)
-        val cardTypeIcon = if (promotedLayout) {
-            root.findViewById<ImageView>(R.id.cardTypeIcon)
-        } else {
-            null
-        }
+        val cardTypeIcon = root.findViewById<ImageView>(R.id.cardTypeIcon)
+        cardTypeIcon.isVisible = showTypeIcon
 
         val width = if (fillCell) ViewGroup.LayoutParams.MATCH_PARENT else cardWidth
         if (section.style == CardStyle.WIDE) {
@@ -95,9 +90,9 @@ class CardAdapter(
             // Tint only the centered preview icon; keep the dark placeholder surface unchanged.
             val typeIcon = placeholderDrawable.getDrawable(1).mutate()
             typeIcon.setTint(0xFF9697A1.toInt())
-            holder.cardTypeIcon?.setImageDrawable(typeIcon)
+            holder.cardTypeIcon.setImageDrawable(typeIcon)
         } else {
-            holder.cardTypeIcon?.setImageDrawable(null)
+            holder.cardTypeIcon.setImageDrawable(null)
         }
 
         val request = Glide.with(holder.cardImage)
