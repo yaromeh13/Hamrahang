@@ -43,7 +43,17 @@ Unknown catalog keys inside `CRHP` also call `CRNF`. A JSON body `{ "error": "no
 
 ### 2.1 Home
 
-Home order is the `homeOrder` list inside `CRHP`: featured videos, top songs, new tracks, new music videos, per-type recently played rows, top playlists, top artists. User rows read `SN.profile`, not a second cache.
+The Home section order is defined by `homeOrder` inside `CRHP`:
+
+1. **Promoted** — loaded through `LoadPromotedHomeFeed()` from `gjs(['media', 'promoted'])`. It is a mixed carousel rendered by `CRSC(promotedItems, 'mixed', null, { aspectRatio: '16:9' })`. This first section intentionally has no section title and no `See All` link.
+2. **Top Music Videos** — `SN.top_video`, rendered as music-video cards. Its section header includes `See All` linking to `/video/top`.
+3. **Top Songs** — `/song/top`.
+4. **New Tracks** — `/song/latest`.
+5. **New Music Videos** — `/video/latest`.
+6. Recently played rows, in order: Songs, Podcasts, Music Videos, Videos.
+7. **Top Playlist** — followed by **Top Artist**.
+
+Ordinary catalog and user sections render a `section-header` only when their route has a label; when the route also has an `href`, the header includes `See All`. The Promoted mixed section is the deliberate exception and must remain headerless. User rows read `SN.profile`, not a second cache. Keep this order and the Promoted/header behavior aligned with `CRHP` when either implementation or policy changes.
 
 ### 2.2 Cards and lists
 
@@ -148,7 +158,7 @@ One player state object (`ensurePlayer`). Do not start a second playback pipelin
 
 | Key | Contents |
 |---|---|
-| `SN.song`, `SN.podcast`, `SN.video`, `SN.musicvideo`, `SN.album`, `SN.artist` | Entities merged by `UARDB` / `gjs`. `full` means the detailed payload is already loaded. |
+| `SN.song`, `SN.podcast`, `SN.video`, `SN.album`, `SN.artist` | Canonical entity tables merged by `UARDB` / `gjs`. Both `video` and `musicvideo` subtypes are stored in `SN.video`; `musicvideo` remains a content type for routing, cards, favorites, history, and playlists, not a separate entity table. `full` means the detailed payload is already loaded. |
 | `SN.search` | Last search result payload. |
 | `SN.user` (live session) | Logged-in user after refresh. `SN.accessToken` is memory-only. |
 | `SN.player` / `ensurePlayer()` | Queue, index, now-playing, shuffle history, play generation. |
