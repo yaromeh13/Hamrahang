@@ -18,7 +18,7 @@ import ir.hamrahang.app.R
 
 class CardAdapter(
     private val section: HomeSection,
-    private val cardWidth: Int,
+    private var cardWidth: Int,
     private val onClick: (HomeSection, Int) -> Unit,
     private val fillCell: Boolean = false
 ) : RecyclerView.Adapter<CardAdapter.Holder>() {
@@ -33,6 +33,16 @@ class CardAdapter(
         val cardTypeIcon: ImageView
     ) : RecyclerView.ViewHolder(itemView)
 
+    /**
+     * Resize cards already on screen. A width-only payload keeps the bound
+     * image, so rotation does not reload artwork or rebuild the row.
+     */
+    fun updateCardWidth(width: Int) {
+        if (fillCell || width <= 0 || width == cardWidth) return
+        cardWidth = width
+        notifyItemRangeChanged(0, itemCount, PAYLOAD_WIDTH)
+    }
+
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
         val root = LayoutInflater.from(parent.context)
             .inflate(R.layout.item_card, parent, false)
@@ -40,39 +50,20 @@ class CardAdapter(
         val cardTitle = root.findViewById<TextView>(R.id.cardTitle)
         val cardSubtitle = root.findViewById<TextView>(R.id.cardSubtitle)
         val cardTypeIcon = root.findViewById<ImageView>(R.id.cardTypeIcon)
-        cardTypeIcon.isVisible = showTypeIcon
-
-        val width = if (fillCell) ViewGroup.LayoutParams.MATCH_PARENT else cardWidth
         if (section.style == CardStyle.WIDE) {
             root.setPadding(root.paddingLeft, 0, root.paddingRight, root.paddingBottom)
         }
-        root.layoutParams = RecyclerView.LayoutParams(width, ViewGroup.LayoutParams.WRAP_CONTENT)
-
-        val imageWidth = if (fillCell) {
-            val spans = (parent as? RecyclerView)?.layoutManager
-                .let { it as? GridLayoutManager }
-                ?.spanCount
-                ?.coerceAtLeast(1)
-                ?: 2
-            val cell = if (parent.measuredWidth > 0) {
-                (parent.measuredWidth - parent.paddingLeft - parent.paddingRight) / spans
-            } else {
-                cardWidth
-            }
-            cell - root.paddingLeft - root.paddingRight
-        } else {
-            cardWidth - root.paddingLeft - root.paddingRight
-        }
-        cardImage.layoutParams = cardImage.layoutParams.apply {
-            height = (imageWidth * section.style.heightRatio).toInt().coerceAtLeast(1)
-        }
-        return Holder(root, cardImage, cardTitle, cardSubtitle, cardTypeIcon)
+        val holder = Holder(root, cardImage, cardTitle, cardSubtitle, cardTypeIcon)
+        applyItemSize(holder, parent)
+        return holder
     }
 
     override fun getItemCount(): Int = section.cards.size
 
     override fun onBindViewHolder(holder: Holder, position: Int) {
+        applyItemSize(holder, holder.itemView.parent as? View)
         val card = section.cards[position]
+        holder.cardTypeIcon.isVisible = showTypeIcon
         holder.cardTitle.text = card.title
         holder.cardTitle.gravity = if (section.style == CardStyle.CIRCLE) {
             Gravity.CENTER
@@ -112,5 +103,54 @@ class CardAdapter(
             val index = holder.bindingAdapterPosition
             if (index != RecyclerView.NO_POSITION) onClick(section, index)
         }
+    }
+
+    override fun onBindViewHolder(holder: Holder, position: Int, payloads: MutableList<Any>) {
+        if (payloads.isNotEmpty() && payloads.all { it == PAYLOAD_WIDTH }) {
+            applyItemSize(holder, holder.itemView.parent as? View)
+            return
+        }
+        super.onBindViewHolder(holder, position, payloads)
+    }
+
+    private fun applyItemSize(holder: Holder, host: View?) {
+        val root = holder.itemView
+        val targetWidth = if (fillCell) ViewGroup.LayoutParams.MATCH_PARENT else cardWidth
+        val params = (root.layoutParams as? RecyclerView.LayoutParams)
+            ?: RecyclerView.LayoutParams(targetWidth, ViewGroup.LayoutParams.WRAP_CONTENT)
+        if (params.width != targetWidth || params.height != ViewGroup.LayoutParams.WRAP_CONTENT) {
+            params.width = targetWidth
+            params.height = ViewGroup.LayoutParams.WRAP_CONTENT
+            root.layoutParams = params
+        }
+        val imageWidth = imageContentWidth(holder, host).coerceAtLeast(1)
+        val imageHeight = (imageWidth * section.style.heightRatio).toInt().coerceAtLeast(1)
+        val imageParams = holder.cardImage.layoutParams ?: return
+        if (imageParams.height != imageHeight) {
+            imageParams.width = ViewGroup.LayoutParams.MATCH_PARENT
+            imageParams.height = imageHeight
+            holder.cardImage.layoutParams = imageParams
+        }
+    }
+
+    private fun imageContentWidth(holder: Holder, host: View?): Int {
+        val root = holder.itemView
+        if (!fillCell) return cardWidth - root.paddingLeft - root.paddingRight
+        val recycler = host as? RecyclerView
+        val spans = (recycler?.layoutManager as? GridLayoutManager)
+            ?.spanCount
+            ?.coerceAtLeast(1)
+            ?: 2
+        val hostWidth = recycler?.width?.takeIf { it > 0 } ?: recycler?.measuredWidth ?: 0
+        val cell = if (recycler != null && hostWidth > 0) {
+            (hostWidth - recycler.paddingLeft - recycler.paddingRight) / spans
+        } else {
+            cardWidth
+        }
+        return cell - root.paddingLeft - root.paddingRight
+    }
+
+    private companion object {
+        const val PAYLOAD_WIDTH = "card-width"
     }
 }

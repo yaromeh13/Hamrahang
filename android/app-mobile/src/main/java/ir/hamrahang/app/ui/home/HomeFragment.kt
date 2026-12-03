@@ -3,7 +3,9 @@ package ir.hamrahang.app.ui.home
 import android.content.res.Configuration
 import android.os.Bundle
 import android.view.View
+import androidx.core.view.doOnNextLayout
 import androidx.core.view.isVisible
+import androidx.recyclerview.widget.RecyclerView
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.Lifecycle
@@ -27,6 +29,8 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
     private var shortcutsAdapter: LibraryShortcutsAdapter? = null
     private var promotedSectionsAdapter: SectionAdapter? = null
     private var homeSectionsAdapter: SectionAdapter? = null
+    private var sectionsView: RecyclerView? = null
+    private var orientationGeneration = 0
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         val binding = FragmentHomeBinding.bind(view)
@@ -94,6 +98,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
             (activity as? MainActivity)?.openSection(category.sectionId)
         }
         this.shortcutsAdapter = shortcutsAdapter
+        sectionsView = binding.sections
         binding.sections.layoutManager = LinearLayoutManager(requireContext())
         binding.sections.adapter = ConcatAdapter(promotedAdapter, shortcutsAdapter, sectionsAdapter)
         binding.retry.setOnClickListener { viewModel.refresh() }
@@ -111,22 +116,36 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
         }
     }
 
-    override fun onConfigurationChanged(newConfig: Configuration) {
-        super.onConfigurationChanged(newConfig)
-        refreshOrientationDependentLayouts()
-    }
-
+    /**
+     * Activity configChanges forwards orientation here once. Fragment
+     * onConfigurationChanged is intentionally not also used: that path plus
+     * this one rebuilt every row twice per rotation.
+     * Wait until the next layout so each section reads its own final width,
+     * and drop a refresh that a quicker second rotation has already replaced.
+     */
     fun onHostConfigurationChanged(newConfig: Configuration) {
-        refreshOrientationDependentLayouts()
+        scheduleOrientationRefresh(newConfig.orientation)
     }
 
-    private fun refreshOrientationDependentLayouts() {
-        shortcutsAdapter?.updateOrientation()
-        promotedSectionsAdapter?.refreshCardWidths()
-        homeSectionsAdapter?.refreshCardWidths()
+    private fun scheduleOrientationRefresh(orientation: Int) {
+        val sections = sectionsView ?: return
+        val generation = ++orientationGeneration
+        sections.doOnNextLayout {
+            if (generation != orientationGeneration) return@doOnNextLayout
+            sections.post {
+                if (generation != orientationGeneration || !isAdded) return@post
+                if (resources.configuration.orientation != orientation) return@post
+                shortcutsAdapter?.updateOrientation()
+                promotedSectionsAdapter?.refreshCardWidths()
+                homeSectionsAdapter?.refreshCardWidths()
+            }
+        }
+        sections.requestLayout()
     }
 
     override fun onDestroyView() {
+        orientationGeneration++
+        sectionsView = null
         shortcutsAdapter = null
         promotedSectionsAdapter = null
         homeSectionsAdapter = null
