@@ -13,7 +13,7 @@ object CardMetrics {
         val tablet = configuration.smallestScreenWidthDp >= 600
         val wide = style == CardStyle.WIDE
         return when {
-            landscape && tablet -> if (wide) 3.3f else 6.3f
+            // All landscape devices share one card density, regardless of phone/tablet size.
             landscape -> if (wide) 2.6f else 5.3f
             tablet -> if (wide) 2.3f else 4.3f
             else -> if (wide) 1.2f else 2.3f
@@ -29,7 +29,7 @@ object CardMetrics {
         val tablet = configuration.smallestScreenWidthDp >= 600
         return when (style) {
             CardStyle.WIDE -> when {
-                landscape && tablet -> 4
+                // All landscape devices use the same grid column count.
                 landscape -> 3
                 tablet -> 3
                 else -> 2
