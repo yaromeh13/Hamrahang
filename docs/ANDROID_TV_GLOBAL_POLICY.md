@@ -351,28 +351,27 @@ The current path above does **not** yet implement:
 
 This section preserves the existing media-artwork selection policy. Its priority order is intentional: use the first non-empty metadata key in each row. Do not silently fall back to another media type's image or to an unrelated artist image.
 
-## 2.1 Standard media artwork
+## 2.1 Shared card-artwork selection contract
 
-| Content type | Primary image | Fallback image |
-|---|---|---|
-| Song | `meta.tmb` | Song icon (`svg_sng`) |
-| Podcast | `meta.tmb` | Song icon (`svg_sng`) |
-| Artist | `meta.tmb` | Artist/user icon (`svg_usr`) |
-| Album | `meta.tmb` | Disk icon (`svg_dsk`) |
-| Playlist | `meta.tmb` | Playlist icon (`svg_pls`) |
+All Hamrahang clients use the same card-artwork priority contract. Selection is based on the **actual rendered image-area aspect ratio**, never on the media type. Android TV adapters and layouts may differ from Web and Mobile renderers, but they must request artwork using the shape of the image viewport.
 
-For these types, no image is borrowed from an associated artist. The type's own icon is shown when `meta.tmb` is absent or the image fails to load.
+| Image area | Artwork priority |
+|---|---|
+| Square (`1:1`) | `meta.tmb` → the item's own preview/placeholder icon |
+| Round | Same as square: `meta.tmb` → the item's own preview/placeholder icon |
+| Landscape (`16:9`) | `meta.tmv` → `meta.tmb` → other available artwork fields → the item's own preview/placeholder icon |
+| Portrait (`9:16`) | `meta.cvr` → `meta.tmv` → `meta.tmp` → other available artwork fields → the item's own preview/placeholder icon |
 
-## 2.2 Video artwork
+Rules:
+- The image-area ratio wins over content type. MusicVideo and Video cards with the same landscape viewport use the same landscape priority; do not give Video `cvr` priority merely because it is a Video.
+- Try fields in order and use the first usable image. Treat null, empty, whitespace-only, and failed image resources as unavailable and continue to the next field where the resolver supports failure fallback.
+- Never borrow unrelated artist artwork. If no usable artwork remains, use the icon for the item's own type (Song `svg_sng`, Album `svg_dsk`, Playlist `svg_pls`, Video/MusicVideo `svg_vdo`, Artist/User `svg_usr`).
+- Track-line rows, where present, use a square image area with their explicit order: `meta.tmb` → `meta.tmv` → `meta.cvr` → the item's own preview/placeholder icon.
+- The UI supplies the image-area shape; shared `ImageResolver` remains responsible for resolving the metadata key/URL. Do not duplicate URL construction in adapters.
 
-| Content type | Priority 1 | Priority 2 | Priority 3 |
-|---|---|---|---|
-| MusicVideo | `meta.tmv` | `meta.tmb` | Video icon (`svg_vdo`) |
-| Video | `meta.cvr` | `meta.tmb` | Video icon (`svg_vdo`) |
+Player artwork, Hero/background artwork, and owner/source logos are separate image roles and retain their dedicated policies below. Do not apply the card-ratio table to them automatically.
 
-MusicVideo and Video remain distinct when resolving artwork. Video uses `cvr` before `tmb`; MusicVideo uses `tmv` before `tmb`.
-
-## 2.3 Owner and User artwork
+## 2.2 Owner and User artwork
 
 Owner/provider and User profile images are separate artwork categories. Both use the user/profile SVG fallback when their own image is unavailable.
 
