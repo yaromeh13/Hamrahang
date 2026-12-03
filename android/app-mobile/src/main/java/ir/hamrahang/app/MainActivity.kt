@@ -161,11 +161,19 @@ class MainActivity : AppCompatActivity() {
             showTab(item.itemId)
             true
         }
-        binding.bottomNav.setOnItemReselectedListener {
+        binding.bottomNav.setOnItemReselectedListener { item ->
             // Orientation sync sets selectedItemId while the bar becomes visible again;
             // that would otherwise collapse See All / any nested screen.
             if (suppressNavCallback) return@setOnItemReselectedListener
-            popToTabRoot()
+            if (item.itemId == currentTab) {
+                popToTabRoot()
+            } else {
+                // The bar still remembers this item after a tab without a
+                // portrait icon (Library) was shown, so open it as a new choice.
+                item.isChecked = true
+                currentTab = item.itemId
+                showTab(currentTab)
+            }
         }
 
         bindLandscapeBar()
@@ -340,9 +348,26 @@ class MainActivity : AppCompatActivity() {
         currentTab = tabId
         showTab(tabId)
         refreshLandscapeIcons()
-        if (!isLandscape() && binding.bottomNav.menu.findItem(tabId) != null) {
-            binding.bottomNav.selectedItemId = tabId
+        if (!isLandscape()) {
+            if (binding.bottomNav.menu.findItem(tabId) != null) {
+                binding.bottomNav.selectedItemId = tabId
+            }
+            syncBottomNavChecked()
         }
+    }
+
+    /** Highlights the current tab, or nothing when it has no portrait icon. */
+    private fun syncBottomNavChecked() {
+        val menu = binding.bottomNav.menu
+        val current = menu.findItem(currentTab)
+        if (current != null) {
+            current.isChecked = true
+            return
+        }
+        // An exclusive group always keeps one item checked; lift that to clear it.
+        menu.setGroupCheckable(0, true, false)
+        for (index in 0 until menu.size()) menu.getItem(index).isChecked = false
+        menu.setGroupCheckable(0, true, true)
     }
 
     private fun applyOrientationUi(animateMini: Boolean = true) {
@@ -366,6 +391,7 @@ class MainActivity : AppCompatActivity() {
                 }
                 suppressNavCallback = false
             }
+            syncBottomNavChecked()
             stopDiscRotation()
             if (!playerUiOpen) {
                 setMiniPlayerVisible(hasSession, animateMini)

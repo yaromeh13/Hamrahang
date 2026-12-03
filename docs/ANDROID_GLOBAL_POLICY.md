@@ -824,6 +824,12 @@ Acceptance:
 - Keep the BottomNavigationView surface itself on `?attr/colorSurface`; do not add alpha overlays, elevation shadows, or change the independent playback progress strip.
 - This divider belongs directly above the portrait BottomNavigationView and does not alter the landscape navigation bar.
 
+### 31.1 Tabs without a portrait icon
+
+- When the current tab has no item in the portrait bottom navigation (currently Library, reached from the landscape bar), rotating to portrait keeps that screen and shows no item as selected.
+- Tapping any portrait item then opens that tab and highlights it, including the item that was selected before. Tapping the current tab again still returns it to its root.
+- Rotating back to landscape highlights the current tab in the landscape bar.
+
 
 ## 32. Playlist support for Live Audio and Live Video
 
