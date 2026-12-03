@@ -74,7 +74,7 @@ The navigation and page transitions must remain usable with directional keys and
 - Standard on-demand rows use the existing renderers: CRVN() for video/music-video cards, CRSS() for song cards, and CRAS() for artist cards. Do not build parallel card markup for these rows.
 - Promoted is the exception: CRPM() renders a mixed-media row using its own card markup because its records can have different media subtypes in one ordered list. It uses a landscape 16:9 artwork frame and resolves meta.tmv before meta.tmb.
 - The Promoted row currently renders at most the first four valid references in SN.promoted. Its playable queue excludes albums and retains each playable reference's actual subtype.
-- Standard video cards use a landscape artwork ratio; standard song cards use a square artwork ratio; artist cards use a circular square frame. Live card ratios are documented separately below.
+- Standard card artwork selection follows the shared aspect-ratio contract in Section 4.3. The actual image viewport ratio, not the item's content type, determines metadata priority.
 - Standard media cards should use the shared thumbnail-resolution helper where their renderer currently calls it. Do not assume every specialized renderer uses that helper; inspect its implementation before changing artwork priority.
 - Missing artwork must retain the renderer's intended placeholder and must not leave broken-image UI.
 
@@ -113,7 +113,7 @@ The Live page and its detail route are implemented in the repository-root `index
 #### Cards, artwork, and focus
 
 - `CRLVCards(ids, mediaType)` renders only records matching the requested media type.
-- Video cards use a `16:9` artwork ratio; audio cards use a `1:1` ratio.
+- Video cards use a `16:9` artwork ratio and audio cards use a `1:1` ratio; both use the shared aspect-ratio priority in Section 4.3.
 - Artwork is resolved through `resolveThumbUrl(item, null, typeHint)`: the video hint is `video`, while the audio hint is `live`. Keep artwork selection centralized in the shared thumbnail helper.
 - If no usable thumbnail URL is returned, the card retains its Live-icon placeholder instead of displaying a broken image.
 - Focusing a Live card updates the playlist context with `SetPlayListContext(ids, 'live', item)`.
@@ -145,7 +145,7 @@ This section is the primary inventory of shared JavaScript helpers. Add entries 
 | Function / helper | Responsibility |
 |---|---|
 | `getIcon(icon, name)` | Returns the supplied SVG icon when the SVG asset is available; otherwise returns an image element using `/assets/<name>.png`. |
-| `resolveThumb(e, ART, typeHint)` | Resolves the preferred artwork key for an item. Video-like items prefer `meta.tmv` and then `meta.tmb`; other items prefer `meta.tmb`. It can also fall back to an artist thumbnail. |
+| `resolveThumb(e, ART, typeHint)` | Resolves the preferred artwork key for an item according to the requested card image-area ratio. It must not choose a different priority solely because of the item's content type or borrow unrelated artist artwork. |
 | `resolveThumbUrl(e, ART, typeHint)` | Converts the artwork key returned by `resolveThumb()` into its image URL using the existing thumbnail base URL. |
 | `resolveHeroBg(e)` | Resolves the artwork key used for a video/music-video hero background (`meta.art` first, then `meta.tmv`). |
 | `resolveHeroBgUrl(e)` | Converts the hero artwork key into its image URL. |
@@ -231,15 +231,30 @@ For more complex helpers, add a short subsection describing:
 - Do not assume a field exists in every record; handle optional metadata safely.
 - Do not add duplicate requests when the required item or image is already available locally.
 
-### 4.3 Image metadata
+### 4.3 Image metadata and shared card-artwork priority
 
-Image keys are stored under an item's `meta` object. The rendering layer resolves the appropriate key through shared helpers.
+Image keys are stored under an item's `meta` object. Every Hamrahang client selects card artwork using the same **image-area aspect-ratio contract**. The renderer may use a different helper or markup on WebTV, but it must not choose images by content type when the card shape specifies the priority.
+
+| Image area | Artwork priority |
+|---|---|
+| Square (`1:1`) | `meta.tmb` → the item's own preview/placeholder icon |
+| Round | Same as square: `meta.tmb` → the item's own preview/placeholder icon |
+| Landscape (`16:9`) | `meta.tmv` → `meta.tmb` → other available artwork fields → the item's own preview/placeholder icon |
+| Portrait (`9:16`) | `meta.cvr` → `meta.tmv` → `meta.tmp` → other available artwork fields → the item's own preview/placeholder icon |
+
+Rules:
+- The rendered image-area ratio determines the order, regardless of item type. For example, a Music Video or Video in a landscape card follows the same landscape order.
+- Use the first usable image field in order. If no usable image exists, keep the placeholder/icon specific to that item type; do not borrow unrelated artist artwork.
+- Track-line rows, where present, use a square image area with their explicit order: `tmb` → `tmv` → `cvr` → the item's own preview/placeholder icon.
+- Promoted cards use their actual landscape (`16:9`) shape and therefore follow the landscape order, not a separate content-type rule.
+- The current WebTV renderers may use different markup/helpers; adapt the helper inputs or selection logic as needed without changing this shared priority contract.
 
 | Metadata field | Intended role |
 |---|---|
 | `tmb` | General thumbnail / square artwork |
 | `tmv` | Video thumbnail / landscape artwork |
 | `cvr` | Cover artwork |
+| `tmp` | Poster/portrait artwork |
 | `art` | Hero/background or artwork role where supported |
 | `gal` | Gallery image collection where supported |
 
