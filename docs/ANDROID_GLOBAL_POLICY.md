@@ -827,7 +827,7 @@ The fractional values intentionally allow part of the next card to remain visibl
 | Landscape | 4 | 5 | 3 |
 
 - The orientation-only source of truth is `android/app-mobile/src/main/java/ir/hamrahang/app/ui/home/CardMetrics.kt`.
-- Device width and available space may naturally affect the physical size of each card through the existing layout measurement, but must not select a separate phone/tablet card-count or column-count profile.
+- Device/window width naturally affects physical card size through the configuration-driven formula in section 33.1; it must not select a separate phone/tablet card-count or column-count profile.
 
 ### 33.1. Configuration-driven Home card sizing and row stability
 
