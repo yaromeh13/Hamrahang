@@ -98,8 +98,12 @@ class LiveRowsAdapter(
         holder.cards.layoutManager = LinearLayoutManager(
             holder.itemView.context, RecyclerView.HORIZONTAL, false
         )
-        holder.cards.adapter = CardAdapter(section, cardWidth) { _, index ->
-            row.items.getOrNull(index)?.let { onClick(it, row.items) }
-        }
+        holder.cards.adapter = CardAdapter(
+            section = section,
+            cardWidth = cardWidth,
+            onClick = { _, index ->
+                row.items.getOrNull(index)?.let { onClick(it, row.items) }
+            }
+        )
     }
 }
