@@ -1,12 +1,12 @@
 package ir.hamrahang.app.ui.home
 
 import android.os.Parcelable
-import kotlin.math.abs
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import kotlin.math.abs
 import ir.hamrahang.app.databinding.ItemSectionBinding
 
 class SectionAdapter(
@@ -70,8 +70,7 @@ class SectionAdapter(
             binding.cards.paddingBottom
         )
 
-        // Try immediately when already measured. If width is still zero, the
-        // layout-change listener above retries as soon as this row gets a width.
+        // Card width comes from the current window configuration, not row measurement.
         updateCards(holder)
     }
 
