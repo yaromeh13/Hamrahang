@@ -7064,8 +7064,10 @@ if (!empty($_SESSION['loggedin'])) {
     }
 
     function PromotedItemExists(item) {
-        return !!(item && item.id != null && item.type &&
-            SN[item.type] && SN[item.type][item.id]);
+        if (!item || item.id == null || !item.type) return false;
+        const storeType = item.type === 'podcast' ? 'song'
+            : (item.type === 'musicvideo' ? 'video' : item.type);
+        return !!(SN[storeType] && SN[storeType][item.id]);
     }
 
     function StorePromotedMiniCards(items) {
@@ -7156,7 +7158,7 @@ if (!empty($_SESSION['loggedin'])) {
     
         const routeMap = {
             // ---- داده‌های عمومی ----
-            'promoted':       { key: 'promoted',       label: 'Promoted',           type: 'mixed' },
+            'promoted':       { key: 'promoted',       label: null,                 type: 'mixed' },
             'video_top':      { key: 'top_video',      label: null,                href: '/video/top',      fetch: ['video', 'top'],      type: 'musicvideo' },
             'song_top':       { key: 'top_song',       label: 'Top Songs',         href: '/song/top',       fetch: ['song', 'top'],       type: 'song' },
             'song_latest':    { key: 'latest_song',    label: 'New Tracks',        href: '/song/latest',    fetch: ['song', 'latest'],    type: 'song' },
@@ -12287,7 +12289,7 @@ const PROFILE_KEY = 'ha_profile';
             if (cardType == 'album') {e = SN.album ? SN.album[id] : null; url = HL; }
             if (cardType == 'video') {e = SN.video ? SN.video[id] : null; url = HV; }
             if (cardType == 'artist') {e = SN.artist ? SN.artist[id] : null; url = HA; }
-            if (cardType == 'podcast') {e = SN.podcast ? SN.podcast[id] : null; url = HS; }
+            if (cardType == 'podcast') {e = SN.song ? SN.song[id] : null; url = HS; }
             if (cardType == 'playlist') {e = SN.playlist ? SN.playlist[id] : null; url = HPL; TPS = svg_pls; }
             if (cardType == 'musicvideo') {e = SN.video ? SN.video[id] : null; url = HV; }
 			if (cardType == 'live') {e = SN.live ? SN.live[id] : null; url = HLV; TPS = typeof svg_liv !== 'undefined' ? svg_liv : svg_sng; }
