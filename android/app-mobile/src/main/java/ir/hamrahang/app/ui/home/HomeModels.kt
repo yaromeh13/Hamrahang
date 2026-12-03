@@ -298,7 +298,7 @@ private fun HomeFeedSection.toUi(context: Context): HomeSection {
         }
         is HomeFeedSection.Artists -> {
             style = CardStyle.CIRCLE
-            cards = items.map { HomeCard(it.id, it.displayTitle(), "", it.thumb, ContentType.ALBUM) }
+            cards = items.map { HomeCard(it.id, it.displayTitle(), "", it.thumb, ContentType.ARTIST) }
         }
         is HomeFeedSection.Albums -> {
             style = CardStyle.SQUARE
