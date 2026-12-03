@@ -3,7 +3,7 @@ package ir.hamrahang.app.ui.home
 import android.os.Parcelable
 import android.view.LayoutInflater
 import android.view.ViewGroup
-import androidx.core.view.doOnNextLayout
+import androidx.core.view.doOnLayout
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -63,9 +63,9 @@ class SectionAdapter(
         )
         // Measure this row's own RecyclerView after layout. Never reuse the outer
         // RecyclerView width: holders may be created/recycled at different times.
-        binding.cards.doOnNextLayout { cards ->
+        binding.cards.doOnLayout { cards ->
             val adapterPosition = holder.bindingAdapterPosition
-            if (adapterPosition == RecyclerView.NO_POSITION) return@doOnNextLayout
+            if (adapterPosition == RecyclerView.NO_POSITION) return@doOnLayout
             val currentSection = sections.getOrNull(adapterPosition) ?: return@doOnNextLayout
             if (currentSection.id != section.id) return@doOnNextLayout
 
