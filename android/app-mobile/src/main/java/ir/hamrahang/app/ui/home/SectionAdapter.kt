@@ -42,11 +42,19 @@ class SectionAdapter(
         val section = sections[position]
         val binding = holder.binding
         holder.sectionId = section.id
-        binding.sectionHeader.isVisible = section.id != "home_promoted"
+        val isPromoted = section.id == "home_promoted"
+        binding.sectionHeader.isVisible = !isPromoted
         binding.sectionTitle.text = section.title
         binding.seeAll.setOnClickListener { onSeeAll(section) }
 
         val resources = binding.root.resources
+        val topPadding = if (isPromoted) (16 * resources.displayMetrics.density).toInt() else 0
+        binding.cards.setPadding(
+            binding.cards.paddingLeft,
+            topPadding,
+            binding.cards.paddingRight,
+            binding.cards.paddingBottom
+        )
         val screenWidth =
             if (listWidth > 0) listWidth else resources.displayMetrics.widthPixels
         val available = screenWidth - binding.cards.paddingLeft - binding.cards.paddingRight
