@@ -8,13 +8,16 @@ import android.widget.TextView
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
-import com.bumptech.glide.load.resource.bitmap.CenterCrop
-import com.bumptech.glide.load.resource.bitmap.RoundedCorners
 import ir.hamrahang.app.R
+import ir.hamrahang.app.ui.home.CardAdapter
 import ir.hamrahang.app.ui.home.CardMetrics
 import ir.hamrahang.app.ui.home.CardStyle
+import ir.hamrahang.app.ui.home.HomeCard
+import ir.hamrahang.app.ui.home.HomeSection
+import ir.hamrahang.tv.data.local.ContentType
 import ir.hamrahang.tv.data.live.LiveItem
 import ir.hamrahang.tv.player.MediaType
+import ir.hamrahang.tv.playback.PlaybackSource
 
 class LiveRowsAdapter(
     private val onClick: (LiveItem, List<LiveItem>) -> Unit
@@ -75,61 +78,28 @@ class LiveRowsAdapter(
             availableWidth / CardMetrics.visibleCards(resources.configuration, style)
         ).toInt()
 
+        val section = HomeSection(
+            id = "live_${row.id}",
+            title = "",
+            source = PlaybackSource.LIVE,
+            style = style,
+            cards = row.items.map { item ->
+                HomeCard(
+                    id = item.id,
+                    title = item.title,
+                    subtitle = "",
+                    image = item.thumb.takeIf { it.isNotBlank() },
+                    contentType = ContentType.LIVE,
+                    liveItem = item
+                )
+            }
+        )
+
         holder.cards.layoutManager = LinearLayoutManager(
             holder.itemView.context, RecyclerView.HORIZONTAL, false
         )
-        holder.cards.adapter = LiveCardAdapter(row, cardWidth) { item ->
-            onClick(item, row.items)
-        }
-    }
-
-    private class LiveCardAdapter(
-        private val row: LiveOwnerRow,
-        private val cardWidth: Int,
-        private val onClick: (LiveItem) -> Unit
-    ) : RecyclerView.Adapter<LiveCardAdapter.CardHolder>() {
-
-        class CardHolder(view: View) : RecyclerView.ViewHolder(view) {
-            val artwork: ImageView = view.findViewById(R.id.liveCardArtwork)
-            val title: TextView = view.findViewById(R.id.liveCardTitle)
-        }
-
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): CardHolder {
-            val view = LayoutInflater.from(parent.context)
-                .inflate(R.layout.item_live_station_mobile, parent, false)
-            view.layoutParams = RecyclerView.LayoutParams(
-                cardWidth,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            )
-            if (row.mediaType == MediaType.VIDEO) {
-                view.setPadding(view.paddingLeft, 0, view.paddingRight, view.paddingBottom)
-            }
-            val imageWidth = cardWidth - view.paddingLeft - view.paddingRight
-            val ratio = if (row.mediaType == MediaType.VIDEO) 9f / 16f else 1f
-            view.findViewById<ImageView>(R.id.liveCardArtwork).layoutParams =
-                view.findViewById<ImageView>(R.id.liveCardArtwork).layoutParams.apply {
-                    height = (imageWidth * ratio).toInt()
-                }
-            return CardHolder(view)
-        }
-
-        override fun getItemCount(): Int = row.items.size
-
-        override fun onBindViewHolder(holder: CardHolder, position: Int) {
-            val item = row.items[position]
-            holder.title.text = item.title
-            val radius = (8 * holder.itemView.resources.displayMetrics.density).toInt()
-            Glide.with(holder.artwork)
-                .load(item.thumb.takeIf { it.isNotBlank() })
-                .placeholder(R.drawable.bg_artwork_placeholder)
-                .error(R.drawable.bg_artwork_placeholder)
-                .fallback(R.drawable.bg_artwork_placeholder)
-                .transform(CenterCrop(), RoundedCorners(radius))
-                .into(holder.artwork)
-            holder.itemView.setOnClickListener {
-                val index = holder.bindingAdapterPosition
-                if (index != RecyclerView.NO_POSITION) onClick(item)
-            }
+        holder.cards.adapter = CardAdapter(section, cardWidth) { _, index ->
+            row.items.getOrNull(index)?.let { onClick(it, row.items) }
         }
     }
 }
