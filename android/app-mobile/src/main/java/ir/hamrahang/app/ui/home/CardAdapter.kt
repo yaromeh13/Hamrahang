@@ -3,7 +3,10 @@ package ir.hamrahang.app.ui.home
 import android.graphics.drawable.LayerDrawable
 import android.view.Gravity
 import android.view.LayoutInflater
+import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
+import android.widget.TextView
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -11,7 +14,7 @@ import com.bumptech.glide.Glide
 import com.bumptech.glide.load.resource.bitmap.CenterCrop
 import com.bumptech.glide.load.resource.bitmap.CircleCrop
 import com.bumptech.glide.load.resource.bitmap.RoundedCorners
-import ir.hamrahang.app.databinding.ItemCardBinding
+import ir.hamrahang.app.R
 
 class CardAdapter(
     private val section: HomeSection,
@@ -20,18 +23,36 @@ class CardAdapter(
     private val fillCell: Boolean = false
 ) : RecyclerView.Adapter<CardAdapter.Holder>() {
 
-    class Holder(val binding: ItemCardBinding) : RecyclerView.ViewHolder(binding.root)
+    private val promotedLayout = section.id == "home_promoted"
+
+    class Holder(
+        itemView: View,
+        val cardImage: ImageView,
+        val cardTitle: TextView,
+        val cardSubtitle: TextView,
+        val cardTypeIcon: ImageView?
+    ) : RecyclerView.ViewHolder(itemView)
+
+    override fun getItemViewType(position: Int): Int = if (promotedLayout) 1 else 0
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
-        val binding = ItemCardBinding.inflate(LayoutInflater.from(parent.context), parent, false)
+        val layout = if (promotedLayout) R.layout.item_card_promoted else R.layout.item_card
+        val root = LayoutInflater.from(parent.context).inflate(layout, parent, false)
+        val cardImage = root.findViewById<ImageView>(R.id.cardImage)
+        val cardTitle = root.findViewById<TextView>(R.id.cardTitle)
+        val cardSubtitle = root.findViewById<TextView>(R.id.cardSubtitle)
+        val cardTypeIcon = if (promotedLayout) {
+            root.findViewById<ImageView>(R.id.cardTypeIcon)
+        } else {
+            null
+        }
+
         val width = if (fillCell) ViewGroup.LayoutParams.MATCH_PARENT else cardWidth
         if (section.style == CardStyle.WIDE) {
-            binding.root.setPadding(binding.root.paddingLeft, 0, binding.root.paddingRight, binding.root.paddingBottom)
+            root.setPadding(root.paddingLeft, 0, root.paddingRight, root.paddingBottom)
         }
-        binding.root.layoutParams = RecyclerView.LayoutParams(
-            width,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        )
+        root.layoutParams = RecyclerView.LayoutParams(width, ViewGroup.LayoutParams.WRAP_CONTENT)
+
         val imageWidth = if (fillCell) {
             val spans = (parent as? RecyclerView)?.layoutManager
                 .let { it as? GridLayoutManager }
@@ -43,49 +64,53 @@ class CardAdapter(
             } else {
                 cardWidth
             }
-            cell - binding.root.paddingLeft - binding.root.paddingRight
+            cell - root.paddingLeft - root.paddingRight
         } else {
-            cardWidth - binding.root.paddingLeft - binding.root.paddingRight
+            cardWidth - root.paddingLeft - root.paddingRight
         }
-        binding.cardImage.layoutParams = binding.cardImage.layoutParams.apply {
+        cardImage.layoutParams = cardImage.layoutParams.apply {
             height = (imageWidth * section.style.heightRatio).toInt().coerceAtLeast(1)
         }
-        return Holder(binding)
+        return Holder(root, cardImage, cardTitle, cardSubtitle, cardTypeIcon)
     }
 
     override fun getItemCount(): Int = section.cards.size
 
     override fun onBindViewHolder(holder: Holder, position: Int) {
         val card = section.cards[position]
-        val binding = holder.binding
-        binding.cardTitle.text = card.title
-        binding.cardTitle.gravity = if (section.style == CardStyle.CIRCLE) {
+        holder.cardTitle.text = card.title
+        holder.cardTitle.gravity = if (section.style == CardStyle.CIRCLE) {
             Gravity.CENTER
         } else {
             Gravity.START
         }
-        binding.cardSubtitle.text = card.subtitle
-        binding.cardSubtitle.isVisible = section.style != CardStyle.CIRCLE
+        holder.cardSubtitle.text = card.subtitle
+        holder.cardSubtitle.isVisible = section.style != CardStyle.CIRCLE
 
         val placeholder = CardPlaceholders.forCard(section, card)
         val placeholderDrawable = requireNotNull(
-            binding.root.context.getDrawable(placeholder)
+            holder.itemView.context.getDrawable(placeholder)
         ).mutate()
         if (placeholderDrawable is LayerDrawable && placeholderDrawable.numberOfLayers > 1) {
             // Tint only the centered preview icon; keep the dark placeholder surface unchanged.
-            placeholderDrawable.getDrawable(1).mutate().setTint(0xFF9697A1.toInt())
+            val typeIcon = placeholderDrawable.getDrawable(1).mutate()
+            typeIcon.setTint(0xFF9697A1.toInt())
+            holder.cardTypeIcon?.setImageDrawable(typeIcon)
+        } else {
+            holder.cardTypeIcon?.setImageDrawable(null)
         }
-        val request = Glide.with(binding.cardImage)
+
+        val request = Glide.with(holder.cardImage)
             .load(card.image?.takeIf { it.isNotBlank() })
             .placeholder(placeholderDrawable)
             .error(placeholderDrawable)
             .fallback(placeholderDrawable)
         if (section.style == CardStyle.CIRCLE) {
             // Circle for cover, error, and empty state so the dark plate stays round.
-            request.transform(CenterCrop(), CircleCrop()).into(binding.cardImage)
+            request.transform(CenterCrop(), CircleCrop()).into(holder.cardImage)
         } else {
-            val radius = (8 * binding.root.resources.displayMetrics.density).toInt()
-            request.transform(CenterCrop(), RoundedCorners(radius)).into(binding.cardImage)
+            val radius = (8 * holder.itemView.resources.displayMetrics.density).toInt()
+            request.transform(CenterCrop(), RoundedCorners(radius)).into(holder.cardImage)
         }
 
         holder.itemView.setOnClickListener {
