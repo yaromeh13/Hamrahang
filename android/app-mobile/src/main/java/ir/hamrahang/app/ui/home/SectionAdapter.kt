@@ -32,7 +32,7 @@ class SectionAdapter(
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
         val binding =
             ItemSectionBinding.inflate(LayoutInflater.from(parent.context), parent, false)
-        binding.cards.layoutManager =
+        binding.binding.cards.layoutManager =
             LinearLayoutManager(parent.context, LinearLayoutManager.HORIZONTAL, false)
         return Holder(binding)
     }
@@ -45,7 +45,7 @@ class SectionAdapter(
         val previousSectionId = holder.sectionId
         if (previousSectionId != null && previousSectionId != section.id) {
             scrollStates[previousSectionId] =
-                binding.cards.layoutManager?.onSaveInstanceState()
+                binding.binding.cards.layoutManager?.onSaveInstanceState()
         }
         holder.sectionId = section.id
         val isPromoted = section.id == "home_promoted"
@@ -83,14 +83,14 @@ class SectionAdapter(
 
             if (holder.boundSection != section || holder.cardWidth != measuredCardWidth) {
                 val state = if (holder.boundSection?.id == section.id) {
-                    cards.layoutManager?.onSaveInstanceState()
+                    binding.cards.layoutManager?.onSaveInstanceState()
                 } else {
                     scrollStates[section.id]
                 }
                 holder.boundSection = section
                 holder.cardWidth = measuredCardWidth
-                cards.adapter = CardAdapter(section, measuredCardWidth, onCardClick)
-                state?.let { cards.layoutManager?.onRestoreInstanceState(it) }
+                binding.cards.adapter = CardAdapter(section, measuredCardWidth, onCardClick)
+                state?.let { binding.cards.layoutManager?.onRestoreInstanceState(it) }
             }
         }
     }
@@ -101,7 +101,7 @@ class SectionAdapter(
 
     override fun onViewRecycled(holder: Holder) {
         holder.sectionId?.let {
-            scrollStates[it] = holder.binding.cards.layoutManager?.onSaveInstanceState()
+            scrollStates[it] = holder.binding.binding.cards.layoutManager?.onSaveInstanceState()
         }
         holder.boundSection = null
         holder.cardWidth = 0
