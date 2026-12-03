@@ -3,6 +3,7 @@ package ir.hamrahang.app.ui.home
 import android.content.Context
 import androidx.annotation.StringRes
 import ir.hamrahang.app.R
+import ir.hamrahang.tv.data.MediaMeta
 import ir.hamrahang.tv.data.live.LiveItem
 import ir.hamrahang.tv.data.local.ContentType
 import ir.hamrahang.tv.data.local.entity.PlaylistEntity
@@ -11,6 +12,7 @@ import ir.hamrahang.tv.domain.home.HomeFeedSection
 import ir.hamrahang.tv.data.home.HomeFeedContent
 import ir.hamrahang.tv.domain.video.Video
 import ir.hamrahang.tv.playback.PlaybackSource
+import ir.hamrahang.tv.util.ImageResolver
 import ir.hamrahang.tv.util.displayTitle
 
 enum class CardStyle(val heightRatio: Float) {
@@ -102,18 +104,18 @@ fun HomeData.toUi(context: Context): List<HomeSection> = buildList {
             when (val item = entry.content) {
                 is HomeFeedContent.SongItem -> HomeCard(
                     item.value.id, item.value.displayTitle(), names(item.value.artists),
-                    item.value.thumb, ContentType.SONG, item.value.artists, item.value.meta?.ncp,
+                    cardArtwork(item.value.meta, CardStyle.WIDE), ContentType.SONG, item.value.artists, item.value.meta?.ncp,
                     feedPosition = entry.position
                 )
                 is HomeFeedContent.PodcastItem -> HomeCard(
                     item.value.id, item.value.displayTitle(), names(item.value.artists),
-                    item.value.thumb, ContentType.PODCAST, item.value.artists, item.value.meta?.ncp,
+                    cardArtwork(item.value.meta, CardStyle.WIDE), ContentType.PODCAST, item.value.artists, item.value.meta?.ncp,
                     feedPosition = entry.position
                 )
                 is HomeFeedContent.VideoItem -> videoCard(item.value, ContentType.VIDEO).copy(feedPosition = entry.position)
                 is HomeFeedContent.MusicVideoItem -> videoCard(item.value, ContentType.MUSICVIDEO).copy(feedPosition = entry.position)
                 is HomeFeedContent.AlbumItem -> HomeCard(
-                    item.value.id, item.value.displayTitle(), "", item.value.thumb, ContentType.ALBUM,
+                    item.value.id, item.value.displayTitle(), "", cardArtwork(item.value.meta, CardStyle.WIDE), ContentType.ALBUM,
                     feedPosition = entry.position
                 )
                 null -> null
@@ -190,7 +192,7 @@ private fun HomeData.librarySection(
                 it.title,
                 it.owner?.takeIf { owner -> owner.id != 0L }?.name
                     ?: context.getString(if (it.isVideo) R.string.live_video else R.string.live_audio),
-                it.thumb.takeIf(String::isNotBlank),
+                cardArtwork(it.meta, if (it.isVideo) CardStyle.WIDE else CardStyle.SQUARE),
                 ContentType.LIVE,
                 liveItem = it
             )
@@ -240,7 +242,7 @@ fun HomeData.liveFavoriteSection(isVideo: Boolean, context: Context): HomeSectio
                 title = it.title,
                 subtitle = it.owner?.takeIf { owner -> owner.id != 0L }?.name
                     ?: context.getString(if (it.isVideo) R.string.live_video else R.string.live_audio),
-                image = it.thumb.takeIf(String::isNotBlank),
+                image = cardArtwork(it.meta, if (it.isVideo) CardStyle.WIDE else CardStyle.SQUARE),
                 contentType = ContentType.LIVE,
                 liveItem = it
             )
@@ -272,7 +274,7 @@ private fun HomeFeedSection.toUi(context: Context): HomeSection {
             style = CardStyle.SQUARE
             cards = items.map {
                 HomeCard(
-                    it.id, it.displayTitle(), names(it.artists), it.thumb,
+                    it.id, it.displayTitle(), names(it.artists), cardArtwork(it.meta, CardStyle.SQUARE),
                     ContentType.SONG, it.artists, it.meta?.ncp
                 )
             }
@@ -281,7 +283,7 @@ private fun HomeFeedSection.toUi(context: Context): HomeSection {
             style = CardStyle.SQUARE
             cards = items.map {
                 HomeCard(
-                    it.id, it.displayTitle(), names(it.artists), it.thumb,
+                    it.id, it.displayTitle(), names(it.artists), cardArtwork(it.meta, CardStyle.SQUARE),
                     ContentType.PODCAST, it.artists, it.meta?.ncp
                 )
             }
@@ -296,7 +298,7 @@ private fun HomeFeedSection.toUi(context: Context): HomeSection {
         }
         is HomeFeedSection.Artists -> {
             style = CardStyle.CIRCLE
-            cards = items.map { HomeCard(it.id, it.displayTitle(), "", it.thumb, ContentType.ALBUM) }
+            cards = items.map { HomeCard(it.id, it.displayTitle(), "", cardArtwork(it.meta, CardStyle.SQUARE), ContentType.ALBUM) }
         }
         is HomeFeedSection.Albums -> {
             style = CardStyle.SQUARE
@@ -313,10 +315,25 @@ private fun HomeFeedSection.toUi(context: Context): HomeSection {
     )
 }
 
-private fun videoCard(video: Video, type: ContentType) = HomeCard(
-    video.id, video.displayTitle(), names(video.artists), video.thumb,
+private fun videoCard(video: Video, type: ContentType, style: CardStyle = CardStyle.WIDE) = HomeCard(
+    video.id, video.displayTitle(), names(video.artists), cardArtwork(video.meta, style),
     type, video.artists, video.meta?.ncp
 )
+
+/**
+ * Select card artwork from the actual image ratio chosen by the section.
+ * Keep this separate from Video.thumb/heroBackground so detail and player
+ * artwork rules remain unchanged.
+ */
+private fun cardArtwork(meta: MediaMeta?, style: CardStyle): String? {
+    val keys = when (style) {
+        CardStyle.WIDE -> sequenceOf(meta?.tmv, meta?.tmb, meta?.cvr, meta?.art)
+            .plus(meta?.gal.orEmpty().asSequence())
+        CardStyle.SQUARE, CardStyle.CIRCLE -> sequenceOf(meta?.tmb)
+    }
+    val key = keys.firstOrNull { !it.isNullOrBlank() } ?: return null
+    return ImageResolver.thumb(key).takeIf(String::isNotBlank)
+}
 
 private fun names(artists: List<Artist>): String =
     artists.joinToString(" - ") { it.displayTitle() }
