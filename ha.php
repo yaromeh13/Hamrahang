@@ -2832,7 +2832,15 @@ if (!empty($_SESSION['loggedin'])) {
     // TV (tv.hamrahang.ir) جداست و می‌تواند پلی‌فیل ES5 خودش را نگه دارد
     var OA = Object.assign;
 
-    var SN=self._next;    
+    var SN=self._next;
+    // Migrate the legacy split cache into the canonical video table.
+    if (!SN.video || typeof SN.video !== 'object' || Array.isArray(SN.video)) SN.video = {};
+    if (SN.musicvideo && typeof SN.musicvideo === 'object' && !Array.isArray(SN.musicvideo)) {
+        Object.keys(SN.musicvideo).forEach(function (id) {
+            if (!SN.video[id]) SN.video[id] = SN.musicvideo[id];
+        });
+    }
+    delete SN.musicvideo;
     var e,a={},l={};
     var MCLN = document.querySelector(".ln");
     var MCTR = document.querySelector(".main-container");
@@ -3169,7 +3177,7 @@ if (!empty($_SESSION['loggedin'])) {
                 found.videos = UARDB('video', found.videos);
             }
             if (Array.isArray(found.musicvideos)) {
-                found.musicvideos = UARDB('musicvideo', found.musicvideos);
+                found.musicvideos = UARDB('video', found.musicvideos);
             }
             if (Array.isArray(found.podcasts)) {
                 found.podcasts = UARDB('podcast', found.podcasts);
@@ -3237,12 +3245,12 @@ if (!empty($_SESSION['loggedin'])) {
                     if (Array.isArray(item.artists)) {
                         item.artists = UARDB('artist', item.artists);
                     }
-                    const table = (item.meta && item.meta.type === 'video') ? 'video' : 'musicvideo';
-                    UARDB(table, [item]);
-                    if (table === 'video') ncv++; else ncm++;
+                    const itemType = (item.meta && item.meta.type === 'video') ? 'video' : 'musicvideo';
+                    UARDB('video', [item]);
+                    if (itemType === 'video') ncv++; else ncm++;
                     timeline.push({
                         id: item.id,
-                        type: table,
+                        type: itemType,
                         position: item.position != null ? item.position : timeline.length
                     });
                 }
@@ -3388,7 +3396,7 @@ if (!empty($_SESSION['loggedin'])) {
                     else mv.push(v);
                 });
                 mvIn.forEach((v) => mv.push(v));
-                found.musicvideos = UARDB('musicvideo', mv);
+                found.musicvideos = UARDB('video', mv);
                 found.videos = UARDB('video', vv);
             }
             if (Array.isArray(found.albums)) {
@@ -3428,8 +3436,7 @@ if (!empty($_SESSION['loggedin'])) {
         var id = Q[1];
         var table = null;
     
-        if (!SN.video || typeof SN.video !== 'object' || Array.isArray(SN.video)) {SN.video = {};}
-        if (!SN.musicvideo || typeof SN.musicvideo !== 'object' || Array.isArray(SN.musicvideo)) {SN.musicvideo = {};}
+        if (!SN.video || typeof SN.video !== 'object' || Array.isArray(SN.video)) SN.video = {};
     
         // Q[1] = Video/MusicVideo Object (داده‌ی کامل از API)
         if (typeof id === 'object' && id !== null) {
@@ -3448,10 +3455,10 @@ if (!empty($_SESSION['loggedin'])) {
                 found.songs = [];
             }
     
-            table = (found.meta && found.meta.type === 'musicvideo') ? 'musicvideo' : 'video';
-    
-            var isUpdate = !!SN[table][id];
-            SN[table][id] = found;
+            table = 'video';
+
+            var isUpdate = !!SN.video[id];
+            SN.video[id] = found;
             collectOwnersFromItem(found);
     
             console.log((isUpdate ? "Updated: " : "Added: ") + table, id);
@@ -3460,15 +3467,11 @@ if (!empty($_SESSION['loggedin'])) {
             return;
         }
     
-        // Q[1] = Video/MusicVideo ID → اول توی هر دو جدول بگرد
-        if (SN.video[id]) {
-            table = 'video';
-        } else if (SN.musicvideo[id]) {
-            table = 'musicvideo';
-        }
-    
+        // Both video subtypes are stored in SN.video.
+        if (SN.video[id]) table = 'video';
+
         if (table) {
-            found = SN[table][id];
+            found = SN.video[id];
     
             if (found && found.full) {
                 if (callback) {callback(true, found);}
@@ -3485,12 +3488,7 @@ if (!empty($_SESSION['loggedin'])) {
                 return;
             }
     
-            var resolvedTable = null;
-            if (SN.video[id]) {
-                resolvedTable = 'video';
-            } else if (SN.musicvideo[id]) {
-                resolvedTable = 'musicvideo';
-            }
+            var resolvedTable = SN.video[id] ? 'video' : null;
     
             if (!resolvedTable) {
                 if (callback) {callback(false, null);}
@@ -3539,8 +3537,7 @@ if (!empty($_SESSION['loggedin'])) {
     
         // ---- video list (latest / top / ...) ----
         if (p === 'video') {
-            if (!SN.video || typeof SN.video !== 'object') SN.video = {};
-            if (!SN.musicvideo || typeof SN.musicvideo !== 'object') SN.musicvideo = {};
+            if (!SN.video || typeof SN.video !== 'object' || Array.isArray(SN.video)) SN.video = {};
     
             SN[q + '_video'] = [];
     
@@ -3554,8 +3551,7 @@ if (!empty($_SESSION['loggedin'])) {
     
                 SN[q + '_video'].push(item.id);
     
-                const table = (item.meta && item.meta.type === 'video') ? 'video' : 'musicvideo';
-                UARDB(table, [item]);
+                UARDB('video', [item]);
             }
         }
     
@@ -3703,7 +3699,7 @@ if (!empty($_SESSION['loggedin'])) {
                     out.videos.push(item.id);
                 } else {
                     // پیش‌فرض: musicvideo
-                    UARDB('musicvideo', [item]);
+                    UARDB('video', [item]);
                     out.musicvideos.push(item.id);
                 }
             }
@@ -3727,8 +3723,7 @@ if (!empty($_SESSION['loggedin'])) {
                 const table = (item.meta && item.meta.type === 'podcast') ? 'podcast' : 'song';
                 UARDB(table, [item]);
             } else if (type === 'video') {
-                const table = (item.meta && item.meta.type === 'video') ? 'video' : 'musicvideo';
-                UARDB(table, [item]);
+                UARDB('video', [item]);
             } else if (type === 'album') {
                 UARDB('album', [item]);
             } else if (type === 'artist') {
@@ -3834,8 +3829,7 @@ if (!empty($_SESSION['loggedin'])) {
     
         // کلید اصلی در SN
         const snKey = (type === 'podcast') ? 'podcast'
-                    : (type === 'musicvideo') ? 'musicvideo'
-                    : (type === 'video') ? 'video'
+                    : (type === 'musicvideo' || type === 'video') ? 'video'
                     : type;
     
         if (!SN[snKey] || typeof SN[snKey] !== 'object') {
@@ -3847,8 +3841,7 @@ if (!empty($_SESSION['loggedin'])) {
             if (!SN.podcast || typeof SN.podcast !== 'object') SN.podcast = {};
         }
         if (type === 'video' || type === 'musicvideo') {
-            if (!SN.video || typeof SN.video !== 'object') SN.video = {};
-            if (!SN.musicvideo || typeof SN.musicvideo !== 'object') SN.musicvideo = {};
+            if (!SN.video || typeof SN.video !== 'object' || Array.isArray(SN.video)) SN.video = {};
         }
         if (type === 'live' && (!SN.live || typeof SN.live !== 'object' || Array.isArray(SN.live))) {
             SN.live = {};
@@ -3859,7 +3852,7 @@ if (!empty($_SESSION['loggedin'])) {
                 return !!(SN.song?.[id] || SN.podcast?.[id]);
             }
             if (type === 'video' || type === 'musicvideo') {
-                return !!(SN.video?.[id] || SN.musicvideo?.[id]);
+                return !!SN.video?.[id];
             }
             if (type === 'live') {
                 return !!(SN.live?.[id] && SN.live[id].full);
@@ -8227,12 +8220,7 @@ if (!empty($_SESSION['loggedin'])) {
     
     async function resolveVideoItem(q) {
         // فقط فول‌کارت کافی است — مینی‌کارت از song2video فاقد songs است
-        if (SN.musicvideo && SN.musicvideo[q] && SN.musicvideo[q].full) {
-            return SN.musicvideo[q];
-        }
-        if (SN.video && SN.video[q] && SN.video[q].full) {
-            return SN.video[q];
-        }
+        if (SN.video && SN.video[q] && SN.video[q].full) return SN.video[q];
     
         try {
             await gjs(['video', q]);
@@ -8241,7 +8229,6 @@ if (!empty($_SESSION['loggedin'])) {
             return null;
         }
     
-        if (SN.musicvideo && SN.musicvideo[q]) return SN.musicvideo[q];
         if (SN.video && SN.video[q]) return SN.video[q];
         return null;
     }
@@ -9404,10 +9391,7 @@ if (!empty($_SESSION['loggedin'])) {
             } else if (type === 'podcast') {
                 item = SN.podcast?.[row.id];
                 itemUrl = HS;
-            } else if (type === 'musicvideo') {
-                item = SN.musicvideo?.[row.id];
-                itemUrl = HV;
-            } else if (type === 'video') {
+            } else if (type === 'musicvideo' || type === 'video') {
                 item = SN.video?.[row.id];
                 itemUrl = HV;
             } else if (type === 'live') {
@@ -12305,7 +12289,7 @@ const PROFILE_KEY = 'ha_profile';
             if (cardType == 'artist') {e = SN.artist ? SN.artist[id] : null; url = HA; }
             if (cardType == 'podcast') {e = SN.podcast ? SN.podcast[id] : null; url = HS; }
             if (cardType == 'playlist') {e = SN.playlist ? SN.playlist[id] : null; url = HPL; TPS = svg_pls; }
-            if (cardType == 'musicvideo') {e = SN.musicvideo ? SN.musicvideo[id] : null; url = HV; }
+            if (cardType == 'musicvideo') {e = SN.video ? SN.video[id] : null; url = HV; }
 			if (cardType == 'live') {e = SN.live ? SN.live[id] : null; url = HLV; TPS = typeof svg_liv !== 'undefined' ? svg_liv : svg_sng; }
 
             if (!e) {console.log("CRSC: " + cardType + " not found:", id);return;}
@@ -12446,7 +12430,7 @@ const PROFILE_KEY = 'ha_profile';
             if (T == 'album') {e = SN.album ? SN.album[id] : null; url = HL; }
             if (T == 'artist') {e = SN.artist ? SN.artist[id] : null; url = HA; }
             if (T == 'playlist') {e = SN.playlist ? SN.playlist[id] : null; url = HPL; TPS = svg_pls;}
-            if (T == 'musicvideo') {e = SN.musicvideo ? SN.musicvideo[id] : null; url = HV; }
+            if (T == 'musicvideo') {e = SN.video ? SN.video[id] : null; url = HV; }
             if (T == 'video') {e = SN.video ? SN.video[id] : null; url = HV; }
             if (T == 'podcast') {e = SN.podcast ? SN.podcast[id] : null; url = HS; }
             
@@ -12613,7 +12597,7 @@ const PROFILE_KEY = 'ha_profile';
             if (T == 'podcast') {e = SN.podcast ? SN.podcast[id] : (SN.song ? SN.song[id] : null); url = HS; }
             if (T == 'album') {e = SN.album ? SN.album[id] : null; url = HL; }
             if (T == 'playlist') {e = SN.playlist ? SN.playlist[id] : null; url = HPL; TPS = svg_pls;}
-            if (T == 'musicvideo') {e = SN.musicvideo ? SN.musicvideo[id] : null; url = HV; }
+            if (T == 'musicvideo') {e = SN.video ? SN.video[id] : null; url = HV; }
             if (T == 'video') {e = SN.video ? SN.video[id] : null; url = HV; }
             
             if (!e) {
@@ -14010,7 +13994,7 @@ const PROFILE_KEY = 'ha_profile';
                     item = (SN.song && SN.song[id]) || (SN.podcast && SN.podcast[id]) || item;
                 } else if (T === 'video' || T === 'musicvideo') {
                     await gjs(['video', id]);
-                    item = (SN.video && SN.video[id]) || (SN.musicvideo && SN.musicvideo[id]) || item;
+                    item = (SN.video && SN.video[id]) || (SN.video && SN.video[id]) || item;
                 }
             }
         } catch (err) {
@@ -15499,7 +15483,7 @@ const PROFILE_KEY = 'ha_profile';
             let itemUrl = HS;
             if (type === 'song') { item = SN.song && SN.song[row.id]; itemUrl = HS; }
             else if (type === 'podcast') { item = SN.podcast && SN.podcast[row.id]; itemUrl = HS; }
-            else if (type === 'musicvideo') { item = SN.musicvideo && SN.musicvideo[row.id]; itemUrl = HV; }
+            else if (type === 'musicvideo') { item = SN.video && SN.video[row.id]; itemUrl = HV; }
             else if (type === 'video') { item = SN.video && SN.video[row.id]; itemUrl = HV; }
             else if (type === 'live') { item = SN.live && SN.live[row.id]; itemUrl = liveRoute(item); }
             if (!item) return;
@@ -15694,11 +15678,10 @@ const PROFILE_KEY = 'ha_profile';
         if (t === 'live' && SN.live && SN.live[row.id]) return SN.live[row.id];
         if (t === 'song' && SN.song && SN.song[row.id]) return SN.song[row.id];
         if (t === 'podcast' && SN.podcast && SN.podcast[row.id]) return SN.podcast[row.id];
-        if (t === 'musicvideo' && SN.musicvideo && SN.musicvideo[row.id]) return SN.musicvideo[row.id];
+        if (t === 'musicvideo' && SN.video && SN.video[row.id]) return SN.video[row.id];
         if (t === 'video' && SN.video && SN.video[row.id]) return SN.video[row.id];
         if ((t === 'song' || t === 'podcast') && SN.song && SN.song[row.id]) return SN.song[row.id];
         if ((t === 'song' || t === 'podcast') && SN.podcast && SN.podcast[row.id]) return SN.podcast[row.id];
-        if ((t === 'video' || t === 'musicvideo') && SN.musicvideo && SN.musicvideo[row.id]) return SN.musicvideo[row.id];
         if ((t === 'video' || t === 'musicvideo') && SN.video && SN.video[row.id]) return SN.video[row.id];
         return null;
     }
