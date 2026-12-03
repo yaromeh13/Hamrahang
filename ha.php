@@ -13994,7 +13994,7 @@ const PROFILE_KEY = 'ha_profile';
                     item = (SN.song && SN.song[id]) || (SN.podcast && SN.podcast[id]) || item;
                 } else if (T === 'video' || T === 'musicvideo') {
                     await gjs(['video', id]);
-                    item = (SN.video && SN.video[id]) || (SN.video && SN.video[id]) || item;
+                    item = (SN.video && SN.video[id]) || item;
                 }
             }
         } catch (err) {
@@ -15483,8 +15483,7 @@ const PROFILE_KEY = 'ha_profile';
             let itemUrl = HS;
             if (type === 'song') { item = SN.song && SN.song[row.id]; itemUrl = HS; }
             else if (type === 'podcast') { item = SN.podcast && SN.podcast[row.id]; itemUrl = HS; }
-            else if (type === 'musicvideo') { item = SN.video && SN.video[row.id]; itemUrl = HV; }
-            else if (type === 'video') { item = SN.video && SN.video[row.id]; itemUrl = HV; }
+            else if (type === 'musicvideo' || type === 'video') { item = SN.video && SN.video[row.id]; itemUrl = HV; }
             else if (type === 'live') { item = SN.live && SN.live[row.id]; itemUrl = liveRoute(item); }
             if (!item) return;
 
@@ -15678,8 +15677,6 @@ const PROFILE_KEY = 'ha_profile';
         if (t === 'live' && SN.live && SN.live[row.id]) return SN.live[row.id];
         if (t === 'song' && SN.song && SN.song[row.id]) return SN.song[row.id];
         if (t === 'podcast' && SN.podcast && SN.podcast[row.id]) return SN.podcast[row.id];
-        if (t === 'musicvideo' && SN.video && SN.video[row.id]) return SN.video[row.id];
-        if (t === 'video' && SN.video && SN.video[row.id]) return SN.video[row.id];
         if ((t === 'song' || t === 'podcast') && SN.song && SN.song[row.id]) return SN.song[row.id];
         if ((t === 'song' || t === 'podcast') && SN.podcast && SN.podcast[row.id]) return SN.podcast[row.id];
         if ((t === 'video' || t === 'musicvideo') && SN.video && SN.video[row.id]) return SN.video[row.id];
