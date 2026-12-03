@@ -504,6 +504,32 @@ Do not fill these sections with assumed behavior. Document each scenario after r
 - Adding or reordering Home sections must not change the data contract, card behavior, or style of unrelated sections. Keep section-specific data mapping and presentation decisions explicit.
 
 
+### 15.2. Current Home row-to-CardStyle registry and Library counterparts
+
+This registry documents the **current mobile implementation**. It is an implementation snapshot for developers and reviewers, not a permanent restriction on future Home design. Section 15.1 remains authoritative: new or reorganized sections may choose a different CardStyle when their intended presentation requires it.
+
+| Content family | Current Home row(s) | Favorite / bookmarked Home row and canonical ID | Library counterpart | Current CardStyle |
+|---|---|---|---|---|
+| Promoted mixed content | Promoted (`home_promoted`) | None | None | `WIDE` (16:9) |
+| Songs | Song feed rows, such as Top Songs, Latest Songs, and History Songs; the feed supplies each row's session ID | Favorite Songs (`home_favorite_songs`) | Songs | `SQUARE` (1:1) |
+| Podcasts | Podcast feed rows, such as Latest Podcasts | Favorite Podcasts (`home_favorite_podcasts`) | Podcasts | `SQUARE` (1:1) |
+| Videos | Video feed rows, including Videos and History Videos | Favorite Videos (`home_favorite_videos`) | Videos | `WIDE` (16:9) |
+| Music Videos | Music-video feed rows, such as Top Music Videos, Latest Music Videos, and History Music Videos | Favorite Music Videos (`home_favorite_musicvideos`) | Music Videos | `WIDE` (16:9) |
+| Artists | Artist feed rows | Favorite Artists (`home_favorite_artists`) | Artists | `CIRCLE` |
+| Albums | Album feed rows, such as Latest Albums | Favorite Albums (`home_favorite_albums`) | Albums | `SQUARE` (1:1) |
+| Playlists | Your Playlists (`home_playlists`) | Favorite / Bookmarked Playlists (`home_favorite_playlists`) | Playlists | `SQUARE` (1:1) |
+| Live Video | Favorite Live TV (`home_favorite_live_tv`) | The followed TV/video channels are this row | Library Live screen, TV tab | `WIDE` (16:9) |
+| Live Audio | Favorite Live Radio (`home_favorite_live_radio`) | The followed audio channels are this row | Library Live screen, Radio tab | `SQUARE` (1:1) |
+
+- The Home feed rows for ordinary content are created from their corresponding typed `HomeFeedSection` models. Their current CardStyle mapping is: Songs and Podcasts → `SQUARE`; Videos and MusicVideos → `WIDE`; Artists → `CIRCLE`; Albums → `SQUARE`. Feed-provided section IDs and titles may vary; do not assume every feed row has one fixed ID or title.
+- The canonical IDs shown for saved collections are defined by `LibraryCategory.sectionId`, except the two followed-live sections, whose IDs are `home_favorite_live_tv` and `home_favorite_live_radio`. Preserve these IDs when routing Home See All and Library to the shared section data path.
+- For each current saved/favorite collection, use the same CardStyle as its matching content family in the registry. This includes favorite/bookmarked Songs, Podcasts, Videos, Music Videos, Artists, Albums, and Playlists. Followed live channels are split by actual media type: TV/video uses `WIDE`; Radio/audio uses `SQUARE`.
+- The Library counterparts are not separate visual categories with independent card-style rules. They reuse the corresponding Home section model and its CardStyle; the Library Live destination exposes TV and Radio tabs for the two live section types.
+- Promoted is a mixed-content presentation row and currently uses `WIDE` for all supported promoted item types. It has no matching saved-collection row in the current Library mapping.
+- This registry records the current mapping only. If a future activity-based or bookmarked section intentionally needs a different presentation (for example, Recently Played Music Videos as `WIDE`, Bookmarked Artists as `CIRCLE`, or Bookmarked Live Audio as `SQUARE`), define that section's CardStyle explicitly under section 15.1 rather than treating this table as an immutable content-type rule.
+- The selected CardStyle controls the card artwork area and its image-selection behavior. Apply the artwork priorities, crop/scale behavior, and content-specific fallback rules in section 8; do not infer artwork behavior from a row title or copy another row's image choice without checking its CardStyle.
+
+
 ## 16. Favorite live channels: separate Home sections and shared See All
 
 - Followed live channels are separated by their existing `LiveItem.isVideo` value; do not add API fields or another repository.
