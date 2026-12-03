@@ -74,7 +74,7 @@ Card aspect ratio is the primary rule for choosing artwork. **Choose the image b
 - The selected aspect ratio controls the priority even when the item type is not the typical content type for that card shape. Do not override the shape-based priority with a content-type-based preference.
 - For each shape, try the listed fields in order and use the first usable image. If none is available, show the preview icon appropriate to that item type.
 - Artwork resolution continues through `resolveThumb` / `resolveThumbUrl`. Never leave an `<img>` with an empty `src`; retain the appropriate placeholder element instead.
-- These card rules apply to cards rendered by `CRSC` and `CRGC`. Track lines (`CRGL`) are not artwork cards and retain their own compact layout.
+- The aspect-ratio table applies to artwork cards rendered by `CRSC` and `CRGC`. Track lines (`CRGL`) use a square (`1:1`) artwork area but have their own explicit fallback order: `meta.tmb` → `meta.tmv` → `meta.cvr` → the item's own preview/placeholder icon. Do not apply the general square-card two-step fallback to Track Lines; their `tmv` and `cvr` fallbacks must be checked before the icon.
 - Player spinning art is separate from card artwork and prefers `tmb`, then `tmv`, then `cvr`. Stage background prefers `art`, then `tmv`, then `tmb`.
 
 ### 2.3 Sidebar hero (desktop only)
