@@ -117,10 +117,8 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
 
     /**
      * Activity configChanges forwards orientation here once. Fragment
-     * onConfigurationChanged is intentionally not also used: that path plus
-     * this one rebuilt every row twice per rotation.
-     * Wait until the next layout so each section reads its own final width,
-     * and drop a refresh that a quicker second rotation has already replaced.
+     * onConfigurationChanged is not used as a second path. Pending refreshes
+     * are replaced so rapid rotations apply only the latest configuration.
      */
     fun onHostConfigurationChanged(newConfig: Configuration) {
         val sections = sectionsView ?: return
