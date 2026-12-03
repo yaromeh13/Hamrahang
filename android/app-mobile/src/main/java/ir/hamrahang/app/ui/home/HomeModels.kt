@@ -298,11 +298,13 @@ private fun HomeFeedSection.toUi(context: Context): HomeSection {
         }
         is HomeFeedSection.Artists -> {
             style = CardStyle.CIRCLE
-            cards = items.map { HomeCard(it.id, it.displayTitle(), "", cardArtwork(it.meta, CardStyle.SQUARE), ContentType.ALBUM) }
+            cards = items.map { HomeCard(it.id, it.displayTitle(), "", it.thumb, ContentType.ALBUM) }
         }
         is HomeFeedSection.Albums -> {
             style = CardStyle.SQUARE
-            cards = items.map { HomeCard(it.id, it.displayTitle(), "", it.thumb, ContentType.ALBUM) }
+            cards = items.map {
+                HomeCard(it.id, it.displayTitle(), "", cardArtwork(it.meta, CardStyle.SQUARE), ContentType.ALBUM)
+            }
         }
     }
     val titleRes = sectionTitle(sessionId)
