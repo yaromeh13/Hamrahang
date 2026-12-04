@@ -3,9 +3,10 @@ package ir.hamrahang.app.ui.home
 import android.content.res.Configuration
 import android.os.Bundle
 import android.util.TypedValue
-import android.view.MenuItem
+import android.view.Gravity
 import android.view.ViewGroup
 import androidx.appcompat.widget.AppCompatImageButton
+import androidx.appcompat.widget.Toolbar
 import androidx.core.os.bundleOf
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
@@ -46,7 +47,6 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
     private var selectedLiveVideo = true
     /** The user's choice lasts only while this screen stays open; it is never saved. */
     private val chosenLayouts = mutableMapOf<String, SeeAllLayout>()
-    private var layoutButton: MenuItem? = null
     private var layoutButtonView: AppCompatImageButton? = null
     private val searchViewModel: SearchViewModel by viewModels()
     private var searchQuery: String? = null
@@ -95,12 +95,16 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
             }
             setOnClickListener { toggleLayout() }
         }
+        buttonView.isVisible = false
         layoutButtonView = buttonView
-        layoutButton = bound.toolbar.menu.add(R.string.see_all_show_grid).apply {
-            setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
-            actionView = buttonView
-            isVisible = false
-        }
+        bound.toolbar.addView(
+            buttonView,
+            Toolbar.LayoutParams(
+                buttonSize,
+                buttonSize,
+                Gravity.END or Gravity.CENTER_VERTICAL
+            )
+        )
         bound.tabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
             override fun onTabSelected(tab: TabLayout.Tab) {
                 if (!updatingTabs) onTabChosen(tab.position)
@@ -326,19 +330,16 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
     /** The button shows the layout it switches to. */
     private fun updateLayoutButton() {
         val current = section ?: return
-        val button = layoutButton ?: return
+        val buttonView = layoutButtonView ?: return
         val isList = layoutFor(current.id) == SeeAllLayout.LIST
         val iconRes = if (isList) R.drawable.ic_view_grid else R.drawable.ic_view_list
-        button.setTitle(if (isList) R.string.see_all_show_grid else R.string.see_all_show_list)
-
-        layoutButtonView?.apply {
+        buttonView.apply {
             setImageResource(iconRes)
             contentDescription = getString(
                 if (isList) R.string.see_all_show_grid else R.string.see_all_show_list
             )
             isVisible = current.cards.isNotEmpty()
         }
-        button.isVisible = current.cards.isNotEmpty()
     }
 
     /** Click and auto-play behavior shared by the list and the grid. */
@@ -399,7 +400,6 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
 
     override fun onDestroyView() {
         binding = null
-        layoutButton = null
         layoutButtonView = null
         super.onDestroyView()
     }
