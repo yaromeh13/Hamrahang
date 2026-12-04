@@ -26,6 +26,11 @@
             android:value="ir.hamrahang.app.cast.CastOptionsProvider" />
 
         <service
+            android:name=".cast.RemoteSessionService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+
+        <service
             android:name=".playback.MobilePlaybackService"
             android:exported="true"
             android:foregroundServiceType="mediaPlayback">

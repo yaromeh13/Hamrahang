@@ -24,11 +24,16 @@ interface RemoteTarget : RemotePlayback {
  */
 object RemotePlaybackRouter : RemotePlayback {
     @Volatile private var active: RemoteTarget? = null
+    private var appContext: android.content.Context? = null
     private var castTransport: RemotePlayback? = null
 
     private val _label = MutableStateFlow<String?>(null)
     /** Name of the device currently playing, or null when playing on the phone. */
     val connectedLabel: StateFlow<String?> = _label.asStateFlow()
+
+    fun init(context: android.content.Context) {
+        appContext = context.applicationContext
+    }
 
     @Synchronized
     fun registerCast(transport: RemotePlayback) {
@@ -50,6 +55,8 @@ object RemotePlaybackRouter : RemotePlayback {
         val previous = active
         active = target
         _label.value = label ?: ""
+        // Keeps the process alive (server, sockets) while another device is playing.
+        appContext?.let { RemoteSessionService.start(it, label) }
         if (previous != null && previous !== target) previous.endSessionSilently()
     }
 
@@ -58,6 +65,7 @@ object RemotePlaybackRouter : RemotePlayback {
         if (active === target) {
             active = null
             _label.value = null
+            appContext?.let { RemoteSessionService.stop(it) }
             // Nothing left to serve phone files to.
             ir.hamrahang.app.remote.LocalMediaServer.stop()
         }

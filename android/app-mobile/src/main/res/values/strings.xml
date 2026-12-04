@@ -298,4 +298,7 @@
     <string name="remote_pair_hint">6-digit code</string>
     <string name="see_all_show_grid">Show as grid</string>
     <string name="see_all_show_list">Show as list</string>
+    <string name="remote_notification_channel">Playing on another device</string>
+    <string name="remote_notification_title">Remote playback</string>
+    <string name="remote_notification_disconnect">Disconnect</string>
 </resources>

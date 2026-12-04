@@ -25,6 +25,7 @@ class App : Application() {
         }
         PlaybackManager.init(this)
         PlayerManager.remote = ir.hamrahang.app.cast.RemotePlaybackRouter
+        ir.hamrahang.app.cast.RemotePlaybackRouter.init(this)
         ir.hamrahang.app.remote.LocalMediaServer.init(this)
         ir.hamrahang.app.remote.TvLink.init(this)
         ir.hamrahang.app.cast.CastBridge.init(this)
