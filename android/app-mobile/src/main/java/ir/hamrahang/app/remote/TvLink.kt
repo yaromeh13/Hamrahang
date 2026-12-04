@@ -50,6 +50,8 @@ object TvLink : RemoteTarget {
     private var lyricsJob: Job? = null
 
     @Volatile private var ready = false
+    /** Phone address as seen from the TV; used in URLs for phone-local files. */
+    @Volatile private var localHost: String? = null
     @Volatile private var userDisconnect = false
     private var tvName = ""
     private var lastPositionMs = 0L
@@ -127,6 +129,7 @@ object TvLink : RemoteTarget {
         sock.tcpNoDelay = true
         sock.soTimeout = 15_000
         socket = sock
+        localHost = sock.localAddress?.hostAddress
         val reader = BufferedReader(InputStreamReader(sock.getInputStream(), Charsets.UTF_8))
         val out = BufferedWriter(OutputStreamWriter(sock.getOutputStream(), Charsets.UTF_8))
         writer = out
@@ -296,6 +299,8 @@ object TvLink : RemoteTarget {
             put("lyrics", lyrics.orEmpty())
         })
     }
+
+    override fun resolveUrl(url: String): String? = LocalMediaServer.urlFor(url, localHost)
 
     override fun play() = send(RemoteProtocol.msg(RemoteProtocol.T_PLAY))
     override fun pause() = send(RemoteProtocol.msg(RemoteProtocol.T_PAUSE))

@@ -286,7 +286,8 @@ object PlayerManager {
         }
         mediaPrepared = false
         val bridge = remote
-        if (bridge != null && bridge.isConnected && isRemoteUrl(source.url)) {
+        val remoteUrl = if (bridge != null && bridge.isConnected) bridge.resolveUrl(source.url) else null
+        if (bridge != null && remoteUrl != null) {
             // Cast: the receiver streams the URL itself; the local player stays silent.
             routedRemote = true
             player?.apply {
@@ -297,11 +298,11 @@ object PlayerManager {
             stopProgressUpdates()
             PlayerState.setPlaybackState(PlaybackState.LOADING)
             bridge.load(
-                url = source.url,
+                url = remoteUrl,
                 mime = source.mime,
                 title = media.title.orEmpty(),
                 artist = media.artist,
-                artworkUrl = media.artwork?.takeIf { it.startsWith("http") },
+                artworkUrl = media.artwork?.let { bridge.resolveUrl(it) },
                 isVideo = media.type == MediaType.VIDEO,
                 startMs = startPositionMs.coerceAtLeast(0L),
                 autoPlay = autoplay
@@ -491,9 +492,6 @@ object PlayerManager {
         activePlayer.seekTo(0L)
         activePlayer.play()
     }
-
-    private fun isRemoteUrl(url: String): Boolean =
-        url.startsWith("http://", ignoreCase = true) || url.startsWith("https://", ignoreCase = true)
 
     // ---- Remote (Cast) callbacks, called by the RemotePlayback implementation ----
 

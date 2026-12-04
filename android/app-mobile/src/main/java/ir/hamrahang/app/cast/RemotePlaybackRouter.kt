@@ -58,6 +58,8 @@ object RemotePlaybackRouter : RemotePlayback {
         if (active === target) {
             active = null
             _label.value = null
+            // Nothing left to serve phone files to.
+            ir.hamrahang.app.remote.LocalMediaServer.stop()
         }
     }
 
@@ -80,6 +82,9 @@ object RemotePlaybackRouter : RemotePlayback {
             url, mime, title, artist, artworkUrl, isVideo, startMs, autoPlay
         )
     }
+
+    override fun resolveUrl(url: String): String? =
+        active?.takeIf { it.isConnected }?.resolveUrl(url)
 
     override fun play() { active?.takeIf { it.isConnected }?.play() }
     override fun pause() { active?.takeIf { it.isConnected }?.pause() }

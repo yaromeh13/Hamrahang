@@ -20,6 +20,13 @@ interface RemotePlayback {
         autoPlay: Boolean
     )
 
+    /**
+     * URL the remote device can fetch for [url], or null when this item cannot be played there.
+     * Network URLs pass through; implementations may expose phone-local files over the LAN.
+     */
+    fun resolveUrl(url: String): String? =
+        if (url.startsWith("http://", ignoreCase = true) || url.startsWith("https://", ignoreCase = true)) url else null
+
     fun play()
     fun pause()
     fun seekTo(positionMs: Long)

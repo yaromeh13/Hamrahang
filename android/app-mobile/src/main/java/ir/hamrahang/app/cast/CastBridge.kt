@@ -193,6 +193,9 @@ object CastBridge : RemoteTarget {
         remoteClient.load(request)
     }
 
+    override fun resolveUrl(url: String): String? =
+        ir.hamrahang.app.remote.LocalMediaServer.urlFor(url, null)
+
     override fun disconnect() {
         castContext?.sessionManager?.endCurrentSession(true)
     }
