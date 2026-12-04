@@ -113,8 +113,8 @@ class DeviceLibraryFragment : Fragment(R.layout.fragment_device_library) {
                 resources.configuration, if (showVideos) CardStyle.WIDE else CardStyle.SQUARE
             )
         } else 1
-        // The grid uses the same side padding as the More pages; rows have their own margin.
-        val side = if (grid) (10 * resources.displayMetrics.density).toInt() else 0
+        // Keep the same 10dp side padding in Grid and List; rows retain their own margin.
+        val side = (10 * resources.displayMetrics.density).toInt()
         list.updatePadding(left = side, right = side)
         list.layoutManager = if (grid) {
             GridLayoutManager(requireContext(), columns)
