@@ -6,7 +6,6 @@ import android.widget.TextView
 import androidx.annotation.StringRes
 import androidx.fragment.app.Fragment
 import ir.hamrahang.app.R
-import ir.hamrahang.app.ui.search.SearchFragment as MobileSearchFragment
 
 /** Tabs that are not built yet. Move each one to its own package when it gets real content. */
 object PlaceholderFragments {
@@ -20,6 +19,6 @@ object PlaceholderFragments {
     }
 
     class LiveFragment : Placeholder(R.string.nav_live)
-    class SearchFragment : MobileSearchFragment()
+    class SearchFragment : Placeholder(R.string.nav_search)
     class LibraryFragment : Placeholder(R.string.nav_library)
 }
