@@ -26,7 +26,7 @@ object LocalMediaServer {
     private const val MAX_TOKENS = 200
     private val PATH = Regex("^/m/([0-9a-f]{32})(\\.[A-Za-z0-9]{1,5})?$")
 
-    private class Entry(val uri: Uri?, val file: File?, val name: String)
+    private class Entry(val uri: Uri?, val file: File?, val name: String, val client: String?)
 
     private lateinit var app: Context
     private var server: ServerSocket? = null
@@ -43,17 +43,21 @@ object LocalMediaServer {
     /**
      * Returns a URL the remote device can fetch for [raw] (a content:// uri, a file in the app's
      * own storage, or a path there), or [raw] itself when it is already http(s). Null when the
-     * item cannot be served.
+     * item cannot be served. When [allowedClient] (the target's IP) is given, only requests from
+     * that address are answered, so other devices on the network cannot fetch the file.
      */
     @Synchronized
-    fun urlFor(raw: String, hostHint: String?): String? {
+    fun urlFor(raw: String, hostHint: String?, allowedClient: String? = null): String? {
         if (raw.startsWith("http://", true) || raw.startsWith("https://", true)) return raw
-        val entry = entryFor(raw) ?: return null
+        val client = allowedClient?.let(::normalizeAddress)
+        val entry = entryFor(raw, client) ?: return null
         val socket = ensureStarted() ?: return null
         val host = (hostHint?.substringBefore('%') ?: lanAddress()) ?: return null
-        val token = tokenByKey[raw]?.takeIf { tokens.containsKey(it) } ?: RemoteCrypto.randomHex(16).also {
+        // A different target gets a different token, so a previous target loses access.
+        val key = raw + "|" + client
+        val token = tokenByKey[key]?.takeIf { tokens.containsKey(it) } ?: RemoteCrypto.randomHex(16).also {
             tokens[it] = entry
-            tokenByKey[raw] = it
+            tokenByKey[key] = it
         }
         val extension = entry.name.substringAfterLast('.', "").takeIf { it.length in 1..5 }
             ?.let { ".$it" }.orEmpty()
@@ -69,10 +73,10 @@ object LocalMediaServer {
         tokenByKey.clear()
     }
 
-    private fun entryFor(raw: String): Entry? {
+    private fun entryFor(raw: String, client: String?): Entry? {
         if (raw.startsWith("content://")) {
             val uri = Uri.parse(raw)
-            return Entry(uri, null, displayName(uri) ?: uri.lastPathSegment.orEmpty())
+            return Entry(uri, null, displayName(uri) ?: uri.lastPathSegment.orEmpty(), client)
         }
         val path = when {
             raw.startsWith("file://") -> Uri.parse(raw).path
@@ -84,7 +88,7 @@ object LocalMediaServer {
         val allowed = listOfNotNull(app.cacheDir, app.filesDir, app.externalCacheDir)
             .mapNotNull { runCatching { it.canonicalFile }.getOrNull() }
         if (allowed.none { file.path.startsWith(it.path + File.separator) } || !file.isFile) return null
-        return Entry(null, file, file.name)
+        return Entry(null, file, file.name, client)
     }
 
     private fun displayName(uri: Uri): String? = runCatching {
@@ -115,6 +119,10 @@ object LocalMediaServer {
             null
         }
     }
+
+    /** Strips IPv6 scope ids and the IPv4-mapped prefix so addresses compare reliably. */
+    private fun normalizeAddress(address: String): String =
+        address.substringBefore('%').removePrefix("::ffff:").lowercase()
 
     private fun lanAddress(): String? = runCatching {
         NetworkInterface.getNetworkInterfaces().toList()
@@ -149,6 +157,11 @@ object LocalMediaServer {
                 val token = PATH.matchEntire(parts[1].substringBefore('?'))?.groupValues?.get(1)
                 val entry = synchronized(this) { token?.let { tokens[it] } }
                 if (entry == null) { respond(out, 404, "Not Found"); return }
+                val peer = normalizeAddress(socket.inetAddress?.hostAddress.orEmpty())
+                if (entry.client != null && entry.client != peer) {
+                    Log.w(TAG, "rejected request from $peer")
+                    respond(out, 403, "Forbidden"); return
+                }
                 serve(out, entry, method == "HEAD", range)
             } catch (e: Exception) {
                 Log.d(TAG, "request ended: ${e.message}")
