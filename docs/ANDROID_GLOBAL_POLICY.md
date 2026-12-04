@@ -488,7 +488,7 @@ Do not fill these sections with assumed behavior. Document each scenario after r
 - Each saved Library category has one canonical section ID, defined by `LibraryCategory.sectionId` in `:app-mobile`.
 - `HomeData.toUi()` builds full section models for favorite songs, podcasts, music videos, videos, artists, albums, playlists, and followed live channels. It is the single mapping used by both Home and See All, including empty destinations.
 - Home previews show at most 10 cards in every section, including each Library collection and every other Home feed row. Favorite records are ordered by `createdAt DESC` in the shared favorites DAO, and repository `getByIds` methods preserve the requested ID order, so a Library preview is the 10 newest items. Other rows keep their existing order and show only the first 10 cards. Apply the preview limit only in the mobile Home presentation mapping (`HomeData.toHomePreview`); never truncate repository results, See All, or the Library tab.
-- See All displays the complete cards list for the requested canonical section ID and uses that section's localized title. Followed live channels are the exception: they use the two live section IDs and the tabbed screen defined in section 16.
+- See All displays the complete cards list for the requested canonical section ID and uses that section's localized title. Followed live channels are the exception: they use the two live section IDs and the tabbed screen defined in section 16. See All also shows search results (section 34).
 - See All offers both list and grid layouts; defaults, the toggle button, list rows, and the More button are defined in section 33.
 - On Home, the Library shortcuts follow the Promoted section. Portrait shows 6 boxes in 2 columns (Albums and Channels are omitted); landscape shows all 8 boxes in 4 columns. Settings shows all 8 boxes in both orientations.
 - Library shortcuts remain visible in both Home and Settings. They are navigation shortcuts only: clicking one passes its `LibraryCategory.sectionId` to the same `MainActivity.openSection()` path used by Home's See All action.
@@ -536,7 +536,7 @@ This registry documents the **current mobile implementation**. It is an implemen
 
 - Followed live channels are separated by their existing `LiveItem.isVideo` value; do not add API fields or another repository.
 - Home displays two independent favorite sections: TV (wide/video cards) and Radio (square/audio cards). Each section has its own See All action and the same Home preview limit of 10 items defined in section 15.
-- Both actions open the same `SeeAllFragment`. The screen exposes TV and Radio tabs and displays the complete followed-channel list for the selected type; the initial tab matches the Home section that was tapped.
+- Both actions open the same `SeeAllFragment`. The screen exposes TV and Radio tabs (the same Material `TabLayout` that search results use) and displays the complete followed-channel list for the selected type; the initial tab matches the Home section that was tapped.
 - The Library Live shortcut continues to open the same shared screen, with TV selected initially.
 - Playback uses the existing `LivePlayback` path and existing filtered queue behavior. Do not change playback ownership, API contracts, or `:core` for this presentation-only feature.
 - Keep English and Persian labels in `:app-mobile` string resources. Android TV is outside this behavior.
@@ -876,8 +876,8 @@ The fractional values intentionally allow part of the next card to remain visibl
 | Landscape | 4 | 5 | 3 |
 
 - **See All list or grid:** every See All section supports both layouts. A toolbar button opposite Back switches between them; its icon shows the layout it switches to. The grid column counts above apply to the grid layout.
-- The default is a grid. Only the section IDs in `LIST_BY_DEFAULT` (`ui/home/SeeAllLayout.kt`) open as a list: `home_song`, `home_latest_songs`, `home_history_songs`, `home_favorite_songs`, `home_latest_podcasts`, `home_favorite_podcasts`. The layout is chosen by section ID, not by content.
-- The user's choice is never saved. It lasts while that See All screen stays open (including rotation, returning from a detail or player screen, and switching the TV/Radio tabs); opening the screen again uses the default. Keep the first visible item when switching.
+- The default is a grid. Only the section IDs in `LIST_BY_DEFAULT` (`ui/home/SeeAllLayout.kt`) open as a list: `home_song`, `home_latest_songs`, `home_history_songs`, `home_favorite_songs`, `home_latest_podcasts`, `home_favorite_podcasts`, `mobile_search_song`, `mobile_search_podcast`. The layout is chosen by section ID, not by content.
+- The user's choice is never saved. It lasts while that See All screen stays open (including rotation, returning from a detail or player screen, and switching the TV/Radio or search category tabs); opening the screen again uses the default. Keep the first visible item when switching.
 - List rows use the shared `MediaListAdapter` and `item_media_list.xml`. In See All (`adaptive = true`) the artwork follows the section style: square, circle (title only), or 16:9 for wide non-audio items. Songs and Podcasts are always square. Artwork priority and placeholders follow section 8, and cards and rows share `CardPlaceholders.loadArtwork`. Every list row shows the More button by default, for all content types. A section hides it only when its ID is added to `SECTIONS_WITHOUT_MORE` in `MediaListAdapter.kt` (currently empty). Build the More item with `PlaybackStarter.toPlaybackItem`.
 - List and grid use the same click and auto-play handling.
 - The orientation-only source of truth is `android/app-mobile/src/main/java/ir/hamrahang/app/ui/home/CardMetrics.kt`.
@@ -916,5 +916,7 @@ The fractional values intentionally allow part of the next card to remain visibl
 - Results open in `SeeAllFragment` with the query as the toolbar title and no search input. Back returns to Search with the typed text kept.
 - Tabs, in order: All, Tracks, Artists, Music videos, Podcasts, Videos, Albums, TV, Radio. Categories without results are hidden.
 - All shows at most 5 list rows per category, using `MediaListAdapter`; each category's See All selects its tab. The layout button is hidden on All. Playback from All queues the complete category.
-- Category tabs follow the section 33 list/grid rules; Tracks and Podcasts open as lists, others as grids.
+- Category tabs follow the section 33 list/grid rules; Tracks and Podcasts open as lists, others as grids. TV cards are wide and Radio cards square.
+- Tapping a result follows the same autoplay and detail rules as the rest of See All. A live channel's queue is the found channels of its own type (TV or Radio). Every result row shows the More button.
+- A submitted term is trimmed, saved to history (a repeated term moves to the top), and opens the results. Tapping a history row puts it in the input and submits it.
 - Content and live-channel requests run together and are shown as they arrive. Results are kept in `SearchViewModel`, so switching tabs, rotation and returning from a detail screen do not request again. Loading, no-result and failure with retry are shown on the results screen.
