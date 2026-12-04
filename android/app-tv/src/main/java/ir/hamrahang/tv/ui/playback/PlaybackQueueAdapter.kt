@@ -16,6 +16,11 @@ import com.bumptech.glide.Glide
 import com.bumptech.glide.load.resource.bitmap.CenterCrop
 import com.bumptech.glide.load.resource.bitmap.RoundedCorners
 import ir.hamrahang.tv.util.displayTitle
+import ir.hamrahang.tv.util.TvMediaPlaceholders
+import ir.hamrahang.tv.data.local.ContentType
+import ir.hamrahang.tv.data.local.MediaPlaceholderKey
+import ir.hamrahang.tv.data.local.toMediaPlaceholderKey
+import ir.hamrahang.tv.player.MediaType
 import ir.hamrahang.tv.R
 
 private const val PAYLOAD_SELECTION = "payload_selection"
@@ -189,24 +194,33 @@ class PlaybackQueueAdapter(
         holder.title.text = item.title
         holder.artist.text = item.artists.joinToString(" - ") { it.displayTitle() }
 
-        val fallback = when {
-            item.liveMedia != null -> R.drawable.ic_live
-            item.contentType == ir.hamrahang.tv.data.local.ContentType.VIDEO ||
-                item.contentType == ir.hamrahang.tv.data.local.ContentType.MUSICVIDEO -> ir.hamrahang.core.R.drawable.ic_video
-            item.contentType == ir.hamrahang.tv.data.local.ContentType.ARTIST -> R.drawable.ic_profile
-            item.contentType == ir.hamrahang.tv.data.local.ContentType.ALBUM -> ir.hamrahang.core.R.drawable.ic_album
-            item.contentType == ir.hamrahang.tv.data.local.ContentType.PLAYLIST -> ir.hamrahang.core.R.drawable.ic_playlist
-            else -> ir.hamrahang.core.R.drawable.ic_song
+        // A live queue item carries its actual stream type in PlayerMedia.
+        // Keep the type badge and the artwork placeholder as separate resources.
+        val isVideoLive = item.liveMedia?.type == MediaType.VIDEO
+        val contentType = if (item.liveMedia != null) ContentType.LIVE else item.contentType
+        val placeholderKey = contentType.toMediaPlaceholderKey(isVideoLive)
+
+        val typeIcon = when (placeholderKey) {
+            MediaPlaceholderKey.SONG -> ir.hamrahang.core.R.drawable.ic_song
+            MediaPlaceholderKey.PODCAST -> ir.hamrahang.core.R.drawable.ic_podcast
+            MediaPlaceholderKey.MUSIC_VIDEO -> ir.hamrahang.core.R.drawable.ic_music_video
+            MediaPlaceholderKey.VIDEO -> ir.hamrahang.core.R.drawable.ic_video
+            MediaPlaceholderKey.ALBUM -> ir.hamrahang.core.R.drawable.ic_album
+            MediaPlaceholderKey.ARTIST -> ir.hamrahang.core.R.drawable.ic_artist
+            MediaPlaceholderKey.PLAYLIST -> ir.hamrahang.core.R.drawable.ic_playlist
+            MediaPlaceholderKey.LIVE_AUDIO -> ir.hamrahang.core.R.drawable.ic_radio
+            MediaPlaceholderKey.LIVE_VIDEO -> ir.hamrahang.core.R.drawable.ic_tv
         }
-        val typeIcon = fallback
+        val coverPlaceholder = TvMediaPlaceholders.forContent(contentType, isVideoLive)
+
         holder.mediaTypeIcon.setImageResource(typeIcon)
 
         Glide.with(holder.itemView)
             .load(item.artwork)
             .transform(CenterCrop(), RoundedCorners(8))
-            .placeholder(fallback)
-            .error(fallback)
-            .fallback(fallback)
+            .placeholder(coverPlaceholder)
+            .error(coverPlaceholder)
+            .fallback(coverPlaceholder)
             .into(holder.cover)
 
         holder.itemView.isSelected = position == currentIndex
