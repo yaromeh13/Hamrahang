@@ -37,7 +37,7 @@
                 android:layout_width="@dimen/_110sdp"
                 android:layout_height="@dimen/_110sdp"
                 android:scaleType="centerCrop"
-                android:src="@drawable/card_bg"
+                android:src="@drawable/bg_placeholder_song"
 
                 app:layout_constraintTop_toTopOf="parent"
                 app:layout_constraintStart_toStartOf="parent"/>
