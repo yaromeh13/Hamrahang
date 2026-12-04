@@ -49,7 +49,7 @@ object SearchHistoryStore {
     fun remove(context: Context, query: String) {
         synchronized(this) {
             val json = JSONArray()
-            list(context).filterNot { it == query }.forEach(json::put)
+            list(context).filterNot { it == query }.forEach { json.put(it) }
             context.applicationContext
                 .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 .edit()

@@ -469,7 +469,6 @@ Add verified, user-approved scenarios here as the mobile application evolves. Po
 - Startup flow and first-run experience.
 - Detailed offline mode and runtime API recovery UX.
 - Home feed loading, refresh, and pagination.
-- Search behavior and search history.
 - Library, favorites, and account synchronization.
 - Download behavior and local media management.
 - Player controls, queue editing, lyrics, and audio focus.

@@ -96,7 +96,7 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
             searchViewModel.start(query)
             viewLifecycleOwner.lifecycleScope.launch {
                 viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                    searchViewModel.state.collect(::renderSearch)
+                    searchViewModel.state.collect { renderSearch(it) }
                 }
             }
             return
@@ -199,7 +199,7 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
         val state = list.layoutManager?.onSaveInstanceState()
         val adapters = categories.flatMap { category ->
             val full = category.section
-            listOf(
+            listOf<RecyclerView.Adapter<out RecyclerView.ViewHolder>>(
                 CategoryHeaderAdapter(full.title) {
                     binding?.tabs?.getTabAt(tabKeys.indexOf(full.id))?.select()
                 },
