@@ -227,28 +227,43 @@ const val FAVORITE_LIVE_TV_SECTION_ID = "home_favorite_live_tv"
 const val FAVORITE_LIVE_RADIO_SECTION_ID = "home_favorite_live_radio"
 
 /** Maps followed live channels to one media-type-specific mobile section. */
-fun HomeData.liveFavoriteSection(isVideo: Boolean, context: Context): HomeSection {
-    val items = liveChannels.filter { it.isVideo == isVideo }
-    return HomeSection(
+fun HomeData.liveFavoriteSection(isVideo: Boolean, context: Context): HomeSection =
+    liveSection(
+        context = context,
         id = if (isVideo) FAVORITE_LIVE_TV_SECTION_ID else FAVORITE_LIVE_RADIO_SECTION_ID,
         title = context.getString(
             if (isVideo) R.string.section_favorite_live_tv else R.string.section_favorite_live_radio
         ),
         source = PlaybackSource.LIVE,
-        style = if (isVideo) CardStyle.WIDE else CardStyle.SQUARE,
-        cards = items.map {
-            HomeCard(
-                id = it.id,
-                title = it.title,
-                subtitle = it.owner?.takeIf { owner -> owner.id != 0L }?.name
-                    ?: context.getString(if (it.isVideo) R.string.live_video else R.string.live_audio),
-                image = cardArtwork(it.meta, if (it.isVideo) CardStyle.WIDE else CardStyle.SQUARE),
-                contentType = ContentType.LIVE,
-                liveItem = it
-            )
-        }
+        isVideo = isVideo,
+        items = liveChannels.filter { it.isVideo == isVideo }
     )
-}
+
+/** Live channel cards: TV is wide, Radio is square. */
+fun liveSection(
+    context: Context,
+    id: String,
+    title: String,
+    source: PlaybackSource,
+    isVideo: Boolean,
+    items: List<LiveItem>
+): HomeSection = HomeSection(
+    id = id,
+    title = title,
+    source = source,
+    style = if (isVideo) CardStyle.WIDE else CardStyle.SQUARE,
+    cards = items.map {
+        HomeCard(
+            id = it.id,
+            title = it.title,
+            subtitle = it.owner?.takeIf { owner -> owner.id != 0L }?.name
+                ?: context.getString(if (it.isVideo) R.string.live_video else R.string.live_audio),
+            image = cardArtwork(it.meta, if (it.isVideo) CardStyle.WIDE else CardStyle.SQUARE),
+            contentType = ContentType.LIVE,
+            liveItem = it
+        )
+    }
+)
 
 private fun playlistSection(
     context: Context,

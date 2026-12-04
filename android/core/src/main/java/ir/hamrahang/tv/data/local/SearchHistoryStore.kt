@@ -34,6 +34,30 @@ object SearchHistoryStore {
         }
     }
 
+    /** Stored terms, newest first. */
+    fun list(context: Context): List<String> {
+        val preferences = context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return runCatching {
+            val json = JSONArray(preferences.getString(KEY_QUERIES, "[]"))
+            (0 until json.length()).mapNotNull { index ->
+                json.optString(index).takeIf { it.isNotBlank() }
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    fun remove(context: Context, query: String) {
+        synchronized(this) {
+            val json = JSONArray()
+            list(context).filterNot { it == query }.forEach(json::put)
+            context.applicationContext
+                .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putString(KEY_QUERIES, json.toString())
+                .apply()
+        }
+    }
+
     fun clear(context: Context) {
         context.applicationContext
             .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

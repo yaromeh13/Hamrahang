@@ -651,6 +651,18 @@ class MainActivity : AppCompatActivity() {
             .commit()
     }
 
+    /** Search results use the shared See All screen; Back returns to the search input. */
+    fun openSearchResults(query: String) {
+        if (supportFragmentManager.backStackEntryCount > 0) return
+        val current = supportFragmentManager.fragments.firstOrNull { it.isVisible } ?: return
+        supportFragmentManager.beginTransaction()
+            .setReorderingAllowed(true)
+            .hide(current)
+            .add(R.id.fragmentContainer, SeeAllFragment.newSearch(query))
+            .addToBackStack(null)
+            .commit()
+    }
+
     fun openAlbum(albumId: String) {
         openCollectionDetail(CollectionDetailFragment.newAlbum(albumId), "album_$albumId")
     }

@@ -9,7 +9,9 @@ private val LIST_BY_DEFAULT = setOf(
     "home_history_songs",
     "home_favorite_songs",
     "home_latest_podcasts",
-    "home_favorite_podcasts"
+    "home_favorite_podcasts",
+    "mobile_search_song",
+    "mobile_search_podcast"
 )
 
 fun defaultSeeAllLayout(sectionId: String): SeeAllLayout =

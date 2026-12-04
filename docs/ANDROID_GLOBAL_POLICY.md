@@ -103,7 +103,7 @@ The Android project root is `android/`. Open this directory in Android Studio. I
 |---|---|---|
 | `:core` (`android/core/`) | namespace `ir.hamrahang.core` (library) | Shared data models, repositories, Room database, account session, network, ExoPlayer ownership, playback queue, source selection, lyrics parsing and sync, settings and image URL resolution. |
 | `:app-tv` (`android/app-tv/`) | `ir.hamrahang.tv` | Android TV screens, adapters, Leanback, D-pad/remote navigation, Hero, fullscreen TV player UI and Home Channel. Its UI rules are defined only in `docs/ANDROID_TV_GLOBAL_POLICY.md`. |
-| `:app-mobile` (`android/app-mobile/`) | namespace `ir.hamrahang.app`; application ID `app.hamrahang.ir` | The phone application: bottom navigation (portrait: Home, Live, Search, Files, Settings; the landscape bar also provides Library and Files), Home feed with "See all", Live, Library and device-files screens, a mini player and full player, video screens and fa/en language selection. Search has its own screen (`ui/search/SearchFragment.kt`) with category tabs and result rows that reuse the `item_media_list.xml` layout with the More button hidden. |
+| `:app-mobile` (`android/app-mobile/`) | namespace `ir.hamrahang.app`; application ID `app.hamrahang.ir` | The phone application: bottom navigation (portrait: Home, Live, Search, Files, Settings; the landscape bar also provides Library and Files), Home feed with "See all", Live, Library and device-files screens, a mini player and full player, video screens and fa/en language selection. Search is an input with local history; its results open in the shared See All screen (section 34). |
 
 This document governs `:app-mobile` and the shared behavior of `:core` as used by the mobile application. It does not define Android TV UI behavior.
 
@@ -909,3 +909,13 @@ The fractional values intentionally allow part of the next card to remain visibl
 - The Library tab reuses `SectionAdapter` and `CardAdapter`, so the `DiffUtil`, view-type, per-screen pool, artwork `override`, and recycling rules above apply to it as well. The Home preview cap does not apply to Library. Library receives rotation through `LibraryFragment.onHostConfigurationChanged` and refreshes card widths with the same width-only path.
 - These rules cover only physical card sizing, row measurement, list updates, and recycling. Keep the canonical Home visible-card targets and See All column counts in section 33 unchanged. Do not change card styles, artwork ratios, navigation, click behavior, autoplay, playback, or repository data.
 - Keep this policy mobile-only; Android TV layout rules remain governed by `docs/ANDROID_TV_GLOBAL_POLICY.md`.
+
+## 34. Mobile search
+
+- The Search tab shows the input and, below it, the device's search history (newest first, at most 30, no duplicates). Typing only filters this history; no request is sent until the user submits from the keyboard or taps a history row.
+- Each history row has an X button that removes only that term, without confirmation. "Clear all" asks for confirmation. History is stored by `SearchHistoryStore` in `:core`.
+- Results open in `SeeAllFragment` with the query as the toolbar title and no search input. Back returns to Search with the typed text kept.
+- Tabs, in order: All, Tracks, Artists, Music videos, Podcasts, Videos, Albums, TV, Radio. Categories without results are hidden.
+- All shows at most 5 list rows per category, using `MediaListAdapter`; each category's See All selects its tab. The layout button is hidden on All. Playback from All queues the complete category.
+- Category tabs follow the section 33 list/grid rules; Tracks and Podcasts open as lists, others as grids.
+- Content and live-channel requests run together and are shown as they arrive. Results are kept in `SearchViewModel`, so switching tabs, rotation and returning from a detail screen do not request again. Loading, no-result and failure with retry are shown on the results screen.

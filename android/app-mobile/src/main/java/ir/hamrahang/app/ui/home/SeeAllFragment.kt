@@ -8,13 +8,16 @@ import androidx.core.os.bundleOf
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
+import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.recyclerview.widget.ConcatAdapter
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.color.MaterialColors
+import com.google.android.material.tabs.TabLayout
 import ir.hamrahang.app.R
 import ir.hamrahang.app.MainActivity
 import ir.hamrahang.app.databinding.FragmentSeeAllBinding
@@ -22,11 +25,15 @@ import ir.hamrahang.app.ui.live.LivePlayback
 import ir.hamrahang.app.ui.AudioAutoPlayPreferences
 import ir.hamrahang.app.ui.VideoAutoPlayPreferences
 import ir.hamrahang.app.ui.player.PlaybackStarter
+import ir.hamrahang.app.ui.search.SearchCategory
+import ir.hamrahang.app.ui.search.SearchState
+import ir.hamrahang.app.ui.search.SearchViewModel
+import ir.hamrahang.app.ui.search.toCategories
 import ir.hamrahang.app.ui.MoreSheetDialogFragment
 import ir.hamrahang.tv.data.local.ContentType
 import kotlinx.coroutines.launch
 
-/** Shared full-list screen for Home sections and the TV/Radio live favorites tabs. */
+/** Shared full-list screen for Home sections, the TV/Radio live favorites tabs and search results. */
 class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
 
     private val viewModel: HomeViewModel by activityViewModels()
@@ -38,11 +45,20 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
     /** The user's choice lasts only while this screen stays open; it is never saved. */
     private val chosenLayouts = mutableMapOf<String, SeeAllLayout>()
     private var layoutButton: MenuItem? = null
+    private val searchViewModel: SearchViewModel by viewModels()
+    private var searchQuery: String? = null
+    private var categories: List<SearchCategory> = emptyList()
+    /** Null is the All tab of search results. */
+    private var selectedCategoryId: String? = null
+    private var tabKeys: List<String?> = emptyList()
+    private var updatingTabs = false
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         val bound = FragmentSeeAllBinding.bind(view)
         binding = bound
-        val sectionId = requireArguments().getString(ARG_SECTION_ID) ?: return
+        searchQuery = requireArguments().getString(ARG_QUERY)
+        val sectionId = requireArguments().getString(ARG_SECTION_ID).orEmpty()
+        tabKeys = emptyList()
         isLiveFavorites = sectionId == LibraryCategory.CHANNELS.sectionId ||
             sectionId == FAVORITE_LIVE_TV_SECTION_ID ||
             sectionId == FAVORITE_LIVE_RADIO_SECTION_ID
@@ -66,14 +82,32 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
                 true
             }
         }
-        bound.liveTypeTabs.isVisible = isLiveFavorites
-        bound.tvTab.setOnClickListener {
-            selectedLiveVideo = true
-            renderLiveTab()
+        bound.tabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
+            override fun onTabSelected(tab: TabLayout.Tab) {
+                if (!updatingTabs) onTabChosen(tab.position)
+            }
+            override fun onTabUnselected(tab: TabLayout.Tab) = Unit
+            override fun onTabReselected(tab: TabLayout.Tab) = Unit
+        })
+        bound.retry.setOnClickListener { searchViewModel.retry() }
+
+        searchQuery?.let { query ->
+            bound.toolbar.title = query
+            searchViewModel.start(query)
+            viewLifecycleOwner.lifecycleScope.launch {
+                viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                    searchViewModel.state.collect(::renderSearch)
+                }
+            }
+            return
         }
-        bound.radioTab.setOnClickListener {
-            selectedLiveVideo = false
-            renderLiveTab()
+        if (isLiveFavorites) {
+            showTabs(
+                listOf(FAVORITE_LIVE_TV_SECTION_ID, FAVORITE_LIVE_RADIO_SECTION_ID),
+                listOf(getString(R.string.live_tv), getString(R.string.live_radio)),
+                if (selectedLiveVideo) 0 else 1,
+                TabLayout.MODE_FIXED
+            )
         }
 
         viewLifecycleOwner.lifecycleScope.launch {
@@ -98,11 +132,101 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
         }
     }
 
+    private fun onTabChosen(position: Int) {
+        val bound = binding ?: return
+        // A new tab starts at its top instead of inheriting the previous scroll position.
+        bound.grid.adapter = null
+        bound.grid.layoutManager = null
+        if (searchQuery != null) {
+            selectedCategoryId = tabKeys.getOrNull(position)
+            showSelectedCategory()
+        } else {
+            selectedLiveVideo = position == 0
+            renderLiveTab()
+        }
+    }
+
+    private fun showTabs(keys: List<String?>, titles: List<String>, selected: Int, mode: Int) {
+        val tabs = binding?.tabs ?: return
+        updatingTabs = true
+        if (keys != tabKeys) {
+            tabKeys = keys
+            tabs.removeAllTabs()
+            tabs.tabMode = mode
+            titles.forEach { tabs.addTab(tabs.newTab().setText(it), false) }
+        }
+        tabs.getTabAt(selected)?.let { if (!it.isSelected) it.select() }
+        updatingTabs = false
+        tabs.isVisible = keys.isNotEmpty()
+    }
+
+    private fun renderSearch(state: SearchState) {
+        val bound = binding ?: return
+        categories = state.toCategories(requireContext())
+        val empty = categories.isEmpty()
+        bound.loading.isVisible = state.loading && empty
+        bound.empty.isVisible = !state.loading && empty
+        bound.empty.setText(if (state.failed) R.string.search_failed else R.string.search_no_results)
+        bound.retry.isVisible = !state.loading && state.failed && empty
+        // Keep the chosen tab while a later response may still bring its results.
+        if (!state.loading && categories.none { it.section.id == selectedCategoryId }) {
+            selectedCategoryId = null
+        }
+        val keys = if (empty) emptyList() else listOf<String?>(null) + categories.map { it.section.id }
+        val titles = if (empty) emptyList() else
+            listOf(getString(R.string.search_tab_all)) + categories.map { getString(it.tabTitle) }
+        showTabs(keys, titles, keys.indexOf(selectedCategoryId).coerceAtLeast(0), TabLayout.MODE_SCROLLABLE)
+        showSelectedCategory()
+    }
+
+    private fun showSelectedCategory() {
+        val bound = binding ?: return
+        val next = categories.firstOrNull { it.section.id == selectedCategoryId }?.section
+        section = next
+        bound.grid.isVisible = categories.isNotEmpty()
+        if (next != null) {
+            updateLayoutButton()
+            bound.grid.post { bindContent(next) }
+        } else {
+            layoutButton?.isVisible = false
+            if (selectedCategoryId == null) bindAllResults() else bound.grid.adapter = null
+        }
+    }
+
+    /** The All tab: a short list preview of every category. */
+    private fun bindAllResults() {
+        val list = binding?.grid ?: return
+        val state = list.layoutManager?.onSaveInstanceState()
+        val adapters = categories.flatMap { category ->
+            val full = category.section
+            listOf(
+                CategoryHeaderAdapter(full.title) {
+                    binding?.tabs?.getTabAt(tabKeys.indexOf(full.id))?.select()
+                },
+                MediaListAdapter(
+                    section = full.copy(cards = full.cards.take(SEARCH_PREVIEW_LIMIT)),
+                    // Preview rows keep their positions, so the queue is the complete category.
+                    onClick = { _, index -> onItemClick(full, index) },
+                    onMore = { _, index -> onItemMore(full, index) },
+                    adaptive = true
+                )
+            )
+        }
+        list.layoutManager = LinearLayoutManager(requireContext())
+        list.adapter = ConcatAdapter(adapters)
+        state?.let { list.layoutManager?.onRestoreInstanceState(it) }
+    }
+
+    private fun onItemMore(clicked: HomeSection, index: Int) {
+        // Live channels need their media attached, which this builds.
+        clicked.cards.getOrNull(index)
+            ?.let(PlaybackStarter::toPlaybackItem)
+            ?.let { MoreSheetDialogFragment.show(parentFragmentManager, it, clicked, index) }
+    }
+
     private fun renderLiveTab() {
         val bound = binding ?: return
         val data = latestData ?: return
-        bound.tvTab.isChecked = selectedLiveVideo
-        bound.radioTab.isChecked = !selectedLiveVideo
         val next = data.liveFavoriteSection(selectedLiveVideo, requireContext())
         section = next
         bound.toolbar.title = next.title
@@ -124,7 +248,8 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
 
     private fun bindContent(section: HomeSection) {
         val bound = binding ?: return
-        if (!isAdded || section.cards.isEmpty()) return
+        // A posted bind can arrive after the user has switched tabs.
+        if (!isAdded || section !== this.section || section.cards.isEmpty()) return
         val list = bound.grid
         if (layoutFor(section.id) == SeeAllLayout.LIST) {
             val state = list.layoutManager?.onSaveInstanceState()
@@ -132,12 +257,7 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
             list.adapter = MediaListAdapter(
                 section = section,
                 onClick = ::onItemClick,
-                onMore = { clicked, index ->
-                    // Live channels need their media attached, which this builds.
-                    clicked.cards.getOrNull(index)
-                        ?.let(PlaybackStarter::toPlaybackItem)
-                        ?.let { MoreSheetDialogFragment.show(parentFragmentManager, it, clicked, index) }
-                },
+                onMore = ::onItemMore,
                 adaptive = true
             )
             state?.let { list.layoutManager?.onRestoreInstanceState(it) }
@@ -198,11 +318,16 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
 
     /** Click and auto-play behavior shared by the list and the grid. */
     private fun onItemClick(clicked: HomeSection, index: Int) {
-        if (clicked.id == FAVORITE_LIVE_TV_SECTION_ID ||
-            clicked.id == FAVORITE_LIVE_RADIO_SECTION_ID
-        ) {
-            val channels = viewModel.data.value.liveChannels
-            channels.firstOrNull { it.id == clicked.cards.getOrNull(index)?.id }?.let { live ->
+        val selectedLive = clicked.cards.getOrNull(index)?.liveItem
+        if (selectedLive != null) {
+            val favorites = clicked.id == FAVORITE_LIVE_TV_SECTION_ID ||
+                clicked.id == FAVORITE_LIVE_RADIO_SECTION_ID
+            val channels = if (favorites) {
+                viewModel.data.value.liveChannels
+            } else {
+                clicked.cards.mapNotNull { it.liveItem }
+            }
+            selectedLive.let { live ->
                 when {
                     live.isVideo && !VideoAutoPlayPreferences.isEnabled(requireContext()) ->
                         (activity as? MainActivity)?.openVideoDetail(
@@ -255,9 +380,15 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
 
     companion object {
         private const val ARG_SECTION_ID = "section_id"
+        private const val ARG_QUERY = "search_query"
+        private const val SEARCH_PREVIEW_LIMIT = 5
 
         fun newInstance(sectionId: String) = SeeAllFragment().apply {
             arguments = bundleOf(ARG_SECTION_ID to sectionId)
+        }
+
+        fun newSearch(query: String) = SeeAllFragment().apply {
+            arguments = bundleOf(ARG_QUERY to query)
         }
     }
 }
