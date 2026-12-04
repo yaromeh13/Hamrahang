@@ -460,8 +460,8 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
     private fun loadArt(target: ImageView, artwork: Any?) {
         Glide.with(target)
             .load(artwork)
-            .placeholder(R.drawable.bg_placeholder_song)
-            .error(R.drawable.bg_placeholder_song)
+            .placeholder(ir.hamrahang.core.R.drawable.bg_placeholder_song)
+            .error(ir.hamrahang.core.R.drawable.bg_placeholder_song)
             .centerCrop()
             .into(target)
     }
@@ -626,8 +626,8 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
             holder.artist.text = item.artists.joinToString(" · ") { it.displayTitle() }
             Glide.with(holder.thumb)
                 .load(item.artwork)
-                .placeholder(R.drawable.bg_placeholder_song)
-                .error(R.drawable.bg_placeholder_song)
+                .placeholder(ir.hamrahang.core.R.drawable.bg_placeholder_song)
+                .error(ir.hamrahang.core.R.drawable.bg_placeholder_song)
                 .centerCrop()
                 .into(holder.thumb)
             holder.itemView.alpha = if (position == currentIndex) 1f else 0.75f

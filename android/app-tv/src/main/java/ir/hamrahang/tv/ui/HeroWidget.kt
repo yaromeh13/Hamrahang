@@ -83,7 +83,7 @@ class HeroWidget(
 
                         bindHeroArt(
                             ImageResolver.hero(musicVideo.meta) ?: musicVideo.thumb,
-                            R.drawable.ic_music_video
+                            ir.hamrahang.core.R.drawable.ic_music_video
                         )
                         heroMetaBinder.bind(videoMetaContainer, musicVideo.meta)
                         HeroArtistsBinder.bind(
@@ -97,11 +97,11 @@ class HeroWidget(
                         showItem()
 
                         bindItemTitle(song.displayTitle(), song.name)
-                        bindHeroArt(ImageResolver.hero(song.meta), R.drawable.ic_song)
+                        bindHeroArt(ImageResolver.hero(song.meta), ir.hamrahang.core.R.drawable.ic_song)
                         TvImageLoader.request(
                             itemCover,
                             song.thumb,
-                            R.drawable.ic_song
+                            ir.hamrahang.core.R.drawable.ic_song
                         ).transform(
                             CenterCrop(),
                             RoundedCorners(24)
@@ -121,7 +121,7 @@ class HeroWidget(
                         TvImageLoader.request(
                             itemCover,
                             playlist.thumbnail,
-                            R.drawable.ic_playlist
+                            ir.hamrahang.core.R.drawable.ic_playlist
                         ).transform(
                             CenterCrop(),
                             RoundedCorners(24)
@@ -135,11 +135,11 @@ class HeroWidget(
                         showItem()
 
                         bindItemTitle(podcast.displayTitle(), podcast.name)
-                        bindHeroArt(ImageResolver.hero(podcast.meta), R.drawable.ic_song)
+                        bindHeroArt(ImageResolver.hero(podcast.meta), ir.hamrahang.core.R.drawable.ic_song)
                         TvImageLoader.request(
                             itemCover,
                             podcast.thumb,
-                            R.drawable.ic_song
+                            ir.hamrahang.core.R.drawable.ic_song
                         ).transform(
                             CenterCrop(),
                             RoundedCorners(24)
@@ -157,11 +157,11 @@ class HeroWidget(
                         showItem()
 
                         bindItemTitle(album.displayTitle(), album.name)
-                        bindHeroArt(ImageResolver.hero(album.meta), R.drawable.ic_album)
+                        bindHeroArt(ImageResolver.hero(album.meta), ir.hamrahang.core.R.drawable.ic_album)
                         TvImageLoader.request(
                             itemCover,
                             album.thumb,
-                            R.drawable.ic_album
+                            ir.hamrahang.core.R.drawable.ic_album
                         ).transform(
                             CenterCrop(),
                             RoundedCorners(24)
@@ -210,12 +210,12 @@ class HeroWidget(
 
                         artistBio.text = artist.meta?.des.orEmpty()
 
-                        bindHeroArt(ImageResolver.hero(artist.meta), R.drawable.ic_artist)
+                        bindHeroArt(ImageResolver.hero(artist.meta), ir.hamrahang.core.R.drawable.ic_artist)
 
                         TvImageLoader.request(
                             artistCover,
                             artist.thumb,
-                            R.drawable.ic_artist
+                            ir.hamrahang.core.R.drawable.ic_artist
                         ).circleCrop().into(artistCover)
 
                         artistDetailsBinder.bind(artist)

@@ -62,7 +62,7 @@ class DeviceMoreSheet : BottomSheetDialogFragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         view.findViewById<TextView>(R.id.moreSheetTitle).text = title
         view.findViewById<TextView>(R.id.moreSheetSubtitle).text = detail
-        val placeholder = if (video) R.drawable.bg_placeholder_video else R.drawable.bg_placeholder_song
+        val placeholder = if (video) ir.hamrahang.core.R.drawable.bg_placeholder_video else ir.hamrahang.core.R.drawable.bg_placeholder_song
         Glide.with(this)
             .load(artwork)
             .placeholder(placeholder)
@@ -103,7 +103,7 @@ class DeviceMoreSheet : BottomSheetDialogFragment() {
         }
         addRow(R.drawable.ic_share, getString(R.string.more_share)) { share() }
         addRow(
-            if (video) R.drawable.ic_video else R.drawable.ic_song,
+            if (video) ir.hamrahang.core.R.drawable.ic_video else ir.hamrahang.core.R.drawable.ic_song,
             getString(R.string.device_file_info)
         ) { showInfo() }
     }

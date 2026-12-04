@@ -445,8 +445,8 @@ object MoreOptionsPanel {
         Glide.with(fragment)
             .load(item.artwork)
             .transform(CenterCrop(), RoundedCorners(12.dp(context)))
-            .placeholder(R.drawable.ic_song)
-            .error(R.drawable.ic_song)
+            .placeholder(ir.hamrahang.core.R.drawable.ic_song)
+            .error(ir.hamrahang.core.R.drawable.ic_song)
             .into(cover)
         infoColumn.addView(cover, LinearLayout.LayoutParams(
             220.dp(context), 220.dp(context)
@@ -508,7 +508,7 @@ object MoreOptionsPanel {
         val favoriteLabel = if (item.contentType == ContentType.ARTIST) "Follow" else "Bookmark"
         val favoriteDoneLabel = if (item.contentType == ContentType.ARTIST) "Following" else "Bookmarked"
         val isArtist = item.contentType == ContentType.ARTIST
-        val favoriteIcon = if (isArtist) R.drawable.ic_artist else R.drawable.ic_bookmark_outline
+        val favoriteIcon = if (isArtist) ir.hamrahang.core.R.drawable.ic_artist else R.drawable.ic_bookmark_outline
 
         fun renderFavoriteState(saved: Boolean) {
             bookmarked = saved
@@ -591,7 +591,7 @@ object MoreOptionsPanel {
         }
         if (item.contentType == ContentType.PLAYLIST && canRenamePlaylist && playlistLocalId != null) {
             addTopAction(
-                context, actionsColumn, R.drawable.ic_playlist, context.getString(R.string.playlist_rename)
+                context, actionsColumn, ir.hamrahang.core.R.drawable.ic_playlist, context.getString(R.string.playlist_rename)
             ) {
                 showRenamePlaylistDialog(
                     fragment = fragment,
@@ -660,7 +660,7 @@ object MoreOptionsPanel {
 
         if (item.contentType != ContentType.ARTIST && item.artists.isNotEmpty()) {
             addNavigationAction(
-                context, actionsColumn, R.drawable.ic_artist, "Go to artist"
+                context, actionsColumn, ir.hamrahang.core.R.drawable.ic_artist, "Go to artist"
             ) {
                 close()
                 UiNavigator.runAfterPlayerDismiss {
@@ -787,11 +787,11 @@ object MoreOptionsPanel {
     }
 
     private fun mediaIcon(type: ContentType): Int = when (type) {
-        ContentType.VIDEO, ContentType.MUSICVIDEO -> R.drawable.ic_video
-        ContentType.ARTIST -> R.drawable.ic_artist
-        ContentType.ALBUM -> R.drawable.ic_album
-        ContentType.PLAYLIST -> R.drawable.ic_playlist
-        else -> R.drawable.ic_song
+        ContentType.VIDEO, ContentType.MUSICVIDEO -> ir.hamrahang.core.R.drawable.ic_video
+        ContentType.ARTIST -> ir.hamrahang.core.R.drawable.ic_artist
+        ContentType.ALBUM -> ir.hamrahang.core.R.drawable.ic_album
+        ContentType.PLAYLIST -> ir.hamrahang.core.R.drawable.ic_playlist
+        else -> ir.hamrahang.core.R.drawable.ic_song
     }
 
     private fun firstFocusable(parent: ViewGroup): View? {

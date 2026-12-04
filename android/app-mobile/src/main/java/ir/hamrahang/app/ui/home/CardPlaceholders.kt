@@ -51,22 +51,22 @@ object CardPlaceholders {
 
     @DrawableRes
     fun forCard(section: HomeSection, card: HomeCard): Int {
-        if (section.style == CardStyle.CIRCLE) return R.drawable.bg_placeholder_artist
+        if (section.style == CardStyle.CIRCLE) return ir.hamrahang.core.R.drawable.bg_placeholder_artist
         val key = card.contentType?.toMediaPlaceholderKey(card.liveItem?.isVideo == true)
         return when (key) {
-            MediaPlaceholderKey.SONG -> R.drawable.bg_placeholder_song
-            MediaPlaceholderKey.PODCAST -> R.drawable.bg_placeholder_podcast
-            MediaPlaceholderKey.MUSIC_VIDEO -> R.drawable.bg_placeholder_music_video
-            MediaPlaceholderKey.VIDEO -> R.drawable.bg_placeholder_video
-            MediaPlaceholderKey.LIVE_AUDIO -> R.drawable.bg_placeholder_live_radio
-            MediaPlaceholderKey.LIVE_VIDEO -> R.drawable.bg_placeholder_live_tv
-            MediaPlaceholderKey.ALBUM -> R.drawable.bg_placeholder_album
-            MediaPlaceholderKey.PLAYLIST -> R.drawable.bg_placeholder_playlist
-            MediaPlaceholderKey.ARTIST -> R.drawable.bg_placeholder_artist
+            MediaPlaceholderKey.SONG -> ir.hamrahang.core.R.drawable.bg_placeholder_song
+            MediaPlaceholderKey.PODCAST -> ir.hamrahang.core.R.drawable.bg_placeholder_podcast
+            MediaPlaceholderKey.MUSIC_VIDEO -> ir.hamrahang.core.R.drawable.bg_placeholder_music_video
+            MediaPlaceholderKey.VIDEO -> ir.hamrahang.core.R.drawable.bg_placeholder_video
+            MediaPlaceholderKey.LIVE_AUDIO -> ir.hamrahang.core.R.drawable.bg_placeholder_live_radio
+            MediaPlaceholderKey.LIVE_VIDEO -> ir.hamrahang.core.R.drawable.bg_placeholder_live_tv
+            MediaPlaceholderKey.ALBUM -> ir.hamrahang.core.R.drawable.bg_placeholder_album
+            MediaPlaceholderKey.PLAYLIST -> ir.hamrahang.core.R.drawable.bg_placeholder_playlist
+            MediaPlaceholderKey.ARTIST -> ir.hamrahang.core.R.drawable.bg_placeholder_artist
             null -> when (section.style) {
-                CardStyle.WIDE -> R.drawable.bg_placeholder_video
-                CardStyle.CIRCLE -> R.drawable.bg_placeholder_artist
-                CardStyle.SQUARE -> R.drawable.bg_placeholder_song
+                CardStyle.WIDE -> ir.hamrahang.core.R.drawable.bg_placeholder_video
+                CardStyle.CIRCLE -> ir.hamrahang.core.R.drawable.bg_placeholder_artist
+                CardStyle.SQUARE -> ir.hamrahang.core.R.drawable.bg_placeholder_song
             }
         }
     }

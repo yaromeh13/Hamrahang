@@ -172,9 +172,9 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
         }
         view.findViewById<ImageView>(R.id.videoDetailPoster).let { poster ->
             Glide.with(poster).load(artworkUrl?.takeIf { it.isNotBlank() })
-                .placeholder(R.drawable.bg_placeholder_video)
-                .error(R.drawable.bg_placeholder_video)
-                .fallback(R.drawable.bg_placeholder_video)
+                .placeholder(ir.hamrahang.core.R.drawable.bg_placeholder_video)
+                .error(ir.hamrahang.core.R.drawable.bg_placeholder_video)
+                .fallback(ir.hamrahang.core.R.drawable.bg_placeholder_video)
                 .centerCrop().into(poster)
         }
         view.findViewById<MaterialButton>(R.id.videoDetailPlay).setOnClickListener {
@@ -377,8 +377,8 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
         bindArtistsSection()
         view?.findViewById<ImageView>(R.id.videoDetailPoster)?.let { poster ->
             Glide.with(poster).load(artwork?.takeIf { it.isNotBlank() })
-                .placeholder(R.drawable.bg_placeholder_video)
-                .error(R.drawable.bg_placeholder_video)
+                .placeholder(ir.hamrahang.core.R.drawable.bg_placeholder_video)
+                .error(ir.hamrahang.core.R.drawable.bg_placeholder_video)
                 .centerCrop().into(poster)
         }
     }

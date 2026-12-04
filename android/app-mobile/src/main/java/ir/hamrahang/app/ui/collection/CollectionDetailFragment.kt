@@ -585,8 +585,8 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
             appendIcon(iconRes)
         }
         if (showCount) {
-            appendCount(audioCount, R.drawable.ic_song)
-            appendCount(videoCount, R.drawable.ic_video)
+            appendCount(audioCount, ir.hamrahang.core.R.drawable.ic_song)
+            appendCount(videoCount, ir.hamrahang.core.R.drawable.ic_video)
         }
         durationSeconds?.takeIf { it > 0L }?.let { duration ->
             appendSeparator()
@@ -609,11 +609,11 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
         binding.collectionMeta.isVisible = countText.isNotEmpty()
         binding.collectionMetaLand.isVisible = countText.isNotEmpty()
         val placeholderRes = when (collectionType) {
-            ContentType.ALBUM -> R.drawable.bg_placeholder_album
-            ContentType.PLAYLIST -> R.drawable.bg_placeholder_playlist
-            ContentType.ARTIST -> R.drawable.bg_placeholder_artist
-            ContentType.VIDEO, ContentType.MUSICVIDEO, ContentType.LIVE -> R.drawable.bg_placeholder_video
-            ContentType.SONG, ContentType.PODCAST, null -> R.drawable.bg_placeholder_song
+            ContentType.ALBUM -> ir.hamrahang.core.R.drawable.bg_placeholder_album
+            ContentType.PLAYLIST -> ir.hamrahang.core.R.drawable.bg_placeholder_playlist
+            ContentType.ARTIST -> ir.hamrahang.core.R.drawable.bg_placeholder_artist
+            ContentType.VIDEO, ContentType.MUSICVIDEO, ContentType.LIVE -> ir.hamrahang.core.R.drawable.bg_placeholder_video
+            ContentType.SONG, ContentType.PODCAST, null -> ir.hamrahang.core.R.drawable.bg_placeholder_song
         }
         fun newArtworkPlaceholder(): LayerDrawable {
             val drawable = requireNotNull(

@@ -518,8 +518,8 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
 
         Glide.with(root.findViewById<ImageView>(R.id.moreSheetArtwork))
             .load(data.artwork)
-            .placeholder(R.drawable.bg_placeholder_song)
-            .error(R.drawable.bg_placeholder_song)
+            .placeholder(ir.hamrahang.core.R.drawable.bg_placeholder_song)
+            .error(ir.hamrahang.core.R.drawable.bg_placeholder_song)
             .centerCrop()
             .into(root.findViewById(R.id.moreSheetArtwork))
 
@@ -650,7 +650,7 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
         }
 
         if (type in setOf(ContentType.SONG, ContentType.PODCAST, ContentType.VIDEO, ContentType.MUSICVIDEO, ContentType.LIVE)) {
-            addActionRow(body, R.drawable.ic_playlist, getString(R.string.more_add_to_playlist)) {
+            addActionRow(body, ir.hamrahang.core.R.drawable.ic_playlist, getString(R.string.more_add_to_playlist)) {
                 showAddToPlaylist(data, type, body)
             }
         }
@@ -681,21 +681,21 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
             ContentType.ARTIST -> R.string.more_go_artist
         }
         val destinationIcon = when (type) {
-            ContentType.SONG -> R.drawable.ic_song
-            ContentType.PODCAST -> R.drawable.ic_podcast
-            ContentType.MUSICVIDEO -> R.drawable.ic_music_video
-            ContentType.VIDEO -> R.drawable.ic_video
+            ContentType.SONG -> ir.hamrahang.core.R.drawable.ic_song
+            ContentType.PODCAST -> ir.hamrahang.core.R.drawable.ic_podcast
+            ContentType.MUSICVIDEO -> ir.hamrahang.core.R.drawable.ic_music_video
+            ContentType.VIDEO -> ir.hamrahang.core.R.drawable.ic_video
             ContentType.LIVE -> R.drawable.ic_nav_live
-            ContentType.ALBUM -> R.drawable.ic_album
-            ContentType.PLAYLIST -> R.drawable.ic_playlist
-            ContentType.ARTIST -> R.drawable.ic_artist
+            ContentType.ALBUM -> ir.hamrahang.core.R.drawable.ic_album
+            ContentType.PLAYLIST -> ir.hamrahang.core.R.drawable.ic_playlist
+            ContentType.ARTIST -> ir.hamrahang.core.R.drawable.ic_artist
         }
         addActionRow(body, destinationIcon, getString(destinationLabel)) {
             openContentPage(data, type)
         }
 
         if (data.artistIds.isNotEmpty() || data.artists.isNotEmpty()) {
-            addActionRow(body, R.drawable.ic_artist, getString(R.string.more_go_artists)) {
+            addActionRow(body, ir.hamrahang.core.R.drawable.ic_artist, getString(R.string.more_go_artists)) {
                 showArtists(data, body)
             }
         }
@@ -740,7 +740,7 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
                 return@launch
             }
             playlists.forEach { playlist ->
-                addActionRow(body, R.drawable.ic_playlist, playlist.name) {
+                addActionRow(body, ir.hamrahang.core.R.drawable.ic_playlist, playlist.name) {
                     viewLifecycleOwner.lifecycleScope.launch {
                         try {
                             val playbackItem = PlaybackItem(
@@ -792,13 +792,13 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
         val avatar = ImageView(requireContext()).apply {
             layoutParams = LinearLayout.LayoutParams(dp(34), dp(34))
             scaleType = ImageView.ScaleType.CENTER_CROP
-            setBackgroundResource(R.drawable.bg_placeholder_artist)
+            setBackgroundResource(ir.hamrahang.core.R.drawable.bg_placeholder_artist)
             clipToOutline = true
         }
         Glide.with(this)
             .load(ImageResolver.owner(source.owner))
-            .placeholder(R.drawable.bg_placeholder_artist)
-            .error(R.drawable.bg_placeholder_artist)
+            .placeholder(ir.hamrahang.core.R.drawable.bg_placeholder_artist)
+            .error(ir.hamrahang.core.R.drawable.bg_placeholder_artist)
             .circleCrop()
             .into(avatar)
         row.addView(avatar)
@@ -1066,7 +1066,7 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
                 data.artists.forEach { addInfoRow(body, it, null) }
             } else {
                 artists.forEach { artist ->
-                    addActionRow(body, R.drawable.ic_artist, artist.displayTitle()) {
+                    addActionRow(body, ir.hamrahang.core.R.drawable.ic_artist, artist.displayTitle()) {
                         val host = activity as? MainActivity
                         dismiss()
                         host?.window?.decorView?.post { host.openArtist(artist.id) }

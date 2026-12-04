@@ -22,19 +22,19 @@ class HeroArtistDetailsBinder(
 
         addItem(
             counts,
-            R.drawable.ic_video,
+            ir.hamrahang.core.R.drawable.ic_video,
             meta.ncv?.takeIf { it != "0" }
         )
 
         addItem(
             counts,
-            R.drawable.ic_song,
+            ir.hamrahang.core.R.drawable.ic_song,
             meta.ncs?.takeIf { it != "0" }
         )
 
         addItem(
             counts,
-            R.drawable.ic_album,
+            ir.hamrahang.core.R.drawable.ic_album,
             meta.nca?.takeIf { it != "0" }
         )
 

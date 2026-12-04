@@ -38,8 +38,8 @@ object HeroArtistsBinder {
             Glide.with(container)
                 .load(artist.thumb)
                 .circleCrop()
-                .placeholder(R.drawable.ic_artist)
-                .error(R.drawable.ic_artist)
+                .placeholder(ir.hamrahang.core.R.drawable.ic_artist)
+                .error(ir.hamrahang.core.R.drawable.ic_artist)
                 .into(img)
 
             item.setOnClickListener {

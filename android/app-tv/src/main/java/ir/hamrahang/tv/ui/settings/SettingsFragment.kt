@@ -76,7 +76,7 @@ class SettingsFragment : Fragment(R.layout.fragment_settings), ir.hamrahang.tv.c
 
         SettingCategory(
             "Video",
-            R.drawable.ic_video
+            ir.hamrahang.core.R.drawable.ic_video
         ),
 
         SettingCategory(

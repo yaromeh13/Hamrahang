@@ -230,16 +230,16 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
         updateStats(details, allSongs.size)
         val heroRequest = Glide.with(binding.heroImage)
             .load(details.heroBackground ?: details.thumb)
-            .placeholder(R.drawable.bg_placeholder_artist)
-            .error(R.drawable.bg_placeholder_artist)
+            .placeholder(ir.hamrahang.core.R.drawable.bg_placeholder_artist)
+            .error(ir.hamrahang.core.R.drawable.bg_placeholder_artist)
             .centerCrop()
         if (isLandscape) {
             heroRequest.transform(CenterCrop(), BlurTransformation(24, 3)).into(binding.heroImage)
             binding.root.findViewById<ImageView>(R.id.artistThumb)?.let { artistThumb ->
                 Glide.with(artistThumb)
                     .load(details.thumb)
-                    .placeholder(R.drawable.bg_placeholder_artist)
-                    .error(R.drawable.bg_placeholder_artist)
+                    .placeholder(ir.hamrahang.core.R.drawable.bg_placeholder_artist)
+                    .error(ir.hamrahang.core.R.drawable.bg_placeholder_artist)
                     .transform(CenterCrop(), CircleCrop())
                     .into(artistThumb)
             }
@@ -695,14 +695,14 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
             stats.addView(followers)
         }
         addStat(
-            R.drawable.ic_song,
+            ir.hamrahang.core.R.drawable.ic_song,
             details.meta?.ncs?.toLongOrNull() ?: songCount.toLong(),
             getString(R.string.artist_songs_label)
         )
-        addStat(R.drawable.ic_album, details.meta?.nca?.toLongOrNull() ?: 0L, getString(R.string.artist_album_count))
-        addStat(R.drawable.ic_music_video, details.meta?.ncm?.toLongOrNull() ?: 0L, getString(R.string.artist_music_video_count))
-        addStat(R.drawable.ic_podcast, details.meta?.ncp?.toLongOrNull() ?: 0L, getString(R.string.artist_podcast_count))
-        addStat(R.drawable.ic_video, details.meta?.ncv?.toLongOrNull() ?: 0L, getString(R.string.artist_video_count))
+        addStat(ir.hamrahang.core.R.drawable.ic_album, details.meta?.nca?.toLongOrNull() ?: 0L, getString(R.string.artist_album_count))
+        addStat(ir.hamrahang.core.R.drawable.ic_music_video, details.meta?.ncm?.toLongOrNull() ?: 0L, getString(R.string.artist_music_video_count))
+        addStat(ir.hamrahang.core.R.drawable.ic_podcast, details.meta?.ncp?.toLongOrNull() ?: 0L, getString(R.string.artist_podcast_count))
+        addStat(ir.hamrahang.core.R.drawable.ic_video, details.meta?.ncv?.toLongOrNull() ?: 0L, getString(R.string.artist_video_count))
 
         for (index in 1 until stats.childCount) {
             val separator = TextView(requireContext()).apply {

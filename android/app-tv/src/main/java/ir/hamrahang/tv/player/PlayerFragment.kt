@@ -1859,9 +1859,9 @@ private fun closeQueuePanel() {
 
         headerImgCover?.let { iv ->
             val fallback = if (info.mediaType == MediaType.VIDEO) {
-                R.drawable.bg_placeholder_video
+                ir.hamrahang.core.R.drawable.bg_placeholder_video
             } else {
-                R.drawable.bg_placeholder_song
+                ir.hamrahang.core.R.drawable.bg_placeholder_song
             }
             iv.visibility = View.VISIBLE
             iv.alpha = 1f

@@ -109,8 +109,8 @@ class DeviceAdapter(
     }
 
     private fun showArtwork(view: ImageView, track: DeviceTrack, path: String?) {
-        val resource = if (track.video) R.drawable.bg_placeholder_video
-        else R.drawable.bg_placeholder_song
+        val resource = if (track.video) ir.hamrahang.core.R.drawable.bg_placeholder_video
+        else ir.hamrahang.core.R.drawable.bg_placeholder_song
         val placeholder = requireNotNull(view.context.getDrawable(resource)).mutate()
         if (placeholder is LayerDrawable && placeholder.numberOfLayers > 1) {
             // Same muted preview icon as the online cards.

@@ -192,11 +192,11 @@ class PlaybackQueueAdapter(
         val fallback = when {
             item.liveMedia != null -> R.drawable.ic_live
             item.contentType == ir.hamrahang.tv.data.local.ContentType.VIDEO ||
-                item.contentType == ir.hamrahang.tv.data.local.ContentType.MUSICVIDEO -> R.drawable.ic_video
+                item.contentType == ir.hamrahang.tv.data.local.ContentType.MUSICVIDEO -> ir.hamrahang.core.R.drawable.ic_video
             item.contentType == ir.hamrahang.tv.data.local.ContentType.ARTIST -> R.drawable.ic_profile
-            item.contentType == ir.hamrahang.tv.data.local.ContentType.ALBUM -> R.drawable.ic_album
-            item.contentType == ir.hamrahang.tv.data.local.ContentType.PLAYLIST -> R.drawable.ic_playlist
-            else -> R.drawable.ic_song
+            item.contentType == ir.hamrahang.tv.data.local.ContentType.ALBUM -> ir.hamrahang.core.R.drawable.ic_album
+            item.contentType == ir.hamrahang.tv.data.local.ContentType.PLAYLIST -> ir.hamrahang.core.R.drawable.ic_playlist
+            else -> ir.hamrahang.core.R.drawable.ic_song
         }
         val typeIcon = fallback
         holder.mediaTypeIcon.setImageResource(typeIcon)
