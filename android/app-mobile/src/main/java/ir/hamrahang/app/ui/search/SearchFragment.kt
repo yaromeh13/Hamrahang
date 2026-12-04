@@ -1,13 +1,18 @@
 package ir.hamrahang.app.ui.search
 
 import android.content.Context
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
+import android.widget.HorizontalScrollView
 import android.widget.ImageButton
 import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
@@ -22,13 +27,13 @@ import ir.hamrahang.app.ui.home.CardStyle
 import ir.hamrahang.app.ui.home.HomeCard
 import ir.hamrahang.app.ui.home.HomeSection
 import ir.hamrahang.app.ui.player.PlaybackStarter
-import ir.hamrahang.tv.data.local.SearchHistoryStore
-import ir.hamrahang.tv.data.search.SearchRepository
-import ir.hamrahang.tv.data.local.ContentType
-import ir.hamrahang.tv.data.video.VideoDto
-import ir.hamrahang.tv.data.song.SongDto
 import ir.hamrahang.tv.data.album.AlbumDto
 import ir.hamrahang.tv.data.artist.ArtistDto
+import ir.hamrahang.tv.data.local.ContentType
+import ir.hamrahang.tv.data.local.SearchHistoryStore
+import ir.hamrahang.tv.data.search.SearchRepository
+import ir.hamrahang.tv.data.song.SongDto
+import ir.hamrahang.tv.data.video.VideoDto
 import ir.hamrahang.tv.playback.PlaybackSource
 import ir.hamrahang.tv.util.ImageResolver
 import kotlinx.coroutines.CancellationException
@@ -36,25 +41,31 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** Mobile search for songs, podcasts, artists, albums, music videos, and videos. */
+/** Mobile search with category filters matching the TV search flow. */
 open class SearchFragment : Fragment(R.layout.fragment_search) {
 
     private var searchJob: Job? = null
     private var searchInput: EditText? = null
     private var status: TextView? = null
+    private var tabsScroll: HorizontalScrollView? = null
     private var results: RecyclerView? = null
     private var adapter: SearchResultsAdapter? = null
+    private var allRows: List<SearchRow> = emptyList()
+    /** Null represents the All tab. */
+    private var selectedType: ContentType? = null
+    private var tabs: List<Pair<TextView, ContentType?>> = emptyList()
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         searchInput = view.findViewById(R.id.searchInput)
         status = view.findViewById(R.id.searchStatus)
+        tabsScroll = view.findViewById(R.id.searchTabs)
         results = view.findViewById(R.id.searchResults)
         adapter = SearchResultsAdapter { row -> openResult(row) }
-
         results?.layoutManager = LinearLayoutManager(requireContext())
         results?.adapter = adapter
         results?.setHasFixedSize(false)
+        bindTabs(view)
         showMessage(getString(R.string.library_empty))
 
         searchInput?.setOnEditorActionListener { input, actionId, _ ->
@@ -81,7 +92,10 @@ open class SearchFragment : Fragment(R.layout.fragment_search) {
                 val query = editable?.toString()?.trim().orEmpty()
                 searchJob?.cancel()
                 if (query.isEmpty()) {
+                    allRows = emptyList()
                     adapter?.submit(emptyList())
+                    selectedType = null
+                    updateTabSelection()
                     showMessage(getString(R.string.library_empty))
                     return
                 }
@@ -91,6 +105,33 @@ open class SearchFragment : Fragment(R.layout.fragment_search) {
                 }
             }
         })
+    }
+
+    private fun bindTabs(view: View) {
+        val all = view.findViewById<TextView>(R.id.tabResult)
+        val tracks = view.findViewById<TextView>(R.id.tabTracks)
+        val artists = view.findViewById<TextView>(R.id.tabArtists)
+        val musicVideos = view.findViewById<TextView>(R.id.tabMusicVideos)
+        val podcasts = view.findViewById<TextView>(R.id.tabPodcasts)
+        val videos = view.findViewById<TextView>(R.id.tabVideos)
+        val albums = view.findViewById<TextView>(R.id.tabAlbums)
+        tabs = listOf(
+            all to null,
+            tracks to ContentType.SONG,
+            artists to ContentType.ARTIST,
+            musicVideos to ContentType.MUSICVIDEO,
+            podcasts to ContentType.PODCAST,
+            videos to ContentType.VIDEO,
+            albums to ContentType.ALBUM
+        )
+        tabs.forEach { (tab, type) ->
+            tab.setOnClickListener {
+                selectedType = type
+                updateTabSelection()
+                applySelectedFilter()
+            }
+        }
+        updateTabSelection()
     }
 
     private suspend fun search(query: String) {
@@ -114,25 +155,67 @@ open class SearchFragment : Fragment(R.layout.fragment_search) {
                 data.videos.orEmpty().mapNotNull { it.toCard(ContentType.VIDEO) }
                     .addSection(this, getString(R.string.section_videos), ContentType.VIDEO, CardStyle.WIDE)
             }
-            adapter?.submit(rows)
+            allRows = rows
+            updateTabVisibility(rows)
             if (rows.any { it.card != null }) {
-                status?.visibility = View.GONE
-                results?.visibility = View.VISIBLE
+                applySelectedFilter()
             } else {
+                adapter?.submit(emptyList())
                 showMessage(getString(R.string.library_empty))
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
             android.util.Log.w("SearchFragment", "Search failed", error)
+            allRows = emptyList()
             adapter?.submit(emptyList())
+            updateTabVisibility(emptyList())
             showMessage(getString(R.string.home_empty))
+        }
+    }
+
+    private fun updateTabVisibility(rows: List<SearchRow>) {
+        var selectedStillAvailable = selectedType == null
+        tabs.forEach { (tab, type) ->
+            val available = type == null || rows.any { it.card != null && it.type == type }
+            tab.visibility = if (available) View.VISIBLE else View.GONE
+            if (type == selectedType && available) selectedStillAvailable = true
+        }
+        if (!selectedStillAvailable) selectedType = null
+        tabsScroll?.visibility = if (rows.any { it.card != null }) View.VISIBLE else View.GONE
+        updateTabSelection()
+    }
+
+    private fun updateTabSelection() {
+        tabs.forEach { (tab, type) ->
+            val selected = type == selectedType
+            tab.isSelected = selected
+            tab.setTextColor(if (selected) Color.WHITE else 0xFFBDBDBD.toInt())
+            tab.background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(18).toFloat()
+                setColor(if (selected) 0xFF5945B8.toInt() else Color.TRANSPARENT)
+            }
+        }
+    }
+
+    private fun applySelectedFilter() {
+        val filtered = if (selectedType == null) allRows else allRows.filter { it.type == selectedType }
+        adapter?.submit(filtered)
+        val hasItems = filtered.any { it.card != null }
+        if (hasItems) {
+            status?.visibility = View.GONE
+            tabsScroll?.visibility = View.VISIBLE
+            results?.visibility = View.VISIBLE
+        } else if (allRows.isNotEmpty()) {
+            showMessage(getString(R.string.library_empty))
         }
     }
 
     private fun showMessage(message: String) {
         status?.text = message
         status?.visibility = View.VISIBLE
+        tabsScroll?.visibility = View.GONE
         results?.visibility = View.GONE
     }
 
@@ -166,8 +249,11 @@ open class SearchFragment : Fragment(R.layout.fragment_search) {
         searchJob = null
         searchInput = null
         status = null
+        tabsScroll = null
         results = null
         adapter = null
+        tabs = emptyList()
+        allRows = emptyList()
         super.onDestroyView()
     }
 
@@ -217,16 +303,19 @@ open class SearchFragment : Fragment(R.layout.fragment_search) {
             style = style,
             cards = this
         )
-        rows += SearchRow(header = title)
-        forEachIndexed { index, card -> rows += SearchRow(card = card, section = section, index = index) }
+        rows += SearchRow(header = title, type = type)
+        forEachIndexed { index, card -> rows += SearchRow(card = card, section = section, index = index, type = type) }
     }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 }
 
 private data class SearchRow(
     val header: String? = null,
     val card: HomeCard? = null,
     val section: HomeSection? = null,
-    val index: Int = 0
+    val index: Int = 0,
+    val type: ContentType? = null
 )
 
 private class SearchResultsAdapter(
@@ -249,8 +338,9 @@ private class SearchResultsAdapter(
             val title = TextView(parent.context).apply {
                 setTextColor(0xFFFFFFFF.toInt())
                 textSize = 17f
-                setTypeface(typeface, android.graphics.Typeface.BOLD)
-                setPadding((8 * resources.displayMetrics.density).toInt(), (18 * resources.displayMetrics.density).toInt(), 8, (8 * resources.displayMetrics.density).toInt())
+                setTypeface(typeface, Typeface.BOLD)
+                val density = resources.displayMetrics.density
+                setPadding((8 * density).toInt(), (18 * density).toInt(), 8, (8 * density).toInt())
             }
             HeaderHolder(title)
         } else {
