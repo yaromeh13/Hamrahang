@@ -24,6 +24,8 @@ import ir.hamrahang.tv.data.album.AlbumRepository
 import ir.hamrahang.tv.favorite.FavoriteManager
 import ir.hamrahang.tv.domain.artist.Artist
 import ir.hamrahang.tv.player.PlaybackInfoState
+import ir.hamrahang.tv.player.MediaType
+import ir.hamrahang.tv.data.local.ContentType
 import ir.hamrahang.tv.player.PlaybackState
 import ir.hamrahang.tv.player.PlayerManager
 import ir.hamrahang.tv.player.PlayerState
@@ -31,6 +33,7 @@ import ir.hamrahang.tv.ui.UiNavigator
 import ir.hamrahang.tv.ui.MoreOptionsPanel
 import ir.hamrahang.tv.ui.message.MessageManager
 import ir.hamrahang.tv.util.displayTitle
+import ir.hamrahang.tv.util.TvMediaPlaceholders
 import ir.hamrahang.tv.lyrics.LyricsAdapter
 import ir.hamrahang.tv.lyrics.LyricsAutoScroller
 import ir.hamrahang.tv.lyrics.LyricsEngine
@@ -348,9 +351,24 @@ class PlaybackFragment : Fragment(R.layout.fragment_playback) {
                     else
                         View.VISIBLE*/
                 bindMeta(info)
+                val currentItem = currentPlaybackItem()
+                val currentMedia = PlayerManager.getCurrentMedia()
+                val contentType = currentItem?.contentType
+                    ?: currentMedia?.contentType
+                    ?: ContentType.SONG
+                val isVideoLive = contentType == ContentType.LIVE &&
+                    (currentItem?.liveMedia?.type ?: currentMedia?.type) == MediaType.VIDEO
+                val coverPlaceholder = TvMediaPlaceholders.forContent(
+                    contentType,
+                    isVideoLive
+                )
+
                 Glide.with(this@PlaybackFragment)
                     .load(info.artwork)
                     .transform(CenterCrop(), RoundedCorners(24))
+                    .placeholder(coverPlaceholder)
+                    .error(coverPlaceholder)
+                    .fallback(coverPlaceholder)
                     .into(imgCover)
             }
         }
