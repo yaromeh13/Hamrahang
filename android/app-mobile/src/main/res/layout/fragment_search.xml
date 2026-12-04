@@ -9,7 +9,8 @@
         android:id="@+id/searchInput"
         android:layout_width="match_parent"
         android:layout_height="48dp"
-        android:hint="@string/search_hint"
+        android:autofillHints=""
+        android:hint="@string/nav_search"
         android:imeOptions="actionSearch"
         android:inputType="text"
         android:paddingStart="14dp"
@@ -22,7 +23,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="12dp"
         android:gravity="center"
-        android:text="@string/search_empty"
+        android:text="@string/library_empty"
         android:visibility="gone" />
 
     <androidx.recyclerview.widget.RecyclerView
@@ -31,5 +32,6 @@
         android:layout_height="0dp"
         android:layout_marginTop="12dp"
         android:layout_weight="1"
-        android:clipToPadding="false" />
+        android:clipToPadding="false"
+        android:paddingBottom="16dp" />
 </LinearLayout>
