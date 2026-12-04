@@ -45,7 +45,7 @@ class PodcastAdapter(
             it.displayTitle()
         }
 
-        TvImageLoader.request(holder.cover, item.thumb, R.drawable.ic_song)
+        TvImageLoader.request(holder.cover, item.thumb, R.drawable.bg_placeholder_podcast)
             .transform(CenterCrop(), RoundedCorners(7))
             .into(holder.cover)
 

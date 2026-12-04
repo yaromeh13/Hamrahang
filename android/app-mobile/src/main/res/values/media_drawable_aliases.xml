@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="ic_album" type="drawable">@drawable/shared_ic_album</item>
+    <item name="ic_artist" type="drawable">@drawable/shared_ic_artist</item>
+    <item name="ic_music_video" type="drawable">@drawable/shared_ic_music_video</item>
+    <item name="ic_playlist" type="drawable">@drawable/shared_ic_playlist</item>
+    <item name="ic_podcast" type="drawable">@drawable/shared_ic_podcast</item>
+    <item name="ic_song" type="drawable">@drawable/shared_ic_song</item>
+    <item name="ic_video" type="drawable">@drawable/shared_ic_video</item>
+    <item name="ic_radio" type="drawable">@drawable/shared_ic_radio</item>
+    <item name="ic_tv" type="drawable">@drawable/shared_ic_tv</item>
+    <item name="bg_placeholder_album" type="drawable">@drawable/shared_bg_placeholder_album</item>
+    <item name="bg_placeholder_artist" type="drawable">@drawable/shared_bg_placeholder_artist</item>
+    <item name="bg_placeholder_live_radio" type="drawable">@drawable/shared_bg_placeholder_live_radio</item>
+    <item name="bg_placeholder_live_tv" type="drawable">@drawable/shared_bg_placeholder_live_tv</item>
+    <item name="bg_placeholder_music_video" type="drawable">@drawable/shared_bg_placeholder_music_video</item>
+    <item name="bg_placeholder_playlist" type="drawable">@drawable/shared_bg_placeholder_playlist</item>
+    <item name="bg_placeholder_podcast" type="drawable">@drawable/shared_bg_placeholder_podcast</item>
+    <item name="bg_placeholder_song" type="drawable">@drawable/shared_bg_placeholder_song</item>
+    <item name="bg_placeholder_video" type="drawable">@drawable/shared_bg_placeholder_video</item>
+</resources>

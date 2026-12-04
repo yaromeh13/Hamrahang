@@ -3,15 +3,15 @@
     <item>
         <shape android:shape="rectangle">
             <size
-                android:width="100dp"
+                android:width="178dp"
                 android:height="100dp" />
             <solid android:color="#222222" />
             <corners android:radius="8dp" />
         </shape>
     </item>
     <item
-        android:width="44dp"
-        android:height="44dp"
-        android:drawable="@drawable/ic_podcast"
+        android:width="32dp"
+        android:height="32dp"
+        android:drawable="@drawable/shared_ic_tv"
         android:gravity="center" />
 </layer-list>

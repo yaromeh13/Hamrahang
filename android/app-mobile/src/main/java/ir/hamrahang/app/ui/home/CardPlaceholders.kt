@@ -11,6 +11,8 @@ import com.bumptech.glide.load.resource.bitmap.CircleCrop
 import com.bumptech.glide.load.resource.bitmap.RoundedCorners
 import ir.hamrahang.app.R
 import ir.hamrahang.tv.data.local.ContentType
+import ir.hamrahang.tv.data.local.MediaPlaceholderKey
+import ir.hamrahang.tv.data.local.toMediaPlaceholderKey
 
 /** Default cover art icons mirrored from the Android TV app. */
 object CardPlaceholders {
@@ -50,19 +52,17 @@ object CardPlaceholders {
     @DrawableRes
     fun forCard(section: HomeSection, card: HomeCard): Int {
         if (section.style == CardStyle.CIRCLE) return R.drawable.bg_placeholder_artist
-        return when (card.contentType) {
-            ContentType.SONG -> R.drawable.bg_placeholder_song
-            ContentType.PODCAST -> R.drawable.bg_placeholder_podcast
-            ContentType.MUSICVIDEO -> R.drawable.bg_placeholder_music_video
-            ContentType.VIDEO -> R.drawable.bg_placeholder_video
-            ContentType.LIVE -> if (card.liveItem?.isVideo == true) {
-                R.drawable.bg_placeholder_live_tv
-            } else {
-                R.drawable.bg_placeholder_live_radio
-            }
-            ContentType.ALBUM -> R.drawable.bg_placeholder_album
-            ContentType.PLAYLIST -> R.drawable.bg_placeholder_playlist
-            ContentType.ARTIST -> R.drawable.bg_placeholder_artist
+        val key = card.contentType?.toMediaPlaceholderKey(card.liveItem?.isVideo == true)
+        return when (key) {
+            MediaPlaceholderKey.SONG -> R.drawable.bg_placeholder_song
+            MediaPlaceholderKey.PODCAST -> R.drawable.bg_placeholder_podcast
+            MediaPlaceholderKey.MUSIC_VIDEO -> R.drawable.bg_placeholder_music_video
+            MediaPlaceholderKey.VIDEO -> R.drawable.bg_placeholder_video
+            MediaPlaceholderKey.LIVE_AUDIO -> R.drawable.bg_placeholder_live_radio
+            MediaPlaceholderKey.LIVE_VIDEO -> R.drawable.bg_placeholder_live_tv
+            MediaPlaceholderKey.ALBUM -> R.drawable.bg_placeholder_album
+            MediaPlaceholderKey.PLAYLIST -> R.drawable.bg_placeholder_playlist
+            MediaPlaceholderKey.ARTIST -> R.drawable.bg_placeholder_artist
             null -> when (section.style) {
                 CardStyle.WIDE -> R.drawable.bg_placeholder_video
                 CardStyle.CIRCLE -> R.drawable.bg_placeholder_artist

@@ -42,7 +42,7 @@ class LiveAdapter(
         holder.title.text = item.title
         holder.subtitle.text = ""
 
-        TvImageLoader.request(holder.cover, item.thumb, R.drawable.ic_live)
+        TvImageLoader.request(holder.cover, item.thumb, if (item.isVideo) R.drawable.bg_placeholder_live_tv else R.drawable.bg_placeholder_live_radio)
             .transform(CenterCrop(), RoundedCorners(7))
             .into(holder.cover)
 

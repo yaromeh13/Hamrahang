@@ -11,8 +11,8 @@
         </shape>
     </item>
     <item
-        android:width="36dp"
-        android:height="36dp"
-        android:drawable="@drawable/ic_album"
+        android:width="34dp"
+        android:height="34dp"
+        android:drawable="@drawable/shared_ic_playlist"
         android:gravity="center" />
 </layer-list>

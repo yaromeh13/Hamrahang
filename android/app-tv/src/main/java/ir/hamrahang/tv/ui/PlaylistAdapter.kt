@@ -41,7 +41,7 @@ class PlaylistAdapter(
         holder.title.text = playlist.name
         holder.subtitle.visibility = View.VISIBLE
         holder.subtitle.text = "${playlist.itemCount} items"
-        TvImageLoader.request(holder.cover, playlist.thumbnail, R.drawable.ic_playlist)
+        TvImageLoader.request(holder.cover, playlist.thumbnail, R.drawable.bg_placeholder_playlist)
             .transform(CenterCrop(), RoundedCorners(7))
             .into(holder.cover)
 
@@ -88,7 +88,7 @@ class PlaylistMediaAdapter(
                 title = media.value.displayTitle()
                 subtitle = media.value.artists.joinToString(" · ") { it.displayTitle() }
                 image = media.value.thumb
-                fallback = R.drawable.ic_song
+                fallback = R.drawable.bg_placeholder_song
             }
             is PlaylistMedia.PodcastItem -> {
                 title = media.value.displayTitle()
@@ -100,19 +100,19 @@ class PlaylistMediaAdapter(
                 title = media.value.displayTitle()
                 subtitle = media.value.artists.joinToString(" · ") { it.displayTitle() }
                 image = media.value.thumb
-                fallback = R.drawable.ic_video
+                fallback = R.drawable.bg_placeholder_video
             }
             is PlaylistMedia.MusicVideoItem -> {
                 title = media.value.displayTitle()
                 subtitle = media.value.artists.joinToString(" · ") { it.displayTitle() }
                 image = media.value.thumb
-                fallback = R.drawable.ic_music_video
+                fallback = R.drawable.bg_placeholder_music_video
             }
             is PlaylistMedia.LiveChannelItem -> {
                 title = media.value.title
                 subtitle = media.value.owner?.name.orEmpty()
                 image = media.value.thumb.takeIf { it.isNotBlank() }
-                fallback = if (media.value.isVideo) R.drawable.ic_music_video else R.drawable.ic_song
+                fallback = if (media.value.isVideo) R.drawable.bg_placeholder_live_tv else R.drawable.bg_placeholder_live_radio
             }
         }
 

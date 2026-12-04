@@ -43,7 +43,7 @@ class VideoAdapter(
 
         holder.title.text = item.displayTitle()
 
-        TvImageLoader.request(holder.cover, item.thumb, R.drawable.ic_video)
+        TvImageLoader.request(holder.cover, item.thumb, R.drawable.bg_placeholder_video)
             .transform(CenterCrop(), RoundedCorners(7))
             .into(holder.cover)
 

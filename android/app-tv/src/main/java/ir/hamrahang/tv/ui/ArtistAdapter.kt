@@ -43,7 +43,7 @@ class ArtistAdapter(
         holder.name.text = item.displayTitle()
         //holder.subname.text = item.title
 
-        TvImageLoader.request(holder.image, item.thumb, R.drawable.ic_artist)
+        TvImageLoader.request(holder.image, item.thumb, R.drawable.bg_placeholder_artist)
             .circleCrop()
             .into(holder.image)
 

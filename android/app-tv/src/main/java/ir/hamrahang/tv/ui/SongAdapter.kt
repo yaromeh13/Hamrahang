@@ -49,7 +49,7 @@ class SongAdapter(
         holder.title.text = item.displayTitle()
         //holder.artist.text = item.artists.joinToString(" - ") { it.displayTitle() }
 
-        TvImageLoader.request(holder.cover, item.thumb, R.drawable.ic_song)
+        TvImageLoader.request(holder.cover, item.thumb, R.drawable.bg_placeholder_song)
             .transform(CenterCrop(), RoundedCorners(7))
             .into(holder.cover)
 
