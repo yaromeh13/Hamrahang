@@ -309,16 +309,23 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
         val current = section ?: return
         val button = layoutButton ?: return
         val isList = layoutFor(current.id) == SeeAllLayout.LIST
-        button.setIcon(if (isList) R.drawable.ic_view_grid else R.drawable.ic_view_list)
+        val iconRes = if (isList) R.drawable.ic_view_grid else R.drawable.ic_view_list
         button.setTitle(if (isList) R.string.see_all_show_grid else R.string.see_all_show_list)
-        button.icon?.mutate()?.apply {
-            // MenuItem icons do not inherit the Toolbar's layout direction automatically.
-            // Apply it explicitly so autoMirrored drawables behave like ImageButtons in DeviceLibrary.
-            setLayoutDirection(binding?.toolbar?.layoutDirection ?: View.LAYOUT_DIRECTION_LTR)
+
+        // MenuItem icons are not hosted by an ImageView like DeviceLibrary's toggle.
+        // Recreate the drawable on every refresh so a locale change cannot leave
+        // a previously cached drawable with the old layout direction.
+        val toolbar = binding?.toolbar
+        val icon = androidx.appcompat.content.res.AppCompatResources.getDrawable(
+            requireContext(), iconRes
+        )?.mutate()
+        icon?.apply {
+            setLayoutDirection(toolbar?.layoutDirection ?: View.LAYOUT_DIRECTION_LTR)
             setTint(
                 MaterialColors.getColor(requireView(), com.google.android.material.R.attr.colorOnSurface)
             )
         }
+        button.icon = icon
         button.isVisible = current.cards.isNotEmpty()
     }
 
