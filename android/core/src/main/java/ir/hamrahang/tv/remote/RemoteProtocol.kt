@@ -17,7 +17,9 @@ import javax.crypto.spec.SecretKeySpec
  * Pairing:   C: pair_request{}            S: pair_challenge{nonce}   (TV shows a code)
  *            C: pair_confirm{proof}       S: pair_ok{secret} | pair_failed{}
  * Commands:  load, lyrics, play, pause, seek, stop, bye     (controller -> TV)
+ *            queue_load, qcmd                              (queue handed to the TV)
  * Events:    state, progress, finished, error, skip, bye   (TV -> controller)
+ *            now, order, mode                              (queue owned by the TV)
  */
 object RemoteProtocol {
     const val SERVICE_TYPE = "_hamrahang-tv._tcp."
@@ -51,6 +53,11 @@ object RemoteProtocol {
     const val T_ERROR = "error"
     const val T_SKIP = "skip"
     const val T_LYRICS = "lyrics"
+    const val T_QUEUE_LOAD = "queue_load"   // controller -> TV: hand the whole queue over
+    const val T_QCMD = "qcmd"               // controller -> TV: queue command (see QueueCommand)
+    const val T_NOW = "now"                 // TV -> controller: current queue item changed
+    const val T_ORDER = "order"             // TV -> controller: queue order/contents changed
+    const val T_MODE = "mode"               // TV -> controller: shuffle/repeat changed
 
     fun send(writer: BufferedWriter, message: JSONObject) {
         synchronized(writer) {
@@ -66,7 +73,7 @@ object RemoteProtocol {
     /** Reads one line; null on end of stream. Lines are capped to avoid memory abuse. */
     fun read(reader: BufferedReader): JSONObject? {
         val line = reader.readLine() ?: return null
-        if (line.length > 256 * 1024) return null
+        if (line.length > 8 * 1024 * 1024) return null
         return try { JSONObject(line) } catch (_: Exception) { JSONObject() }
     }
 }

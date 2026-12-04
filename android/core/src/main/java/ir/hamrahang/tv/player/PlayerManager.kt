@@ -10,6 +10,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import ir.hamrahang.tv.data.MediaSource
 import ir.hamrahang.tv.data.local.ContentType
 import ir.hamrahang.tv.playback.PlaybackManager
+import ir.hamrahang.tv.playback.PlaybackSession
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -34,6 +35,13 @@ object PlayerManager {
 
     /** True while the current item plays on the remote device instead of the local ExoPlayer. */
     private var routedRemote = false
+
+    /** True while the remote device owns the whole queue; the phone then only mirrors it. */
+    var queueHandedOff = false
+        private set
+    private var lastRemoteState = PlaybackState.PLAYING
+    private var lastRemotePosition = 0L
+    private var lastRemoteDuration = 0L
 
     private var player: ExoPlayer? = null
     private var currentMedia: PlayerMedia? = null
@@ -286,6 +294,24 @@ object PlayerManager {
         }
         mediaPrepared = false
         val bridge = remote
+        if (bridge != null && bridge.isConnected && queueHandedOff) {
+            // The remote device runs the queue: keep the local player silent and show its state.
+            routedRemote = true
+            player?.apply {
+                stop()
+                clearMediaItems()
+            }
+            cancelLoadingTimeout()
+            stopProgressUpdates()
+            PlayerState.update {
+                copy(
+                    playbackState = lastRemoteState,
+                    position = lastRemotePosition,
+                    duration = lastRemoteDuration
+                )
+            }
+            return
+        }
         val remoteUrl = if (bridge != null && bridge.isConnected) bridge.resolveUrl(source.url) else null
         if (bridge != null && remoteUrl != null) {
             // Cast: the receiver streams the URL itself; the local player stays silent.
@@ -309,6 +335,7 @@ object PlayerManager {
             )
             return
         }
+        queueHandedOff = false
         if (routedRemote) {
             routedRemote = false
             if (bridge?.isConnected == true) bridge.stop()
@@ -412,6 +439,7 @@ object PlayerManager {
         cancelLoadingTimeout()
         stopProgressUpdates()
         mediaPrepared = false
+        queueHandedOff = false
         if (routedRemote) {
             routedRemote = false
             remote?.stop()
@@ -431,6 +459,7 @@ object PlayerManager {
         cancelLoadingTimeout()
         stopProgressUpdates()
         mediaPrepared = false
+        queueHandedOff = false
         if (routedRemote) {
             routedRemote = false
             remote?.stop()
@@ -497,7 +526,10 @@ object PlayerManager {
 
     /** A remote session just became available: move the current item to it. */
     fun onRemoteSessionStarted() {
-        if (currentMedia == null) return
+        // A new target starts fresh; whether it can own the queue is decided below.
+        queueHandedOff = false
+        val session = PlaybackManager.session.value
+        if (currentMedia == null && session == null) return
         val activePlayer = player
         // Switching from one remote target to another continues from the remote position.
         val position = if (routedRemote) PlayerState.uiState.value.position
@@ -508,7 +540,38 @@ object PlayerManager {
             activePlayer?.playWhenReady ?: currentAutoPlay
         }
         currentAutoPlay = autoplay
+        // Prefer handing the whole queue over, so the phone is free for other things.
+        val bridge = remote
+        if (session != null && bridge != null && bridge.isConnected &&
+            bridge.handOffQueue(session, position, autoplay)
+        ) {
+            queueHandedOff = true
+            routedRemote = true
+            player?.apply {
+                stop()
+                clearMediaItems()
+            }
+            cancelLoadingTimeout()
+            stopProgressUpdates()
+            return
+        }
+        if (currentMedia == null) return
         playCurrentUrl(startPositionMs = position, autoplay = autoplay)
+    }
+
+    /** A new queue was just started on the phone: hand it to the remote device if connected. */
+    fun onQueueSessionStarted(session: PlaybackSession) {
+        val bridge = remote
+        queueHandedOff = bridge != null && bridge.isConnected &&
+            bridge.handOffQueue(session, 0L, session.autoPlay)
+    }
+
+    /** Forwards a queue edit to the remote device; false when the phone owns the queue. */
+    fun sendQueueCommand(command: QueueCommand): Boolean {
+        val bridge = remote
+        if (!queueHandedOff || bridge == null || !bridge.isConnected) return false
+        bridge.sendQueueCommand(command)
+        return true
     }
 
     /** The remote session ended: continue the current item locally from where the remote was. */
@@ -520,6 +583,7 @@ object PlayerManager {
 
     fun onRemoteState(state: PlaybackState) {
         if (!routedRemote) return
+        if (state == PlaybackState.PLAYING || state == PlaybackState.PAUSED) lastRemoteState = state
         when (state) {
             PlaybackState.PLAYING -> {
                 val wasPlaying = PlayerState.uiState.value.playbackState == PlaybackState.PLAYING
@@ -537,6 +601,8 @@ object PlayerManager {
 
     fun onRemoteProgress(positionMs: Long, durationMs: Long) {
         if (!routedRemote) return
+        lastRemotePosition = positionMs.coerceAtLeast(0L)
+        lastRemoteDuration = durationMs.coerceAtLeast(0L)
         PlayerState.setProgress(positionMs.coerceAtLeast(0L), durationMs.coerceAtLeast(0L))
     }
 

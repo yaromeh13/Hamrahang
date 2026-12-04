@@ -18,6 +18,7 @@ import ir.hamrahang.tv.player.PlayerManager
 import ir.hamrahang.tv.player.PlayerMedia
 import ir.hamrahang.tv.player.PlayerState
 import ir.hamrahang.tv.player.ReceiverEvents
+import ir.hamrahang.tv.playback.PlaybackManager
 import ir.hamrahang.tv.ui.UiNavigator
 import ir.hamrahang.tv.ui.message.MessageManager
 import org.json.JSONObject
@@ -168,9 +169,21 @@ object TvRemoteReceiver {
         }
     }
 
+    /** True while the phone has handed us its whole queue; we then run it natively. */
+    @Volatile private var queueOwned = false
+
     private fun handleCommand(message: JSONObject) {
         when (message.optString("t")) {
-            RemoteProtocol.T_LOAD -> load(message)
+            RemoteProtocol.T_LOAD -> {
+                if (queueOwned) {
+                    // Switching back to single items driven by the phone.
+                    queueOwned = false
+                    PlaybackManager.clearSession()
+                }
+                load(message)
+            }
+            RemoteProtocol.T_QUEUE_LOAD -> loadQueue(message)
+            RemoteProtocol.T_QCMD -> queueCommand(message)
             RemoteProtocol.T_PLAY -> PlayerManager.resume()
             RemoteProtocol.T_PAUSE -> PlayerManager.pause()
             RemoteProtocol.T_SEEK -> PlayerManager.seekTo(message.optLong("pos"))
@@ -208,6 +221,69 @@ object TvRemoteReceiver {
         UiNavigator.openRemotePlayer(isVideo)
     }
 
+    /** The phone handed over its full queue: play it with the TV's own queue and server access. */
+    private fun loadQueue(message: JSONObject) {
+        val decoded = QueueCodec.decode(message) ?: return
+        PlayerManager.receiverEvents = null
+        queueOwned = true
+        PlayerState.setShuffle(decoded.shuffle)
+        PlayerState.setRepeatMode(decoded.repeatMode)
+        PlaybackManager.start(decoded.session)
+        UiNavigator.openRemotePlayer(decoded.session.mediaType == MediaType.VIDEO)
+        if (decoded.startMs > 1_000L) seekWhenReady(decoded.startMs)
+    }
+
+    /** Applies the phone's start position once the first item is actually playing/paused. */
+    private fun seekWhenReady(positionMs: Long) {
+        var attempts = 0
+        val task = object : Runnable {
+            override fun run() {
+                val state = PlayerState.uiState.value.playbackState
+                if (state == PlaybackState.PLAYING || state == PlaybackState.PAUSED) {
+                    PlayerManager.seekTo(positionMs)
+                } else if (++attempts < 60) {
+                    main.postDelayed(this, 500L)
+                }
+            }
+        }
+        main.postDelayed(task, 500L)
+    }
+
+    private fun queueCommand(message: JSONObject) {
+        if (!queueOwned) return
+        when (message.optString("c")) {
+            "next" -> PlaybackManager.next()
+            "prev" -> PlaybackManager.previous()
+            "shuffle" -> {
+                val wanted = message.optBoolean("on")
+                if (PlayerState.uiState.value.shuffle != wanted) PlaybackManager.toggleShuffle()
+            }
+            "repeat" -> PlayerState.setRepeatMode(message.optInt("mode"))
+            "jump" -> {
+                val index = indexOfKey(message.optString("key"))
+                if (index >= 0) PlaybackManager.play(index)
+            }
+            "remove" -> {
+                val index = indexOfKey(message.optString("key"))
+                if (index >= 0) PlaybackManager.remove(index)
+            }
+            "reorder" -> {
+                val keys = message.optJSONArray("keys") ?: return
+                val session = PlaybackManager.session.value ?: return
+                val byKey = session.items.associateBy(QueueCodec::key)
+                val ordered = (0 until keys.length()).mapNotNull { byKey[keys.optString(it)] }
+                PlaybackManager.reorder(ordered)
+            }
+            "add" -> {
+                val item = message.optJSONObject("item") ?: return
+                PlaybackManager.addToQueue(QueueCodec.decodeItem(item))
+            }
+        }
+    }
+
+    private fun indexOfKey(key: String): Int =
+        PlaybackManager.session.value?.items?.indexOfFirst { QueueCodec.key(it) == key } ?: -1
+
     private fun onControllerGone(connection: Connection) {
         if (activeConnection === connection) {
             activeConnection = null
@@ -231,6 +307,10 @@ object TvRemoteReceiver {
         private var reporter: Runnable? = null
         private var lastState: PlaybackState? = null
         private var lastPosition = -1L
+        private var lastItems: List<*>? = null
+        private var lastKey: String? = null
+        private var lastShuffle: Boolean? = null
+        private var lastRepeat: Int? = null
 
         fun run() {
             try {
@@ -353,11 +433,38 @@ object TvRemoteReceiver {
                             put("pos", ui.position); put("dur", ui.duration)
                         })
                     }
+                    if (queueOwned) reportQueue()
                     main.postDelayed(this, 500L)
                 }
             }
             reporter = task
             main.post(task)
+        }
+
+        /** Tells the phone what changed in the TV-owned queue so it can mirror it. */
+        private fun reportQueue() {
+            val session = PlaybackManager.session.value
+            val ui = PlayerState.uiState.value
+            if (session != null) {
+                if (session.items !== lastItems) {
+                    lastItems = session.items
+                    sendNow(RemoteProtocol.msg(RemoteProtocol.T_ORDER) {
+                        put("keys", org.json.JSONArray(session.items.map(QueueCodec::key)))
+                    })
+                }
+                val key = session.items.getOrNull(session.currentIndex)?.let(QueueCodec::key)
+                if (key != null && key != lastKey) {
+                    lastKey = key
+                    sendNow(RemoteProtocol.msg(RemoteProtocol.T_NOW) { put("key", key) })
+                }
+            }
+            if (ui.shuffle != lastShuffle || ui.repeatMode != lastRepeat) {
+                lastShuffle = ui.shuffle
+                lastRepeat = ui.repeatMode
+                sendNow(RemoteProtocol.msg(RemoteProtocol.T_MODE) {
+                    put("shuffle", ui.shuffle); put("repeat", ui.repeatMode)
+                })
+            }
         }
 
         fun sendNow(message: JSONObject) {

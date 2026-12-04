@@ -17,6 +17,7 @@ import ir.hamrahang.tv.player.MediaType
 import ir.hamrahang.tv.player.PlayerManager
 import ir.hamrahang.tv.player.PlayerMedia
 import ir.hamrahang.tv.player.PlayerState
+import ir.hamrahang.tv.player.QueueCommand
 import ir.hamrahang.tv.player.SourceSelector
 import ir.hamrahang.tv.player.SourceQualityUtils
 import ir.hamrahang.tv.settings.PlaybackQualityManager
@@ -141,6 +142,32 @@ object PlaybackManager {
         }
         resetShuffleMemory()
         _session.value = newSession
+        // Connected to a TV: hand it the whole queue before the item starts loading.
+        PlayerManager.onQueueSessionStarted(newSession)
+        updateCurrentItem()
+    }
+
+    // ---- Remote (TV-owned queue) mirroring ----
+
+    private var applyingRemote = false
+
+    /** The TV moved to another queue item: follow it without touching playback. */
+    fun syncRemoteIndex(key: String) {
+        val index = findQueueIndex(key)
+        if (index < 0 || index == _session.value?.currentIndex) return
+        applyingRemote = true
+        try { play(index) } finally { applyingRemote = false }
+    }
+
+    /** The TV reordered or removed queue items: mirror its order for the items we know. */
+    fun applyRemoteOrder(keys: List<String>) {
+        val current = _session.value ?: return
+        val byKey = current.items.associateBy(::queueKey)
+        val items = keys.mapNotNull { byKey[it] }
+        if (items.isEmpty()) return
+        val currentKey = current.items.getOrNull(current.currentIndex)?.let(::queueKey)
+        val index = items.indexOfFirst { queueKey(it) == currentKey }.takeIf { it >= 0 } ?: 0
+        _session.value = current.copy(items = items, currentIndex = index)
         updateCurrentItem()
     }
 
@@ -164,6 +191,7 @@ object PlaybackManager {
      * The current item is tracked by its media identity, not by its old index.
      */
     fun reorder(items: List<PlaybackItem>) {
+        if (PlayerManager.sendQueueCommand(QueueCommand.Reorder(items.map(::queueKey)))) return
         val current = _session.value ?: return
         if (items.size != current.items.size) return
 
@@ -182,6 +210,7 @@ object PlaybackManager {
      * The queue may contain both audio and video; each item determines its own player.
      */
     fun addToQueue(item: PlaybackItem): Boolean {
+        if (PlayerManager.sendQueueCommand(QueueCommand.Add(item))) return true
         if (item.contentType !in setOf(
                 ContentType.SONG,
                 ContentType.PODCAST,
@@ -204,6 +233,10 @@ object PlaybackManager {
     fun play(
         index: Int
     ) {
+        if (!applyingRemote) {
+            val key = _session.value?.items?.getOrNull(index)?.let(::queueKey)
+            if (key != null && PlayerManager.sendQueueCommand(QueueCommand.Jump(key))) return
+        }
         val session = _session.value ?: return
         if (index !in session.items.indices) { return }
         if (session.currentIndex == index) { return }
@@ -263,6 +296,7 @@ object PlaybackManager {
 
     fun toggleShuffle() {
         val enabled = !PlayerState.uiState.value.shuffle
+        if (PlayerManager.sendQueueCommand(QueueCommand.SetShuffle(enabled))) return
         PlayerState.setShuffle(enabled)
         resetShuffleMemory()
         if (enabled && PlayerManager.isPlaying()) {
@@ -278,6 +312,7 @@ object PlaybackManager {
             Player.REPEAT_MODE_ONE -> Player.REPEAT_MODE_ALL
             else -> Player.REPEAT_MODE_OFF
         }
+        if (PlayerManager.sendQueueCommand(QueueCommand.SetRepeat(nextMode))) return
         PlayerState.setRepeatMode(nextMode)
         SettingsManager.saveRepeatMode(
             when (nextMode) {
@@ -354,6 +389,7 @@ object PlaybackManager {
 
     fun next(fromError: Boolean = false) {
         PlayerManager.receiverEvents?.let { it.onSkip(+1); return }
+        if (PlayerManager.sendQueueCommand(QueueCommand.Next)) return
         val session = _session.value ?: return
         if (session.items.isEmpty()) return
 
@@ -375,6 +411,7 @@ object PlaybackManager {
 
     fun previous() {
         PlayerManager.receiverEvents?.let { it.onSkip(-1); return }
+        if (PlayerManager.sendQueueCommand(QueueCommand.Previous)) return
         val session = _session.value ?: return
         if (session.items.isEmpty()) return
 
@@ -403,6 +440,7 @@ object PlaybackManager {
     fun remove(index: Int) {
         val current = _session.value ?: return
         if (index !in current.items.indices) return
+        if (PlayerManager.sendQueueCommand(QueueCommand.Remove(queueKey(current.items[index])))) return
 
         val removedItem = current.items[index]
         val removedKey = queueKey(removedItem)

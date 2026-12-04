@@ -8,9 +8,12 @@ import android.util.Log
 import ir.hamrahang.app.cast.RemotePlaybackRouter
 import ir.hamrahang.app.cast.RemoteTarget
 import ir.hamrahang.tv.playback.PlaybackManager
+import ir.hamrahang.tv.playback.PlaybackSession
 import ir.hamrahang.tv.player.PlaybackState
 import ir.hamrahang.tv.player.PlayerManager
 import ir.hamrahang.tv.player.PlayerState
+import ir.hamrahang.tv.player.QueueCommand
+import ir.hamrahang.tv.remote.QueueCodec
 import ir.hamrahang.tv.remote.RemoteCrypto
 import ir.hamrahang.tv.remote.RemoteProtocol
 import kotlinx.coroutines.CoroutineScope
@@ -50,6 +53,8 @@ object TvLink : RemoteTarget {
     private var lyricsJob: Job? = null
 
     @Volatile private var ready = false
+    /** True while the TV owns the whole queue (it plays and manages it by itself). */
+    @Volatile private var handedOff = false
     /** Phone address as seen from the TV; used in URLs for phone-local files. */
     @Volatile private var localHost: String? = null
     /** The TV's address; only it may fetch phone-local files from the media server. */
@@ -246,6 +251,15 @@ object TvLink : RemoteTarget {
             RemoteProtocol.T_ERROR -> PlayerManager.onRemoteError()
             RemoteProtocol.T_SKIP ->
                 if (message.optInt("dir", 1) >= 0) PlaybackManager.next() else PlaybackManager.previous()
+            RemoteProtocol.T_NOW -> if (handedOff) PlaybackManager.syncRemoteIndex(message.optString("key"))
+            RemoteProtocol.T_ORDER -> if (handedOff) {
+                val array = message.optJSONArray("keys")
+                if (array != null) PlaybackManager.applyRemoteOrder((0 until array.length()).map { array.optString(it) })
+            }
+            RemoteProtocol.T_MODE -> if (handedOff) {
+                PlayerState.setShuffle(message.optBoolean("shuffle"))
+                PlayerState.setRepeatMode(message.optInt("repeat"))
+            }
             RemoteProtocol.T_BYE -> onLinkEnded()
         }
     }
@@ -254,6 +268,7 @@ object TvLink : RemoteTarget {
     private fun onLinkEnded() {
         if (!ready) return
         ready = false
+        handedOff = false
         lyricsJob?.cancel()
         closeSocket()
         val wasActive = RemotePlaybackRouter.isActive(this)
@@ -272,7 +287,7 @@ object TvLink : RemoteTarget {
                 }
                 .distinctUntilChanged()
                 .collect { body ->
-                    if (!body.isNullOrBlank()) {
+                    if (!handedOff && !body.isNullOrBlank()) {
                         send(RemoteProtocol.msg(RemoteProtocol.T_LYRICS) { put("body", body) })
                     }
                 }
@@ -285,6 +300,7 @@ object TvLink : RemoteTarget {
         url: String, mime: String?, title: String, artist: String?, artworkUrl: String?,
         isVideo: Boolean, startMs: Long, autoPlay: Boolean
     ) {
+        handedOff = false
         val info = PlayerState.playbackInfo.value
         val lyrics = info.lyrics?.takeIf { it.isNotBlank() }
             ?: info.lyricsEntries.firstOrNull { !it.body.isNullOrBlank() }?.body
@@ -301,6 +317,36 @@ object TvLink : RemoteTarget {
             put("id", info.mediaId.orEmpty())
             put("lyrics", lyrics.orEmpty())
         })
+    }
+
+    override fun handOffQueue(session: PlaybackSession, startMs: Long, autoPlay: Boolean): Boolean {
+        // Phone-local files cannot be resolved by the TV on its own: keep those item by item.
+        if (!ready || session.items.any { it.id.startsWith("device:") }) return false
+        val ui = PlayerState.uiState.value
+        handedOff = true
+        send(QueueCodec.encode(session, startMs, autoPlay, ui.shuffle, ui.repeatMode).put("t", RemoteProtocol.T_QUEUE_LOAD))
+        return true
+    }
+
+    override fun sendQueueCommand(command: QueueCommand) {
+        if (!handedOff) return
+        val message = RemoteProtocol.msg(RemoteProtocol.T_QCMD) {
+            when (command) {
+                QueueCommand.Next -> put("c", "next")
+                QueueCommand.Previous -> put("c", "prev")
+                is QueueCommand.SetShuffle -> { put("c", "shuffle"); put("on", command.enabled) }
+                is QueueCommand.SetRepeat -> { put("c", "repeat"); put("mode", command.mode) }
+                is QueueCommand.Jump -> { put("c", "jump"); put("key", command.key) }
+                is QueueCommand.Remove -> { put("c", "remove"); put("key", command.key) }
+                is QueueCommand.Reorder -> { put("c", "reorder"); put("keys", org.json.JSONArray(command.keys)) }
+                is QueueCommand.Add -> {
+                    // A phone-local file cannot be played by the TV; ignore it.
+                    if (command.item.id.startsWith("device:")) return@msg
+                    put("c", "add"); put("item", QueueCodec.encodeItem(command.item))
+                }
+            }
+        }
+        if (message.has("c")) send(message)
     }
 
     override fun resolveUrl(url: String): String? = LocalMediaServer.urlFor(url, localHost, remoteHost)

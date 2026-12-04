@@ -1,5 +1,7 @@
 package ir.hamrahang.app.cast
 
+import ir.hamrahang.tv.playback.PlaybackSession
+import ir.hamrahang.tv.player.QueueCommand
 import ir.hamrahang.tv.player.RemotePlayback
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -89,6 +91,13 @@ object RemotePlaybackRouter : RemotePlayback {
         active?.takeIf { it.isConnected }?.load(
             url, mime, title, artist, artworkUrl, isVideo, startMs, autoPlay
         )
+    }
+
+    override fun handOffQueue(session: PlaybackSession, startMs: Long, autoPlay: Boolean): Boolean =
+        active?.takeIf { it.isConnected }?.handOffQueue(session, startMs, autoPlay) ?: false
+
+    override fun sendQueueCommand(command: QueueCommand) {
+        active?.takeIf { it.isConnected }?.sendQueueCommand(command)
     }
 
     override fun resolveUrl(url: String): String? =
