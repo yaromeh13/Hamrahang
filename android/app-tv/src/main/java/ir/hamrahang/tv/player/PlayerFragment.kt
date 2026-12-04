@@ -34,6 +34,9 @@ import com.bumptech.glide.load.resource.bitmap.RoundedCorners
 import ir.hamrahang.tv.MainActivity
 import ir.hamrahang.tv.data.MediaSource
 import ir.hamrahang.tv.data.SourceOwner
+import ir.hamrahang.tv.data.local.ContentType
+import ir.hamrahang.tv.util.TvMediaPlaceholders
+import ir.hamrahang.tv.util.TvImageLoader
 import ir.hamrahang.tv.data.owner.OwnerRepository
 import ir.hamrahang.tv.playback.PlaybackManager
 import ir.hamrahang.tv.playback.PlaybackQueueAdapter
@@ -133,6 +136,9 @@ class PlayerFragment : Fragment(R.layout.fragment_player) {
     private lateinit var rowItemLyrics: LinearLayout
     private lateinit var playbackBackdrop: ImageView
     private var lastBackdropUrl: Any? = null
+    private var lastBackdropFallback: Int? = null
+    private var lastBackdropBlur: Boolean? = null
+    private var lastBackdropFull: Boolean? = null
     private var controllerVisibleBeforePanel = false
     private var isOverlayPanelOpen = false
     private var focusChangeListener: ViewTreeObserver.OnGlobalFocusChangeListener? = null
@@ -1659,25 +1665,31 @@ private fun closeQueuePanel() {
         }
     }
 
-    private fun setBackdrop(source: Any?, blur: Boolean = true, full: Boolean = true) {
+    private fun setBackdrop(
+        source: Any?,
+        fallback: Int,
+        blur: Boolean = true,
+        full: Boolean = true
+    ) {
+        if (source == lastBackdropUrl &&
+            fallback == lastBackdropFallback &&
+            blur == lastBackdropBlur &&
+            full == lastBackdropFull
+        ) return
 
-        if (source == lastBackdropUrl) return
         lastBackdropUrl = source
+        lastBackdropFallback = fallback
+        lastBackdropBlur = blur
+        lastBackdropFull = full
         playbackBackdrop.scaleType =
             if (full) ImageView.ScaleType.CENTER_CROP
             else ImageView.ScaleType.FIT_CENTER
-        val isEmpty = source == null || (source is String && source.isBlank())
-        if (isEmpty) {
-            playbackBackdrop.setImageResource(R.drawable.bg_default)
-            return
-        }
 
-        val request = Glide.with(playbackBackdrop)
-            .load(source)
-            .placeholder(R.drawable.bg_default)
-            .error(R.drawable.bg_default)
-            .fallback(R.drawable.bg_default)
-            .centerCrop()
+        val request = TvImageLoader.request(
+            playbackBackdrop,
+            source as? String,
+            fallback
+        )
 
         if (blur) {
             request.transform(jp.wasabeef.glide.transformations.BlurTransformation(70, 2))
@@ -1686,6 +1698,22 @@ private fun closeQueuePanel() {
         request
             .transition(com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions.withCrossFade(400))
             .into(playbackBackdrop)
+    }
+
+    /** Resolve the artwork fallback from the actual content, not audio/video alone. */
+    private fun placeholderFor(info: PlaybackInfoState): Int {
+        val contentType = PlayerManager.getCurrentMedia()?.contentType
+        if (contentType != null) {
+            return TvMediaPlaceholders.forContent(
+                contentType,
+                isVideoLive = contentType == ContentType.LIVE && info.mediaType == MediaType.VIDEO
+            )
+        }
+
+        // Direct remote single-item playback does not carry a ContentType.
+        return TvMediaPlaceholders.forContent(
+            if (info.mediaType == MediaType.VIDEO) ContentType.VIDEO else ContentType.SONG
+        )
     }
 /*
     private fun initPlayer(view: View, url: String) {
@@ -1858,20 +1886,12 @@ private fun closeQueuePanel() {
         )
 
         headerImgCover?.let { iv ->
-            val fallback = if (info.mediaType == MediaType.VIDEO) {
-                ir.hamrahang.core.R.drawable.bg_placeholder_video
-            } else {
-                ir.hamrahang.core.R.drawable.bg_placeholder_song
-            }
+            val fallback = placeholderFor(info)
             iv.visibility = View.VISIBLE
             iv.alpha = 1f
             iv.scaleType = ImageView.ScaleType.CENTER_CROP
-            Glide.with(iv)
-                .load(info.artwork)
+            TvImageLoader.request(iv, info.artwork as? String, fallback)
                 .centerCrop()
-                .placeholder(fallback)
-                .error(fallback)
-                .fallback(fallback)
                 .dontAnimate()
                 .into(iv)
         }
@@ -1929,7 +1949,7 @@ private fun applyVideoDisplayMode(
     info: PlaybackInfoState
 ) {
 
-        setBackdrop( info.artwork, blur = true, full = true )
+        val fallback = placeholderFor(info)\n        setBackdrop(info.artwork, fallback, blur = true, full = true)
         val isVideo = info.mediaType == MediaType.VIDEO
 
         if (!isVideo) {
@@ -1942,19 +1962,19 @@ private fun applyVideoDisplayMode(
             ui.videoCoverEnabled -> {
                 playerView?.visibility = View.GONE
                 playbackBackdrop.visibility = View.VISIBLE
-                setBackdrop( info.artwork, blur = false, full = false )
+                setBackdrop(info.artwork, fallback, blur = false, full = false)
             }
 
             ui.videoImageEnabled -> {
                 playerView?.visibility = View.VISIBLE
                 playbackBackdrop.visibility = View.GONE
-                setBackdrop( info.artwork, blur = false, full = true )
+                setBackdrop(info.artwork, fallback, blur = false, full = true)
             }
 
             else -> {
                 playerView?.visibility = View.GONE
                 playbackBackdrop.visibility = View.VISIBLE
-                setBackdrop( info.artwork, blur = true, full = true )
+                setBackdrop(info.artwork, fallback, blur = true, full = true)
             }
         }
     }
