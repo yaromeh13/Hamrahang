@@ -1949,7 +1949,7 @@ private fun applyVideoDisplayMode(
     info: PlaybackInfoState
 ) {
 
-        val fallback = placeholderFor(info)
+        val fallback = R.drawable.bg_default
         setBackdrop(info.artwork, fallback, blur = true, full = true)
         val isVideo = info.mediaType == MediaType.VIDEO
 
