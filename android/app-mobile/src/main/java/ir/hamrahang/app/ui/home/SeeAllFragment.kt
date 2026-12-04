@@ -212,7 +212,7 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
             updateLayoutButton()
             bound.grid.post { bindContent(next) }
         } else {
-            layoutButton?.isVisible = false
+            layoutButtonView?.isVisible = false
             if (selectedCategoryId == null) bindAllResults() else bound.grid.adapter = null
         }
     }
