@@ -7,6 +7,11 @@ import androidx.recyclerview.widget.RecyclerView
 import ir.hamrahang.tv.data.local.ContentType
 import ir.hamrahang.app.databinding.ItemMediaListBinding
 
+/** Every list row has a More button unless its section ID is listed here. */
+private val SECTIONS_WITHOUT_MORE = emptySet<String>()
+
+private fun hasMoreButton(sectionId: String) = sectionId !in SECTIONS_WITHOUT_MORE
+
 class MediaListAdapter(
     private val section: HomeSection,
     private val onClick: (HomeSection, Int) -> Unit,
@@ -39,7 +44,7 @@ class MediaListAdapter(
         val circle = adaptive && section.style == CardStyle.CIRCLE
         val wide = adaptive && !isAudio && section.style == CardStyle.WIDE
         binding.subtitle.isVisible = !circle
-        binding.songMore.isVisible = !adaptive || isAudio
+        binding.songMore.isVisible = hasMoreButton(section.id)
 
         val density = binding.root.resources.displayMetrics.density
         val rowSize = (ROW_HEIGHT_DP * density).toInt()

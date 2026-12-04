@@ -24,7 +24,6 @@ import ir.hamrahang.app.ui.VideoAutoPlayPreferences
 import ir.hamrahang.app.ui.player.PlaybackStarter
 import ir.hamrahang.app.ui.MoreSheetDialogFragment
 import ir.hamrahang.tv.data.local.ContentType
-import ir.hamrahang.tv.playback.PlaybackItem
 import kotlinx.coroutines.launch
 
 /** Shared full-list screen for Home sections and the TV/Radio live favorites tabs. */
@@ -134,22 +133,10 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
                 section = section,
                 onClick = ::onItemClick,
                 onMore = { clicked, index ->
-                    val card = clicked.cards.getOrNull(index)
-                    val type = card?.contentType
-                    if (card != null && type != null) {
-                        MoreSheetDialogFragment.show(
-                            parentFragmentManager,
-                            PlaybackItem(
-                                id = card.id,
-                                title = card.title,
-                                artwork = card.image,
-                                artists = card.artists,
-                                contentType = type
-                            ),
-                            clicked,
-                            index
-                        )
-                    }
+                    // Live channels need their media attached, which this builds.
+                    clicked.cards.getOrNull(index)
+                        ?.let(PlaybackStarter::toPlaybackItem)
+                        ?.let { MoreSheetDialogFragment.show(parentFragmentManager, it, clicked, index) }
                 },
                 adaptive = true
             )
