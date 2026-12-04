@@ -62,7 +62,7 @@ class DeviceAdapter(
                 view.findViewById(R.id.cardTitle), view.findViewById(R.id.cardSubtitle)
             )
         }
-        val view = inflater.inflate(R.layout.item_song_list, parent, false)
+        val view = inflater.inflate(R.layout.item_media_list, parent, false)
         val image = view.findViewById<ImageView>(R.id.artwork)
         // Video rows get a 16:9 thumbnail; the row itself is the same as for songs.
         if (video) image.layoutParams = image.layoutParams.apply { width = (135 * density).toInt() }

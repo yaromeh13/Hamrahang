@@ -12,9 +12,6 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
-import com.bumptech.glide.load.resource.bitmap.CenterCrop
-import com.bumptech.glide.load.resource.bitmap.CircleCrop
-import com.bumptech.glide.load.resource.bitmap.RoundedCorners
 import ir.hamrahang.app.R
 
 class CardAdapter(
@@ -98,34 +95,23 @@ class CardAdapter(
         holder.cardSubtitle.text = card.subtitle
         holder.cardSubtitle.isVisible = section.style != CardStyle.CIRCLE
 
-        val placeholder = CardPlaceholders.forCard(section, card)
-        val placeholderDrawable = requireNotNull(
-            holder.itemView.context.getDrawable(placeholder)
-        ).mutate()
+        val placeholderDrawable =
+            CardPlaceholders.drawable(holder.itemView.context, section, card)
         if (placeholderDrawable is LayerDrawable && placeholderDrawable.numberOfLayers > 1) {
-            // Tint only the centered preview icon; keep the dark placeholder surface unchanged.
-            val typeIcon = placeholderDrawable.getDrawable(1).mutate()
-            typeIcon.setTint(0xFF9697A1.toInt())
-            holder.cardTypeIcon.setImageDrawable(typeIcon)
+            holder.cardTypeIcon.setImageDrawable(placeholderDrawable.getDrawable(1))
         } else {
             holder.cardTypeIcon.setImageDrawable(null)
         }
 
-        val request = Glide.with(holder.cardImage)
-            .load(card.image?.takeIf { it.isNotBlank() })
-            .placeholder(placeholderDrawable)
-            .error(placeholderDrawable)
-            .fallback(placeholderDrawable)
-            // Crop for the current image box. A recycled view may still report
-            // its previous size until the next layout pass.
-            .override(imageWidth, imageHeight)
-        if (section.style == CardStyle.CIRCLE) {
-            // Circle for cover, error, and empty state so the dark plate stays round.
-            request.transform(CenterCrop(), CircleCrop()).into(holder.cardImage)
-        } else {
-            val radius = (8 * holder.itemView.resources.displayMetrics.density).toInt()
-            request.transform(CenterCrop(), RoundedCorners(radius)).into(holder.cardImage)
-        }
+        // Circle for cover, error, and empty state so the dark plate stays round.
+        CardPlaceholders.loadArtwork(
+            holder.cardImage,
+            card.image,
+            placeholderDrawable,
+            section.style == CardStyle.CIRCLE,
+            imageWidth,
+            imageHeight
+        )
 
         holder.itemView.setOnClickListener {
             val index = holder.bindingAdapterPosition

@@ -33,7 +33,7 @@ import ir.hamrahang.app.ui.home.CardMetrics
 import ir.hamrahang.app.ui.home.CardStyle
 import ir.hamrahang.app.ui.home.HomeCard
 import ir.hamrahang.app.ui.home.HomeSection
-import ir.hamrahang.app.ui.home.SongListAdapter
+import ir.hamrahang.app.ui.home.MediaListAdapter
 import ir.hamrahang.app.ui.MoreSheetDialogFragment
 import ir.hamrahang.app.ui.AudioAutoPlayPreferences
 import ir.hamrahang.app.ui.VideoAutoPlayPreferences
@@ -263,7 +263,7 @@ class ArtistFragment : Fragment(R.layout.fragment_artist) {
         )
         binding.topSongsSection.visibility = if (topSongs.isEmpty()) View.GONE else View.VISIBLE
         binding.topSongs.layoutManager = LinearLayoutManager(requireContext())
-        binding.topSongs.adapter = SongListAdapter(
+        binding.topSongs.adapter = MediaListAdapter(
             section = topSection,
             onClick = { section, index ->
                 openArtistCard(section, index)

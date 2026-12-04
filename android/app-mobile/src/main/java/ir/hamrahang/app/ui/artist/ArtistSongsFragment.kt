@@ -11,7 +11,7 @@ import ir.hamrahang.app.databinding.FragmentSeeAllBinding
 import ir.hamrahang.app.ui.home.CardStyle
 import ir.hamrahang.app.ui.home.HomeCard
 import ir.hamrahang.app.ui.home.HomeSection
-import ir.hamrahang.app.ui.home.SongListAdapter
+import ir.hamrahang.app.ui.home.MediaListAdapter
 import ir.hamrahang.app.ui.MoreSheetDialogFragment
 import ir.hamrahang.app.ui.AudioAutoPlayPreferences
 import ir.hamrahang.app.MainActivity
@@ -61,7 +61,7 @@ class ArtistSongsFragment : Fragment(R.layout.fragment_see_all) {
                         )
                     }
                 )
-                binding.grid.adapter = SongListAdapter(
+                binding.grid.adapter = MediaListAdapter(
                     section = section,
                     onClick = { clicked, index ->
                         val card = clicked.cards.getOrNull(index)

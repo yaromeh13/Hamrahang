@@ -37,7 +37,7 @@ import ir.hamrahang.app.ui.home.HomeCard
 import ir.hamrahang.app.ui.home.HomeSection
 import ir.hamrahang.app.ui.home.DetailPlaybackQueue
 import ir.hamrahang.app.ui.home.DetailPlaybackQueueStore
-import ir.hamrahang.app.ui.home.SongListAdapter
+import ir.hamrahang.app.ui.home.MediaListAdapter
 import ir.hamrahang.app.ui.player.ArtworkAtmosphere
 import ir.hamrahang.app.ui.player.LyricsTypography
 import ir.hamrahang.app.ui.MoreSheetDialogFragment
@@ -933,7 +933,7 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
         updateSingleMediaPlayButton()
     }
 
-    private fun createTracksAdapter(next: HomeSection) = SongListAdapter(
+    private fun createTracksAdapter(next: HomeSection) = MediaListAdapter(
         section = next,
         onClick = { clicked, index ->
             val card = clicked.cards.getOrNull(index)
@@ -975,7 +975,7 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
             if (card != null && type != null) {
                 MoreSheetDialogFragment.show(
                     parentFragmentManager,
-                    PlaybackStarter.toPlaybackItem(card) ?: return@SongListAdapter,
+                    PlaybackStarter.toPlaybackItem(card) ?: return@MediaListAdapter,
                     clicked,
                     index
                 )

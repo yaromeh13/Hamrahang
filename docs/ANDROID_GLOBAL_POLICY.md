@@ -874,7 +874,11 @@ The fractional values intentionally allow part of the next card to remain visibl
 | Portrait | 3 | 3 | 2 |
 | Landscape | 4 | 5 | 3 |
 
-- **Intentional list exception:** a See All section whose items are all Songs and/or Podcasts is displayed as a vertical track list (`SongListAdapter`), not as a grid, in both orientations. The grid column counts above do not apply to it; track-line artwork follows section 8.
+- **See All list or grid:** every See All section supports both layouts. A toolbar button opposite Back switches between them; its icon shows the layout it switches to. The grid column counts above apply to the grid layout.
+- The default is a grid. Only the section IDs in `LIST_BY_DEFAULT` (`ui/home/SeeAllLayout.kt`) open as a list: `home_song`, `home_latest_songs`, `home_history_songs`, `home_favorite_songs`, `home_latest_podcasts`, `home_favorite_podcasts`. The layout is chosen by section ID, not by content.
+- The user's choice is never saved. It lasts while that See All screen stays open (including rotation, returning from a detail or player screen, and switching the TV/Radio tabs); opening the screen again uses the default. Keep the first visible item when switching.
+- List rows use the shared `MediaListAdapter` and `item_media_list.xml`. In See All (`adaptive = true`) the artwork follows the section style: square, circle (title only), or 16:9 for wide non-audio items. Songs and Podcasts are always square. Artwork priority and placeholders follow section 8, and cards and rows share `CardPlaceholders.loadArtwork`. The more button is shown only for Songs and Podcasts.
+- List and grid use the same click and auto-play handling.
 - The orientation-only source of truth is `android/app-mobile/src/main/java/ir/hamrahang/app/ui/home/CardMetrics.kt`.
 - Device/window width naturally affects physical card size through the configuration-driven formula in section 33.1; it must not select a separate phone/tablet card-count or column-count profile.
 

@@ -288,4 +288,6 @@
     <string name="remote_pair_message">کدی را که روی تلویزیون نمایش داده شده وارد کنید.</string>
     <string name="remote_pair_wrong">کد اشتباه است. تلویزیون را بررسی کنید و دوباره تلاش کنید.</string>
     <string name="remote_pair_hint">کد ۶ رقمی</string>
+    <string name="see_all_show_grid">نمایش شبکه‌ای</string>
+    <string name="see_all_show_list">نمایش لیستی</string>
 </resources>

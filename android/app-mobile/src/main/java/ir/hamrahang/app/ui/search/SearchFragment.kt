@@ -344,7 +344,7 @@ private class SearchResultsAdapter(
             }
             HeaderHolder(title)
         } else {
-            ItemHolder(inflater.inflate(R.layout.item_song_list, parent, false))
+            ItemHolder(inflater.inflate(R.layout.item_media_list, parent, false))
         }
     }
 

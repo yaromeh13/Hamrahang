@@ -296,4 +296,6 @@
     <string name="remote_pair_message">Enter the code shown on the TV.</string>
     <string name="remote_pair_wrong">Wrong code. Check the TV and try again.</string>
     <string name="remote_pair_hint">6-digit code</string>
+    <string name="see_all_show_grid">Show as grid</string>
+    <string name="see_all_show_list">Show as list</string>
 </resources>

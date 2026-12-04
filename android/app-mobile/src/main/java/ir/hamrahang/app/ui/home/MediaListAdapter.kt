@@ -1,0 +1,76 @@
+package ir.hamrahang.app.ui.home
+
+import android.view.LayoutInflater
+import android.view.ViewGroup
+import androidx.core.view.isVisible
+import androidx.recyclerview.widget.RecyclerView
+import ir.hamrahang.tv.data.local.ContentType
+import ir.hamrahang.app.databinding.ItemMediaListBinding
+
+class MediaListAdapter(
+    private val section: HomeSection,
+    private val onClick: (HomeSection, Int) -> Unit,
+    private val onMore: (HomeSection, Int) -> Unit,
+    /**
+     * Shape each row from the section style and content type, as cards do.
+     * Off for screens that only list tracks.
+     */
+    private val adaptive: Boolean = false
+) : RecyclerView.Adapter<MediaListAdapter.Holder>() {
+
+    class Holder(val binding: ItemMediaListBinding) : RecyclerView.ViewHolder(binding.root)
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
+        val binding = ItemMediaListBinding.inflate(
+            LayoutInflater.from(parent.context), parent, false
+        )
+        return Holder(binding)
+    }
+
+    override fun getItemCount(): Int = section.cards.size
+
+    override fun onBindViewHolder(holder: Holder, position: Int) {
+        val card = section.cards[position]
+        val binding = holder.binding
+        binding.title.text = card.title
+        binding.subtitle.text = card.subtitle
+        val isAudio = card.contentType == ContentType.SONG ||
+            card.contentType == ContentType.PODCAST
+        val circle = adaptive && section.style == CardStyle.CIRCLE
+        val wide = adaptive && !isAudio && section.style == CardStyle.WIDE
+        binding.subtitle.isVisible = !circle
+        binding.songMore.isVisible = !adaptive || isAudio
+
+        val density = binding.root.resources.displayMetrics.density
+        val rowSize = (ROW_HEIGHT_DP * density).toInt()
+        val height = if (circle) (CIRCLE_SIZE_DP * density).toInt() else rowSize
+        val width = if (wide) (rowSize * 16f / 9f).toInt() else height
+        val params = binding.artwork.layoutParams as ViewGroup.MarginLayoutParams
+        params.width = width
+        params.height = height
+        params.marginStart = if (circle) (rowSize - height) / 2 else 0
+        binding.artwork.layoutParams = params
+
+        CardPlaceholders.loadArtwork(
+            binding.artwork,
+            card.image,
+            CardPlaceholders.drawable(binding.root.context, section, card),
+            circle,
+            width,
+            height
+        )
+        holder.itemView.setOnClickListener {
+            val index = holder.bindingAdapterPosition
+            if (index != RecyclerView.NO_POSITION) onClick(section, index)
+        }
+        binding.songMore.setOnClickListener {
+            val index = holder.bindingAdapterPosition
+            if (index != RecyclerView.NO_POSITION) onMore(section, index)
+        }
+    }
+
+    private companion object {
+        const val ROW_HEIGHT_DP = 76
+        const val CIRCLE_SIZE_DP = 64
+    }
+}

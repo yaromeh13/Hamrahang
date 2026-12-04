@@ -2,6 +2,7 @@ package ir.hamrahang.app.ui.home
 
 import android.content.res.Configuration
 import android.os.Bundle
+import android.view.MenuItem
 import android.view.View
 import androidx.core.os.bundleOf
 import androidx.core.view.isVisible
@@ -12,6 +13,8 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.color.MaterialColors
 import ir.hamrahang.app.R
 import ir.hamrahang.app.MainActivity
 import ir.hamrahang.app.databinding.FragmentSeeAllBinding
@@ -33,6 +36,9 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
     private var latestData: HomeData? = null
     private var isLiveFavorites = false
     private var selectedLiveVideo = true
+    /** The user's choice lasts only while this screen stays open; it is never saved. */
+    private val chosenLayouts = mutableMapOf<String, SeeAllLayout>()
+    private var layoutButton: MenuItem? = null
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         val bound = FragmentSeeAllBinding.bind(view)
@@ -52,6 +58,15 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
         }
 
         bound.toolbar.setNavigationOnClickListener { parentFragmentManager.popBackStack() }
+        // The toolbar places the action opposite the back button in RTL and LTR.
+        layoutButton = bound.toolbar.menu.add(R.string.see_all_show_grid).apply {
+            setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
+            isVisible = false
+            setOnMenuItemClickListener {
+                toggleLayout()
+                true
+            }
+        }
         bound.liveTypeTabs.isVisible = isLiveFavorites
         bound.tvTab.setOnClickListener {
             selectedLiveVideo = true
@@ -75,6 +90,7 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
                         bound.toolbar.title = next.title
                         bound.empty.isVisible = next.cards.isEmpty()
                         bound.grid.isVisible = next.cards.isNotEmpty()
+                        updateLayoutButton()
                         if (next.cards.isEmpty()) bound.grid.adapter = null
                         else bound.grid.post { bindContent(next) }
                     }
@@ -93,6 +109,7 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
         bound.toolbar.title = next.title
         bound.empty.isVisible = next.cards.isEmpty()
         bound.grid.isVisible = next.cards.isNotEmpty()
+        updateLayoutButton()
         if (next.cards.isEmpty()) {
             bound.grid.adapter = null
         } else {
@@ -110,28 +127,12 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
         val bound = binding ?: return
         if (!isAdded || section.cards.isEmpty()) return
         val list = bound.grid
-        val queueStyle = section.cards.all {
-            it.contentType == ContentType.SONG || it.contentType == ContentType.PODCAST
-        }
-        if (queueStyle) {
+        if (layoutFor(section.id) == SeeAllLayout.LIST) {
             val state = list.layoutManager?.onSaveInstanceState()
             list.layoutManager = LinearLayoutManager(requireContext())
-            list.adapter = SongListAdapter(
+            list.adapter = MediaListAdapter(
                 section = section,
-                onClick = { clicked, index ->
-                    val card = clicked.cards.getOrNull(index)
-                    val type = card?.contentType
-                    if (
-                        card != null &&
-                        type != null &&
-                        !AudioAutoPlayPreferences.isEnabled(requireContext()) &&
-                        (type == ContentType.SONG || type == ContentType.PODCAST)
-                    ) {
-                        (activity as? MainActivity)?.openAudioDetail(card.id, type, clicked, index)
-                    } else {
-                        PlaybackStarter.open(requireContext(), clicked, index)
-                    }
-                },
+                onClick = ::onItemClick,
                 onMore = { clicked, index ->
                     val card = clicked.cards.getOrNull(index)
                     val type = card?.contentType
@@ -149,7 +150,8 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
                             index
                         )
                     }
-                }
+                },
+                adaptive = true
             )
             state?.let { list.layoutManager?.onRestoreInstanceState(it) }
             return
@@ -167,63 +169,100 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
         list.adapter = CardAdapter(
             section = section,
             cardWidth = cellWidth,
-            onClick = { clicked, index ->
-                if (clicked.id == FAVORITE_LIVE_TV_SECTION_ID ||
-                    clicked.id == FAVORITE_LIVE_RADIO_SECTION_ID
-                ) {
-                    val channels = viewModel.data.value.liveChannels
-                    channels.firstOrNull { it.id == clicked.cards.getOrNull(index)?.id }?.let { live ->
-                        when {
-                            live.isVideo && !VideoAutoPlayPreferences.isEnabled(requireContext()) ->
-                                (activity as? MainActivity)?.openVideoDetail(
-                                    "live_${live.id}", live.title, live.owner?.name.orEmpty(), live.thumb, ContentType.LIVE
-                                )
-                            !live.isVideo && !AudioAutoPlayPreferences.isEnabled(requireContext()) ->
-                                (activity as? MainActivity)?.openLiveDetail(live.id, live, channels)
-                            else -> LivePlayback.play(requireContext(), live, channels)
-                        }
-                    }
-                } else if (clicked.style == CardStyle.CIRCLE) {
-                    clicked.cards.getOrNull(index)?.let { card ->
-                        (activity as? MainActivity)?.openArtist(card.id)
-                    }
-                } else {
-                    val card = clicked.cards.getOrNull(index)
-                    val type = card?.contentType
-                    if (card != null && type != null) {
-                        val openAudioDetail = !AudioAutoPlayPreferences.isEnabled(requireContext()) &&
-                            (type == ContentType.SONG || type == ContentType.PODCAST)
-                        val openVideoInline = !VideoAutoPlayPreferences.isEnabled(requireContext()) &&
-                            (type == ContentType.VIDEO || type == ContentType.MUSICVIDEO)
-                        when {
-                            type == ContentType.PLAYLIST ->
-                                (activity as? MainActivity)?.openPlaylist(card.id)
-                            type == ContentType.ALBUM ->
-                                (activity as? MainActivity)?.openAlbum(card.id)
-                            openAudioDetail -> (activity as? MainActivity)?.openAudioDetail(card.id, type, clicked, index)
-                            openVideoInline -> {
-                                (activity as? MainActivity)?.openVideoDetail(card.id, card.title, card.subtitle, card.image, type)
-                            }
-                            else -> PlaybackStarter.open(requireContext(), clicked, index)
-                        }
-                    } else if (card != null) {
-                        when {
-                            clicked.id.contains("album", ignoreCase = true) ->
-                                (activity as? MainActivity)?.openAlbum(card.id)
-                            clicked.id.contains("playlist", ignoreCase = true) ->
-                                (activity as? MainActivity)?.openPlaylist(card.id)
-                        }
-                    }
-                }
-            },
+            onClick = ::onItemClick,
             fillCell = true
         )
         state?.let { list.layoutManager?.onRestoreInstanceState(it) }
         list.post { list.adapter?.notifyDataSetChanged() }
     }
 
+    private fun layoutFor(sectionId: String): SeeAllLayout =
+        chosenLayouts[sectionId] ?: defaultSeeAllLayout(sectionId)
+
+    private fun toggleLayout() {
+        val current = section ?: return
+        val list = binding?.grid ?: return
+        val first = (list.layoutManager as? LinearLayoutManager)
+            ?.findFirstVisibleItemPosition() ?: RecyclerView.NO_POSITION
+        chosenLayouts[current.id] = if (layoutFor(current.id) == SeeAllLayout.LIST) {
+            SeeAllLayout.GRID
+        } else {
+            SeeAllLayout.LIST
+        }
+        updateLayoutButton()
+        bindContent(current)
+        if (first != RecyclerView.NO_POSITION) {
+            (list.layoutManager as? LinearLayoutManager)?.scrollToPositionWithOffset(first, 0)
+        }
+    }
+
+    /** The button shows the layout it switches to. */
+    private fun updateLayoutButton() {
+        val current = section ?: return
+        val button = layoutButton ?: return
+        val isList = layoutFor(current.id) == SeeAllLayout.LIST
+        button.setIcon(if (isList) R.drawable.ic_view_grid else R.drawable.ic_see_all_list)
+        button.setTitle(if (isList) R.string.see_all_show_grid else R.string.see_all_show_list)
+        button.icon?.mutate()?.setTint(
+            MaterialColors.getColor(requireView(), com.google.android.material.R.attr.colorOnSurface)
+        )
+        button.isVisible = current.cards.isNotEmpty()
+    }
+
+    /** Click and auto-play behavior shared by the list and the grid. */
+    private fun onItemClick(clicked: HomeSection, index: Int) {
+        if (clicked.id == FAVORITE_LIVE_TV_SECTION_ID ||
+            clicked.id == FAVORITE_LIVE_RADIO_SECTION_ID
+        ) {
+            val channels = viewModel.data.value.liveChannels
+            channels.firstOrNull { it.id == clicked.cards.getOrNull(index)?.id }?.let { live ->
+                when {
+                    live.isVideo && !VideoAutoPlayPreferences.isEnabled(requireContext()) ->
+                        (activity as? MainActivity)?.openVideoDetail(
+                            "live_${live.id}", live.title, live.owner?.name.orEmpty(), live.thumb, ContentType.LIVE
+                        )
+                    !live.isVideo && !AudioAutoPlayPreferences.isEnabled(requireContext()) ->
+                        (activity as? MainActivity)?.openLiveDetail(live.id, live, channels)
+                    else -> LivePlayback.play(requireContext(), live, channels)
+                }
+            }
+        } else if (clicked.style == CardStyle.CIRCLE) {
+            clicked.cards.getOrNull(index)?.let { card ->
+                (activity as? MainActivity)?.openArtist(card.id)
+            }
+        } else {
+            val card = clicked.cards.getOrNull(index)
+            val type = card?.contentType
+            if (card != null && type != null) {
+                val openAudioDetail = !AudioAutoPlayPreferences.isEnabled(requireContext()) &&
+                    (type == ContentType.SONG || type == ContentType.PODCAST)
+                val openVideoInline = !VideoAutoPlayPreferences.isEnabled(requireContext()) &&
+                    (type == ContentType.VIDEO || type == ContentType.MUSICVIDEO)
+                when {
+                    type == ContentType.PLAYLIST ->
+                        (activity as? MainActivity)?.openPlaylist(card.id)
+                    type == ContentType.ALBUM ->
+                        (activity as? MainActivity)?.openAlbum(card.id)
+                    openAudioDetail -> (activity as? MainActivity)?.openAudioDetail(card.id, type, clicked, index)
+                    openVideoInline -> {
+                        (activity as? MainActivity)?.openVideoDetail(card.id, card.title, card.subtitle, card.image, type)
+                    }
+                    else -> PlaybackStarter.open(requireContext(), clicked, index)
+                }
+            } else if (card != null) {
+                when {
+                    clicked.id.contains("album", ignoreCase = true) ->
+                        (activity as? MainActivity)?.openAlbum(card.id)
+                    clicked.id.contains("playlist", ignoreCase = true) ->
+                        (activity as? MainActivity)?.openPlaylist(card.id)
+                }
+            }
+        }
+    }
+
     override fun onDestroyView() {
         binding = null
+        layoutButton = null
         super.onDestroyView()
     }
 
