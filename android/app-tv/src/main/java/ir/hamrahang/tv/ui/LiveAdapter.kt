@@ -11,8 +11,10 @@ import com.bumptech.glide.load.resource.bitmap.CenterCrop
 import com.bumptech.glide.load.resource.bitmap.RoundedCorners
 import ir.hamrahang.tv.MainActivity
 import ir.hamrahang.tv.R
+import ir.hamrahang.tv.data.local.ContentType
 import ir.hamrahang.tv.data.live.LiveItem
 import ir.hamrahang.tv.util.TvImageLoader
+import ir.hamrahang.tv.util.TvMediaPlaceholders
 
 class LiveAdapter(
     private var items: List<LiveItem>,
@@ -42,7 +44,7 @@ class LiveAdapter(
         holder.title.text = item.title
         holder.subtitle.text = ""
 
-        TvImageLoader.request(holder.cover, item.thumb, R.drawable.ic_live)
+        TvImageLoader.request(holder.cover, item.thumb, TvMediaPlaceholders.forContent(ContentType.LIVE, item.isVideo))
             .transform(CenterCrop(), RoundedCorners(7))
             .into(holder.cover)
 

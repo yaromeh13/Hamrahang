@@ -8,8 +8,10 @@ import android.widget.TextView
 import androidx.annotation.LayoutRes
 import androidx.recyclerview.widget.RecyclerView
 import ir.hamrahang.tv.util.TvImageLoader
+import ir.hamrahang.tv.util.TvMediaPlaceholders
 import ir.hamrahang.tv.domain.artist.Artist
 import ir.hamrahang.tv.R
+import ir.hamrahang.tv.data.local.ContentType
 import ir.hamrahang.tv.util.displayTitle
 
 
@@ -43,7 +45,7 @@ class ArtistAdapter(
         holder.name.text = item.displayTitle()
         //holder.subname.text = item.title
 
-        TvImageLoader.request(holder.image, item.thumb, R.drawable.ic_artist)
+        TvImageLoader.request(holder.image, item.thumb, TvMediaPlaceholders.forContent(ContentType.ARTIST))
             .circleCrop()
             .into(holder.image)
 

@@ -12,6 +12,6 @@
     <item
         android:width="44dp"
         android:height="44dp"
-        android:drawable="@drawable/ic_radio"
+        android:drawable="@drawable/shared_ic_podcast"
         android:gravity="center" />
 </layer-list>

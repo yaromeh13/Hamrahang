@@ -1,18 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item>
-        <shape android:shape="rectangle">
+        <shape android:shape="oval">
             <!-- Base canvas: the icon keeps this proportion when the drawable is scaled. -->
             <size
                 android:width="100dp"
                 android:height="100dp" />
             <solid android:color="#222222" />
-            <corners android:radius="8dp" />
         </shape>
     </item>
     <item
-        android:width="34dp"
-        android:height="34dp"
-        android:drawable="@drawable/ic_playlist"
+        android:width="40dp"
+        android:height="40dp"
+        android:drawable="@drawable/shared_ic_artist"
         android:gravity="center" />
 </layer-list>

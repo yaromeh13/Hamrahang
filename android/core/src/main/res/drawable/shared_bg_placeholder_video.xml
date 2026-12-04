@@ -13,6 +13,6 @@
     <item
         android:width="32dp"
         android:height="32dp"
-        android:drawable="@drawable/ic_video"
+        android:drawable="@drawable/shared_ic_video"
         android:gravity="center" />
 </layer-list>

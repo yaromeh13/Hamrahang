@@ -9,9 +9,11 @@ import android.widget.TextView
 import androidx.annotation.LayoutRes
 import androidx.recyclerview.widget.RecyclerView
 import ir.hamrahang.tv.util.TvImageLoader
+import ir.hamrahang.tv.util.TvMediaPlaceholders
 import com.bumptech.glide.load.resource.bitmap.CenterCrop
 import com.bumptech.glide.load.resource.bitmap.RoundedCorners
 import ir.hamrahang.tv.R
+import ir.hamrahang.tv.data.local.ContentType
 import ir.hamrahang.tv.domain.podcast.Podcast
 import ir.hamrahang.tv.util.displayTitle
 
@@ -45,7 +47,7 @@ class PodcastAdapter(
             it.displayTitle()
         }
 
-        TvImageLoader.request(holder.cover, item.thumb, R.drawable.ic_song)
+        TvImageLoader.request(holder.cover, item.thumb, TvMediaPlaceholders.forContent(ContentType.PODCAST))
             .transform(CenterCrop(), RoundedCorners(7))
             .into(holder.cover)
 

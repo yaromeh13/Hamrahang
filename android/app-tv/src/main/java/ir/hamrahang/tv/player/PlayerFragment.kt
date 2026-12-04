@@ -1859,9 +1859,9 @@ private fun closeQueuePanel() {
 
         headerImgCover?.let { iv ->
             val fallback = if (info.mediaType == MediaType.VIDEO) {
-                R.drawable.ic_video
+                R.drawable.bg_placeholder_video
             } else {
-                R.drawable.ic_song
+                R.drawable.bg_placeholder_song
             }
             iv.visibility = View.VISIBLE
             iv.alpha = 1f
@@ -1869,9 +1869,9 @@ private fun closeQueuePanel() {
             Glide.with(iv)
                 .load(info.artwork)
                 .centerCrop()
-                .placeholder(R.drawable.card_bg)
-                .error(R.drawable.card_bg)
-                .fallback(R.drawable.card_bg)
+                .placeholder(fallback)
+                .error(fallback)
+                .fallback(fallback)
                 .dontAnimate()
                 .into(iv)
         }
