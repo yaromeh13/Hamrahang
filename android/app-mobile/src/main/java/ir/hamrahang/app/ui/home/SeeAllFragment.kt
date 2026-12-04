@@ -242,6 +242,7 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        binding?.toolbar?.post { updateLayoutButton() }
         val current = section ?: return
         binding?.grid?.post { bindContent(current) }
     }
@@ -310,9 +311,14 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
         val isList = layoutFor(current.id) == SeeAllLayout.LIST
         button.setIcon(if (isList) R.drawable.ic_view_grid else R.drawable.ic_view_list)
         button.setTitle(if (isList) R.string.see_all_show_grid else R.string.see_all_show_list)
-        button.icon?.mutate()?.setTint(
-            MaterialColors.getColor(requireView(), com.google.android.material.R.attr.colorOnSurface)
-        )
+        button.icon?.mutate()?.apply {
+            // MenuItem icons do not inherit the Toolbar's layout direction automatically.
+            // Apply it explicitly so autoMirrored drawables behave like ImageButtons in DeviceLibrary.
+            setLayoutDirection(binding?.toolbar?.layoutDirection ?: View.LAYOUT_DIRECTION_LTR)
+            setTint(
+                MaterialColors.getColor(requireView(), com.google.android.material.R.attr.colorOnSurface)
+            )
+        }
         button.isVisible = current.cards.isNotEmpty()
     }
 
