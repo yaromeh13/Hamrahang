@@ -308,7 +308,7 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
         val current = section ?: return
         val button = layoutButton ?: return
         val isList = layoutFor(current.id) == SeeAllLayout.LIST
-        button.setIcon(if (isList) R.drawable.ic_view_grid else R.drawable.ic_see_all_list)
+        button.setIcon(if (isList) R.drawable.ic_view_grid else R.drawable.ic_view_list)
         button.setTitle(if (isList) R.string.see_all_show_grid else R.string.see_all_show_list)
         button.icon?.mutate()?.setTint(
             MaterialColors.getColor(requireView(), com.google.android.material.R.attr.colorOnSurface)
