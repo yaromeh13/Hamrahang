@@ -135,11 +135,11 @@ class HeroWidget(
                         showItem()
 
                         bindItemTitle(podcast.displayTitle(), podcast.name)
-                        bindHeroArt(ImageResolver.hero(podcast.meta), ir.hamrahang.core.R.drawable.ic_song)
+                        bindHeroArt(ImageResolver.hero(podcast.meta), ir.hamrahang.core.R.drawable.ic_podcast)
                         TvImageLoader.request(
                             itemCover,
                             podcast.thumb,
-                            ir.hamrahang.core.R.drawable.ic_song
+                            ir.hamrahang.core.R.drawable.ic_podcast
                         ).transform(
                             CenterCrop(),
                             RoundedCorners(24)
