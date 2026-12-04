@@ -1949,7 +1949,8 @@ private fun applyVideoDisplayMode(
     info: PlaybackInfoState
 ) {
 
-        val fallback = placeholderFor(info)\n        setBackdrop(info.artwork, fallback, blur = true, full = true)
+        val fallback = placeholderFor(info)
+        setBackdrop(info.artwork, fallback, blur = true, full = true)
         val isVideo = info.mediaType == MediaType.VIDEO
 
         if (!isVideo) {
