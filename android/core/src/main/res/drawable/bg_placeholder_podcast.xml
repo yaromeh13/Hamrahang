@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <size android:width="100dp" android:height="100dp" />
+            <solid android:color="#222222" />
+            <corners android:radius="8dp" />
+        </shape>
+    </item>
+    <item android:width="44dp" android:height="44dp" android:drawable="@drawable/ic_podcast" android:gravity="center" />
+</layer-list>
