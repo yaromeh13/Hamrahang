@@ -2,8 +2,10 @@ package ir.hamrahang.app.ui.home
 
 import android.content.res.Configuration
 import android.os.Bundle
+import android.util.TypedValue
 import android.view.MenuItem
-import android.view.View
+import android.view.ViewGroup
+import androidx.appcompat.widget.AppCompatImageButton
 import androidx.core.os.bundleOf
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
@@ -45,6 +47,7 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
     /** The user's choice lasts only while this screen stays open; it is never saved. */
     private val chosenLayouts = mutableMapOf<String, SeeAllLayout>()
     private var layoutButton: MenuItem? = null
+    private var layoutButtonView: AppCompatImageButton? = null
     private val searchViewModel: SearchViewModel by viewModels()
     private var searchQuery: String? = null
     private var categories: List<SearchCategory> = emptyList()
@@ -73,14 +76,30 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
         }
 
         bound.toolbar.setNavigationOnClickListener { parentFragmentManager.popBackStack() }
-        // The toolbar places the action opposite the back button in RTL and LTR.
+        // Use a real ImageButton like DeviceLibrary so the View handles drawable direction.
+        val buttonSize = (48 * resources.displayMetrics.density).toInt()
+        val buttonView = AppCompatImageButton(requireContext()).apply {
+            layoutParams = ViewGroup.LayoutParams(buttonSize, buttonSize)
+            scaleType = android.widget.ImageView.ScaleType.CENTER
+            imageTintList = android.content.res.ColorStateList.valueOf(
+                MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurface)
+            )
+            val selectableBackground = TypedValue()
+            if (context.theme.resolveAttribute(
+                    android.R.attr.selectableItemBackgroundBorderless,
+                    selectableBackground,
+                    true
+                )
+            ) {
+                setBackgroundResource(selectableBackground.resourceId)
+            }
+            setOnClickListener { toggleLayout() }
+        }
+        layoutButtonView = buttonView
         layoutButton = bound.toolbar.menu.add(R.string.see_all_show_grid).apply {
             setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
+            actionView = buttonView
             isVisible = false
-            setOnMenuItemClickListener {
-                toggleLayout()
-                true
-            }
         }
         bound.tabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
             override fun onTabSelected(tab: TabLayout.Tab) {
@@ -312,20 +331,13 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
         val iconRes = if (isList) R.drawable.ic_view_grid else R.drawable.ic_view_list
         button.setTitle(if (isList) R.string.see_all_show_grid else R.string.see_all_show_list)
 
-        // MenuItem icons are not hosted by an ImageView like DeviceLibrary's toggle.
-        // Recreate the drawable on every refresh so a locale change cannot leave
-        // a previously cached drawable with the old layout direction.
-        val toolbar = binding?.toolbar
-        val icon = androidx.appcompat.content.res.AppCompatResources.getDrawable(
-            requireContext(), iconRes
-        )?.mutate()
-        icon?.apply {
-            setLayoutDirection(toolbar?.layoutDirection ?: View.LAYOUT_DIRECTION_LTR)
-            setTint(
-                MaterialColors.getColor(requireView(), com.google.android.material.R.attr.colorOnSurface)
+        layoutButtonView?.apply {
+            setImageResource(iconRes)
+            contentDescription = getString(
+                if (isList) R.string.see_all_show_grid else R.string.see_all_show_list
             )
+            isVisible = current.cards.isNotEmpty()
         }
-        button.icon = icon
         button.isVisible = current.cards.isNotEmpty()
     }
 
@@ -388,6 +400,7 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
     override fun onDestroyView() {
         binding = null
         layoutButton = null
+        layoutButtonView = null
         super.onDestroyView()
     }
 
