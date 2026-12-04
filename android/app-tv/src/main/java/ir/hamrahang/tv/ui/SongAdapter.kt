@@ -9,10 +9,12 @@ import android.widget.TextView
 import androidx.annotation.LayoutRes
 import androidx.recyclerview.widget.RecyclerView
 import ir.hamrahang.tv.util.TvImageLoader
+import ir.hamrahang.tv.util.TvMediaPlaceholders
 import com.bumptech.glide.load.resource.bitmap.CenterCrop
 import com.bumptech.glide.load.resource.bitmap.RoundedCorners
 import ir.hamrahang.tv.domain.song.Song
 import ir.hamrahang.tv.R
+import ir.hamrahang.tv.data.local.ContentType
 import ir.hamrahang.tv.util.displayTitle
 
 
@@ -49,7 +51,7 @@ class SongAdapter(
         holder.title.text = item.displayTitle()
         //holder.artist.text = item.artists.joinToString(" - ") { it.displayTitle() }
 
-        TvImageLoader.request(holder.cover, item.thumb, R.drawable.bg_placeholder_song)
+        TvImageLoader.request(holder.cover, item.thumb, TvMediaPlaceholders.forContent(ContentType.SONG))
             .transform(CenterCrop(), RoundedCorners(7))
             .into(holder.cover)
 

@@ -7,12 +7,14 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import ir.hamrahang.tv.util.TvImageLoader
+import ir.hamrahang.tv.util.TvMediaPlaceholders
 import android.widget.TextView
 import androidx.annotation.LayoutRes
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.load.resource.bitmap.CenterCrop
 import com.bumptech.glide.load.resource.bitmap.RoundedCorners
 import ir.hamrahang.tv.R
+import ir.hamrahang.tv.data.local.ContentType
 import ir.hamrahang.tv.domain.video.Video
 import ir.hamrahang.tv.util.displayTitle
 
@@ -43,7 +45,7 @@ class VideoAdapter(
 
         holder.title.text = item.displayTitle()
 
-        TvImageLoader.request(holder.cover, item.thumb, R.drawable.bg_placeholder_video)
+        TvImageLoader.request(holder.cover, item.thumb, TvMediaPlaceholders.forContent(ContentType.VIDEO))
             .transform(CenterCrop(), RoundedCorners(7))
             .into(holder.cover)
 

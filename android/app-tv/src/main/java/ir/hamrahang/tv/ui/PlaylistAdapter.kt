@@ -10,9 +10,11 @@ import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.load.resource.bitmap.CenterCrop
 import com.bumptech.glide.load.resource.bitmap.RoundedCorners
 import ir.hamrahang.tv.R
+import ir.hamrahang.tv.data.local.ContentType
 import ir.hamrahang.tv.data.local.entity.PlaylistEntity
 import ir.hamrahang.tv.data.playlist.PlaylistMedia
 import ir.hamrahang.tv.util.TvImageLoader
+import ir.hamrahang.tv.util.TvMediaPlaceholders
 import ir.hamrahang.tv.util.displayTitle
 
 class PlaylistAdapter(
@@ -41,7 +43,7 @@ class PlaylistAdapter(
         holder.title.text = playlist.name
         holder.subtitle.visibility = View.VISIBLE
         holder.subtitle.text = "${playlist.itemCount} items"
-        TvImageLoader.request(holder.cover, playlist.thumbnail, R.drawable.bg_placeholder_playlist)
+        TvImageLoader.request(holder.cover, playlist.thumbnail, TvMediaPlaceholders.forContent(ContentType.PLAYLIST))
             .transform(CenterCrop(), RoundedCorners(7))
             .into(holder.cover)
 
@@ -88,7 +90,7 @@ class PlaylistMediaAdapter(
                 title = media.value.displayTitle()
                 subtitle = media.value.artists.joinToString(" · ") { it.displayTitle() }
                 image = media.value.thumb
-                fallback = R.drawable.bg_placeholder_song
+                fallback = TvMediaPlaceholders.forContent(ContentType.SONG)
             }
             is PlaylistMedia.PodcastItem -> {
                 title = media.value.displayTitle()
@@ -100,19 +102,19 @@ class PlaylistMediaAdapter(
                 title = media.value.displayTitle()
                 subtitle = media.value.artists.joinToString(" · ") { it.displayTitle() }
                 image = media.value.thumb
-                fallback = R.drawable.bg_placeholder_video
+                fallback = TvMediaPlaceholders.forContent(ContentType.VIDEO)
             }
             is PlaylistMedia.MusicVideoItem -> {
                 title = media.value.displayTitle()
                 subtitle = media.value.artists.joinToString(" · ") { it.displayTitle() }
                 image = media.value.thumb
-                fallback = R.drawable.bg_placeholder_music_video
+                fallback = TvMediaPlaceholders.forContent(ContentType.MUSICVIDEO)
             }
             is PlaylistMedia.LiveChannelItem -> {
                 title = media.value.title
                 subtitle = media.value.owner?.name.orEmpty()
                 image = media.value.thumb.takeIf { it.isNotBlank() }
-                fallback = if (media.value.isVideo) R.drawable.bg_placeholder_live_tv else R.drawable.bg_placeholder_live_radio
+                fallback = TvMediaPlaceholders.forContent(ContentType.LIVE, media.value.isVideo)
             }
         }
 
