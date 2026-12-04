@@ -96,7 +96,7 @@ class PlaylistMediaAdapter(
                 title = media.value.displayTitle()
                 subtitle = media.value.artists.joinToString(" · ") { it.displayTitle() }
                 image = media.value.thumb
-                fallback = R.drawable.ic_song
+                fallback = TvMediaPlaceholders.forContent(ContentType.PODCAST)
             }
             is PlaylistMedia.VideoItem -> {
                 title = media.value.displayTitle()

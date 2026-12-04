@@ -22,10 +22,13 @@ object TvImageLoader {
             // Match Mobile's muted preview-icon treatment without changing the shared asset.
             fallback.getDrawable(1).mutate().setTint(0xFF9697A1.toInt())
         }
-        return Glide.with(imageView)
+        val request = Glide.with(imageView)
             .load(url?.trim()?.takeIf { it.isNotEmpty() })
-            .placeholder(fallback ?: fallbackDrawable)
-            .error(fallback ?: fallbackDrawable)
-            .fallback(fallback ?: fallbackDrawable)
+        if (fallback != null) {
+            request.placeholder(fallback).error(fallback).fallback(fallback)
+        } else {
+            request.placeholder(fallbackDrawable).error(fallbackDrawable).fallback(fallbackDrawable)
+        }
+        return request
     }
 }
