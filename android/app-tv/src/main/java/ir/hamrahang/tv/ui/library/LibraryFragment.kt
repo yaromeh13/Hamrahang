@@ -27,17 +27,6 @@ import ir.hamrahang.tv.util.displayTitle
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-data class TvLibraryCard(
-    val id: String,
-    val title: String,
-    val subtitle: String = "",
-    val artwork: String? = null,
-    val contentType: ContentType,
-    val playbackItem: PlaybackItem? = null,
-    val isVideoLive: Boolean = false,
-    val playlistLocalId: String? = null
-)
-
 private enum class LibraryGroup {
     PLAYLISTS, SONGS, PODCASTS, LIVE_RADIO, LIVE_TV, MUSIC_VIDEOS, VIDEOS, ARTISTS, ALBUMS
 }
