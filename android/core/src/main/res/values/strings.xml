@@ -12,6 +12,11 @@
     <string name="Videos">Videos</string>
     <string name="Artists">Artists</string>
     <string name="Latest_albums">Latest Albums</string>
+    <string name="Songs">Songs</string>
+    <string name="Podcasts">Podcasts</string>
+    <string name="Playlists">Playlists</string>
+    <string name="Albums">Albums</string>
+    <string name="Live">Live</string>
     <string name="Favorite_musicvideos">Favorite Music Videos</string>
     <string name="Favorite_songs">Favorite Songs</string>
     <string name="Favorite_podcasts">Bookmarked Podcasts</string>

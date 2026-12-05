@@ -12,6 +12,11 @@
     <string name="Videos">ویدیوها</string>
     <string name="Artists">هنرمندان</string>
     <string name="Latest_albums">آخرین آلبوم‌ها</string>
+    <string name="Songs">آهنگ‌ها</string>
+    <string name="Podcasts">پادکست‌ها</string>
+    <string name="Playlists">پلی‌لیست‌ها</string>
+    <string name="Albums">آلبوم‌ها</string>
+    <string name="Live">زنده</string>
     <string name="Favorite_musicvideos">موزیک ویدیوهای محبوب</string>
     <string name="Favorite_songs">آهنگ‌های محبوب</string>
     <string name="Favorite_podcasts">پادکست‌های نشان‌شده</string>

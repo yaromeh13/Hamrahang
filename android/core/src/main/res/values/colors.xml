@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="library_shortcut_song">#315C75</color>
+    <color name="library_shortcut_podcast">#315B50</color>
+    <color name="library_shortcut_music_video">#704044</color>
+    <color name="library_shortcut_video">#40536D</color>
+    <color name="library_shortcut_artist">#315C58</color>
+    <color name="library_shortcut_playlist">#514264</color>
+    <color name="library_shortcut_album">#6B5533</color>
+    <color name="library_shortcut_live">#6A3555</color>
+</resources>
