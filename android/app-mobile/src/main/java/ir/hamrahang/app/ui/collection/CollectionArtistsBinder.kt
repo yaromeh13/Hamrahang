@@ -32,7 +32,7 @@ internal object CollectionArtistsBinder {
 
         return HomeSection(
             id = "collection_artists",
-            title = context.getString(R.string.section_artists),
+            title = context.getString(ir.hamrahang.core.R.string.Artists),
             source = PlaybackSource.HOME,
             style = CardStyle.CIRCLE,
             cards = cards
