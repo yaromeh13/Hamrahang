@@ -86,6 +86,8 @@ class LibraryFragment : Fragment(R.layout.fragment_library), Focusable {
         grid.setItemAlignmentOffsetPercent(0f)
         grid.setWindowAlignmentOffset(0)
         grid.setWindowAlignmentOffsetPercent(0f)
+        // Let Leanback's focused/zoomed card draw beyond its grid cell, as Home rows do.
+        grid.clipChildren = false
         grid.clipToPadding = false
 
         gridAdapter = TvLibraryGridAdapter(
