@@ -102,18 +102,22 @@ A standard way for many non-Android TVs and receivers to play a URL. The phone f
 
 ### Features
 - Play, pause, seek from the phone; the end of an item is detected from the renderer state and the next phone queue item is sent.
+- Next-item preload (`SetNextAVTransportURI`) for phone-local files when shuffle is off: no gap between items, the TV's own Next button works, and the phone queue follows. If the TV does not accept it, the app falls back to sending each item at its end.
+- Volume slider in the "Play on" list when the TV supports `RenderingControl`.
+- Stop pressed on the TV mid-item is shown as paused on the phone (no skip).
+- Extra DLNA headers from the phone's file server (`transferMode.dlna.org`, `contentFeatures.dlna.org`) and DLNA flags in the metadata, to help picky TVs.
 - Online items and phone-local files (served by `LocalMediaServer`).
 - Title, artist and artwork are sent as DIDL-Lite metadata.
 
 ### Limitations
-- **No queue on the TV.** The phone keeps the queue and sends one item at a time. The TV remote cannot skip to the next phone item.
+- **No real queue on the TV.** The phone keeps the queue and sends one item at a time (plus the next one when it can be preloaded). Previous on the TV remote is not supported, and online items, shuffle and Repeat One are not preloaded.
 - No authentication or pairing: any device on the network can control the same renderer.
 - Phone-local file URLs are not bound to an IP address; only the random token protects them.
 - Compatibility differs between models: formats, MIME types, DLNA profile flags and seek support vary. A device that plays a file from a USB drive may still refuse the same file over DLNA.
-- Volume, subtitles and AirPlay are not supported.
+- Mute, subtitles, showing the phone queue in the TV menu, and AirPlay are not supported.
 
 ### Known issue: Samsung UA46D5500 refuses phone-local files
-The 2011 Samsung answers "format not supported" for a phone-local file that plays normally from a USB drive. Not yet investigated on a device. Likely causes to check first (unverified): older Samsung TVs often need an exact DLNA profile (`DLNA.ORG_PN=...`) in `protocolInfo` and the `contentFeatures.dlna.org` / `transferMode.dlna.org` HTTP headers from the server, and may reject a MIME type or container the USB player accepts. The current code sends generic flags (`DLNA.ORG_OP=01`, no `DLNA.ORG_PN`).
+The 2011 Samsung answers "format not supported" for a phone-local file that plays normally from a USB drive. Not yet investigated on a device. Likely causes to check first (unverified): older Samsung TVs often need an exact DLNA profile (`DLNA.ORG_PN=...`) in `protocolInfo` and the `contentFeatures.dlna.org` / `transferMode.dlna.org` HTTP headers from the server, and may reject a MIME type or container the USB player accepts. The code now also sends the DLNA headers and flags and a profile name for MP3 (not for other formats); whether this fixes the Samsung is not confirmed.
 
 ### Code
 `android/app-mobile/src/main/java/ir/hamrahang/app/remote/` (`DlnaDiscovery.kt`, `DlnaLink.kt`, `LanHttp.kt`, `LocalMediaServer.kt`) and `.../cast/RemotePicker.kt`.
