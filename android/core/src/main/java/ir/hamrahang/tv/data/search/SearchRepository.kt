@@ -30,12 +30,12 @@ class SearchRepository(
         )
 
         // Each page contains only the requested category, except the initial All page.
-        response.search.artists?.takeIf { it.isNotEmpty() }?.let(DatabaseUpdater.artist::syncMini)
-        response.search.albums?.takeIf { it.isNotEmpty() }?.let(DatabaseUpdater.album::syncMini)
-        response.search.songs?.takeIf { it.isNotEmpty() }?.let(DatabaseUpdater.song::syncMini)
-        response.search.videos?.takeIf { it.isNotEmpty() }?.let(videoRepository::sync)
-        response.search.musicvideos?.takeIf { it.isNotEmpty() }?.let(musicVideoRepository::sync)
-        response.search.podcasts?.takeIf { it.isNotEmpty() }?.let(podcastRepository::sync)
+        response.search.artists?.let { if (it.isNotEmpty()) DatabaseUpdater.artist.syncMini(it) }
+        response.search.albums?.let { if (it.isNotEmpty()) DatabaseUpdater.album.syncMini(it) }
+        response.search.songs?.let { if (it.isNotEmpty()) DatabaseUpdater.song.syncMini(it) }
+        response.search.videos?.let { if (it.isNotEmpty()) videoRepository.sync(it) }
+        response.search.musicvideos?.let { if (it.isNotEmpty()) musicVideoRepository.sync(it) }
+        response.search.podcasts?.let { if (it.isNotEmpty()) podcastRepository.sync(it) }
 
         return response
     }
