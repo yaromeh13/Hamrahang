@@ -132,7 +132,7 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
         sections: List<SearchSection>, lives: List<LiveItem>
     ): List<SearchGridCategory> = buildList {
         fun add(index: Int, id: String, titleRes: Int, cards: List<TvLibraryCard>, type: MediaType) {
-            if (cards.isNotEmpty()) add(SearchGridCategory(index, id, getString(titleRes), cards, type))
+            if (cards.isNotEmpty()) this@buildList.add(SearchGridCategory(index, id, getString(titleRes), cards, type))
         }
         sections.forEach { section ->
             when (section) {
