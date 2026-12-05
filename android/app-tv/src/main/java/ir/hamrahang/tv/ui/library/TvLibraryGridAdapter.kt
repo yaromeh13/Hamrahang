@@ -8,7 +8,7 @@ import ir.hamrahang.tv.R
 
 /** Reusable TV-native grid adapter shared by Library and Search category tabs. */
 class TvLibraryGridAdapter(
-    private val items: List<TvLibraryCard>,
+    private var items: List<TvLibraryCard> = emptyList(),
     private val onClick: (TvLibraryCard, Int) -> Unit,
     private val onFocus: (TvLibraryCard) -> Unit,
     private val onNavigateUp: () -> Unit,
@@ -53,6 +53,11 @@ class TvLibraryGridAdapter(
     fun setWideCardWidth(widthPx: Int?) {
         if (wideCardWidthPx == widthPx) return
         wideCardWidthPx = widthPx
+        notifyDataSetChanged()
+    }
+
+    fun submit(newItems: List<TvLibraryCard>) {
+        items = newItems
         notifyDataSetChanged()
     }
 }
