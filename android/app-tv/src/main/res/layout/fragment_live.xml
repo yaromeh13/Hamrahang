@@ -87,6 +87,7 @@
         android:focusableInTouchMode="true"
         android:nextFocusUp="@id/liveSearchSubmit"
         android:paddingBottom="@dimen/_24dp"
+        android:layout_marginStart="@dimen/content_edge_spacing"
         app:numberOfColumns="1"
         app:layout_constraintTop_toBottomOf="@id/liveSearchHeader"
         app:layout_constraintBottom_toBottomOf="parent"

@@ -702,7 +702,7 @@ Paths below are repository-relative and were checked against the current `main` 
 | `android/app-tv/src/main/res/drawable/artist_thumbnail_surface.xml` | Dark circular background directly behind artist artwork/fallback. |
 | `android/core/src/main/java/ir/hamrahang/tv/util/ImageResolver.kt` | Artwork-key priority, thumbnail URL construction, Hero/owner resolution, shared Glide request helper. |
 | `android/app-tv/src/main/java/ir/hamrahang/tv/ui/LiveFragment.kt` | Live page loading/search, owner and media-type grouping, and Audio/Video playback entry points. |
-| `android/app-tv/src/main/java/ir/hamrahang/tv/ui/LiveRowsAdapter.kt` | Owner/system section headers and horizontal Live card rows. |
+| `android/app-tv/src/main/java/ir/hamrahang/tv/ui/rows/ContentRowsAdapter.kt` | Shared Home and Live section headers and horizontal content rows. |
 | `android/app-tv/src/main/java/ir/hamrahang/tv/ui/LiveAdapter.kt` | Live card binding, thumbnail fallback, D-pad focus and square/landscape layout selection. |
 | `android/core/src/main/java/ir/hamrahang/tv/player/PlayerManager.kt` | ExoPlayer ownership, current media/source, playback position and player controls. |
 | `android/core/src/main/java/ir/hamrahang/tv/player/PlayerState.kt` | Shared player UI/playback state (verify exact path before editing if the source is moved). |
@@ -796,7 +796,7 @@ The following implementation was re-opened on the `main` branch while this secti
 | Latest list and resolve | `data/live/LiveRepository.kt` resolves incomplete latest cards when no complete local copy exists; a resolver failure falls back to the cached complete record. | Implemented in source. |
 | Search and offline fallback | The same repository resolves incomplete search results. `LiveFragment.kt` falls back to filtering cached Live items if the remote search fails. | Implemented in source. |
 | Owner/media grouping | `ui/LiveFragment.kt` groups owner ID 0 and missing owners as system-owned, then splits each owner group into Video and Audio rows. | Implemented in source. |
-| Section header | `ui/LiveRowsAdapter.kt` displays fixed Live Video/Live Audio headings for system rows and owner name/artwork for other rows. | Implemented in source. |
+| Section header | `ui/rows/ContentRowsAdapter.kt` renders Live system/owner headings through the shared `item_row.xml` header; Home hides the optional icon while Live displays it. | Implemented in source. |
 | Card layout | `ui/LiveAdapter.kt` selects the shared `item_musicvideo.xml` layout for Live Video and `item_content.xml` for Live Audio. | Shared wide-card sizing is used; visual sizing should still be checked on TV. |
 | Playback routing | `ui/LiveFragment.kt` creates type-specific Live queue items, opens the fullscreen player for video and the internal playback screen for audio. `playback/PlaybackManager.kt` uses the Live media type when preparing playback. | Implemented in source; playback and minimize behavior need device testing. |
 | Player LIVE controls | `player/PlayerFragment.kt` keeps the seek bar visible, preserves the current ExoPlayer timeline/seek window and reported elapsed position, and replaces only the duration label with `LIVE`. `ui/PlaybackFragment.kt` follows the same display behavior and forwards seek requests to `PlayerManager`. | Implemented in source; actual seekability depends on the active stream timeline and still requires TV/device testing. |
@@ -813,7 +813,7 @@ The following implementation was re-opened on the `main` branch while this secti
 | `android/core/src/main/java/ir/hamrahang/tv/data/local/AppDatabase.kt` | Room schema declaration and Live entity registration. |
 | `android/core/src/main/java/ir/hamrahang/tv/data/local/DatabaseProvider.kt` | Live schema migrations, including 37→38. |
 | `android/app-tv/src/main/java/ir/hamrahang/tv/ui/LiveFragment.kt` | Loads and groups Live cards, handles search and starts type-specific Live sessions. |
-| `android/app-tv/src/main/java/ir/hamrahang/tv/ui/LiveRowsAdapter.kt` | Renders owner/system headers and horizontal rows. |
+| `android/app-tv/src/main/java/ir/hamrahang/tv/ui/rows/ContentRowsAdapter.kt` | Renders Home and Live headers and horizontal rows. |
 | `android/app-tv/src/main/java/ir/hamrahang/tv/ui/LiveAdapter.kt` | Renders Live cards, selects the card layout and handles D-pad focus/clicks. |
 | `android/app-tv/src/main/res/layout/item_live_video.xml` | Landscape Live Video card layout. |
 | `android/app-tv/src/main/res/layout/item_content.xml` | Square Live Audio card layout. |

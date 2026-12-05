@@ -9,15 +9,31 @@
     android:paddingTop="@dimen/_18dp"
     android:paddingBottom="@dimen/_18dp">
 
-    <TextView
-        android:id="@+id/rowTitle"
-        android:layout_width="wrap_content"
+    <LinearLayout
+        android:id="@+id/rowHeader"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:textColor="#FFFFFF"
-        android:textSize="@dimen/_20sp"
-        android:textStyle="bold"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
         android:paddingStart="@dimen/_16dp"
-        android:paddingBottom="@dimen/_10dp"/>
+        android:paddingBottom="@dimen/_10dp">
+
+        <ImageView
+            android:id="@+id/rowIcon"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:background="@drawable/card_thumbnail_surface"
+            android:scaleType="centerCrop"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/rowTitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="#FFFFFF"
+            android:textSize="@dimen/_20sp"
+            android:textStyle="bold" />
+    </LinearLayout>
 
     <androidx.leanback.widget.HorizontalGridView
         android:id="@+id/horizontalRecycler"

@@ -17,6 +17,8 @@ import androidx.leanback.widget.VerticalGridView
 import ir.hamrahang.tv.MainActivity
 import ir.hamrahang.tv.R
 import ir.hamrahang.tv.contract.Focusable
+import ir.hamrahang.tv.ui.rows.ContentRow
+import ir.hamrahang.tv.ui.rows.ContentRowsAdapter
 import ir.hamrahang.tv.data.live.LiveItem
 import ir.hamrahang.tv.data.live.LiveRepository
 import ir.hamrahang.tv.data.local.ContentType
@@ -34,7 +36,7 @@ import kotlinx.coroutines.launch
 class LiveFragment : Fragment(R.layout.fragment_live), Focusable {
 
     private val repository = LiveRepository()
-    private var adapter: LiveRowsAdapter? = null
+    private var adapter: ContentRowsAdapter? = null
     private var recycler: VerticalGridView? = null
     private var searchInput: EditText? = null
     private var searchClear: TextView? = null
@@ -65,10 +67,10 @@ class LiveFragment : Fragment(R.layout.fragment_live), Focusable {
             clipToPadding = false
         }
 
-        adapter = LiveRowsAdapter(
-            emptyList(),
-            onItemClick = ::playLive,
-            onItemFocus = { item ->
+        adapter = ContentRowsAdapter(
+            rows = emptyList(),
+            onLiveItemClick = ::playLive,
+            onLiveItemFocus = { item ->
                 BackgroundManager.set(item.thumb.takeIf { it.isNotBlank() })
             }
         )
@@ -314,7 +316,7 @@ class LiveFragment : Fragment(R.layout.fragment_live), Focusable {
             list.post {
                 val row = list.findViewHolderForAdapterPosition(0)
                     ?.itemView
-                    ?.findViewById<HorizontalGridView>(R.id.liveCardsRecycler)
+                    ?.findViewById<HorizontalGridView>(R.id.horizontalRecycler)
                     ?: return@post
 
                 row.setSelectedPosition(0)
@@ -358,7 +360,7 @@ class LiveFragment : Fragment(R.layout.fragment_live), Focusable {
     }
 
     private fun render(items: List<LiveItem>) {
-        val rows = mutableListOf<LiveOwnerRow>()
+        val rows = mutableListOf<ContentRow>()
 
         // Owner ID 0 and missing owner are the same system-owned section.
         val systemItems = items.filter { it.owner == null || it.owner?.id == 0L }
@@ -393,7 +395,7 @@ class LiveFragment : Fragment(R.layout.fragment_live), Focusable {
     }
 
     private fun appendMediaRows(
-        rows: MutableList<LiveOwnerRow>,
+        rows: MutableList<ContentRow>,
         owner: ir.hamrahang.tv.data.SourceOwner?,
         items: List<LiveItem>,
         systemOwner: Boolean,
@@ -403,10 +405,31 @@ class LiveFragment : Fragment(R.layout.fragment_live), Focusable {
         val audioItems = items.filterNot { it.isVideo }
 
         if (videoItems.isNotEmpty()) {
-            rows += LiveOwnerRow(owner, videoItems, mediaType = MediaType.VIDEO, systemOwner = systemOwner, showHeader = showHeader)
+            val title = if (systemOwner) "Live Video" else owner?.name?.takeIf { it.isNotBlank() } ?: "Unknown Owner"
+            rows += ContentRow.Live(
+                title = title,
+                owner = owner,
+                items = videoItems,
+                mediaType = MediaType.VIDEO,
+                systemOwner = systemOwner,
+                showHeader = showHeader,
+                sessionId = "live_${owner?.id ?: "system"}_video",
+                sessionTitle = title
+            )
         }
         if (audioItems.isNotEmpty()) {
-            rows += LiveOwnerRow(owner, audioItems, mediaType = MediaType.AUDIO, systemOwner = systemOwner, showHeader = systemOwner || (showHeader && videoItems.isEmpty()))
+            val showAudioHeader = systemOwner || (showHeader && videoItems.isEmpty())
+            val title = if (systemOwner) "Live Audio" else owner?.name?.takeIf { it.isNotBlank() } ?: "Unknown Owner"
+            rows += ContentRow.Live(
+                title = title,
+                owner = owner,
+                items = audioItems,
+                mediaType = MediaType.AUDIO,
+                systemOwner = systemOwner,
+                showHeader = showAudioHeader,
+                sessionId = "live_${owner?.id ?: "system"}_audio",
+                sessionTitle = title
+            )
         }
     }
 
