@@ -25,17 +25,17 @@ enum class LibraryCategory(
     val sectionId: String,
     @StringRes val titleRes: Int,
     val iconRes: Int,
-    val accentColor: Int
+    @androidx.annotation.ColorRes val accentColorRes: Int
 ) {
-    SONGS("home_favorite_songs", R.string.library_songs, ir.hamrahang.core.R.drawable.ic_song, 0xFF315C75.toInt()),
-    PODCASTS("home_favorite_podcasts", R.string.library_podcasts, ir.hamrahang.core.R.drawable.ic_podcast, 0xFF315B50.toInt()),
-    MUSIC_VIDEOS("home_favorite_musicvideos", R.string.library_music_videos, ir.hamrahang.core.R.drawable.ic_music_video, 0xFF704044.toInt()),
-    VIDEOS("home_favorite_videos", R.string.library_videos, ir.hamrahang.core.R.drawable.ic_video, 0xFF40536D.toInt()),
-    ARTISTS("home_favorite_artists", R.string.library_artists, ir.hamrahang.core.R.drawable.ic_artist, 0xFF315C58.toInt()),
-    PLAYLISTS("home_favorite_playlists", R.string.library_playlists, ir.hamrahang.core.R.drawable.ic_playlist, 0xFF514264.toInt()),
+    SONGS("home_favorite_songs", ir.hamrahang.core.R.string.Songs, ir.hamrahang.core.R.drawable.ic_song, ir.hamrahang.core.R.color.library_shortcut_song),
+    PODCASTS("home_favorite_podcasts", ir.hamrahang.core.R.string.Podcasts, ir.hamrahang.core.R.drawable.ic_podcast, ir.hamrahang.core.R.color.library_shortcut_podcast),
+    MUSIC_VIDEOS("home_favorite_musicvideos", ir.hamrahang.core.R.string.Music_videos, ir.hamrahang.core.R.drawable.ic_music_video, ir.hamrahang.core.R.color.library_shortcut_music_video),
+    VIDEOS("home_favorite_videos", ir.hamrahang.core.R.string.Videos, ir.hamrahang.core.R.drawable.ic_video, ir.hamrahang.core.R.color.library_shortcut_video),
+    ARTISTS("home_favorite_artists", ir.hamrahang.core.R.string.Artists, ir.hamrahang.core.R.drawable.ic_artist, ir.hamrahang.core.R.color.library_shortcut_artist),
+    PLAYLISTS("home_favorite_playlists", ir.hamrahang.core.R.string.Playlists, ir.hamrahang.core.R.drawable.ic_playlist, ir.hamrahang.core.R.color.library_shortcut_playlist),
     // Keep these two last: portrait Home shows only the boxes before them.
-    ALBUMS("home_favorite_albums", R.string.library_albums, ir.hamrahang.core.R.drawable.ic_album, 0xFF6B5533.toInt()),
-    CHANNELS("home_favorite_channels", R.string.library_channels, ir.hamrahang.core.R.drawable.ic_live, 0xFF6A3555.toInt())
+    ALBUMS("home_favorite_albums", ir.hamrahang.core.R.string.Albums, ir.hamrahang.core.R.drawable.ic_album, ir.hamrahang.core.R.color.library_shortcut_album),
+    CHANNELS("home_favorite_channels", ir.hamrahang.core.R.string.Live, ir.hamrahang.core.R.drawable.ic_live, ir.hamrahang.core.R.color.library_shortcut_live)
 }
 
 data class HomeCard(
