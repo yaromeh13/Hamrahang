@@ -93,7 +93,7 @@ class CardAdapter(
             Gravity.START
         }
         holder.cardSubtitle.text = card.subtitle
-        holder.cardSubtitle.isVisible = section.style != CardStyle.CIRCLE
+        holder.cardSubtitle.isVisible = section.style != CardStyle.CIRCLE && !card.isLoadMore
 
         val placeholderDrawable =
             CardPlaceholders.drawable(holder.itemView.context, section, card)
