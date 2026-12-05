@@ -94,6 +94,7 @@ class SearchViewModel : ViewModel() {
             try {
                 if (type == "live") {
                     val nextPageResult = LiveRepository().searchPage(currentQuery, page)
+                    if (query != currentQuery) return@launch
                     mutableState.update { state ->
                         state.copy(
                             lives = (state.lives + nextPageResult.items).distinctBy { it.id },
@@ -104,6 +105,7 @@ class SearchViewModel : ViewModel() {
                     }
                 } else {
                     val response = SearchRepository().search(currentQuery, type, page).search
+                    if (query != currentQuery) return@launch
                     mutableState.update { state ->
                         state.copy(
                             data = mergeSearchData(state.data, response, type),
