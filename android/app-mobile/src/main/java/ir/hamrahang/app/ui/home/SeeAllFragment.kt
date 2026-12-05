@@ -220,6 +220,7 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
         "mobile_search_musicvideo" -> "musicvideo"
         "mobile_search_artist" -> "artist"
         "mobile_search_album" -> "album"
+        "mobile_search_live_tv", "mobile_search_live_radio" -> "live"
         else -> null
     }
 
