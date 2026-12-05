@@ -440,9 +440,9 @@ class MainActivity : AppCompatActivity() {
             binding.landSlot5.contentDescription = getString(R.string.nav_shuffle)
         } else {
             tintButton(binding.landSlot1, R.drawable.ic_nav_home, currentTab == R.id.nav_home)
-            tintButton(binding.landSlot2, R.drawable.ic_nav_live, currentTab == R.id.nav_live)
-            tintButton(binding.landSlot3, R.drawable.ic_nav_search, currentTab == R.id.nav_search)
-            tintButton(binding.landSlot4, R.drawable.ic_nav_library, currentTab == R.id.nav_library)
+            tintButton(binding.landSlot2, ir.hamrahang.core.R.drawable.ic_live, currentTab == R.id.nav_live)
+            tintButton(binding.landSlot3, ir.hamrahang.core.R.drawable.ic_search, currentTab == R.id.nav_search)
+            tintButton(binding.landSlot4, ir.hamrahang.core.R.drawable.ic_library, currentTab == R.id.nav_library)
             tintButton(binding.landSlot5, R.drawable.ic_nav_settings, currentTab == R.id.nav_settings)
             binding.landSlot1.contentDescription = getString(R.string.nav_home)
             binding.landSlot2.contentDescription = getString(R.string.nav_live)
