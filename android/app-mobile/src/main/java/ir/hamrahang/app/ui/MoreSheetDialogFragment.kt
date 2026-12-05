@@ -220,7 +220,7 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
         addActionRow(body, R.drawable.ic_action_clear, getString(R.string.settings_clear_recent)) {
             clearLocalData(0)
         }
-        addActionRow(body, R.drawable.ic_nav_search, getString(R.string.settings_clear_search)) {
+        addActionRow(body, ir.hamrahang.core.R.drawable.ic_search, getString(R.string.settings_clear_search)) {
             clearLocalData(1)
         }
         addActionRow(body, R.drawable.ic_favorite, getString(R.string.settings_clear_favorites)) {
@@ -685,7 +685,7 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
             ContentType.PODCAST -> ir.hamrahang.core.R.drawable.ic_podcast
             ContentType.MUSICVIDEO -> ir.hamrahang.core.R.drawable.ic_music_video
             ContentType.VIDEO -> ir.hamrahang.core.R.drawable.ic_video
-            ContentType.LIVE -> R.drawable.ic_nav_live
+            ContentType.LIVE -> ir.hamrahang.core.R.drawable.ic_live
             ContentType.ALBUM -> ir.hamrahang.core.R.drawable.ic_album
             ContentType.PLAYLIST -> ir.hamrahang.core.R.drawable.ic_playlist
             ContentType.ARTIST -> ir.hamrahang.core.R.drawable.ic_artist

@@ -5,15 +5,6 @@
     <string name="app_title">Hamrahang</string>
     <string name="home_channel_open">Open Hamrahang</string>
 
-    <string name="menu_home">Home</string>
-    <string name="menu_live">Live</string>
-    <string name="menu_search">Search</string>
-    <string name="menu_setting">Settings</string>
-
-    <string name="menu_kids">Kids</string>
-    <string name="menu_categories">Categories</string>
-    <string name="menu_bookmark">Bookmarks</string>
-    <string name="menu_profile">Profile</string>
     <string name="last_videos">Last Videos</string>
     <string name="top_artists">Top Artists</string>
     <string name="artists">Artists</string>

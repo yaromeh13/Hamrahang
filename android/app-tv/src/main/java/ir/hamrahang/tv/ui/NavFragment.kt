@@ -82,7 +82,7 @@ class NavFragment : Fragment(R.layout.fragment_nav) {
             R.id.menuLive,
             R.id.menuSearch,
             R.id.menuKids,
-            R.id.menuCategories,
+            R.id.menuLibrary,
             R.id.menuSettings
         ).map { view.findViewById<View>(it) }
 
@@ -170,7 +170,7 @@ class NavFragment : Fragment(R.layout.fragment_nav) {
             R.id.menuSearch to R.id.indicatorSearch,
             R.id.menuSettings to R.id.indicatorSetting,
             R.id.menuKids to R.id.indicatorKids,
-            R.id.menuCategories to R.id.indicatorCategories,
+            R.id.menuLibrary to R.id.indicatorLibrary,
         )
 
         map.values.forEach { root.findViewById<View>(it).alpha = 0f }

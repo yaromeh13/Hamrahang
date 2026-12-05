@@ -1041,11 +1041,13 @@ This section records the remote-playback capability of the mobile app. It is the
 - `:core` is the single source of truth for localized strings that represent shared Android concepts, especially Home, Library, favorites, playback-history, playlist, and shared content-section titles.
 - Store shared translations in `android/core/src/main/res/values/strings.xml` and `android/core/src/main/res/values-fa/strings.xml`. Every new shared key must be added to both supported locale files in the same change; do not leave one locale missing or add app-local fallback duplicates.
 - Both `:app-mobile` and `:app-tv` consume shared resources from Core. In Kotlin, reference them through `ir.hamrahang.core.R.string.<key>`; in XML, use the merged Android resource name `@string/<key>`.
-- Do not copy shared keys or translations into `android/app-mobile/src/main/res/values*/strings.xml` or `android/app-tv/src/main/res/values*/strings.xml`. App modules may keep only labels genuinely specific to their own UI and behavior (for example, mobile-only controls or TV-only navigation, remote-pairing, and D-pad guidance).
+- Do not copy shared keys or translations into `android/app-mobile/src/main/res/values*/strings.xml` or `android/app-tv/src/main/res/values*/strings.xml`. App modules may keep only labels genuinely specific to their own UI and behavior (for example, mobile-only controls or TV-only non-menu navigation, remote-pairing, and D-pad guidance).
 - Shared section-title keys use the approved title vocabulary and exact spelling/capitalization, such as `Latest_albums`, `Latest_podcasts`, `Top_songs`, and `Promoted`. Do not add a `section_` prefix or create a second alias for an existing shared title.
 - When a title is needed by both apps, add or reuse its Core key first, then update both consumers to reference that key. Do not introduce parallel mobile and TV title definitions.
 - Keep non-title, app-specific strings in the owning app unless the same concept is demonstrably shared by both apps. This policy does not require moving every app string into Core.
 - Before adding a title, inspect the existing Core English and Persian resources for a semantically equivalent key and reuse it where possible. Preserve the established displayed wording unless the product requirement explicitly changes it.
+- Shared navigation labels used by the Android apps are also owned by `:core` in the English and Persian resource files. Reuse the `Menu_*` keys instead of defining app-local duplicates.
+- Shared navigation icons `ic_library`, `ic_live`, and `ic_search` are Core drawable resources. Kotlin must reference them through `ir.hamrahang.core.R.drawable`; XML must use the merged `@drawable/...` resource names. Do not keep app-local copies of these shared icons.
 
 ### 35.10 DLNA / UPnP renderers (non-Android TVs)
 

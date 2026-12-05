@@ -3,15 +3,6 @@
     <string name="app_title">همراهنگ</string>
     <string name="home_channel_open">باز کردن همراهنگ</string>
 
-    <string name="menu_home">خانه</string>
-    <string name="menu_live">پخش زنده</string>
-    <string name="menu_search">جستجو</string>
-    <string name="menu_setting">تنظیمات</string>
-
-    <string name="menu_kids">کودک</string>
-    <string name="menu_categories">دسته‌بندی‌</string>
-    <string name="menu_bookmark">نشان‌شده‌ها</string>
-    <string name="menu_profile">پروفایل</string>
     <string name="last_videos">ویدئو های جدید</string>
     <string name="top_artists">هنرمندان برتر</string>
     <string name="artists">هنرمندان</string>

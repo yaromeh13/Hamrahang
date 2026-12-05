@@ -137,19 +137,19 @@
             android:id="@+id/landSlot2"
             style="@style/LandNavButton"
             android:contentDescription="@string/nav_live"
-            android:src="@drawable/ic_nav_live" />
+            android:src="@drawable/ic_live" />
 
         <ImageButton
             android:id="@+id/landSlot3"
             style="@style/LandNavButton"
             android:contentDescription="@string/nav_search"
-            android:src="@drawable/ic_nav_search" />
+            android:src="@drawable/ic_search" />
 
         <ImageButton
             android:id="@+id/landSlot4"
             style="@style/LandNavButton"
             android:contentDescription="@string/nav_library"
-            android:src="@drawable/ic_nav_library" />
+            android:src="@drawable/ic_library" />
 
         <ImageButton
             android:id="@+id/landSlot5"

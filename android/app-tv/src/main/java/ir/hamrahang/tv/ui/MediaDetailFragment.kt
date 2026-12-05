@@ -249,7 +249,7 @@ class MediaDetailFragment : Fragment(R.layout.fragment_media_detail) {
             visibility = if (text.isNullOrBlank()) View.GONE else View.VISIBLE
         }
         val cover = heroRoot.findViewById<android.widget.ImageView>(R.id.itemCover)
-        TvImageLoader.request(cover, item.thumb, R.drawable.ic_live)
+        TvImageLoader.request(cover, item.thumb, ir.hamrahang.core.R.drawable.ic_live)
             .centerCrop()
             .into(cover)
 

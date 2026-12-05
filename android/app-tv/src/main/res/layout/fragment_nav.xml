@@ -83,7 +83,7 @@
                 android:id="@+id/textHome"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="@string/menu_home"
+                android:text="@string/Menu_home"
                 android:textColor="#FFFFFF"
                 android:paddingStart="@dimen/_8sdp"
                 android:textSize="@dimen/_8ssp"
@@ -121,7 +121,7 @@
                 android:id="@+id/textLive"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="@string/menu_live"
+                android:text="@string/Menu_live"
                 android:textColor="#FFFFFF"
                 android:paddingStart="@dimen/_8sdp"
                 android:textSize="@dimen/_8ssp"
@@ -159,7 +159,7 @@
                 android:id="@+id/textSearch"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="@string/menu_search"
+                android:text="@string/Menu_search"
                 android:textColor="#FFFFFF"
                 android:paddingStart="@dimen/_8sdp"
                 android:textSize="@dimen/_8ssp"
@@ -197,16 +197,16 @@
                 android:id="@+id/textKids"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="@string/menu_kids"
+                android:text="@string/Menu_kids"
                 android:textColor="#FFFFFF"
                 android:paddingStart="@dimen/_8sdp"
                 android:textSize="@dimen/_8ssp"
                 style="@style/Text.Menu"/>
         </LinearLayout>
 
-        <!-- CATEGORIES -->
+        <!-- LIBRARY -->
         <LinearLayout
-            android:id="@+id/menuCategories"
+            android:id="@+id/menuLibrary"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
@@ -220,7 +220,7 @@
             android:paddingEnd="@dimen/_16dp">
 
             <View
-                android:id="@+id/indicatorCategories"
+                android:id="@+id/indicatorLibrary"
                 android:layout_width="@dimen/_5dp"
                 android:layout_height="@dimen/_18dp"
                 android:layout_marginEnd="@dimen/_12dp"
@@ -229,13 +229,13 @@
             <ImageView
                 android:layout_width="@dimen/_20dp"
                 android:layout_height="@dimen/_20dp"
-                android:src="@drawable/ic_category"/>
+                android:src="@drawable/ic_library"/>
 
             <TextView
-                android:id="@+id/textCategories"
+                android:id="@+id/textLibrary"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="@string/menu_categories"
+                android:text="@string/Menu_library"
                 android:textColor="#FFFFFF"
                 android:paddingStart="@dimen/_8sdp"
                 android:textSize="@dimen/_8ssp"
@@ -273,7 +273,7 @@
                 android:id="@+id/textSettings"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="@string/menu_setting"
+                android:text="@string/Menu_settings"
                 android:textColor="#FFFFFF"
                 android:paddingStart="@dimen/_8sdp"
                 android:textSize="@dimen/_8ssp"
