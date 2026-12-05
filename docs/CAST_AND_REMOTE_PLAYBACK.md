@@ -127,7 +127,7 @@ The first test of the 2011 Samsung answered "format not supported" for a phone-l
 | Device | Model | Software / firmware | Year | Result | Notes |
 |---|---|---|---|---|---|
 | Samsung TV | UA46D5500 | not recorded | 2011 | Works after the DLNA header change (first test failed with "format not supported") | Phone-local file; format not recorded. See section above |
-| TCL TV | C755 (Android TV) | Android 14 | not recorded | Works | Details to be added |
+| TCL TV | C755 (Android TV) | Android 14 | 2023 | Works | Details to be added |
 
 ## 5. Adding a device to a table
 
