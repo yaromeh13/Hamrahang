@@ -128,6 +128,7 @@ The first test of the 2011 Samsung answered "format not supported" for a phone-l
 |---|---|---|---|---|---|
 | Samsung TV | UA46D5500 | not recorded | 2011 | Works after the DLNA header change (first test failed with "format not supported") | Phone-local file; format not recorded. See section above |
 | TCL TV | C755 (Android TV) | Android 14 | 2023 | Works | Details to be added |
+| Satellite receiver | i45_HW_VFD_N256_DDR256 (hardware OUI 0x3, HW 0x50) | Halo_V1.0.7.0_0x1_1338, Linux kernel 2.6.35.7 built 7 Apr 2016 | not recorded (firmware kernel build: April 2016) | Plays phone-local files over DLNA | Tested with local files only |
 
 ## 5. Adding a device to a table
 
