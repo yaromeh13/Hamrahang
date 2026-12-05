@@ -10,6 +10,7 @@ import androidx.leanback.widget.HorizontalGridView
 import androidx.recyclerview.widget.RecyclerView
 import ir.hamrahang.tv.R
 import ir.hamrahang.tv.data.local.ContentType
+import ir.hamrahang.tv.data.live.LiveItem
 import ir.hamrahang.tv.domain.hero.HeroContent
 import ir.hamrahang.tv.playback.PlaybackItem
 import ir.hamrahang.tv.playback.PlaybackSession
@@ -20,13 +21,13 @@ import ir.hamrahang.tv.util.displayTitle
 
 class ContentRowsAdapter(
     private var rows: List<ContentRow>,
-    private val onHeroFocus: (HeroContent) -> Unit,
-    private val onBackgroundChange: (String?) -> Unit,
-    private val onItemClick: (UiClickEvent) -> Unit,
+    private val onHeroFocus: (HeroContent) -> Unit = {},
+    private val onBackgroundChange: (String?) -> Unit = {},
+    private val onItemClick: (UiClickEvent) -> Unit = {},
     private val onNavigateUp: (() -> Unit)? = null,
     private val onNavigateLeft: (() -> Unit)? = null,
-    private val onLiveItemClick: ((ir.hamrahang.tv.data.live.LiveItem, List<ir.hamrahang.tv.data.live.LiveItem>) -> Unit)? = null,
-    private val onLiveItemFocus: ((ir.hamrahang.tv.data.live.LiveItem) -> Unit)? = null
+    private val onLiveItemClick: ((LiveItem, List<LiveItem>) -> Unit)? = null,
+    private val onLiveItemFocus: ((LiveItem) -> Unit)? = null
 ) : RecyclerView.Adapter<ContentRowsAdapter.RowVH>() {
 
     inner class RowVH(view: View) : RecyclerView.ViewHolder(view) {
