@@ -696,8 +696,7 @@ Paths below are repository-relative and were checked against the current `main` 
 | `android/app-tv/src/main/res/drawable/card_bg.xml` | Transparent outer rectangular focus frame; red border only when selected. |
 | `android/app-tv/src/main/res/drawable/art_focus_border.xml` | Transparent outer circular artist focus frame; red border only when selected. |
 | `android/app-tv/src/main/res/layout/item_content.xml` | Shared square content card image area and centered fallback display. |
-| `android/app-tv/src/main/res/layout/item_musicvideo.xml` | Shared landscape Video/MusicVideo image area and centered fallback display. |
-| `android/app-tv/src/main/res/layout/item_musicvideo.xml` | Shared landscape 16:9 card layout used by Home Video, Music Video, and Live Video items. |
+| `android/app-tv/src/main/res/layout/item_musicvideo.xml` | Shared landscape 16:9 card layout and image area for Home Video, Music Video, and Live Video items. |
 | `android/app-tv/src/main/res/layout/item_artist.xml` | Circular artist image card layout. |
 | `android/app-tv/src/main/res/drawable/card_thumbnail_surface.xml` | Dark rounded background directly behind square/landscape thumbnail content. |
 | `android/app-tv/src/main/res/drawable/artist_thumbnail_surface.xml` | Dark circular background directly behind artist artwork/fallback. |
