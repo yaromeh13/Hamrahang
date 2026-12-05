@@ -23,4 +23,12 @@
     <string name="Favorite_live_radio">رادیوهای محبوب</string>
     <string name="Your_playlists">پلی‌لیست‌های شما</string>
     <string name="Bookmarked_playlists">پلی‌لیست‌های نشان‌شده</string>
+    <string name="Menu_home">خانه</string>
+    <string name="Menu_live">پخش زنده</string>
+    <string name="Menu_search">جستجو</string>
+    <string name="Menu_kids">کودک</string>
+    <string name="Menu_library">کتابخانه</string>
+    <string name="Menu_settings">تنظیمات</string>
+    <string name="Menu_bookmarks">نشان‌شده‌ها</string>
+    <string name="Menu_profile">پروفایل</string>
 </resources>
