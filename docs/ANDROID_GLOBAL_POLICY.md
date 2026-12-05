@@ -981,13 +981,14 @@ This section records the remote-playback capability of the mobile app. It is the
 - Security limits to keep in mind: the link is plain TCP on the local network (no TLS). The pairing secret is protected by a mask derived from the on-screen code, so it is exposed to an attacker who can capture the pairing exchange. Do not describe the link as encrypted in store listings or privacy text.
 - Playback modes:
   1. **Queue handoff** (default): the phone sends the whole queue (`queue_load`) with the current index, position, shuffle and repeat mode. The TV loads it into its own `PlaybackManager`, resolves items through its own API access, and manages the queue (More menu, shuffle, repeat, removal, reordering). The phone mirrors state and forwards edits (`qcmd`: next, previous, shuffle, repeat, jump, remove, reorder, add). The TV reports `now`, `order`, and `mode` so the phone follows changes. The phone is free for other tasks.
-  2. **Item by item**: used when the queue contains a phone-local item (id starting with `device:`). The phone owns the queue and sends one item at a time (`load`); end-of-item, skip and failure events return to the phone.
+     Queues that contain phone-local items (id starting with `device:`) are handed off too: `QueueCodec.encode` receives a URL mapper (`TvLink.resolveUrl` → `LocalMediaServer.urlFor`) that replaces each `content://` source and cached artwork path with a token URL bound to the TV's IP. The TV plays those items as ready-made streams, so the queue list, More menu, shuffle, repeat, removal and reordering work for them as well. Items added later (`add`) are mapped the same way.
+  2. **Item by item**: used only when the queue cannot be handed off (the TV does not accept `queue_load`, or the item is played outside a queue). The phone owns the queue and sends one item at a time (`load`); end-of-item, skip and failure events return to the phone.
 - Account-bound data on the TV (favorites, likes) depends on the TV app's own sign-in; the handoff does not transfer authentication.
 
 ### 35.4 Streaming phone-local files
 
 - `remote/LocalMediaServer.kt` is a small HTTP server that exposes a `content://` item (or a file inside the app's own cache/files directories) at `http://<phone-ip>:<port>/m/<token>[.ext]`. It supports `GET`/`HEAD` and byte ranges, and sends `Access-Control-Allow-Origin: *`.
-- Each item gets an unguessable 128-bit token. For a Hamrahang TV target the token is bound to the TV's IP address and other addresses receive 403; for Cast the address is not restricted. At most 200 tokens are kept. The server is stopped, and all tokens are discarded, when no remote target is active.
+- Each item gets an unguessable 128-bit token. For a Hamrahang TV target the token is bound to the TV's IP address and other addresses receive 403; for Cast the address is not restricted. At most 2000 tokens are kept (least recently used are dropped first); a handed-off queue gets one token per local item and per cached artwork. The server is stopped, and all tokens are discarded, when no remote target is active.
 - `RemotePlayback.resolveUrl` decides what the target can fetch: network URLs pass through; `content://` and cached artwork are served through the media server. Arbitrary file paths are never served.
 - Chromecast limits apply to Cast (supported formats, the Default Media Receiver). Phone-local files over a VPN on the phone may be unreachable if the VPN does not bypass local traffic (not handled).
 
@@ -1027,7 +1028,7 @@ This section records the remote-playback capability of the mobile app. It is the
 
 1. With a Cast device, an online item plays on the device, pause/seek/next work, and disconnecting resumes on the phone from the same position.
 2. With a paired Hamrahang TV, starting or continuing a queue hands it to the TV; next, previous, shuffle, repeat, removal, reordering and More work on the TV, and the phone shows the same current item.
-3. A queue containing phone-local files plays item by item and is served only to the connected TV.
+3. A queue containing phone-local files is handed to the TV like an online queue (queue list, More, shuffle, repeat, removal, reordering work), and the files are served only to the connected TV. If the phone disconnects, local items stop on the TV and playback resumes on the phone.
 4. The session survives the phone screen turning off (foreground service notification visible).
 5. Switching between Cast and a TV, or between two TVs, ends the previous target without resuming on the phone.
 6. Turning off Wi-Fi or closing the TV app ends the session and resumes local playback.

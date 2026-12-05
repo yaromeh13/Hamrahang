@@ -320,11 +320,14 @@ object TvLink : RemoteTarget {
     }
 
     override fun handOffQueue(session: PlaybackSession, startMs: Long, autoPlay: Boolean): Boolean {
-        // Phone-local files cannot be resolved by the TV on its own: keep those item by item.
-        if (!ready || session.items.any { it.id.startsWith("device:") }) return false
+        if (!ready) return false
         val ui = PlayerState.uiState.value
         handedOff = true
-        send(QueueCodec.encode(session, startMs, autoPlay, ui.shuffle, ui.repeatMode).put("t", RemoteProtocol.T_QUEUE_LOAD))
+        // Phone-local files are sent as short-lived URLs served by LocalMediaServer to this TV only.
+        send(
+            QueueCodec.encode(session, startMs, autoPlay, ui.shuffle, ui.repeatMode, this::resolveUrl)
+                .put("t", RemoteProtocol.T_QUEUE_LOAD)
+        )
         return true
     }
 
@@ -340,9 +343,7 @@ object TvLink : RemoteTarget {
                 is QueueCommand.Remove -> { put("c", "remove"); put("key", command.key) }
                 is QueueCommand.Reorder -> { put("c", "reorder"); put("keys", org.json.JSONArray(command.keys)) }
                 is QueueCommand.Add -> {
-                    // A phone-local file cannot be played by the TV; ignore it.
-                    if (command.item.id.startsWith("device:")) return@msg
-                    put("c", "add"); put("item", QueueCodec.encodeItem(command.item))
+                    put("c", "add"); put("item", QueueCodec.encodeItem(command.item, this::resolveUrl))
                 }
             }
         }

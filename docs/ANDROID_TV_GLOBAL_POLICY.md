@@ -1114,7 +1114,8 @@ The Android TV app can be a playback target for the Hamrahang mobile app. The co
 - It works only while the TV app process is alive (the app must have been opened). It cannot launch the app from the network. There is no boot-time start.
 - Pairing: on a pairing request the TV shows a 6-digit code in a dialog (or a message when no activity is visible), valid for 2 minutes with 3 attempts. A paired phone stores a secret on the TV (`tv_remote_trust` preferences) and later connects without a code. `forgetAllDevices()` clears all pairings; no settings screen exists for it yet.
 - **Queue handoff**: the phone sends its whole queue; the TV starts it with `PlaybackManager.start`, sets shuffle and repeat, seeks to the phone's position when playback is ready, and opens the player UI (`UiNavigator.openRemotePlayer`). From then the TV runs the queue natively: queue panel, More menu, shuffle, repeat, removal and reordering use the TV's own code and API access. The TV reports the current item, queue order and shuffle/repeat to the phone, and executes commands the phone forwards.
-- **Single item**: for items the phone serves itself (phone-local files), the phone sends one item at a time. The TV plays it without a queue; end of item, skip, and source failure are sent to the phone (`PlayerManager.receiverEvents`), and the TV's own next/previous buttons are forwarded to the phone.
+- Phone-local files arrive inside the handed-off queue as ready-made stream items (`liveMedia` with an `http://<phone-ip>:<port>/m/<token>` URL), so they are played like any other queue item. They are readable only while the phone is connected and serving; ids starting with `device:` must not be sent to the server (likes, favorites, play counts).
+- **Single item**: when the phone cannot hand off the queue, it sends one item at a time. The TV plays it without a queue; end of item, skip, and source failure are sent to the phone (`PlayerManager.receiverEvents`), and the TV's own next/previous buttons are forwarded to the phone.
 - A single-item load after a handoff clears the TV's own session first, so the two modes never mix.
 - When the phone disconnects, the TV stops what the phone started and the TV returns to its normal behavior (`receiverEvents` cleared).
 - Account-bound features on the TV (favorites, likes) use the TV app's own sign-in; the phone does not transfer authentication.
@@ -1141,7 +1142,7 @@ The Android TV app can be a playback target for the Hamrahang mobile app. The co
 ### 8.4 Acceptance criteria
 
 1. A paired phone starts a queue on the TV and the TV queue, More menu, shuffle, repeat, removal and reordering work.
-2. A phone-local item plays on the TV, and the TV's next/previous buttons move the phone's queue.
+2. A queue with phone-local items plays on the TV with the TV queue list, More menu, shuffle and repeat working; in single-item mode the TV's next/previous buttons move the phone's queue.
 3. Pairing needs the code once; reconnecting afterwards does not.
 4. Disconnecting returns the TV to normal behavior and TV-only playback is unchanged.
 5. Both `:app-tv` and `:app-mobile` build.

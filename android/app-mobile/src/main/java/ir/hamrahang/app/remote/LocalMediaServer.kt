@@ -23,7 +23,7 @@ import java.util.concurrent.Executors
  */
 object LocalMediaServer {
     private const val TAG = "LocalMediaServer"
-    private const val MAX_TOKENS = 200
+    private const val MAX_TOKENS = 2000
     private val PATH = Regex("^/m/([0-9a-f]{32})(\\.[A-Za-z0-9]{1,5})?$")
 
     private class Entry(val uri: Uri?, val file: File?, val name: String, val client: String?)

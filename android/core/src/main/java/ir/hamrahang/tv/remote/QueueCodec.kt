@@ -29,7 +29,8 @@ object QueueCodec {
         startMs: Long,
         autoPlay: Boolean,
         shuffle: Boolean,
-        repeatMode: Int
+        repeatMode: Int,
+        urlMapper: ((String) -> String?)? = null
     ): JSONObject = JSONObject().apply {
         put("sid", session.id)
         put("title", session.title)
@@ -40,13 +41,23 @@ object QueueCodec {
         put("auto", autoPlay)
         put("shuffle", shuffle)
         put("repeat", repeatMode)
-        put("items", JSONArray().also { array -> session.items.forEach { array.put(encodeItem(it)) } })
+        put("items", JSONArray().also { array -> session.items.forEach { array.put(encodeItem(it, urlMapper)) } })
     }
 
-    fun encodeItem(item: PlaybackItem): JSONObject = JSONObject().apply {
+    /**
+     * [urlMapper] turns a URL the receiver cannot reach itself (a phone-local content:// uri or
+     * cached file) into one it can fetch, or returns null to drop it. http(s) URLs are never
+     * passed to it.
+     */
+    fun encodeItem(item: PlaybackItem, urlMapper: ((String) -> String?)? = null): JSONObject = JSONObject().apply {
+        fun reach(url: String?): String {
+            if (url.isNullOrBlank()) return ""
+            if (urlMapper == null || url.startsWith("http://", true) || url.startsWith("https://", true)) return url
+            return urlMapper(url).orEmpty()
+        }
         put("id", item.id)
         put("title", item.title)
-        put("art", (item.artwork as? String).orEmpty())
+        put("art", reach(item.artwork as? String))
         put("type", item.contentType.value)
         item.publicId?.let { put("pid", it) }
         item.playCount?.let { put("plays", it) }
@@ -60,10 +71,13 @@ object QueueCodec {
                 put("id", live.id.orEmpty())
                 put("title", live.title.orEmpty())
                 put("artist", live.artist)
-                put("art", live.artwork.orEmpty())
+                put("art", reach(live.artwork))
                 put("media", live.type.name)
                 put("sources", JSONArray().also { array ->
-                    live.sources.forEach { array.put(JSONObject().put("url", it.url).put("mime", it.mime.orEmpty())) }
+                    live.sources.forEach { source ->
+                        val url = reach(source.url)
+                        if (url.isNotEmpty()) array.put(JSONObject().put("url", url).put("mime", source.mime.orEmpty()))
+                    }
                 })
             })
         }
