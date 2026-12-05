@@ -6,8 +6,12 @@ import android.util.Log
 import ir.hamrahang.app.cast.CastBridge
 import ir.hamrahang.app.cast.RemotePlaybackRouter
 import ir.hamrahang.app.cast.RemoteTarget
+import ir.hamrahang.tv.data.local.ContentType
+import ir.hamrahang.tv.player.MediaType
+import ir.hamrahang.tv.playback.PlaybackManager
 import ir.hamrahang.tv.player.PlaybackState
 import ir.hamrahang.tv.player.PlayerManager
+import ir.hamrahang.tv.remote.QueueCodec
 import java.net.DatagramSocket
 import java.net.InetAddress
 import java.util.concurrent.Executors
@@ -15,31 +19,52 @@ import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
 
 /**
- * Plays on a DLNA/UPnP MediaRenderer found by [DlnaDiscovery]. Items are sent one at a time
- * (no queue on the renderer): the phone keeps the queue, tells the TV which URL to play with
- * SetAVTransportURI/Play, and polls its transport state to follow progress and detect the end
- * of an item. Phone-local files are served by [LocalMediaServer]. There is no pairing or
- * authentication in DLNA, so any device on the network could control the same renderer.
+ * Plays on a DLNA/UPnP MediaRenderer found by [DlnaDiscovery]. The phone keeps the queue and tells
+ * the TV which URL to play with SetAVTransportURI/Play. It polls the renderer's transport state
+ * every second to follow progress and detect the end of an item, and, when it can, preloads the
+ * next queue item with SetNextAVTransportURI so the TV continues without a gap, its own Next
+ * button works, and the phone's queue follows when the TV switches items. Volume uses
+ * RenderingControl when the TV has it. Phone-local files are served by [LocalMediaServer].
+ * DLNA has no pairing or authentication: any device on the network could control the same TV.
  */
 object DlnaLink : RemoteTarget {
     private const val TAG = "DlnaLink"
     private const val MAX_POLL_FAILURES = 6
 
+    private class Preload(val key: String, val url: String)
+
     private val main = Handler(Looper.getMainLooper())
     private var executor: ScheduledExecutorService? = null
 
     @Volatile private var ready = false
-    private var device: DlnaDevice? = null
+    @Volatile private var device: DlnaDevice? = null
     /** Phone address as seen from the renderer, used in URLs for phone-local files. */
     @Volatile private var localHost: String? = null
 
     private var lastPositionMs = 0L
+    private var lastDurationMs = 0L
     private var lastPlaying = false
     private var seenPlaying = false
     private var finishedHandled = false
     private var pendingSeekMs = 0L
     private var pollFailures = 0
+    private var pollTick = 0
     private var loadGeneration = 0
+
+    /** URL the renderer is playing now (as we sent it). */
+    @Volatile private var playingUrl: String? = null
+    /** Next item already given to the renderer, if any. */
+    @Volatile private var preloaded: Preload? = null
+    /** Set when the renderer itself moved to the preloaded item; the following load() is skipped. */
+    @Volatile private var adoptedUrl: String? = null
+    @Volatile private var nextSupported = true
+
+    /** Last known volume (0-100), or null when unknown or unsupported. */
+    @Volatile var volume: Int? = null
+        private set
+    @Volatile private var pendingVolume = -1
+
+    val supportsVolume: Boolean get() = device?.renderingUrl != null
 
     override val isConnected: Boolean get() = ready
 
@@ -51,6 +76,7 @@ object DlnaLink : RemoteTarget {
             val reachable = host != null && runCatching {
                 soap(target, "GetTransportInfo", "<InstanceID>0</InstanceID>")
             }.isSuccess
+            val initialVolume = if (reachable) readVolume(target) else null
             main.post {
                 if (!reachable) {
                     onDone("connect")
@@ -59,10 +85,18 @@ object DlnaLink : RemoteTarget {
                 device = target
                 localHost = host
                 lastPositionMs = 0L
+                lastDurationMs = 0L
                 lastPlaying = false
                 seenPlaying = false
                 finishedHandled = false
                 pollFailures = 0
+                pollTick = 0
+                playingUrl = null
+                preloaded = null
+                adoptedUrl = null
+                nextSupported = true
+                volume = initialVolume
+                pendingVolume = -1
                 executor?.shutdownNow()
                 val scheduler = Executors.newSingleThreadScheduledExecutor()
                 executor = scheduler
@@ -82,11 +116,19 @@ object DlnaLink : RemoteTarget {
         isVideo: Boolean, startMs: Long, autoPlay: Boolean
     ) {
         val target = device ?: return
+        if (adoptedUrl == url) {
+            // The TV already moved to this item by itself (preloaded next): do not restart it.
+            adoptedUrl = null
+            playingUrl = url
+            return
+        }
         val generation = ++loadGeneration
         seenPlaying = false
         finishedHandled = false
         lastPlaying = autoPlay
         pendingSeekMs = if (autoPlay) startMs else 0L
+        playingUrl = url
+        preloaded = null
         val contentType = CastBridge.contentTypeFor(url, mime, isVideo)
         val metadata = didl(url, contentType, title, artist, artworkUrl, isVideo)
         run {
@@ -100,6 +142,7 @@ object DlnaLink : RemoteTarget {
                 )
                 if (generation != loadGeneration) return@run
                 if (autoPlay) soap(target, "Play", "<InstanceID>0</InstanceID><Speed>1</Speed>")
+                main.post { if (generation == loadGeneration) preloadNext() }
             } catch (e: Exception) {
                 Log.w(TAG, "load failed: ${e.message}")
                 if (generation == loadGeneration) main.post { PlayerManager.onRemoteError() }
@@ -109,7 +152,10 @@ object DlnaLink : RemoteTarget {
 
     override fun resolveUrl(url: String): String? = LocalMediaServer.urlFor(url, localHost)
 
-    override fun play() = run { soapQuiet("Play", "<InstanceID>0</InstanceID><Speed>1</Speed>") }
+    override fun play() = run {
+        finishedHandled = false
+        soapQuiet("Play", "<InstanceID>0</InstanceID><Speed>1</Speed>")
+    }
     override fun pause() = run { soapQuiet("Pause", "<InstanceID>0</InstanceID>") }
     override fun seekTo(positionMs: Long) = run {
         soapQuiet(
@@ -137,6 +183,88 @@ object DlnaLink : RemoteTarget {
         scheduler?.schedule({ scheduler.shutdown() }, 1, TimeUnit.SECONDS)
     }
 
+    // ---- Volume (RenderingControl) ----
+
+    /** Sets the TV volume (0-100). Rapid calls are coalesced; only the newest value is sent. */
+    fun setVolume(percent: Int) {
+        val target = device ?: return
+        val url = target.renderingUrl ?: return
+        val type = target.renderingType ?: return
+        val value = percent.coerceIn(0, 100)
+        volume = value
+        pendingVolume = value
+        run {
+            val latest = pendingVolume
+            if (latest < 0) return@run
+            pendingVolume = -1
+            try {
+                soapAt(
+                    url, type, "SetVolume",
+                    "<InstanceID>0</InstanceID><Channel>Master</Channel><DesiredVolume>$latest</DesiredVolume>"
+                )
+            } catch (e: Exception) {
+                Log.d(TAG, "SetVolume failed: ${e.message}")
+            }
+        }
+    }
+
+    private fun readVolume(target: DlnaDevice): Int? {
+        val url = target.renderingUrl ?: return null
+        val type = target.renderingType ?: return null
+        return runCatching {
+            val response = soapAt(url, type, "GetVolume", "<InstanceID>0</InstanceID><Channel>Master</Channel>")
+            tag(response, "CurrentVolume")?.toIntOrNull()?.coerceIn(0, 100)
+        }.getOrNull()
+    }
+
+    // ---- Next item preloading ----
+
+    /** Gives the TV the next queue item so it can continue by itself. Runs on the main thread. */
+    private fun preloadNext() {
+        val target = device ?: return
+        if (!ready || !nextSupported) return
+        val candidate = nextCandidate()
+        val current = preloaded
+        if (candidate?.key == current?.key) return
+        if (candidate == null && current == null) return
+        preloaded = candidate?.let { Preload(it.key, it.url) }
+        run {
+            try {
+                soap(
+                    target, "SetNextAVTransportURI",
+                    "<InstanceID>0</InstanceID><NextURI>${xml(candidate?.url.orEmpty())}</NextURI>" +
+                        "<NextURIMetaData>${xml(candidate?.metadata.orEmpty())}</NextURIMetaData>"
+                )
+            } catch (e: Exception) {
+                // The TV does not support gapless/next: fall back to sending each item at its end.
+                Log.d(TAG, "SetNextAVTransportURI not accepted: ${e.message}")
+                nextSupported = false
+                preloaded = null
+            }
+        }
+    }
+
+    private class Candidate(val key: String, val url: String, val metadata: String)
+
+    /**
+     * The next item, only when its stream is known without asking the server (phone-local files
+     * and other ready-made streams). Online items are sent normally when the current one ends.
+     */
+    private fun nextCandidate(): Candidate? {
+        val item = PlaybackManager.peekNextItem() ?: return null
+        val media = item.liveMedia ?: return null
+        if (item.contentType == ContentType.LIVE) return null
+        val source = media.sources.firstOrNull { it.url.isNotBlank() } ?: return null
+        val url = resolveUrl(source.url.trim()) ?: return null
+        val isVideo = media.type == MediaType.VIDEO
+        val art = media.artwork?.let { resolveUrl(it) }
+        val mime = CastBridge.contentTypeFor(url, source.mime, isVideo)
+        return Candidate(
+            QueueCodec.key(item), url,
+            didl(url, mime, media.title.orEmpty().ifBlank { item.title }, media.artist, art, isVideo)
+        )
+    }
+
     // ---- State polling ----
 
     private fun poll() {
@@ -148,8 +276,9 @@ object DlnaLink : RemoteTarget {
             val position = soap(target, "GetPositionInfo", "<InstanceID>0</InstanceID>")
             val positionMs = parseTime(tag(position, "RelTime"))
             val durationMs = parseTime(tag(position, "TrackDuration"))
+            val trackUri = tag(position, "TrackURI")?.replace("&amp;", "&")
             pollFailures = 0
-            main.post { applyState(state, positionMs, durationMs) }
+            main.post { applyState(state, positionMs, durationMs, trackUri) }
         } catch (e: Exception) {
             if (++pollFailures >= MAX_POLL_FAILURES) {
                 Log.w(TAG, "renderer unreachable: ${e.message}")
@@ -158,8 +287,23 @@ object DlnaLink : RemoteTarget {
         }
     }
 
-    private fun applyState(state: String?, positionMs: Long, durationMs: Long) {
+    private fun applyState(state: String?, positionMs: Long, durationMs: Long, trackUri: String?) {
         if (!ready) return
+
+        // The TV moved to the preloaded item on its own (end of item, or its Next button).
+        val next = preloaded
+        if (next != null && trackUri != null && trackUri == next.url && trackUri != playingUrl) {
+            playingUrl = next.url
+            preloaded = null
+            adoptedUrl = next.url
+            main.postDelayed({ if (adoptedUrl == next.url) adoptedUrl = null }, 3_000)
+            finishedHandled = false
+            lastPositionMs = 0L
+            lastDurationMs = 0L
+            PlaybackManager.syncRemoteIndex(next.key)
+            preloadNext()
+        }
+
         when (state) {
             "PLAYING" -> {
                 seenPlaying = true
@@ -179,13 +323,23 @@ object DlnaLink : RemoteTarget {
             "TRANSITIONING" -> PlayerManager.onRemoteState(PlaybackState.LOADING)
             "STOPPED", "NO_MEDIA_PRESENT" -> if (seenPlaying && !finishedHandled) {
                 finishedHandled = true
-                PlayerManager.onRemoteFinished()
+                val nearEnd = lastDurationMs <= 0L || lastPositionMs >= lastDurationMs - 4_000L
+                if (nearEnd) {
+                    PlayerManager.onRemoteFinished()
+                } else {
+                    // Stopped from the TV in the middle of an item: show it as paused, do not skip.
+                    lastPlaying = false
+                    PlayerManager.onRemoteState(PlaybackState.PAUSED)
+                }
             }
         }
         if (state == "PLAYING" || state == "PAUSED_PLAYBACK") {
             lastPositionMs = positionMs
+            lastDurationMs = durationMs
             PlayerManager.onRemoteProgress(positionMs, durationMs)
         }
+        // The queue can change (reorder, shuffle, edits): keep the preloaded item up to date.
+        if (++pollTick % 5 == 0) preloadNext()
     }
 
     private fun onLinkEnded() {
@@ -211,16 +365,19 @@ object DlnaLink : RemoteTarget {
         try { soap(target, action, arguments) } catch (e: Exception) { Log.d(TAG, "$action failed: ${e.message}") }
     }
 
-    private fun soap(target: DlnaDevice, action: String, arguments: String): String {
+    private fun soap(target: DlnaDevice, action: String, arguments: String): String =
+        soapAt(target.controlUrl, target.serviceType, action, arguments)
+
+    private fun soapAt(controlUrl: String, serviceType: String, action: String, arguments: String): String {
         val body = "<?xml version=\"1.0\" encoding=\"utf-8\"?>" +
             "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\" " +
             "s:encodingStyle=\"http://schemas.xmlsoap.org/soap/encoding/\"><s:Body>" +
-            "<u:$action xmlns:u=\"${target.serviceType}\">$arguments</u:$action></s:Body></s:Envelope>"
+            "<u:$action xmlns:u=\"$serviceType\">$arguments</u:$action></s:Body></s:Envelope>"
         val response = LanHttp.post(
-            target.controlUrl,
+            controlUrl,
             mapOf(
                 "Content-Type" to "text/xml; charset=\"utf-8\"",
-                "SOAPACTION" to "\"${target.serviceType}#$action\""
+                "SOAPACTION" to "\"$serviceType#$action\""
             ),
             body.toByteArray(Charsets.UTF_8)
         )
@@ -239,9 +396,7 @@ object DlnaLink : RemoteTarget {
         url: String, contentType: String, title: String, artist: String?, art: String?, isVideo: Boolean
     ): String {
         val upnpClass = if (isVideo) "object.item.videoItem" else "object.item.audioItem.musicTrack"
-        // DLNA flags: byte seek + time seek, streaming transfer; older TVs expect them.
-        val protocol = "http-get:*:$contentType:DLNA.ORG_OP=01;DLNA.ORG_CI=0;" +
-            "DLNA.ORG_FLAGS=01700000000000000000000000000000"
+        val protocol = "http-get:*:$contentType:${DlnaProfile.features(contentType)}"
         return "<DIDL-Lite xmlns=\"urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/\" " +
             "xmlns:dc=\"http://purl.org/dc/elements/1.1/\" " +
             "xmlns:upnp=\"urn:schemas-upnp-org:metadata-1-0/upnp/\">" +

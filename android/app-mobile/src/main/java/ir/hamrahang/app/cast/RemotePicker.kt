@@ -109,6 +109,20 @@ object RemotePicker {
                     dialog.dismiss()
                     RemotePlaybackRouter.disconnectActive()
                 })
+                if (RemotePlaybackRouter.isActive(DlnaLink) && DlnaLink.supportsVolume) {
+                    list.addView(hint(activity.getString(R.string.remote_volume)))
+                    list.addView(android.widget.SeekBar(activity).apply {
+                        max = 100
+                        progress = DlnaLink.volume ?: 30
+                        setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                            override fun onProgressChanged(bar: android.widget.SeekBar?, value: Int, fromUser: Boolean) {
+                                if (fromUser) DlnaLink.setVolume(value)
+                            }
+                            override fun onStartTrackingTouch(bar: android.widget.SeekBar?) = Unit
+                            override fun onStopTrackingTouch(bar: android.widget.SeekBar?) = Unit
+                        })
+                    })
+                }
             }
 
             list.addView(header(activity.getString(R.string.remote_section_tv)))

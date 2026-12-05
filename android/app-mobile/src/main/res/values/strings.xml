@@ -264,6 +264,7 @@
     <string name="remote_section_cast">Cast devices</string>
     <string name="remote_searching">Looking for TVs on this network…</string>
     <string name="remote_no_cast">No Cast devices found</string>
+    <string name="remote_volume">TV volume</string>
     <string name="remote_section_dlna">Other TVs (DLNA)</string>
     <string name="remote_dlna_hint">One item at a time, without a queue on the TV</string>
     <string name="remote_dlna_none">No DLNA TVs found</string>

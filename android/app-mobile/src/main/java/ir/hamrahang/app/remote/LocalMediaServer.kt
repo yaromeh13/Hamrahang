@@ -214,6 +214,8 @@ object LocalMediaServer {
                 .append(if (partial) "HTTP/1.1 206 Partial Content\r\n" else "HTTP/1.1 200 OK\r\n")
                 .append("Content-Type: ").append(mime).append("\r\n")
                 .append("Accept-Ranges: bytes\r\n")
+                .append("transferMode.dlna.org: Streaming\r\n")
+                .append("contentFeatures.dlna.org: ").append(DlnaProfile.features(mime)).append("\r\n")
                 .append("Access-Control-Allow-Origin: *\r\n")
                 .append("Connection: close\r\n")
             if (length >= 0) header.append("Content-Length: ").append(length).append("\r\n")

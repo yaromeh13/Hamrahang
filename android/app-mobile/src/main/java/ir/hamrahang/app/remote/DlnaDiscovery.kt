@@ -22,7 +22,10 @@ data class DlnaDevice(
     /** Absolute AVTransport control URL. */
     val controlUrl: String,
     /** Exact AVTransport service type announced by the device (version 1 or 2). */
-    val serviceType: String
+    val serviceType: String,
+    /** RenderingControl (volume) control URL and service type, when the device has one. */
+    val renderingUrl: String? = null,
+    val renderingType: String? = null
 )
 
 /**
@@ -35,6 +38,7 @@ object DlnaDiscovery {
     private const val SSDP_PORT = 1900
     private const val SEARCH_TARGET = "urn:schemas-upnp-org:device:MediaRenderer:1"
     private const val AV_TRANSPORT = "urn:schemas-upnp-org:service:AVTransport"
+    private const val RENDERING_CONTROL = "urn:schemas-upnp-org:service:RenderingControl"
 
     private val _devices = MutableStateFlow<List<DlnaDevice>>(emptyList())
     val devices: StateFlow<List<DlnaDevice>> = _devices.asStateFlow()
@@ -137,13 +141,17 @@ object DlnaDiscovery {
         val services = doc.getElementsByTagName("service")
         var control: String? = null
         var serviceType: String? = null
+        var renderingControl: String? = null
+        var renderingType: String? = null
         for (i in 0 until services.length) {
             val service = services.item(i) as? Element ?: continue
             val type = service.text("serviceType") ?: continue
-            if (type.startsWith(AV_TRANSPORT)) {
+            if (type.startsWith(AV_TRANSPORT) && control == null) {
                 control = service.text("controlURL")
                 serviceType = type
-                break
+            } else if (type.startsWith(RENDERING_CONTROL) && renderingControl == null) {
+                renderingControl = service.text("controlURL")
+                renderingType = type
             }
         }
         if (control == null || serviceType == null) return null
@@ -153,7 +161,11 @@ object DlnaDiscovery {
         val root = doc.documentElement
         val name = root.firstText("friendlyName") ?: URL(location).host
         val udn = root.firstText("UDN") ?: location
-        return DlnaDevice(udn, name, URL(location).host, controlUrl, serviceType)
+        val renderingUrl = renderingControl?.let { runCatching { URL(URL(base), it).toString() }.getOrNull() }
+        return DlnaDevice(
+            udn, name, URL(location).host, controlUrl, serviceType,
+            renderingUrl, renderingType.takeIf { renderingUrl != null }
+        )
     }
 
     private fun Element.text(tag: String): String? =

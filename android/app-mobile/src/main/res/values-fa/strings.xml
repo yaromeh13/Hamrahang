@@ -256,6 +256,7 @@
     <string name="remote_section_cast">دستگاه‌های Cast</string>
     <string name="remote_searching">در حال جست‌وجوی تلویزیون در این شبکه…</string>
     <string name="remote_no_cast">دستگاه Cast پیدا نشد</string>
+    <string name="remote_volume">صدای تلویزیون</string>
     <string name="remote_section_dlna">تلویزیون‌های دیگر (DLNA)</string>
     <string name="remote_dlna_hint">هر بار یک آیتم، بدون صف روی تلویزیون</string>
     <string name="remote_dlna_none">تلویزیون DLNA پیدا نشد</string>

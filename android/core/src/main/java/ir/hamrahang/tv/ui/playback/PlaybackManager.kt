@@ -151,6 +151,19 @@ object PlaybackManager {
 
     private var applyingRemote = false
 
+    /**
+     * The item Next would pick, or null when that cannot be known in advance (shuffle picks at
+     * random, Repeat One restarts the current item) or there is none. Has no side effects.
+     */
+    fun peekNextItem(): PlaybackItem? {
+        val session = _session.value ?: return null
+        val ui = PlayerState.uiState.value
+        if (ui.shuffle || ui.repeatMode == Player.REPEAT_MODE_ONE) return null
+        val index = nextQueueIndex(session, false)
+        if (index < 0 || index == session.currentIndex) return null
+        return session.items.getOrNull(index)
+    }
+
     /** The TV moved to another queue item: follow it without touching playback. */
     fun syncRemoteIndex(key: String) {
         val index = findQueueIndex(key)
