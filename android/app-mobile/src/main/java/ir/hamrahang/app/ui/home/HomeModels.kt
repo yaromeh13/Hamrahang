@@ -35,7 +35,7 @@ enum class LibraryCategory(
     PLAYLISTS("home_favorite_playlists", R.string.library_playlists, ir.hamrahang.core.R.drawable.ic_playlist, 0xFF514264.toInt()),
     // Keep these two last: portrait Home shows only the boxes before them.
     ALBUMS("home_favorite_albums", R.string.library_albums, ir.hamrahang.core.R.drawable.ic_album, 0xFF6B5533.toInt()),
-    CHANNELS("home_favorite_channels", R.string.library_channels, R.drawable.ic_nav_live, 0xFF6A3555.toInt())
+    CHANNELS("home_favorite_channels", R.string.library_channels, ir.hamrahang.core.R.drawable.ic_live, 0xFF6A3555.toInt())
 }
 
 data class HomeCard(
