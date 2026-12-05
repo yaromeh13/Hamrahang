@@ -343,7 +343,7 @@ object TvLink : RemoteTarget {
                 is QueueCommand.Remove -> { put("c", "remove"); put("key", command.key) }
                 is QueueCommand.Reorder -> { put("c", "reorder"); put("keys", org.json.JSONArray(command.keys)) }
                 is QueueCommand.Add -> {
-                    put("c", "add"); put("item", QueueCodec.encodeItem(command.item, this::resolveUrl))
+                    put("c", "add"); put("item", QueueCodec.encodeItem(command.item) { url -> this@TvLink.resolveUrl(url) })
                 }
             }
         }
