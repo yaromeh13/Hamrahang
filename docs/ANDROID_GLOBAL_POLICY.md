@@ -1034,9 +1034,13 @@ This section records the remote-playback capability of the mobile app. It is the
 6. Turning off Wi-Fi or closing the TV app ends the session and resumes local playback.
 7. Both `:app-mobile` and `:app-tv` build.
 
-## Shared Android section-title resources
+## Shared Android localization and section-title resources
 
-- Shared Home, Library, favorites, playback-history, and playlist section titles are owned by `:core` under `android/core/src/main/res/values/strings.xml` and `values-fa/strings.xml`.
-- Both `:app-mobile` and `:app-tv` must reference these entries from `ir.hamrahang.core.R.string` in Kotlin or the merged `@string/...` resource namespace in XML. Do not duplicate these shared titles in either app's local `strings.xml`.
-- Keep app-specific labels (for example, TV-only navigation/remote guidance and mobile-only UI labels) in the owning app. Add new shared section titles to every supported locale in `:core` together.
-- Resource keys follow the approved shared title vocabulary (for example `Latest_albums`); do not reintroduce the old app-local `section_` title keys.
+- `:core` is the single source of truth for localized strings that represent shared Android concepts, especially Home, Library, favorites, playback-history, playlist, and shared content-section titles.
+- Store shared translations in `android/core/src/main/res/values/strings.xml` and `android/core/src/main/res/values-fa/strings.xml`. Every new shared key must be added to both supported locale files in the same change; do not leave one locale missing or add app-local fallback duplicates.
+- Both `:app-mobile` and `:app-tv` consume shared resources from Core. In Kotlin, reference them through `ir.hamrahang.core.R.string.<key>`; in XML, use the merged Android resource name `@string/<key>`.
+- Do not copy shared keys or translations into `android/app-mobile/src/main/res/values*/strings.xml` or `android/app-tv/src/main/res/values*/strings.xml`. App modules may keep only labels genuinely specific to their own UI and behavior (for example, mobile-only controls or TV-only navigation, remote-pairing, and D-pad guidance).
+- Shared section-title keys use the approved title vocabulary and exact spelling/capitalization, such as `Latest_albums`, `Latest_podcasts`, `Top_songs`, and `Promoted`. Do not add a `section_` prefix or create a second alias for an existing shared title.
+- When a title is needed by both apps, add or reuse its Core key first, then update both consumers to reference that key. Do not introduce parallel mobile and TV title definitions.
+- Keep non-title, app-specific strings in the owning app unless the same concept is demonstrably shared by both apps. This policy does not require moving every app string into Core.
+- Before adding a title, inspect the existing Core English and Persian resources for a semantically equivalent key and reuse it where possible. Preserve the established displayed wording unless the product requirement explicitly changes it.
