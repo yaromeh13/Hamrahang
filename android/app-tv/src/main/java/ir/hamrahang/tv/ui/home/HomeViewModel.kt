@@ -74,11 +74,11 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 repo.buildTopMusicVideosRow()?.let { add(it.toContentRow()) }
                 repo.buildTopSongsRow()?.let { add(it.toContentRow()) }
                 repo.buildLatestSongsRow()?.let {
-                    add(it.toContentRow(getApplication<Application>().getString(R.string.last_songs)))
+                    add(it.toContentRow(getApplication<Application>().getString(ir.hamrahang.core.R.string.Latest_songs)))
                 }
                 repo.buildLatestPodcastsRow()?.let { add(it.toContentRow()) }
                 repo.buildLatestMusicVideosRow()?.let {
-                    add(it.toContentRow(getApplication<Application>().getString(R.string.last_music_videos)))
+                    add(it.toContentRow(getApplication<Application>().getString(ir.hamrahang.core.R.string.Latest_musicvideos)))
                 }
                 repo.buildArtistRow()?.let { add(it.toContentRow()) }
                 repo.buildVideoRow()?.let { add(it.toContentRow()) }
@@ -118,10 +118,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 if (playlists.isEmpty()) emptyList()
                 else listOf(
                     ContentRow.Playlists(
-                        title = getApplication<Application>().getString(R.string.your_playlists),
+                        title = getApplication<Application>().getString(ir.hamrahang.core.R.string.Your_playlists),
                         items = playlists,
                         sessionId = "home_playlists",
-                        sessionTitle = getApplication<Application>().getString(R.string.your_playlists),
+                        sessionTitle = getApplication<Application>().getString(ir.hamrahang.core.R.string.Your_playlists),
                         sessionSource = ir.hamrahang.tv.playback.PlaybackSource.HOME
                     )
                 )
@@ -139,10 +139,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 if (playlists.isEmpty()) emptyList()
                 else listOf(
                     ContentRow.Playlists(
-                        title = getApplication<Application>().getString(R.string.bookmarked_playlists),
+                        title = getApplication<Application>().getString(ir.hamrahang.core.R.string.Bookmarked_playlists),
                         items = playlists,
                         sessionId = "home_favorite_playlists",
-                        sessionTitle = getApplication<Application>().getString(R.string.bookmarked_playlists),
+                        sessionTitle = getApplication<Application>().getString(ir.hamrahang.core.R.string.Bookmarked_playlists),
                         sessionSource = ir.hamrahang.tv.playback.PlaybackSource.HOME
                     )
                 )
