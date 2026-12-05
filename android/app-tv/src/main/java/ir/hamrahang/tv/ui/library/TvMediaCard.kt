@@ -57,14 +57,22 @@ object TvMediaCard {
         cover.clipToOutline = true
         setFocused(root, focused)
 
-        val placeholder = TvMediaPlaceholders.forContent(card.contentType, card.isVideoLive)
-        val request = TvImageLoader.request(cover, card.artwork, placeholder)
-        when {
-            card.contentType == ContentType.ARTIST -> request.circleCrop().into(cover)
-            landscape -> request
-                .transform(CenterCrop(), RoundedCorners((7 * density).toInt()))
-                .into(cover)
-            else -> request.into(cover)
+        if (card.isLoadMore) {
+            cover.setImageResource(ir.hamrahang.core.R.drawable.ic_plus)
+            cover.imageTintList = android.content.res.ColorStateList.valueOf(0xFFFFFFFF.toInt())
+            cover.scaleType = ImageView.ScaleType.CENTER
+            cover.setBackgroundResource(R.drawable.card_thumbnail_surface)
+        } else {
+            cover.imageTintList = null
+            val placeholder = TvMediaPlaceholders.forContent(card.contentType, card.isVideoLive)
+            val request = TvImageLoader.request(cover, card.artwork, placeholder)
+            when {
+                card.contentType == ContentType.ARTIST -> request.circleCrop().into(cover)
+                landscape -> request
+                    .transform(CenterCrop(), RoundedCorners((7 * density).toInt()))
+                    .into(cover)
+                else -> request.into(cover)
+            }
         }
     }
 
