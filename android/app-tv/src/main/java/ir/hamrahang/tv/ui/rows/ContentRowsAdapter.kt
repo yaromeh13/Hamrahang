@@ -30,18 +30,21 @@ class ContentRowsAdapter(
 ) : RecyclerView.Adapter<ContentRowsAdapter.RowVH>() {
 
     inner class RowVH(view: View) : RecyclerView.ViewHolder(view) {
+        private val header = view.findViewById<View>(R.id.rowHeader)
         private val headerIcon = view.findViewById<ImageView>(R.id.rowIcon)
         private val title = view.findViewById<TextView>(R.id.rowTitle)
         private val recycler = view.findViewById<HorizontalGridView>(R.id.horizontalRecycler)
 
         fun bind(row: ContentRow) {
             val liveRow = row as? ContentRow.Live
+            val showHeader = !row.title.isNullOrBlank() && (liveRow == null || liveRow.showHeader)
+            header.visibility = if (showHeader) View.VISIBLE else View.GONE
             headerIcon.visibility = if (liveRow?.showHeader == true) View.VISIBLE else View.GONE
             title.visibility = if (row.title.isNullOrBlank() || (liveRow != null && !liveRow.showHeader)) View.GONE else View.VISIBLE
             if (liveRow != null && liveRow.showHeader) {
                 title.text = liveRow.title
                 val params = title.layoutParams as android.widget.LinearLayout.LayoutParams
-                params.marginStart = itemView.resources.getDimensionPixelSize(R.dimen._10dp)
+                params.marginStart = (10 * itemView.resources.displayMetrics.density).toInt()
                 title.layoutParams = params
                 if (liveRow.systemOwner) {
                     com.bumptech.glide.Glide.with(headerIcon.context).clear(headerIcon)
@@ -56,6 +59,8 @@ class ContentRowsAdapter(
                     ).centerCrop().into(headerIcon)
                 }
             } else {
+                com.bumptech.glide.Glide.with(headerIcon.context).clear(headerIcon)
+                headerIcon.setImageDrawable(null)
                 val params = title.layoutParams as android.widget.LinearLayout.LayoutParams
                 params.marginStart = 0
                 title.layoutParams = params
