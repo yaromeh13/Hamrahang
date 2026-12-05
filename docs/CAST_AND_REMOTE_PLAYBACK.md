@@ -1,0 +1,131 @@
+# Cast and remote playback systems
+
+This document explains the three ways the Hamrahang mobile app can play on another screen, what each one can and cannot do, and which real devices have been tried. It complements section 35 of `docs/ANDROID_GLOBAL_POLICY.md` (normative rules) and section 8 of `docs/ANDROID_TV_GLOBAL_POLICY.md` (TV receiver). If this file and a policy disagree, the policy wins.
+
+All three systems are chosen from one list on the Now Playing screen ("Play on"). Exactly one target is active at a time. Disconnecting resumes playback on the phone from the position the remote had reached.
+
+> Test status: the code has been built and tried only on the devices listed in the tables below. Anything not listed there has not been tested. Update the tables whenever a device is tried.
+
+## 1. Comparison
+
+| | Google Cast | Hamrahang TV | DLNA / UPnP |
+|---|---|---|---|
+| Target device | Chromecast, Google TV, TVs and speakers with Chromecast built-in | Android TV running the Hamrahang TV app | Many non-Android TVs, satellite receivers, network players |
+| Receiver app needed | No (Default Media Receiver) | Yes (Hamrahang TV app, must be running) | No |
+| Needs Google Play services on the phone | Yes | No | No |
+| Pairing | Handled by Cast | One-time 6-digit code on the TV | None |
+| Queue lives on | The phone | **The TV** (queue handoff) | The phone |
+| Queue list, More, shuffle, repeat on the TV | No | Yes | No |
+| Phone-local files | Yes (phone serves them) | Yes (inside the handed-off queue) | Yes (phone serves them) |
+| Traffic protection | Cast protocol | HMAC login, no TLS | None |
+| Difficulty to support | Low | Medium | High (TV models differ a lot) |
+
+## 2. Google Cast
+
+### What it is
+The phone uses the Google Cast sender SDK (`play-services-cast-framework`, `androidx.mediarouter`) with the **Default Media Receiver**. The phone sends a media URL and the Cast device downloads and plays it itself. Cast Connect (launching the Android TV app from Cast) is not used because it would need a registered receiver ID.
+
+### Requirements
+- Phone with Google Play services and the same Wi-Fi network as the Cast device.
+- A Cast device that supports the media format. The Default Media Receiver has a fixed list of formats; unsupported files fail on the device.
+
+### Features
+- Play, pause, seek, next and previous from the phone; the phone keeps the queue and sends one item at a time.
+- Title, artist and artwork are shown on the Cast device.
+- Phone-local files are served over the local network by `LocalMediaServer` (random token URL).
+- Playback continues while the phone screen is off (foreground service) and the notification has a Disconnect action.
+
+### Limitations
+- No queue, More menu or shuffle on the Cast device.
+- Volume and the system Cast media notification are not handled by the app.
+- The video screen on the phone stays black while casting.
+- Phone-local file URLs are not bound to the receiver's IP address.
+- A VPN on the phone can break discovery or the connection (not handled).
+
+### Code
+`android/app-mobile/src/main/java/ir/hamrahang/app/cast/` (`CastBridge.kt`, `CastOptionsProvider.kt`, `RemotePicker.kt`, `RemotePlaybackRouter.kt`, `RemoteSessionService.kt`).
+
+### Tested devices (Google Cast)
+
+| Device | Model | Software / firmware | Year | Result | Notes |
+|---|---|---|---|---|---|
+| _to be provided_ | _to be provided_ | _to be provided_ | | Not recorded yet | |
+
+## 3. Hamrahang TV (Android TV receiver)
+
+### What it is
+The Android TV app advertises itself on the local network (NSD `_hamrahang-tv._tcp`). The phone connects over TCP with a small JSON protocol. The protocol and queue encoding are shared code in `android/core` (`RemoteProtocol`, `QueueCodec`).
+
+### Requirements
+- The Hamrahang TV app installed **and already running** on the TV (it cannot be started from the network).
+- Phone and TV on the same network.
+- For account-bound data on the TV (favorites, likes) the TV app must be signed in with the same account.
+
+### Pairing and security
+- The first connection shows a 6-digit code on the TV (valid 2 minutes, 3 attempts). The phone proves it knows the code and receives a secret that is stored on both sides. Later connections log in with an HMAC challenge and need no code.
+- Several TVs can be paired with one phone; each has its own secret.
+- Traffic is **not encrypted** (no TLS). Pairing and login stop casual control, but another device on the same network can watch the traffic. `usesCleartextTraffic` is enabled in the TV app to stream phone-local files over HTTP.
+
+### Features
+- **Queue handoff:** the whole queue goes to the TV, which plays it with its own player. Queue list, More menu, shuffle, repeat, removal and reordering work on the TV, and the phone mirrors the current item, order, shuffle and repeat.
+- Queues that contain phone-local files are handed off too; the files are served to that TV only (token bound to the TV's IP).
+- Lyrics are forwarded to the TV player.
+- When the phone disconnects, playback can resume on the phone from the TV's item and position.
+- Foreground service on the phone keeps the session alive with the screen off.
+
+### Limitations
+- The TV app must already be open; no remote launch.
+- Phone-local items stop on the TV if the phone disconnects or leaves the network.
+- Items with a phone-local id (`device:...`) are not known to the server; account actions on them (like, favorite) are not meaningful.
+- One active target; no simultaneous playback on several TVs.
+- There is no screen to forget paired devices yet (`forgetAllDevices()` exists in code).
+- VPN on the phone may break discovery (not handled). Newer Android versions may need a local-network permission (not implemented).
+
+### Code
+Phone: `android/app-mobile/.../remote/` (`TvLink.kt`, `TvDiscovery.kt`, `LocalMediaServer.kt`) and `.../cast/RemotePicker.kt`. TV: `android/app-tv/.../remote/TvRemoteReceiver.kt`. Shared: `android/core/.../remote/` and `.../player/RemotePlayback.kt`.
+
+### Tested devices (Hamrahang TV)
+
+| Device | Model | Software / firmware | Year | Result | Notes |
+|---|---|---|---|---|---|
+| TCL TV | C755 | Android 14 | not recorded | Works, no issues found so far | More details to be added |
+
+## 4. DLNA / UPnP renderers
+
+### What it is
+A standard way for many non-Android TVs and receivers to play a URL. The phone finds renderers with SSDP, sends the URL with the UPnP `AVTransport` service (`SetAVTransportURI`, `Play`, `Pause`, `Stop`, `Seek`) and polls `GetTransportInfo` and `GetPositionInfo` every second. Plain HTTP is sent through a small raw-socket client so cleartext traffic does not have to be enabled for the whole app.
+
+### Requirements
+- A renderer that advertises a `MediaRenderer` with an `AVTransport` service on the same Wi-Fi/LAN.
+- DLNA enabled on the TV or receiver (some devices turn it off by default).
+- The device must support the media format and MIME type being sent.
+
+### Features
+- Play, pause, seek from the phone; the end of an item is detected from the renderer state and the next phone queue item is sent.
+- Online items and phone-local files (served by `LocalMediaServer`).
+- Title, artist and artwork are sent as DIDL-Lite metadata.
+
+### Limitations
+- **No queue on the TV.** The phone keeps the queue and sends one item at a time. The TV remote cannot skip to the next phone item.
+- No authentication or pairing: any device on the network can control the same renderer.
+- Phone-local file URLs are not bound to an IP address; only the random token protects them.
+- Compatibility differs between models: formats, MIME types, DLNA profile flags and seek support vary. A device that plays a file from a USB drive may still refuse the same file over DLNA.
+- Volume, subtitles and AirPlay are not supported.
+
+### Known issue: Samsung UA46D5500 refuses phone-local files
+The 2011 Samsung answers "format not supported" for a phone-local file that plays normally from a USB drive. Not yet investigated on a device. Likely causes to check first (unverified): older Samsung TVs often need an exact DLNA profile (`DLNA.ORG_PN=...`) in `protocolInfo` and the `contentFeatures.dlna.org` / `transferMode.dlna.org` HTTP headers from the server, and may reject a MIME type or container the USB player accepts. The current code sends generic flags (`DLNA.ORG_OP=01`, no `DLNA.ORG_PN`).
+
+### Code
+`android/app-mobile/src/main/java/ir/hamrahang/app/remote/` (`DlnaDiscovery.kt`, `DlnaLink.kt`, `LanHttp.kt`, `LocalMediaServer.kt`) and `.../cast/RemotePicker.kt`.
+
+### Tested devices (DLNA)
+
+| Device | Model | Software / firmware | Year | Result | Notes |
+|---|---|---|---|---|---|
+| Satellite receiver | i45_HW_VFD_N256_DDR256 (hardware OUI 0x3, HW 0x50) | Halo_V1.0.7.0_0x1_1338, Linux kernel 2.6.35.7 built 7 Apr 2016 | not recorded (firmware kernel build: April 2016) | Plays phone-local files over DLNA | Tested with local files only |
+| Samsung TV | UA46D5500 | not recorded | 2011 | Fails: "format not supported" for a phone-local file that plays from USB | See known issue above |
+| Third device | _name and model to be provided_ | _to be provided_ | | Tested, details not recorded | Needs name, model and result |
+
+## 5. Adding a device to a table
+
+For each test, record: the product name, the exact model, the software or firmware version, the production year if known, what was played (online item or phone-local file, audio or video, format) and the result. Do not put serial numbers, MAC addresses or account details in this file.

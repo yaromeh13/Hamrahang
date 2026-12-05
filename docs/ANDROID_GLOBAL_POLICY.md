@@ -956,7 +956,7 @@ The fractional values intentionally allow part of the next card to remain visibl
 
 ## 35. Remote playback: Google Cast, Hamrahang TV, and phone-local streaming
 
-This section records the remote-playback capability of the mobile app. It is the controller side; the TV receiver side is documented in section 8 of `docs/ANDROID_TV_GLOBAL_POLICY.md`. Status: implemented in source; **not build-tested and not device-tested** at the time of writing.
+This section records the remote-playback capability of the mobile app. It is the controller side; the TV receiver side is documented in section 8 of `docs/ANDROID_TV_GLOBAL_POLICY.md`. Status: implemented in source; tried only on the devices recorded in `docs/CAST_AND_REMOTE_PLAYBACK.md`, which also explains each system (Cast, Hamrahang TV, DLNA) and holds the table of tested devices with model, firmware and year. Add every newly tested device there.
 
 ### 35.1 Behavior
 
