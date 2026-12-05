@@ -85,7 +85,7 @@ class CardAdapter(
     override fun onBindViewHolder(holder: Holder, position: Int) {
         val (imageWidth, imageHeight) = applyItemSize(holder, holder.itemView.parent as? View)
         val card = section.cards[position]
-        holder.cardTypeIcon.isVisible = showTypeIcon
+        holder.cardTypeIcon.isVisible = showTypeIcon && !card.isLoadMore
         holder.cardTitle.text = card.title
         holder.cardTitle.gravity = if (section.style == CardStyle.CIRCLE) {
             Gravity.CENTER
@@ -103,15 +103,27 @@ class CardAdapter(
             holder.cardTypeIcon.setImageDrawable(null)
         }
 
-        // Circle for cover, error, and empty state so the dark plate stays round.
-        CardPlaceholders.loadArtwork(
-            holder.cardImage,
-            card.image,
-            placeholderDrawable,
-            section.style == CardStyle.CIRCLE,
-            imageWidth,
-            imageHeight
-        )
+        if (card.isLoadMore) {
+            // Reuse the exact card frame/shape; the continuation glyph replaces artwork.
+            Glide.with(holder.cardImage).clear(holder.cardImage)
+            holder.cardImage.setImageResource(ir.hamrahang.core.R.drawable.ic_plus)
+            holder.cardImage.imageTintList = android.content.res.ColorStateList.valueOf(0xFFFFFFFF.toInt())
+            holder.cardImage.scaleType = ImageView.ScaleType.CENTER
+            holder.cardImage.background = placeholderDrawable
+            holder.cardImage.clipToOutline = section.style == CardStyle.CIRCLE
+        } else {
+            holder.cardImage.imageTintList = null
+            holder.cardImage.background = null
+            // Circle for cover, error, and empty state so the dark plate stays round.
+            CardPlaceholders.loadArtwork(
+                holder.cardImage,
+                card.image,
+                placeholderDrawable,
+                section.style == CardStyle.CIRCLE,
+                imageWidth,
+                imageHeight
+            )
+        }
 
         holder.itemView.setOnClickListener {
             val index = holder.bindingAdapterPosition
