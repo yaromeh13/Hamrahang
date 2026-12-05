@@ -1182,7 +1182,7 @@ The Android TV app can be a playback target for the Hamrahang mobile app. The co
 - Promoted supports Song, Podcast, Video, Music Video, and Album entries. Preserve each entry's real subtype for its placeholder/icon and detail navigation; do not infer subtype from the grouped API response array.
 - Display the first four valid Promoted entries in the TV Home preview, following the established Web TV Promoted preview window. Audio cards share an audio queue and video/music-video cards share a video queue, preserving each item's actual content subtype; do not mix audio and video in one session. Album cards remain navigable but are not converted into playable queue entries.
 - After Promoted, keep the current Home row order. Empty sections are omitted, but the relative order of the remaining rows must not change:
-  1. Top Music Videos
+  1. Music Videos
   2. Top Songs
   3. Latest Songs
   4. Latest Podcasts
