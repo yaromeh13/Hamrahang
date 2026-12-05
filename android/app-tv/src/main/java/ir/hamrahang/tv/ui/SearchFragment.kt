@@ -214,6 +214,7 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
     }
 
     private fun showAllRows() {
+        applyRowsBounds(gridMode = false)
         rows.setNumColumns(1)
         rows.setHorizontalSpacing(0)
         rows.setVerticalSpacing(0)
@@ -231,6 +232,7 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
     }
 
     private fun showCategoryGrid(category: SearchGridCategory) {
+        applyRowsBounds(gridMode = true)
         val columns = if (category.mediaType == MediaType.VIDEO) 4 else 5
         val spacing = (18 * resources.displayMetrics.density).toInt()
         rows.setNumColumns(columns)
@@ -252,6 +254,28 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
                 adapter.setWideCardWidth((width / columns).coerceAtLeast(1))
             }
         }
+    }
+
+    /** Match Home's outer edge in All, and Library's grid bounds in category tabs. */
+    private fun applyRowsBounds(gridMode: Boolean) {
+        val params = rows.layoutParams as? androidx.constraintlayout.widget.ConstraintLayout.LayoutParams
+            ?: return
+        val density = resources.displayMetrics.density
+        fun dp(value: Int) = (value * density).toInt()
+        if (gridMode) {
+            params.marginStart = dp(14)
+            params.marginEnd = dp(12)
+            params.topMargin = dp(18)
+            params.bottomMargin = dp(28)
+            rows.setPaddingRelative(dp(12), rows.paddingTop, dp(12), rows.paddingBottom)
+        } else {
+            params.marginStart = resources.getDimensionPixelSize(R.dimen.content_edge_spacing)
+            params.marginEnd = 0
+            params.topMargin = 0
+            params.bottomMargin = 0
+            rows.setPaddingRelative(0, rows.paddingTop, 0, rows.paddingBottom)
+        }
+        rows.layoutParams = params
     }
 
     private fun openCategoryCard(category: SearchGridCategory, card: TvLibraryCard, position: Int) {
