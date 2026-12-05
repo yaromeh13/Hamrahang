@@ -12,7 +12,7 @@
         android:id="@+id/tvMediaCoverFrame"
         android:layout_width="170dp"
         android:layout_height="170dp"
-        android:background="@drawable/card_bg">
+        android:background="@drawable/library_card_bg">
         <ImageView
             android:id="@+id/tvMediaCover"
             android:layout_width="match_parent"
