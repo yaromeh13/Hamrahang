@@ -23,10 +23,14 @@ class LiveAdapter(
     private val isFirstRow: Boolean = false
 ) : RecyclerView.Adapter<LiveAdapter.VH>() {
 
-    inner class VH(view: View) : RecyclerView.ViewHolder(view) {
-        val title: TextView = view.findViewById(R.id.itemTitle)
-        val subtitle: TextView = view.findViewById(R.id.itemSubtitle)
-        val cover: ImageView = view.findViewById(R.id.itemCover)
+    inner class VH(view: View, isVideo: Boolean) : RecyclerView.ViewHolder(view) {
+        val title: TextView = view.findViewById(
+            if (isVideo) R.id.songTitle else R.id.itemTitle
+        )
+        val subtitle: TextView? = if (isVideo) null else view.findViewById(R.id.itemSubtitle)
+        val cover: ImageView = view.findViewById(
+            if (isVideo) R.id.cover else R.id.itemCover
+        )
         val coverFrame: View = view.findViewById(R.id.coverFrame)
     }
 
@@ -34,15 +38,16 @@ class LiveAdapter(
         if (items[position].isVideo) 1 else 0
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
-        val layout = if (viewType == 1) R.layout.item_live_video else R.layout.item_content
+        val isVideo = viewType == 1
+        val layout = if (isVideo) R.layout.item_musicvideo else R.layout.item_content
         val view = LayoutInflater.from(parent.context).inflate(layout, parent, false)
-        return VH(view)
+        return VH(view, isVideo)
     }
 
     override fun onBindViewHolder(holder: VH, position: Int) {
         val item = items[position]
         holder.title.text = item.title
-        holder.subtitle.text = ""
+        holder.subtitle?.text = ""
 
         TvImageLoader.request(holder.cover, item.thumb, TvMediaPlaceholders.forContent(ContentType.LIVE, item.isVideo))
             .transform(CenterCrop(), RoundedCorners(7))

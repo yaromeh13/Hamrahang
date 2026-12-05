@@ -696,8 +696,7 @@ Paths below are repository-relative and were checked against the current `main` 
 | `android/app-tv/src/main/res/drawable/card_bg.xml` | Transparent outer rectangular focus frame; red border only when selected. |
 | `android/app-tv/src/main/res/drawable/art_focus_border.xml` | Transparent outer circular artist focus frame; red border only when selected. |
 | `android/app-tv/src/main/res/layout/item_content.xml` | Shared square content card image area and centered fallback display. |
-| `android/app-tv/src/main/res/layout/item_musicvideo.xml` | Shared landscape Video/MusicVideo image area and centered fallback display. |
-| `android/app-tv/src/main/res/layout/item_live_video.xml` | Landscape 16:9 card layout used by Live video items. |
+| `android/app-tv/src/main/res/layout/item_musicvideo.xml` | Shared landscape 16:9 card layout and image area for Home Video, Music Video, and Live Video items. |
 | `android/app-tv/src/main/res/layout/item_artist.xml` | Circular artist image card layout. |
 | `android/app-tv/src/main/res/drawable/card_thumbnail_surface.xml` | Dark rounded background directly behind square/landscape thumbnail content. |
 | `android/app-tv/src/main/res/drawable/artist_thumbnail_surface.xml` | Dark circular background directly behind artist artwork/fallback. |
@@ -798,7 +797,7 @@ The following implementation was re-opened on the `main` branch while this secti
 | Search and offline fallback | The same repository resolves incomplete search results. `LiveFragment.kt` falls back to filtering cached Live items if the remote search fails. | Implemented in source. |
 | Owner/media grouping | `ui/LiveFragment.kt` groups owner ID 0 and missing owners as system-owned, then splits each owner group into Video and Audio rows. | Implemented in source. |
 | Section header | `ui/LiveRowsAdapter.kt` displays fixed Live Video/Live Audio headings for system rows and owner name/artwork for other rows. | Implemented in source. |
-| Card layout | `ui/LiveAdapter.kt` selects `item_live_video.xml` for video and `item_content.xml` for audio. | Implemented in source; visual sizing should be checked on TV. |
+| Card layout | `ui/LiveAdapter.kt` selects the shared `item_musicvideo.xml` layout for Live Video and `item_content.xml` for Live Audio. | Shared wide-card sizing is used; visual sizing should still be checked on TV. |
 | Playback routing | `ui/LiveFragment.kt` creates type-specific Live queue items, opens the fullscreen player for video and the internal playback screen for audio. `playback/PlaybackManager.kt` uses the Live media type when preparing playback. | Implemented in source; playback and minimize behavior need device testing. |
 | Player LIVE controls | `player/PlayerFragment.kt` keeps the seek bar visible, preserves the current ExoPlayer timeline/seek window and reported elapsed position, and replaces only the duration label with `LIVE`. `ui/PlaybackFragment.kt` follows the same display behavior and forwards seek requests to `PlayerManager`. | Implemented in source; actual seekability depends on the active stream timeline and still requires TV/device testing. |
 
