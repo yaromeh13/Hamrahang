@@ -8,6 +8,7 @@ import ir.hamrahang.tv.data.live.LiveItem
 import ir.hamrahang.tv.data.live.LiveRepository
 import ir.hamrahang.tv.data.musicvideo.MusicVideoRepository
 import ir.hamrahang.tv.data.podcast.PodcastDto
+import ir.hamrahang.tv.data.podcast.PodcastRepository
 import ir.hamrahang.tv.data.search.SearchRepository
 import ir.hamrahang.tv.data.search.SearchSection
 import ir.hamrahang.tv.data.song.SongDto
@@ -77,11 +78,35 @@ class SearchViewModel : ViewModel() {
         val found = repository.search(query).search
         val artists = found.artists.orEmpty().map(ArtistDto::toDomain)
         val albums = found.albums.orEmpty().map(AlbumDto::toDomain)
-        val songs = found.songs.orEmpty().mapNotNull(SongDto::toDomain)
-        val musicVideos = MusicVideoRepository().getByIds(found.musicvideos.orEmpty().mapNotNull { it.id })
-        val videos = found.videos.orEmpty().mapNotNull(VideoDto::toDomain)
+        // The API can return podcasts in the shared "songs" collection.
+        // Route by meta.type before creating sections so they never appear as tracks.
+        val songDtos = found.songs.orEmpty()
+        val songs = songDtos.asSequence()
+            .filter { it.meta?.type != "podcast" }
+            .mapNotNull(SongDto::toDomain)
+            .toList()
+
+        // Some responses expose music videos through "videos" as well as
+        // "musicvideos". SearchRepository has already synced both collections
+        // into their dedicated Room tables, so load the union by ID.
+        val musicVideoIds = (
+            found.musicvideos.orEmpty().mapNotNull { it.id } +
+                found.videos.orEmpty().filter { it.isMusicVideo }.mapNotNull { it.id }
+            ).distinct()
+        val musicVideos = MusicVideoRepository().getByIds(musicVideoIds)
+
+        val videos = found.videos.orEmpty().asSequence()
             .filterNot { it.isMusicVideo }
-        val podcasts = found.podcasts.orEmpty().mapNotNull(PodcastDto::toDomain)
+            .mapNotNull(VideoDto::toDomain)
+            .toList()
+
+        // SearchRepository syncs podcast DTOs and podcast-typed SongDto entries
+        // into the Podcast table before returning the API response.
+        val podcastIds = (
+            found.podcasts.orEmpty().mapNotNull { it.id } +
+                songDtos.filter { it.meta?.type == "podcast" }.mapNotNull { it.id }
+            ).distinct()
+        val podcasts = PodcastRepository().getByIds(podcastIds)
 
         return buildList {
             if (songs.isNotEmpty()) add(SearchSection.Songs(songs))
