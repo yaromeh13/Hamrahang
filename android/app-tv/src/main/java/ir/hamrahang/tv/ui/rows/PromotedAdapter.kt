@@ -15,6 +15,10 @@ import ir.hamrahang.tv.data.home.HomeFeedEntry
 import ir.hamrahang.tv.data.local.ContentType
 import ir.hamrahang.tv.domain.hero.HeroContent
 import ir.hamrahang.tv.ui.UiClickEvent
+import ir.hamrahang.tv.playback.PlaybackItem
+import ir.hamrahang.tv.playback.PlaybackSession
+import ir.hamrahang.tv.playback.PlaybackSource
+import ir.hamrahang.tv.player.MediaType
 import ir.hamrahang.tv.util.TvImageLoader
 import ir.hamrahang.tv.util.TvMediaPlaceholders
 import ir.hamrahang.tv.util.displayTitle
@@ -37,7 +41,7 @@ class PromotedAdapter(
         val artwork: String?,
         val background: String?,
         val hero: HeroContent,
-        val click: UiClickEvent
+        val entry: HomeFeedEntry
     )
 
     class VH(view: View) : RecyclerView.ViewHolder(view) {
@@ -74,7 +78,7 @@ class PromotedAdapter(
         }
         holder.itemView.setOnClickListener {
             if (holder.bindingAdapterPosition != RecyclerView.NO_POSITION) {
-                onClick(data.click)
+                onClick(eventFor(data.entry, holder.itemView.context.getString(ir.hamrahang.core.R.string.Promoted)))
             }
         }
     }
@@ -86,30 +90,91 @@ class PromotedAdapter(
         notifyDataSetChanged()
     }
 
+    private fun eventFor(entry: HomeFeedEntry, sessionTitle: String): UiClickEvent {
+        val session = sessionFor(entry, sessionTitle)
+        return when (val item = entry.content) {
+            is HomeFeedContent.SongItem -> UiClickEvent.SongClick(item.value, session)
+            is HomeFeedContent.PodcastItem -> UiClickEvent.PodcastClick(item.value, session)
+            is HomeFeedContent.VideoItem -> UiClickEvent.VideoClick(item.value, session)
+            is HomeFeedContent.MusicVideoItem -> UiClickEvent.MusicVideoClick(item.value, session)
+            is HomeFeedContent.AlbumItem -> UiClickEvent.AlbumClick(item.value)
+            null -> error("Promoted entry has no resolved content")
+        }
+    }
+
+    /** Keep audio and video queues separate while retaining each card's actual subtype. */
+    private fun sessionFor(entry: HomeFeedEntry, title: String): PlaybackSession? {
+        val mediaType = when (entry.content) {
+            is HomeFeedContent.SongItem, is HomeFeedContent.PodcastItem -> MediaType.AUDIO
+            is HomeFeedContent.VideoItem, is HomeFeedContent.MusicVideoItem -> MediaType.VIDEO
+            is HomeFeedContent.AlbumItem, null -> return null
+        }
+        val queueEntries = items.filter { candidate ->
+            when (candidate.content) {
+                is HomeFeedContent.SongItem, is HomeFeedContent.PodcastItem -> mediaType == MediaType.AUDIO
+                is HomeFeedContent.VideoItem, is HomeFeedContent.MusicVideoItem -> mediaType == MediaType.VIDEO
+                is HomeFeedContent.AlbumItem, null -> false
+            }
+        }
+        val queue = queueEntries.mapNotNull { candidate ->
+            when (val item = candidate.content) {
+                is HomeFeedContent.SongItem -> PlaybackItem(
+                    id = item.value.id, title = item.value.displayTitle(), artwork = item.value.thumb,
+                    artists = item.value.artists, contentType = ContentType.SONG, playCount = item.value.meta?.ncp
+                )
+                is HomeFeedContent.PodcastItem -> PlaybackItem(
+                    id = item.value.id, title = item.value.displayTitle(), artwork = item.value.thumb,
+                    artists = item.value.artists, contentType = ContentType.PODCAST, playCount = item.value.meta?.ncp
+                )
+                is HomeFeedContent.VideoItem -> PlaybackItem(
+                    id = item.value.id, title = item.value.displayTitle(), artwork = item.value.thumb,
+                    artists = item.value.artists, contentType = ContentType.VIDEO, playCount = item.value.meta?.ncp
+                )
+                is HomeFeedContent.MusicVideoItem -> PlaybackItem(
+                    id = item.value.id, title = item.value.displayTitle(), artwork = item.value.thumb,
+                    artists = item.value.artists, contentType = ContentType.MUSICVIDEO, playCount = item.value.meta?.ncp
+                )
+                is HomeFeedContent.AlbumItem, null -> null
+            }
+        }
+        val currentIndex = queueEntries.indexOfFirst {
+            it.position == entry.position && it.type == entry.type && it.id == entry.id
+        }
+        if (queue.isEmpty() || currentIndex !in queue.indices) return null
+        return PlaybackSession(
+            id = if (mediaType == MediaType.AUDIO) "home_promoted_audio" else "home_promoted_video",
+            title = title,
+            source = PlaybackSource.HOME,
+            items = queue,
+            currentIndex = currentIndex,
+            mediaType = mediaType
+        )
+    }
+
     private fun cardData(entry: HomeFeedEntry): CardData? = when (val item = entry.content) {
         is HomeFeedContent.SongItem -> CardData(
             ContentType.SONG, item.value.displayTitle(),
             item.value.artists.joinToString(" • ") { it.displayTitle() },
-            item.value.thumb, item.value.heroBackground, HeroContent.SongHero(item.value), UiClickEvent.SongClick(item.value)
+            item.value.thumb, item.value.heroBackground, HeroContent.SongHero(item.value), entry
         )
         is HomeFeedContent.PodcastItem -> CardData(
             ContentType.PODCAST, item.value.displayTitle(),
             item.value.artists.joinToString(" • ") { it.displayTitle() },
-            item.value.thumb, item.value.heroBackground, HeroContent.PodcastHero(item.value), UiClickEvent.PodcastClick(item.value)
+            item.value.thumb, item.value.heroBackground, HeroContent.PodcastHero(item.value), entry
         )
         is HomeFeedContent.VideoItem -> CardData(
             ContentType.VIDEO, item.value.displayTitle(),
             item.value.artists.joinToString(" • ") { it.displayTitle() },
-            item.value.thumb, item.value.heroBackground, HeroContent.VideoHero(item.value), UiClickEvent.VideoClick(item.value)
+            item.value.thumb, item.value.heroBackground, HeroContent.VideoHero(item.value), entry
         )
         is HomeFeedContent.MusicVideoItem -> CardData(
             ContentType.MUSICVIDEO, item.value.displayTitle(),
             item.value.artists.joinToString(" • ") { it.displayTitle() },
-            item.value.thumb, item.value.heroBackground, HeroContent.MusicVideoHero(item.value), UiClickEvent.MusicVideoClick(item.value)
+            item.value.thumb, item.value.heroBackground, HeroContent.MusicVideoHero(item.value), entry
         )
         is HomeFeedContent.AlbumItem -> CardData(
             ContentType.ALBUM, item.value.displayTitle(), "",
-            item.value.thumb, item.value.heroBackground, HeroContent.AlbumHero(item.value), UiClickEvent.AlbumClick(item.value)
+            item.value.thumb, item.value.heroBackground, HeroContent.AlbumHero(item.value), entry
         )
         null -> null
     }
