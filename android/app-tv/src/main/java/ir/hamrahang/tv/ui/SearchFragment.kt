@@ -17,7 +17,6 @@ import ir.hamrahang.tv.data.local.ContentType
 import ir.hamrahang.tv.data.local.SearchHistoryStore
 import ir.hamrahang.tv.data.live.LiveItem
 import ir.hamrahang.tv.data.search.SearchSection
-import ir.hamrahang.tv.hero.HeroManager
 import ir.hamrahang.tv.playback.PlaybackItem
 import ir.hamrahang.tv.playback.PlaybackSession
 import ir.hamrahang.tv.playback.PlaybackSource
@@ -223,7 +222,6 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
         if (fullData.isEmpty() && liveData.isEmpty()) return
         allRowsAdapter = ContentRowsAdapter(
             rows = SearchRows.build(fullData, liveData, requireContext()),
-            onHeroFocus = { hero -> if (selectedTab != 0) HeroManager.show(hero) },
             onBackgroundChange = { artwork -> BackgroundManager.set(artwork) },
             onItemClick = { event -> UiActionDispatcher.dispatch(UiNavigator, event) },
             onNavigateUp = { tabs.getOrNull(selectedTab)?.requestFocus() },
