@@ -1163,6 +1163,7 @@ The Android TV app can be a playback target for the Hamrahang mobile app. The co
 - TV-only labels outside the shared side-menu vocabulary, such as remote pairing and D-pad guidance, remain in `:app-tv` resources. Side-menu labels use the shared Core `Menu_*` resources.
 - TV Home section titles that belong to the shared Home/Library vocabulary must use the Core resources; do not recreate TV-local title keys.
 - The TV side-menu labels use the shared `Menu_*` resources from `:core` for both English and Persian; do not restore TV-local copies. The former Categories entry is named Library and uses the shared `ic_library` drawable.
+- Library shortcut labels and their icon-panel background colors are shared Core resources. Use the Core generic shortcut title keys and `library_shortcut_*` colors; do not define TV-local copies when TV reuses these shortcuts.
 - Shared navigation icons `ic_library`, `ic_live`, and `ic_search` are owned by `:core`. Use `ir.hamrahang.core.R.drawable` in Kotlin or the merged `@drawable/...` names in XML; do not duplicate them in `:app-tv`.
 
 
