@@ -188,26 +188,7 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
     private fun renderSearch(state: SearchState) {
         val bound = binding ?: return
         categories = state.toCategories(requireContext())
-        // The All tab remains a first-page preview. Only a selected category gets
-        // a trailing card/row that explicitly requests its next page.
-        val selectedType = searchTypeForCategory(selectedCategoryId)
-        if (selectedType != null && state.hasMore[selectedType] == true &&
-            selectedType !in state.loadingTypes
-        ) {
-            categories = categories.map { category ->
-                if (category.section.id == selectedCategoryId) {
-                    val moreCard = HomeCard(
-                        id = "search_more_$selectedType",
-                        title = getString(ir.hamrahang.core.R.string.More),
-                        subtitle = "",
-                        image = null,
-                        contentType = category.section.cards.lastOrNull()?.contentType,
-                        isLoadMore = true
-                    )
-                    category.copy(section = category.section.copy(cards = category.section.cards + moreCard))
-                } else category
-            }
-        }
+        // Keep category models canonical; the selected tab adds its continuation item below.
         val empty = categories.isEmpty()
         bound.loading.isVisible = state.loading && empty
         bound.empty.isVisible = !state.loading && empty
@@ -237,7 +218,22 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
 
     private fun showSelectedCategory() {
         val bound = binding ?: return
-        val next = categories.firstOrNull { it.section.id == selectedCategoryId }?.section
+        val category = categories.firstOrNull { it.section.id == selectedCategoryId }
+        val type = searchTypeForCategory(selectedCategoryId)
+        val currentState = searchViewModel.state.value
+        val next = category?.section?.let { full ->
+            if (type != null && currentState.hasMore[type] == true && type !in currentState.loadingTypes) {
+                val moreCard = HomeCard(
+                    id = "search_more_$type",
+                    title = getString(ir.hamrahang.core.R.string.More),
+                    subtitle = "",
+                    image = null,
+                    contentType = full.cards.lastOrNull()?.contentType,
+                    isLoadMore = true
+                )
+                full.copy(cards = full.cards + moreCard)
+            } else full
+        }
         section = next
         bound.grid.isVisible = categories.isNotEmpty()
         if (next != null) {
