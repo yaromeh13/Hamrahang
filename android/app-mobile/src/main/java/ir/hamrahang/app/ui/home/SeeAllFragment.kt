@@ -34,6 +34,7 @@ import ir.hamrahang.app.ui.search.SearchState
 import ir.hamrahang.app.ui.search.SearchViewModel
 import ir.hamrahang.app.ui.search.toCategories
 import ir.hamrahang.app.ui.MoreSheetDialogFragment
+import ir.hamrahang.app.ui.SearchPaginationPreferences
 import ir.hamrahang.tv.data.local.ContentType
 import kotlinx.coroutines.launch
 
@@ -114,7 +115,16 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
             override fun onTabReselected(tab: TabLayout.Tab) = Unit
         })
         bound.retry.setOnClickListener { searchViewModel.retry() }
-        // Search continuation is explicit through the trailing More card/row.
+        bound.grid.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                if (dy <= 0 || searchQuery == null || selectedCategoryId == null) return
+                if (!SearchPaginationPreferences.isAutoEnabled(requireContext())) return
+                val manager = recyclerView.layoutManager as? LinearLayoutManager ?: return
+                if (manager.findLastVisibleItemPosition() >= manager.itemCount - 4) {
+                    searchTypeForCategory(selectedCategoryId)?.let(searchViewModel::loadMore)
+                }
+            }
+        })
 
         searchQuery?.let { query ->
             bound.toolbar.title = query
@@ -222,7 +232,8 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
         val type = searchTypeForCategory(selectedCategoryId)
         val currentState = searchViewModel.state.value
         val next = category?.section?.let { full ->
-            if (type != null && currentState.hasMore[type] == true && type !in currentState.loadingTypes) {
+            if (type != null && !SearchPaginationPreferences.isAutoEnabled(requireContext()) &&
+                currentState.hasMore[type] == true && type !in currentState.loadingTypes) {
                 val moreCard = HomeCard(
                     id = "search_more_$type",
                     title = getString(ir.hamrahang.core.R.string.More),
