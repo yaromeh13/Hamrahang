@@ -12,6 +12,7 @@ object SettingsManager {
     private const val KEY_VIDEO_QUALITY = "video_quality"
     private const val KEY_AUDIO_AUTO_PLAY = "audio_auto_play"
     private const val KEY_VIDEO_AUTO_PLAY = "video_auto_play"
+    private const val KEY_SEARCH_AUTO_PAGINATION = "search_auto_pagination"
     private const val KEY_THEME = "theme"
     private const val KEY_EXIT_MODE = "exit_mode"
     private const val KEY_REPEAT_MODE = "repeat_mode"
@@ -114,6 +115,12 @@ object SettingsManager {
 
     fun saveVideoAutoPlayEnabled(enabled: Boolean) {
         prefs.edit().putBoolean(KEY_VIDEO_AUTO_PLAY, enabled).apply()
+    }
+
+    fun isSearchAutoPaginationEnabled(): Boolean = prefs.getBoolean(KEY_SEARCH_AUTO_PAGINATION, false)
+
+    fun saveSearchAutoPaginationEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_SEARCH_AUTO_PAGINATION, enabled).apply()
     }
 
     fun saveTheme(value: ThemeMode) {
