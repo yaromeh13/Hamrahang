@@ -110,7 +110,7 @@ This document governs `:app-mobile` and the shared behavior of `:core` as used b
 ### Module rules
 
 - `:core` must not depend on `:app-mobile` or `:app-tv`, or on their screens, widgets, Android Views, image-loading adapters, or resources. The applications depend on `:core`.
-- Shared image code in `:core` resolves artwork metadata to URLs only. Loading images into `ImageView` (or another UI component) and choosing UI placeholders belongs to the consuming application.
+- `:core` owns shared artwork URL resolution, the semantic content-to-placeholder contract (`MediaPlaceholderKey` and `ContentType.toMediaPlaceholderKey()`), and the actual shared media icon/placeholder drawable assets. Each consuming app owns its UI renderer: mapping the shared semantic key to a Core drawable, image loading, tint, crop, size, and placement. Shared code must not depend on either app's Views or rendering classes.
 - Shared repositories return domain/data models, never app-specific presentation models. Shared home-feed content groups belong in `:core`; TV row/adapter models belong in `:app-tv`, and mobile maps the shared feed to its own presentation model in `:app-mobile`.
 - Leanback, Hero, and D-pad/remote navigation stay in `:app-tv`. The mobile application is touch-first and must not use TV navigation components.
 - A change in `:core` affects both applications. Build both, and preserve existing TV behavior.
@@ -366,20 +366,51 @@ Rules:
 - A section must not implement a private image-selection, crop, or placeholder rule that conflicts with the shared card pipeline. If a genuinely different card presentation is required, document it as an explicit card variant and define its image-ratio contract rather than silently bypassing `CardStyle`.
 - Try each field in order and use the first usable image. If no usable image exists, show the fallback icon for the item's actual content type; never borrow unrelated artist artwork.
 - The fallback icon is never derived from the aspect ratio. For Live items, read the item's actual `media_type` (or equivalent domain classification). Live Video always uses the TV icon (`ic_tv` in mobile); Live Audio, including a missing/unrecognized media type treated as audio, always uses the Radio icon (`ic_radio` in mobile). This remains true in square, round, landscape, and portrait image areas.
-- For other mobile card types, use their matching dedicated icons: Song `ic_song`, Podcast `ic_podcast`, Music Video `ic_music_video`, Video `ic_video`, Album `ic_album`, Playlist `ic_playlist`, and Artist `ic_artist`. Keep the platform's corresponding resource mapping in its own UI module.
+- For other content types, use the shared Core icon resources: Song `ic_song`, Podcast `ic_podcast`, Music Video `ic_music_video`, Video `ic_video`, Album `ic_album`, Playlist `ic_playlist`, and Artist `ic_artist`. Live Audio uses `ic_radio`; Live Video uses `ic_tv`. The app-specific renderer maps the shared semantic key to these Core resources; do not create a second set of mobile-only or TV-only copies.
 - Track-line rows, where present, use a square image area with their explicit order: `meta.tmb` → `meta.tmv` → `meta.cvr` → the item's own preview/placeholder icon. The track-line rule changes only artwork-field priority, not the content-type-specific fallback icon.
 - This is a shared selection and rendering contract for ordinary content cards in the Android mobile app. The standard card UI must use the shared `item_card.xml` layout through `CardAdapter`; screens should provide the card data, `HomeSection`/style configuration, and their own click callback rather than creating a parallel card layout or duplicating image/title/subtitle rendering.
 - Keep the shared card's visual rules centralized in `item_card.xml` and `CardAdapter`: image-area dimensions come from the selected `CardStyle` and its aspect ratio; image loading, crop/rounding transformations, title and subtitle placement, and optional trailing type icon are handled by the shared renderer. Do not locally override these rules for an individual screen unless a documented card variant genuinely requires a different presentation.
-- Placeholder selection belongs to the shared mobile card pipeline (`CardPlaceholders` and its type-specific drawable resources). It must follow the artwork and fallback-icon rules above, including the Live Audio/Live Video distinction. The optional trailing type icon is not a second independent icon policy: when enabled for a specific card presentation (currently Promoted), it must use the same content-specific placeholder icon; keep it hidden for card presentations that do not request it, including Live rows.
+- The mobile card renderer (`CardPlaceholders`) maps the shared `MediaPlaceholderKey` to the shared Core `bg_placeholder_*` resources. It must preserve the Live Audio/Live Video distinction. The optional trailing type icon is a separate visual role from the full artwork placeholder; when enabled (currently Promoted), it uses the matching shared `ic_*` resource for the same content key. Keep it hidden for card presentations that do not request it, including Live rows.
 - The shared renderer owns card presentation only. The screen/feature that creates the section continues to own navigation, click handling, Auto Play decisions, playback/session behavior, and queue selection. Reusing `CardAdapter` must not move or alter those feature-level policies.
 - Apply this shared-card rule to Home, See All, and Live station cards, and to other ordinary content-card collections as they are migrated. It does not force detail pages, owner/header rows, player surfaces, or the separately specified Track-line presentation to use `item_card.xml`; those remain distinct UI roles unless explicitly migrated.
-- Shared image URL resolution belongs in `:core`; loading images into Views and selecting UI placeholders belong in `:app-mobile`. Keep URL construction centralized and do not duplicate it in individual screens.
+- Shared image URL resolution, semantic content-to-placeholder mapping, and the common icon/placeholder drawable files belong in `:core`. `CardPlaceholders` in `:app-mobile` remains the mobile-specific renderer and chooses how those shared resources are loaded, tinted, cropped, and displayed. Keep URL construction centralized and do not duplicate it in individual screens.
 - The adaptive See All list (section 33) is a documented card variant, not a Track-line row: its frame is square, round, or 16:9, and it uses the card's artwork already selected by the section's `CardStyle`. Current limitation: Song and Podcast rows are always square, so in a section whose style is `WIDE` the wide-priority artwork is cropped to a square.
 - Keep image loading asynchronous and lifecycle-aware through the existing image-loading library.
 - A missing or failed image must not change content identity or block metadata, navigation, or playback.
 - Do not change the image/media CDN host or URL format without verifying the existing contract and obtaining approval.
 
 Player artwork, Hero/background artwork, owner/source logos, and other non-card image roles retain their own explicitly documented rules; do not apply the card-ratio table to them automatically.
+
+### 8.1 Shared media icon and placeholder system
+
+The media icon artwork and the semantic content classification are shared by Android Mobile and Android TV. This is a shared asset/contract layer, not a shared View renderer.
+
+**Single source of truth**
+
+- Drawable assets live in android/core/src/main/res/drawable/; applications must reference them through ir.hamrahang.core.R.drawable.
+- Standalone content/type icons use the ic_* family: ic_song, ic_podcast, ic_music_video, ic_video, ic_album, ic_artist, ic_playlist, ic_radio, and ic_tv.
+- Full artwork fallback surfaces use the bg_placeholder_* family: bg_placeholder_song, bg_placeholder_podcast, bg_placeholder_music_video, bg_placeholder_video, bg_placeholder_album, bg_placeholder_artist, bg_placeholder_playlist, bg_placeholder_live_radio, and bg_placeholder_live_tv.
+- The shared semantic contract is MediaPlaceholderKey plus ContentType.toMediaPlaceholderKey() in android/core/src/main/java/ir/hamrahang/tv/data/local/MediaPlaceholderKey.kt. It defines the content identity once, including separate LIVE_AUDIO and LIVE_VIDEO keys.
+- Resource names do not use a shared_ prefix. Do not restore that prefix, add app-local duplicate drawable copies, or create aliases to imitate a second source of truth.
+
+**Renderer ownership**
+
+- :core owns the semantic key and drawable assets; it does not own Android Views, Glide requests, card layouts, tinting, sizing, or placement.
+- :app-mobile maps the key to Core drawables through CardPlaceholders and owns the mobile card/list rendering details.
+- :app-tv maps the same key to Core drawables through TvMediaPlaceholders for artwork placeholders. A TV surface that also displays a small content-type badge uses the corresponding Core ic_* drawable separately from its full bg_placeholder_* artwork fallback.
+- The two app renderers may differ in crop, shape, tint, dimensions, transitions, focus behavior, and layout. Do not force visual or implementation parity merely because they share assets and semantic keys.
+- Any new content type or change to Live classification must first update the shared key contract, then update both app renderers and their uses. Do not independently infer Live Video from the generic LIVE type; use its actual media type.
+- Use bg_placeholder_* for a missing/broken artwork surface and ic_* for a standalone icon/badge. Do not interchange the two resource roles.
+- Missing, blank, or failed artwork must use the matching content placeholder without changing the item's content identity or playback type.
+
+**Current source map**
+
+| Responsibility | Source |
+|---|---|
+| Shared content-to-placeholder key | android/core/src/main/java/ir/hamrahang/tv/data/local/MediaPlaceholderKey.kt |
+| Shared icon and placeholder assets | android/core/src/main/res/drawable/ic_*.xml and bg_placeholder_*.xml |
+| Mobile card/list resource renderer | android/app-mobile/src/main/java/ir/hamrahang/app/ui/home/CardPlaceholders.kt |
+| TV artwork-placeholder renderer | android/app-tv/src/main/java/ir/hamrahang/tv/util/TvMediaPlaceholders.kt |
 
 ## 9. Localization and layout direction
 
