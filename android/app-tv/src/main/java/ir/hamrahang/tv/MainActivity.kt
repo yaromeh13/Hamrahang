@@ -216,6 +216,7 @@ class MainActivity : BaseActivity(),
         val fragment = when (menuId) {
             R.id.menuHome -> HomeFragment()
             R.id.menuLive -> LiveFragment()
+            R.id.menuLibrary -> LibraryFragment()
             R.id.menuSearch -> SearchFragment()
             R.id.menuSettings -> SettingsFragment()
             else -> HomeFragment()
