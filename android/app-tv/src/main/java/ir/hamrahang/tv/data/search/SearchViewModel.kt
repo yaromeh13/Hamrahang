@@ -111,9 +111,9 @@ class SearchViewModel : ViewModel() {
         viewModelScope.launch {
             try {
                 if (type == "live") {
-                    val nextLives = liveRepository.search(query, page)
-                    _liveResult.value = (_liveResult.value + nextLives).distinctBy { it.id }
-                    hasMore[type] = nextLives.size >= 21
+                    val nextPageResult = liveRepository.searchPage(query, page)
+                    _liveResult.value = (_liveResult.value + nextPageResult.items).distinctBy { it.id }
+                    hasMore[type] = nextPageResult.hasMore
                     nextPage[type] = page + 1
                     return@launch
                 }
