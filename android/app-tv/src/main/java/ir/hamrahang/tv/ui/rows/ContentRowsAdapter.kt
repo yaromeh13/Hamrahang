@@ -72,6 +72,18 @@ class ContentRowsAdapter(
             recycler.setItemAlignmentOffsetPercent(50f)
 
             val cardLayoutRes = when (row) {
+                is ContentRow.Promoted -> {
+                    recycler.adapter = PromotedAdapter(
+                        items = row.items,
+                        onFocus = { heroContent, artwork ->
+                            onBackgroundChange(artwork)
+                            onHeroFocus(heroContent)
+                        },
+                        onClick = onItemClick
+                    )
+                    PromotedAdapter.ITEM_LAYOUT_RES
+                }
+
                 is ContentRow.Songs -> {
                     recycler.adapter = SongAdapter(
                         items = row.items,
