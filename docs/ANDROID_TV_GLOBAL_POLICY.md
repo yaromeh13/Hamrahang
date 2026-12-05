@@ -1146,3 +1146,9 @@ The Android TV app can be a playback target for the Hamrahang mobile app. The co
 3. Pairing needs the code once; reconnecting afterwards does not.
 4. Disconnecting returns the TV to normal behavior and TV-only playback is unchanged.
 5. Both `:app-tv` and `:app-mobile` build.
+
+## Shared section-title localization
+
+- TV Home section titles that are part of the shared Home/Library vocabulary must use the localized resources from `:core` (`ir.hamrahang.core.R.string`), not TV-local duplicates.
+- TV-only labels such as remote pairing, D-pad guidance, Kids/navigation labels, and TV-specific categories remain in `:app-tv` resources.
+- When adding a shared section, add its English and Persian values to `android/core/src/main/res/values/strings.xml` and `values-fa/strings.xml`; do not recreate old TV-local title keys.
