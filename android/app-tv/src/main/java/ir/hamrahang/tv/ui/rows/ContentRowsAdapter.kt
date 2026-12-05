@@ -3,6 +3,7 @@ package ir.hamrahang.tv.ui.rows
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
 import android.widget.TextView
 import androidx.leanback.widget.BaseGridView
 import androidx.leanback.widget.HorizontalGridView
@@ -23,15 +24,43 @@ class ContentRowsAdapter(
     private val onBackgroundChange: (String?) -> Unit,
     private val onItemClick: (UiClickEvent) -> Unit,
     private val onNavigateUp: (() -> Unit)? = null,
-    private val onNavigateLeft: (() -> Unit)? = null
+    private val onNavigateLeft: (() -> Unit)? = null,
+    private val onLiveItemClick: ((ir.hamrahang.tv.data.live.LiveItem, List<ir.hamrahang.tv.data.live.LiveItem>) -> Unit)? = null,
+    private val onLiveItemFocus: ((ir.hamrahang.tv.data.live.LiveItem) -> Unit)? = null
 ) : RecyclerView.Adapter<ContentRowsAdapter.RowVH>() {
 
     inner class RowVH(view: View) : RecyclerView.ViewHolder(view) {
+        private val headerIcon = view.findViewById<ImageView>(R.id.rowIcon)
         private val title = view.findViewById<TextView>(R.id.rowTitle)
         private val recycler = view.findViewById<HorizontalGridView>(R.id.horizontalRecycler)
 
         fun bind(row: ContentRow) {
-            if (row.title.isNullOrBlank()) {
+            val liveRow = row as? ContentRow.Live
+            headerIcon.visibility = if (liveRow?.showHeader == true) View.VISIBLE else View.GONE
+            title.visibility = if (row.title.isNullOrBlank() || (liveRow != null && !liveRow.showHeader)) View.GONE else View.VISIBLE
+            if (liveRow != null && liveRow.showHeader) {
+                title.text = liveRow.title
+                val params = title.layoutParams as android.widget.LinearLayout.LayoutParams
+                params.marginStart = itemView.resources.getDimensionPixelSize(R.dimen._10dp)
+                title.layoutParams = params
+                if (liveRow.systemOwner) {
+                    com.bumptech.glide.Glide.with(headerIcon.context).clear(headerIcon)
+                    headerIcon.scaleType = ImageView.ScaleType.CENTER_INSIDE
+                    headerIcon.setImageResource(ir.hamrahang.core.R.drawable.ic_live)
+                } else {
+                    headerIcon.scaleType = ImageView.ScaleType.CENTER_CROP
+                    ir.hamrahang.tv.util.TvImageLoader.request(
+                        headerIcon,
+                        ir.hamrahang.tv.util.ImageResolver.owner(liveRow.owner),
+                        ir.hamrahang.core.R.drawable.ic_live
+                    ).centerCrop().into(headerIcon)
+                }
+            } else {
+                val params = title.layoutParams as android.widget.LinearLayout.LayoutParams
+                params.marginStart = 0
+                title.layoutParams = params
+            }
+            if (row.title.isNullOrBlank() || (liveRow != null && !liveRow.showHeader)) {
                 title.visibility = View.GONE
                 val compactPadding = 0
                 itemView.setPadding(
@@ -42,7 +71,7 @@ class ContentRowsAdapter(
                 )
             } else {
                 title.visibility = View.VISIBLE
-                title.text = localizedRowTitle(row, itemView.context)
+                if (liveRow == null) title.text = localizedRowTitle(row, itemView.context)
                 val rowPadding = itemView.resources.getDimensionPixelSize(R.dimen._18dp)
                 itemView.setPadding(
                     itemView.paddingLeft,
@@ -71,6 +100,7 @@ class ContentRowsAdapter(
             recycler.setItemAlignmentOffset(0)
             recycler.setItemAlignmentOffsetPercent(50f)
 
+            var fixedCardHeight: Int? = null
             val cardLayoutRes = when (row) {
                 is ContentRow.Promoted -> {
                     recycler.adapter = PromotedAdapter(
@@ -238,6 +268,23 @@ class ContentRowsAdapter(
                     PlaylistAdapter.ITEM_LAYOUT_RES
                 }
 
+                is ContentRow.Live -> {
+                    val liveClick = onLiveItemClick
+                    val liveFocus = onLiveItemFocus
+                    if (liveClick == null || liveFocus == null) {
+                        recycler.adapter = null
+                    } else {
+                        recycler.adapter = ir.hamrahang.tv.ui.LiveAdapter(
+                            row.items,
+                            { item -> liveClick(item, row.items) },
+                            liveFocus,
+                            bindingAdapterPosition == 0
+                        )
+                    }
+                    fixedCardHeight = (220 * itemView.resources.displayMetrics.density).toInt()
+                    if (row.mediaType == MediaType.VIDEO) R.layout.item_musicvideo else R.layout.item_content
+                }
+
                 is ContentRow.Albums -> {
                     recycler.adapter = AlbumAdapter(
                         items = row.items,
@@ -253,7 +300,7 @@ class ContentRowsAdapter(
                 }
             }
 
-            val cardHeight = CardHeightCache.getHeight(
+            val cardHeight = fixedCardHeight ?: CardHeightCache.getHeight(
                 itemView.context, cardLayoutRes, recycler
             )
             recycler.layoutParams = recycler.layoutParams.apply {
