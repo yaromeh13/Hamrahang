@@ -53,11 +53,17 @@ class LiveRowsAdapter(
             }
 
             recycler.setNumRows(1)
-            recycler.setHorizontalSpacing(
-                (12 * itemView.resources.displayMetrics.density).toInt()
-            )
+
+            // Match Home rows: no extra gap between cards and the same trailing edge inset.
+            recycler.setHorizontalSpacing(0)
             val edge = itemView.resources.getDimensionPixelSize(R.dimen.content_edge_spacing)
-            recycler.setPaddingRelative(edge, 0, edge, 0)
+            recycler.setPaddingRelative(
+                recycler.paddingStart,
+                recycler.paddingTop,
+                edge,
+                recycler.paddingBottom
+            )
+
             recycler.setWindowAlignment(BaseGridView.WINDOW_ALIGN_BOTH_EDGE)
             recycler.setWindowAlignmentOffset(0)
             recycler.setWindowAlignmentOffsetPercent(50f)
