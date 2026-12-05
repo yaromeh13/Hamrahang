@@ -1033,3 +1033,10 @@ This section records the remote-playback capability of the mobile app. It is the
 5. Switching between Cast and a TV, or between two TVs, ends the previous target without resuming on the phone.
 6. Turning off Wi-Fi or closing the TV app ends the session and resumes local playback.
 7. Both `:app-mobile` and `:app-tv` build.
+
+## Shared Android section-title resources
+
+- Shared Home, Library, favorites, playback-history, and playlist section titles are owned by `:core` under `android/core/src/main/res/values/strings.xml` and `values-fa/strings.xml`.
+- Both `:app-mobile` and `:app-tv` must reference these entries from `ir.hamrahang.core.R.string` in Kotlin or the merged `@string/...` resource namespace in XML. Do not duplicate these shared titles in either app's local `strings.xml`.
+- Keep app-specific labels (for example, TV-only navigation/remote guidance and mobile-only UI labels) in the owning app. Add new shared section titles to every supported locale in `:core` together.
+- Resource keys follow the approved shared title vocabulary (for example `Latest_albums`); do not reintroduce the old app-local `section_` title keys.
