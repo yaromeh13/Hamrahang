@@ -156,9 +156,23 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 first + second + third
             }
 
-            combine(historyRows, playlistRows, favoriteRows, favoritePlaylistRow) {
-                    history, playlists, favorites, bookmarkedPlaylists ->
-                mainRows + history + playlists + favorites + bookmarkedPlaylists
+            val promotedRows = _promotedFeed.map { entries ->
+                val visibleEntries = entries.filter { it.content != null }.take(4)
+                if (visibleEntries.isEmpty()) emptyList()
+                else listOf(
+                    ContentRow.Promoted(
+                        title = null,
+                        items = visibleEntries,
+                        sessionId = "home_promoted",
+                        sessionTitle = getApplication<Application>().getString(ir.hamrahang.core.R.string.Promoted),
+                        sessionSource = ir.hamrahang.tv.playback.PlaybackSource.HOME
+                    )
+                )
+            }
+
+            combine(historyRows, playlistRows, favoriteRows, favoritePlaylistRow, promotedRows) {
+                    history, playlists, favorites, bookmarkedPlaylists, promoted ->
+                promoted + mainRows + history + playlists + favorites + bookmarkedPlaylists
             }.collect { rows ->
                 _rows.value = rows
             }
@@ -167,44 +181,44 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 }
 
 
-private fun HomeFeedSection.toContentRow(titleOverride: String? = title): ContentRow = when (this) {
+private fun HomeFeedSection.toContentRow(titleOverride: String? = null): ContentRow = when (this) {
     is HomeFeedSection.MusicVideos -> ContentRow.MusicVideos(
-        title = titleOverride,
+        title = titleOverride ?: title ?: sessionTitle,
         items = items,
         sessionId = sessionId,
         sessionTitle = sessionTitle,
         sessionSource = sessionSource
     )
     is HomeFeedSection.Songs -> ContentRow.Songs(
-        title = titleOverride,
+        title = titleOverride ?: title ?: sessionTitle,
         items = items,
         sessionId = sessionId,
         sessionTitle = sessionTitle,
         sessionSource = sessionSource
     )
     is HomeFeedSection.Artists -> ContentRow.Artists(
-        title = title,
+        title = titleOverride ?: title ?: sessionTitle,
         items = items,
         sessionId = sessionId,
         sessionTitle = sessionTitle,
         sessionSource = sessionSource
     )
     is HomeFeedSection.Albums -> ContentRow.Albums(
-        title = title,
+        title = titleOverride ?: title ?: sessionTitle,
         items = items,
         sessionId = sessionId,
         sessionTitle = sessionTitle,
         sessionSource = sessionSource
     )
     is HomeFeedSection.Podcasts -> ContentRow.Podcasts(
-        title = title,
+        title = titleOverride ?: title ?: sessionTitle,
         items = items,
         sessionId = sessionId,
         sessionTitle = sessionTitle,
         sessionSource = sessionSource
     )
     is HomeFeedSection.Videos -> ContentRow.Videos(
-        title = title,
+        title = titleOverride ?: title ?: sessionTitle,
         items = items,
         sessionId = sessionId,
         sessionTitle = sessionTitle,
