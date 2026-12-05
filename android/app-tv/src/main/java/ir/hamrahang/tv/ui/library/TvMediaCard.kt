@@ -4,6 +4,7 @@ import android.view.View
 import android.view.ViewOutlineProvider
 import android.widget.ImageView
 import android.widget.TextView
+import com.bumptech.glide.Glide
 import com.bumptech.glide.load.resource.bitmap.CenterCrop
 import com.bumptech.glide.load.resource.bitmap.RoundedCorners
 import ir.hamrahang.tv.R
@@ -58,6 +59,7 @@ object TvMediaCard {
         setFocused(root, focused)
 
         if (card.isLoadMore) {
+            Glide.with(cover).clear(cover)
             cover.setImageResource(ir.hamrahang.core.R.drawable.ic_plus)
             cover.imageTintList = android.content.res.ColorStateList.valueOf(0xFFFFFFFF.toInt())
             cover.scaleType = ImageView.ScaleType.CENTER
