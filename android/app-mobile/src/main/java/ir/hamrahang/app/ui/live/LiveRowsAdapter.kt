@@ -51,7 +51,7 @@ class LiveRowsAdapter(
 
         Glide.with(holder.ownerArtwork).clear(holder.ownerArtwork)
         if (row.isSystem) {
-            holder.ownerArtwork.setImageResource(R.drawable.ic_nav_live)
+            holder.ownerArtwork.setImageResource(ir.hamrahang.core.R.drawable.ic_live)
             holder.ownerArtwork.imageTintList = android.content.res.ColorStateList.valueOf(
                 holder.itemView.context.getColor(android.R.color.white)
             )
