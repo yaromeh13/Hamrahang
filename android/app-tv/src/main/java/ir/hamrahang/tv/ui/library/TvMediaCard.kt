@@ -13,7 +13,7 @@ import ir.hamrahang.tv.util.TvMediaPlaceholders
 
 /** Shared TV card renderer: content type controls placeholder, crop ratio and artist shape. */
 object TvMediaCard {
-    fun bind(root: View, card: TvLibraryCard, focused: Boolean) {
+    fun bind(root: View, card: TvLibraryCard, focused: Boolean, wideCardWidthPx: Int? = null) {
         val frame = root.findViewById<View>(R.id.tvMediaCoverFrame)
         val cover = root.findViewById<ImageView>(R.id.tvMediaCover)
         val title = root.findViewById<TextView>(R.id.tvMediaTitle)
@@ -27,9 +27,19 @@ object TvMediaCard {
         val landscape = card.contentType == ContentType.VIDEO ||
             card.contentType == ContentType.MUSICVIDEO ||
             (card.contentType == ContentType.LIVE && card.isVideoLive)
-        frame.layoutParams = frame.layoutParams.apply {
-            height = ((if (landscape) 96f else 170f) * density).toInt()
+        val wideWidth = wideCardWidthPx?.takeIf { landscape }
+        root.layoutParams = root.layoutParams.apply {
+            width = wideWidth ?: (180f * density).toInt()
         }
+        frame.layoutParams = frame.layoutParams.apply {
+            width = wideWidth ?: (170f * density).toInt()
+            height = if (wideWidth != null) wideWidth * 9 / 16
+                else ((if (landscape) 96f else 170f) * density).toInt()
+        }
+        frame.setBackgroundResource(
+            if (card.contentType == ContentType.ARTIST) R.drawable.artist_card_bg
+            else R.drawable.card_bg
+        )
 
         // Match Home's square artwork treatment; crop only landscape media.
         cover.scaleType = if (landscape) {
