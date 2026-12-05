@@ -126,6 +126,7 @@ class SettingsFragment : Fragment(R.layout.fragment_settings), ir.hamrahang.tv.c
                     "video_low" -> SettingsManager.saveVideoQuality(QualityLevel.LOW)
                     "audio_auto_play" -> SettingsManager.saveAudioAutoPlayEnabled(option.selected)
                     "video_auto_play" -> SettingsManager.saveVideoAutoPlayEnabled(option.selected)
+                    "search_auto_pagination" -> SettingsManager.saveSearchAutoPaginationEnabled(option.selected)
                     // Local-only cleanup: never call account APIs from these actions.
                     "clean_recent" -> runLocalCleanup(R.string.clean_recent_success) {
                         playbackHistoryRepository.clear()
@@ -636,6 +637,12 @@ class SettingsFragment : Fragment(R.layout.fragment_settings), ir.hamrahang.tv.c
                     "general_exit",
                     getString(R.string.general_exit_app),
                     true
+                ),
+                SettingOption(
+                    "search_auto_pagination",
+                    getString(R.string.settings_search_auto_pagination),
+                    SettingsManager.isSearchAutoPaginationEnabled(),
+                    isToggle = true
                 ),
                 SettingOption(
                     "general_keep",
