@@ -93,11 +93,11 @@ class SearchViewModel : ViewModel() {
         viewModelScope.launch {
             try {
                 if (type == "live") {
-                    val nextLives = LiveRepository().search(currentQuery, page)
+                    val nextPageResult = LiveRepository().searchPage(currentQuery, page)
                     mutableState.update { state ->
                         state.copy(
-                            lives = (state.lives + nextLives).distinctBy { it.id },
-                            hasMore = state.hasMore + (type to (nextLives.size >= 21)),
+                            lives = (state.lives + nextPageResult.items).distinctBy { it.id },
+                            hasMore = state.hasMore + (type to nextPageResult.hasMore),
                             nextPage = state.nextPage + (type to (page + 1)),
                             loadingTypes = state.loadingTypes - type
                         )
