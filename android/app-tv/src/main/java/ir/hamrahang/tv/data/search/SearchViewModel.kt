@@ -78,7 +78,7 @@ class SearchViewModel : ViewModel() {
         val artists = found.artists.orEmpty().map(ArtistDto::toDomain)
         val albums = found.albums.orEmpty().map(AlbumDto::toDomain)
         val songs = found.songs.orEmpty().mapNotNull(SongDto::toDomain)
-        val musicVideos = found.musicvideos.orEmpty().mapNotNull(VideoDto::toDomain)
+        val musicVideos = MusicVideoRepository().getByIds(found.musicvideos.orEmpty().mapNotNull { it.id })
         val videos = found.videos.orEmpty().mapNotNull(VideoDto::toDomain)
             .filterNot { it.isMusicVideo }
         val podcasts = found.podcasts.orEmpty().mapNotNull(PodcastDto::toDomain)
