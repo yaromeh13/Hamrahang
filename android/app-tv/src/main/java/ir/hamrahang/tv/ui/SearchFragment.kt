@@ -66,9 +66,11 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
         rows.addOnScrollListener(object : androidx.recyclerview.widget.RecyclerView.OnScrollListener() {
             override fun onScrolled(recyclerView: androidx.recyclerview.widget.RecyclerView, dx: Int, dy: Int) {
                 if (dy <= 0 || selectedTab == 0) return
-                val manager = recyclerView.layoutManager as? androidx.recyclerview.widget.GridLayoutManager
-                val last = manager?.findLastVisibleItemPosition() ?: return
-                if (last >= (manager.itemCount - 5)) {
+                val last = (0 until rows.childCount)
+                    .mapNotNull { rows.getChildAdapterPosition(rows.getChildAt(it)).takeIf { position -> position >= 0 } }
+                    .maxOrNull() ?: return
+                val total = rows.adapter?.itemCount ?: return
+                if (last >= (total - 5)) {
                     val type = when (selectedTab) {
                         1 -> "song"
                         2 -> "artist"
@@ -76,6 +78,7 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
                         4 -> "podcast"
                         5 -> "video"
                         6 -> "album"
+                        7, 8 -> "live"
                         else -> null
                     }
                     type?.let(viewModel::loadMore)
