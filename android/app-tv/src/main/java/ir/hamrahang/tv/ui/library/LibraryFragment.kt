@@ -1,7 +1,6 @@
 package ir.hamrahang.tv.ui.library
 
 import android.os.Bundle
-import android.view.KeyEvent
 import android.view.View
 import android.widget.TextView
 import androidx.fragment.app.Fragment
@@ -9,7 +8,6 @@ import androidx.lifecycle.lifecycleScope
 import androidx.leanback.widget.BaseGridView
 import androidx.leanback.widget.HorizontalGridView
 import androidx.leanback.widget.VerticalGridView
-import androidx.recyclerview.widget.RecyclerView
 import ir.hamrahang.tv.R
 import ir.hamrahang.tv.contract.Focusable
 import ir.hamrahang.tv.data.home.HomeRepository
@@ -310,58 +308,3 @@ class LibraryFragment : Fragment(R.layout.fragment_library), Focusable {
     }
 }
 
-private class TvLibraryGridAdapter(
-    private val onClick: (TvLibraryCard, Int) -> Unit,
-    private val onFocus: (TvLibraryCard) -> Unit,
-    private val onNavigateUp: () -> Unit,
-    private val isFirstRowPosition: (Int) -> Boolean
-) : RecyclerView.Adapter<TvLibraryGridAdapter.Holder>() {
-
-    private var items: List<TvLibraryCard> = emptyList()
-    private var wideCardWidthPx: Int? = null
-
-    inner class Holder(view: View) : RecyclerView.ViewHolder(view) {
-        init {
-            itemView.setOnFocusChangeListener { _, focused ->
-                val position = bindingAdapterPosition
-                if (position != RecyclerView.NO_POSITION) {
-                    TvMediaCard.setFocused(itemView, focused)
-                    if (focused) onFocus(items[position])
-                }
-            }
-            itemView.setOnKeyListener { _, keyCode, event ->
-                if (event.action == KeyEvent.ACTION_DOWN &&
-                    keyCode == KeyEvent.KEYCODE_DPAD_UP &&
-                    isFirstRowPosition(bindingAdapterPosition)
-                ) {
-                    onNavigateUp()
-                    true
-                } else false
-            }
-            itemView.setOnClickListener {
-                val position = bindingAdapterPosition
-                if (position != RecyclerView.NO_POSITION) onClick(items[position], position)
-            }
-        }
-    }
-
-    override fun onCreateViewHolder(parent: android.view.ViewGroup, viewType: Int): Holder =
-        Holder(android.view.LayoutInflater.from(parent.context).inflate(R.layout.item_tv_media_card, parent, false))
-
-    override fun onBindViewHolder(holder: Holder, position: Int) {
-        TvMediaCard.bind(holder.itemView, items[position], holder.itemView.hasFocus(), wideCardWidthPx)
-    }
-
-    override fun getItemCount(): Int = items.size
-
-    fun setWideCardWidth(widthPx: Int?) {
-        if (wideCardWidthPx == widthPx) return
-        wideCardWidthPx = widthPx
-        notifyDataSetChanged()
-    }
-
-    fun submit(newItems: List<TvLibraryCard>) {
-        items = newItems
-        notifyDataSetChanged()
-    }
-}
