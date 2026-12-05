@@ -69,9 +69,6 @@ class LiveFragment : Fragment(R.layout.fragment_live), Focusable {
 
         adapter = ContentRowsAdapter(
             rows = emptyList(),
-            onHeroFocus = {},
-            onBackgroundChange = {},
-            onItemClick = {},
             onLiveItemClick = ::playLive,
             onLiveItemFocus = { item ->
                 BackgroundManager.set(item.thumb.takeIf { it.isNotBlank() })
