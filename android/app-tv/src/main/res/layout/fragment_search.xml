@@ -77,7 +77,7 @@
                     android:focusableInTouchMode="true"
                     android:id="@+id/tabMusicVideos"
                     style="@style/SearchTab"
-                    android:text="@string/tab_videos"
+                    android:text="@string/tab_music_videos"
                     android:nextFocusUp="@id/searchInput"/>
 
                 <TextView
@@ -85,7 +85,7 @@
                     android:focusableInTouchMode="true"
                     android:id="@+id/tabPodcasts"
                     style="@style/SearchTab"
-                    android:text="@string/tab_videos"
+                    android:text="@string/tab_podcasts"
                     android:nextFocusUp="@id/searchInput"/>
 
                 <TextView
