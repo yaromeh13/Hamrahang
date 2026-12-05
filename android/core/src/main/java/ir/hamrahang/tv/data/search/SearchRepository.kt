@@ -13,17 +13,37 @@ class SearchRepository(
     private val musicVideoRepository: MusicVideoRepository = MusicVideoRepository(),
     private val podcastRepository: PodcastRepository = PodcastRepository()
 ) {
-    suspend fun search(query: String): SearchResponseDto {
-        val response = ApiClient.api.search(query)
+    suspend fun search(
+        query: String,
+        type: String = "all",
+        page: Int = 1
+    ): SearchResponseDto {
+        val term = query.trim()
+        require(type in SEARCH_TYPES) { "Unsupported search type: $type" }
+        require(page >= 1) { "Search page must be 1 or greater" }
+        if (term.isEmpty()) return SearchResponseDto(SearchDto())
 
-        DatabaseUpdater.artist.syncMini(response.search.artists ?: emptyList())
-        DatabaseUpdater.album.syncMini(response.search.albums ?: emptyList())
-        DatabaseUpdater.song.syncMini(response.search.songs ?: emptyList())
+        val response = ApiClient.api.search(
+            query = term,
+            type = type,
+            pageNumber = page
+        )
 
-        videoRepository.sync(response.search.videos ?: emptyList())
-        musicVideoRepository.sync(response.search.musicvideos ?: emptyList())
-        podcastRepository.sync(response.search.podcasts ?: emptyList())
+        // Each page contains only the requested category, except the initial All page.
+        response.search.artists?.takeIf { it.isNotEmpty() }?.let(DatabaseUpdater.artist::syncMini)
+        response.search.albums?.takeIf { it.isNotEmpty() }?.let(DatabaseUpdater.album::syncMini)
+        response.search.songs?.takeIf { it.isNotEmpty() }?.let(DatabaseUpdater.song::syncMini)
+        response.search.videos?.takeIf { it.isNotEmpty() }?.let(videoRepository::sync)
+        response.search.musicvideos?.takeIf { it.isNotEmpty() }?.let(musicVideoRepository::sync)
+        response.search.podcasts?.takeIf { it.isNotEmpty() }?.let(podcastRepository::sync)
 
         return response
+    }
+
+    private companion object {
+        val SEARCH_TYPES = setOf(
+            "all", "artist", "album", "song", "podcast",
+            "video", "musicvideo", "live", "playlist"
+        )
     }
 }
