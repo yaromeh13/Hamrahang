@@ -1,271 +1,350 @@
 package ir.hamrahang.tv.ui
 
 import android.os.Bundle
+import android.view.KeyEvent
 import android.view.View
 import android.widget.EditText
 import android.widget.TextView
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
+import androidx.leanback.widget.BaseGridView
+import androidx.leanback.widget.HorizontalGridView
 import androidx.leanback.widget.VerticalGridView
 import androidx.lifecycle.lifecycleScope
 import ir.hamrahang.tv.MainActivity
 import ir.hamrahang.tv.R
-import ir.hamrahang.tv.data.search.SearchSection
+import ir.hamrahang.tv.data.local.ContentType
 import ir.hamrahang.tv.data.local.SearchHistoryStore
-
-import ir.hamrahang.tv.hero.HeroManager
+import ir.hamrahang.tv.data.live.LiveItem
+import ir.hamrahang.tv.data.search.SearchSection
+import ir.hamrahang.tv.playback.PlaybackItem
+import ir.hamrahang.tv.playback.PlaybackSession
 import ir.hamrahang.tv.playback.PlaybackSource
 import ir.hamrahang.tv.player.BackgroundManager
-import ir.hamrahang.tv.ui.hero.HeroWidget
-import ir.hamrahang.tv.ui.rows.ContentRows
+import ir.hamrahang.tv.player.MediaType
+import ir.hamrahang.tv.player.PlayerMedia
+import ir.hamrahang.tv.ui.library.TvLibraryCard
+import ir.hamrahang.tv.ui.library.TvLibraryGridAdapter
 import ir.hamrahang.tv.ui.rows.ContentRowsAdapter
 import ir.hamrahang.tv.ui.search.SearchRows
 import ir.hamrahang.tv.ui.search.SearchViewModel
+import ir.hamrahang.tv.util.displayTitle
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
-import ir.hamrahang.tv.util.str
 
-
+private data class SearchGridCategory(
+    val tabIndex: Int, val id: String, val title: String,
+    val cards: List<TvLibraryCard>, val mediaType: MediaType
+)
 
 class SearchFragment : Fragment(R.layout.fragment_search) {
-
-    private lateinit var heroWidget: HeroWidget
-
-    private lateinit var heroContainer: View
     private val viewModel: SearchViewModel by viewModels()
-
     private lateinit var tabs: List<TextView>
-    private var selectedTab = 0
     private lateinit var rows: VerticalGridView
+    private var selectedTab = 0
+    private var fullData: List<SearchSection> = emptyList()
+    private var liveData: List<LiveItem> = emptyList()
+    private var categories: List<SearchGridCategory> = emptyList()
+    private var allRowsAdapter: ContentRowsAdapter? = null
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-
         val searchInput = view.findViewById<EditText>(R.id.searchInput)
-
         val tabResult = view.findViewById<TextView>(R.id.tabResult)
-        val tabTracks = view.findViewById<TextView>(R.id.tabTracks)
-        val tabArtists = view.findViewById<TextView>(R.id.tabArtists)
-        val tabMusicVideos = view.findViewById<TextView>(R.id.tabMusicVideos)
-        val tabPodcasts = view.findViewById<TextView>(R.id.tabPodcasts)
-        val tabVideos = view.findViewById<TextView>(R.id.tabVideos)
-        val tabAlbums = view.findViewById<TextView>(R.id.tabAlbums)
+        tabs = listOf(
+            tabResult,
+            view.findViewById(R.id.tabTracks),
+            view.findViewById(R.id.tabArtists),
+            view.findViewById(R.id.tabMusicVideos),
+            view.findViewById(R.id.tabPodcasts),
+            view.findViewById(R.id.tabVideos),
+            view.findViewById(R.id.tabAlbums),
+            view.findViewById(R.id.tabTv),
+            view.findViewById(R.id.tabRadio)
+        )
         rows = view.findViewById(R.id.searchRecycler)
-        tabs = listOf(tabResult, tabTracks, tabArtists, tabMusicVideos ,tabPodcasts,tabVideos, tabAlbums)
-
-        // default tab
-        selectTab(0)
-
-        heroContainer =
-            view.findViewById(R.id.searchHeroContainer)
-
-        heroWidget =
-            HeroWidget(
-                heroContainer,
-                viewLifecycleOwner
-            )
-
-        heroContainer.visibility = View.GONE
-
-        BackgroundManager.reset()
-        // focus
-        searchInput.isFocusable = true
-        searchInput.isFocusableInTouchMode = true
-        view.post { searchInput.requestFocus()
-            searchInput.setOnFocusChangeListener { _, hasFocus ->
-
-                if (hasFocus) {
-
-                    heroContainer.visibility = View.GONE
-
-                }
-
-            }
+        rows.apply {
+            setNumColumns(1)
+            setItemAlignmentOffset(0)
+            setItemAlignmentOffsetPercent(0f)
+            setWindowAlignmentOffsetPercent(0f)
+            setWindowAlignment(BaseGridView.WINDOW_ALIGN_NO_EDGE)
+            setItemAlignmentOffsetWithPadding(true)
+            clipChildren = false
+            clipToPadding = false
         }
 
+        view.findViewById<View>(R.id.searchHeroContainer).visibility = View.GONE
+        BackgroundManager.reset()
+        searchInput.isFocusable = true
+        searchInput.isFocusableInTouchMode = true
+        searchInput.setOnFocusChangeListener { _, focused ->
+            if (focused) view.findViewById<View>(R.id.searchHeroContainer).visibility = View.GONE
+        }
+        view.post { searchInput.requestFocus() }
         searchInput.setOnKeyListener { _, keyCode, event ->
-            if (event.action != android.view.KeyEvent.ACTION_DOWN) return@setOnKeyListener false
-
+            if (event.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
             when (keyCode) {
-                android.view.KeyEvent.KEYCODE_DPAD_DOWN -> {
-                    tabResult.requestFocus()
-                    true
-                }
-
-                android.view.KeyEvent.KEYCODE_DPAD_LEFT -> {
-                    (activity as? MainActivity)?.onReturnToMenu()
-                    true
-                }
-
+                KeyEvent.KEYCODE_DPAD_DOWN -> { tabResult.requestFocus(); true }
+                KeyEvent.KEYCODE_DPAD_LEFT -> { (activity as? MainActivity)?.onReturnToMenu(); true }
                 else -> false
             }
         }
-
         tabs.forEachIndexed { index, tab ->
             tab.setOnClickListener { selectTab(index) }
-            tab.setOnFocusChangeListener { _, hasFocus ->
-
-                if (hasFocus) {
-
-                    heroContainer.visibility = View.GONE
-
-                }
-
+            tab.setOnFocusChangeListener { _, focused ->
+                if (focused) view.findViewById<View>(R.id.searchHeroContainer).visibility = View.GONE
+            }
+            tab.setOnKeyListener { _, keyCode, event ->
+                if (event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
+                    focusFirstResult()
+                    true
+                } else false
             }
         }
-
-
-
-        rows.setNumColumns(1)
-
-        rows.setItemAlignmentOffset(0)
-        rows.setItemAlignmentOffsetPercent(0f)
-
-        rows.setWindowAlignmentOffsetPercent(0f)
-        rows.setWindowAlignment(
-            androidx.leanback.widget.BaseGridView.WINDOW_ALIGN_NO_EDGE
-        )
-
-        rows.setItemAlignmentOffsetWithPadding(true)
-        // search
-        searchInput.setOnEditorActionListener { v, _, _ ->
-            val query = v.text.toString()
-            SearchHistoryStore.add(requireContext(), query)
-            viewModel.search(query)
+        searchInput.setOnEditorActionListener { input, _, _ ->
+            val query = input.text?.toString()?.trim().orEmpty()
+            if (query.isNotEmpty()) {
+                SearchHistoryStore.add(requireContext(), query)
+                selectTab(0)
+                viewModel.search(query)
+            }
             true
         }
 
-        // 🔥 ONLY DATA FLOW
-        lifecycleScope.launch {
-
-            viewModel.result.collect { sections ->
-
-                fullData = sections
-                heroContainer.visibility = View.GONE
-                showRows(
-                    applyTabFilter(selectedTab, sections)
-                )
-            }
+        viewLifecycleOwner.lifecycleScope.launch {
+            combine(viewModel.result, viewModel.liveResult) { content, lives -> content to lives }
+                .collect { (content, lives) ->
+                    fullData = content
+                    liveData = lives
+                    categories = buildCategories(content, lives)
+                    if (selectedTab != 0 && categories.none { it.tabIndex == selectedTab }) selectedTab = 0
+                    updateTabsVisibility()
+                    renderSelectedTab()
+                }
         }
+        selectTab(0)
     }
 
-    // 🔥 NEW SIMPLE STORAGE (NOT Map, NOT SearchItem)
-    private var fullData: List<SearchSection> = emptyList()
+    private fun buildCategories(
+        sections: List<SearchSection>, lives: List<LiveItem>
+    ): List<SearchGridCategory> = buildList {
+        fun add(index: Int, id: String, titleRes: Int, cards: List<TvLibraryCard>, type: MediaType) {
+            if (cards.isNotEmpty()) this@buildList.add(SearchGridCategory(index, id, getString(titleRes), cards, type))
+        }
+        sections.forEach { section ->
+            when (section) {
+                is SearchSection.Songs -> add(1, "search_songs", ir.hamrahang.core.R.string.Songs,
+                    section.items.map { item -> TvLibraryCard(
+                        item.id, item.displayTitle(), artwork = item.thumb, contentType = ContentType.SONG,
+                        playbackItem = PlaybackItem(item.id, item.displayTitle(), item.thumb, item.artists,
+                            ContentType.SONG, item.meta?.ncp)
+                    ) }, MediaType.AUDIO)
+                is SearchSection.Artists -> add(2, "search_artists", ir.hamrahang.core.R.string.Artists,
+                    section.items.map { item -> TvLibraryCard(
+                        item.id, item.displayTitle(), artwork = item.thumb, contentType = ContentType.ARTIST
+                    ) }, MediaType.AUDIO)
+                is SearchSection.MusicVideos -> add(3, "search_musicvideos", ir.hamrahang.core.R.string.Music_videos,
+                    section.items.map { item -> TvLibraryCard(
+                        item.id, item.displayTitle(), artwork = item.thumb, contentType = ContentType.MUSICVIDEO,
+                        playbackItem = PlaybackItem(item.id, item.displayTitle(), item.thumb, item.artists,
+                            ContentType.MUSICVIDEO, item.meta?.ncp)
+                    ) }, MediaType.VIDEO)
+                is SearchSection.Podcasts -> add(4, "search_podcasts", ir.hamrahang.core.R.string.Podcasts,
+                    section.items.map { item -> TvLibraryCard(
+                        item.id, item.displayTitle(), artwork = item.thumb, contentType = ContentType.PODCAST,
+                        playbackItem = PlaybackItem(item.id, item.displayTitle(), item.thumb, item.artists,
+                            ContentType.PODCAST, item.meta?.ncp)
+                    ) }, MediaType.AUDIO)
+                is SearchSection.Videos -> add(5, "search_videos", ir.hamrahang.core.R.string.Videos,
+                    section.items.map { item -> TvLibraryCard(
+                        item.id, item.displayTitle(), artwork = item.thumb, contentType = ContentType.VIDEO,
+                        playbackItem = PlaybackItem(item.id, item.displayTitle(), item.thumb, item.artists,
+                            ContentType.VIDEO, item.meta?.ncp)
+                    ) }, MediaType.VIDEO)
+                is SearchSection.Albums -> add(6, "search_albums", ir.hamrahang.core.R.string.Albums,
+                    section.items.map { item -> TvLibraryCard(
+                        item.id, item.displayTitle(), artwork = item.thumb, contentType = ContentType.ALBUM
+                    ) }, MediaType.AUDIO)
+            }
+        }
+        val tv = lives.filter { it.isVideo }
+        if (tv.isNotEmpty()) add(7, "search_live_tv", ir.hamrahang.core.R.string.Live_tv,
+            tv.map(::toLiveCard), MediaType.VIDEO)
+        val radio = lives.filterNot { it.isVideo }
+        if (radio.isNotEmpty()) add(8, "search_live_radio", ir.hamrahang.core.R.string.Live_radio,
+            radio.map(::toLiveCard), MediaType.AUDIO)
+    }
+
+    private fun toLiveCard(item: LiveItem): TvLibraryCard {
+        val type = if (item.isVideo) MediaType.VIDEO else MediaType.AUDIO
+        val media = PlayerMedia(
+            id = "live_${item.id}", title = item.title, artist = item.owner?.name ?: "Live",
+            artwork = item.thumb.takeIf { it.isNotBlank() },
+            sources = item.sources.filter { it.url.isNotBlank() }, type = type, contentType = ContentType.LIVE
+        )
+        return TvLibraryCard(
+            id = item.id, title = item.title, subtitle = item.owner?.name.orEmpty(),
+            artwork = item.thumb, contentType = ContentType.LIVE,
+            playbackItem = PlaybackItem(
+                id = media.id ?: "live_${item.id}", title = item.title, artwork = item.thumb,
+                artists = emptyList(), contentType = ContentType.LIVE, liveMedia = media, publicId = item.id
+            ), isVideoLive = item.isVideo
+        )
+    }
+
+    private fun updateTabsVisibility() {
+        tabs.forEachIndexed { index, tab ->
+            tab.visibility = if (index == 0 || categories.any { it.tabIndex == index }) View.VISIBLE else View.GONE
+            tab.isSelected = selectedTab == index
+        }
+    }
 
     private fun selectTab(index: Int) {
-
         selectedTab = index
-
-        tabs.forEachIndexed { i, tab ->
-            tab.isSelected = i == index
-        }
-
-        showRows(
-            applyTabFilter(index, fullData)
-        )
-        /*if (index == 0) {
-
-            heroContainer.visibility = View.GONE
-
-        } else {
-
-            heroContainer.visibility = View.VISIBLE
-
-        }*/
-    }
-    private fun applyTabFilter(
-        index: Int,
-        data: List<SearchSection>
-    ): List<SearchSection> {
-
-        val filtered = when (index) {
-
-            0 -> data
-
-            1 -> data.filterIsInstance<SearchSection.Songs>()
-
-            2 -> data.filterIsInstance<SearchSection.Artists>()
-
-            3 -> data.filterIsInstance<SearchSection.MusicVideos>()
-
-            4 -> data.filterIsInstance<SearchSection.Podcasts>()
-
-            5 -> data.filterIsInstance<SearchSection.Videos>()
-
-            6 -> data.filterIsInstance<SearchSection.Albums>()
-
-            else -> data
-        }
-
-        updateTabsVisibility(data)
-
-        return filtered
-    }
-    private fun updateTabsVisibility(
-        data: List<SearchSection>
-    ) {
-
-        tabVisibility(R.id.tabArtists,
-            data.filterIsInstance<SearchSection.Artists>()
-        )
-
-        tabVisibility(R.id.tabTracks,
-            data.filterIsInstance<SearchSection.Songs>()
-        )
-
-        tabVisibility(R.id.tabPodcasts,
-            data.filterIsInstance<SearchSection.Podcasts>()
-        )
-
-        tabVisibility(R.id.tabMusicVideos,
-            data.filterIsInstance<SearchSection.MusicVideos>()
-        )
-
-        tabVisibility(R.id.tabVideos,
-            data.filterIsInstance<SearchSection.Videos>()
-        )
-
-        tabVisibility(R.id.tabAlbums,
-            data.filterIsInstance<SearchSection.Albums>()
-        )
+        updateTabsVisibility()
+        renderSelectedTab()
     }
 
-    private fun tabVisibility(id: Int, list: List<*>?) {
-        view?.findViewById<View>(id)?.visibility =
-            if (list.isNullOrEmpty()) View.GONE else View.VISIBLE
+    private fun renderSelectedTab() {
+        if (selectedTab == 0) { showAllRows(); return }
+        val category = categories.firstOrNull { it.tabIndex == selectedTab }
+        if (category == null) { showAllRows(); return }
+        showCategoryGrid(category)
     }
-    private fun showRows(
-        data: List<SearchSection>
-    ) {
 
-        if (data.isEmpty()) {
-            rows.adapter = null
-            return
-        }
+    private fun showAllRows() {
+        applyRowsBounds(gridMode = false)
+        rows.setNumColumns(1)
+        rows.setHorizontalSpacing(0)
+        rows.setVerticalSpacing(0)
+        rows.adapter = null
+        if (fullData.isEmpty() && liveData.isEmpty()) return
+        allRowsAdapter = ContentRowsAdapter(
+            rows = SearchRows.build(fullData, liveData, requireContext()),
+            onBackgroundChange = { artwork -> BackgroundManager.set(artwork) },
+            onItemClick = { event -> UiActionDispatcher.dispatch(UiNavigator, event) },
+            onNavigateUp = { tabs.getOrNull(selectedTab)?.requestFocus() },
+            onLiveItemClick = ::playLive,
+            onLiveItemFocus = { item -> BackgroundManager.set(item.thumb.takeIf { it.isNotBlank() }) },
+        )
+        rows.adapter = allRowsAdapter
+    }
 
-        rows.adapter = ContentRowsAdapter(
-
-            rows = SearchRows.build(data),
-
-            onHeroFocus = {
-
-                if (selectedTab == 0) return@ContentRowsAdapter
-                //heroContainer.visibility = View.VISIBLE
-
-                HeroManager.show(it)
-
-            },
-            onBackgroundChange = {_ ->},
-            onItemClick = {
-
-                UiActionDispatcher.dispatch(
-                    UiNavigator,
-                    it
-                )
-
+    private fun showCategoryGrid(category: SearchGridCategory) {
+        applyRowsBounds(gridMode = true)
+        val columns = if (category.mediaType == MediaType.VIDEO) 4 else 5
+        val spacing = (18 * resources.displayMetrics.density).toInt()
+        rows.setNumColumns(columns)
+        rows.setHorizontalSpacing(spacing)
+        rows.setVerticalSpacing((24 * resources.displayMetrics.density).toInt())
+        rows.adapter = TvLibraryGridAdapter(
+            items = category.cards,
+            onClick = { card, position -> openCategoryCard(category, card, position) },
+            onFocus = { card -> BackgroundManager.set(card.artwork) },
+            onNavigateUp = { tabs.getOrNull(selectedTab)?.requestFocus() },
+            isFirstRowPosition = { position -> position in 0 until columns }
+        )
+        rows.post {
+            val adapter = rows.adapter as? TvLibraryGridAdapter ?: return@post
+            if (category.mediaType != MediaType.VIDEO) {
+                adapter.setWideCardWidth(null)
+            } else {
+                val width = rows.width - rows.paddingLeft - rows.paddingRight - spacing * (columns - 1)
+                adapter.setWideCardWidth((width / columns).coerceAtLeast(1))
             }
+        }
+    }
 
+    /** Match Home's outer edge in All, and Library's grid bounds in category tabs. */
+    private fun applyRowsBounds(gridMode: Boolean) {
+        val params = rows.layoutParams as? androidx.constraintlayout.widget.ConstraintLayout.LayoutParams
+            ?: return
+        val density = resources.displayMetrics.density
+        fun dp(value: Int) = (value * density).toInt()
+        if (gridMode) {
+            params.marginStart = dp(14)
+            params.marginEnd = dp(12)
+            params.topMargin = dp(18)
+            params.bottomMargin = dp(28)
+            rows.setPaddingRelative(dp(12), rows.paddingTop, dp(12), rows.paddingBottom)
+        } else {
+            params.marginStart = resources.getDimensionPixelSize(R.dimen.content_edge_spacing)
+            params.marginEnd = 0
+            params.topMargin = 0
+            params.bottomMargin = 0
+            rows.setPaddingRelative(0, rows.paddingTop, 0, rows.paddingBottom)
+        }
+        rows.layoutParams = params
+    }
+
+    private fun openCategoryCard(category: SearchGridCategory, card: TvLibraryCard, position: Int) {
+        when (card.contentType) {
+            ContentType.ARTIST -> UiNavigator.openArtistById(card.id)
+            ContentType.ALBUM -> UiNavigator.openMediaDetail(ContentType.ALBUM, card.id)
+            else -> {
+                val queue = category.cards.mapNotNull { it.playbackItem }
+                val index = category.cards.take(position).count { it.playbackItem != null }
+                val session = queue.takeIf { it.isNotEmpty() }?.let {
+                    PlaybackSession(category.id, category.title, PlaybackSource.SEARCH, it,
+                        index.coerceIn(it.indices), category.mediaType)
+                }
+                UiNavigator.openMediaDetail(card.contentType, card.id, session)
+            }
+        }
+    }
+
+    private fun playLive(selected: LiveItem, items: List<LiveItem>) {
+        val type = if (selected.isVideo) MediaType.VIDEO else MediaType.AUDIO
+        val queue = items.filter { it.isVideo == selected.isVideo }.mapNotNull { live ->
+            val sources = live.sources.filter { it.url.isNotBlank() }
+            if (sources.isEmpty()) return@mapNotNull null
+            val media = PlayerMedia(
+                id = "live_${live.id}", title = live.title, artist = live.owner?.name ?: "Live",
+                artwork = live.thumb.takeIf { it.isNotBlank() }, sources = sources,
+                type = type, contentType = ContentType.LIVE
+            )
+            PlaybackItem(
+                id = media.id ?: return@mapNotNull null, title = live.title, artwork = live.thumb,
+                artists = emptyList(), contentType = ContentType.LIVE, liveMedia = media, publicId = live.id
+            )
+        }
+        if (queue.isEmpty()) return
+        val selectedId = "live_${selected.id}"
+        val index = queue.indexOfFirst { it.id == selectedId }.takeIf { it >= 0 } ?: 0
+        val title = getString(if (selected.isVideo) ir.hamrahang.core.R.string.Live_tv
+            else ir.hamrahang.core.R.string.Live_radio)
+        val session = PlaybackSession(
+            id = "search_live_${type.name.lowercase()}", title = title,
+            source = PlaybackSource.SEARCH, items = queue, currentIndex = index, mediaType = type
         )
+        UiNavigator.openMediaDetail(ContentType.LIVE, selected.id, session)
+    }
+
+    private fun focusFirstResult() {
+        rows.post {
+            if (rows.adapter?.itemCount == 0) return@post
+            rows.setSelectedPosition(0)
+            rows.post {
+                if (selectedTab == 0) {
+                    val horizontal = rows.findViewHolderForAdapterPosition(0)?.itemView
+                        ?.findViewById<HorizontalGridView>(R.id.horizontalRecycler)
+                    horizontal?.post {
+                        horizontal.setSelectedPosition(0)
+                        horizontal.getChildAt(0)?.requestFocus() ?: horizontal.requestFocus()
+                    }
+                } else rows.findViewHolderForAdapterPosition(0)?.itemView?.requestFocus()
+            }
+        }
+    }
+
+    override fun onDestroyView() {
+        rows.adapter = null
+        allRowsAdapter = null
+        tabs = emptyList()
+        categories = emptyList()
+        fullData = emptyList()
+        liveData = emptyList()
+        super.onDestroyView()
     }
 }
-
-

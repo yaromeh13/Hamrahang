@@ -1,84 +1,67 @@
 package ir.hamrahang.tv.ui.search
 
-import ir.hamrahang.tv.R
+import android.content.Context
+import ir.hamrahang.tv.data.live.LiveItem
 import ir.hamrahang.tv.data.search.SearchSection
 import ir.hamrahang.tv.playback.PlaybackSource
+import ir.hamrahang.tv.player.MediaType
 import ir.hamrahang.tv.ui.rows.ContentRow
 import ir.hamrahang.tv.ui.rows.ContentRows
-import ir.hamrahang.tv.util.str
+
 object SearchRows {
-
-    fun build(
-        data: List<SearchSection>
-    ): List<ContentRow> {
-
-        return ContentRows {
-
+    fun build(data: List<SearchSection>, lives: List<LiveItem>, context: Context): List<ContentRow> {
+        val rows = ContentRows {
             data.forEach { section ->
-
                 when (section) {
-
-                    is SearchSection.Songs ->
-
-                        songs(
-                            items = section.items,
-                            title = R.string.tab_tracks.str,
-                            sessionId = "search",
-                            sessionTitle = "Search",
-                            sessionSource = PlaybackSource.SEARCH
-                        )
-
-                    is SearchSection.MusicVideos ->
-
-                        musicvideos(
-                            items = section.items,
-                            title = R.string.tab_videos.str,
-                            sessionId = "search",
-                            sessionTitle = "Search",
-                            sessionSource = PlaybackSource.SEARCH
-                        )
-
-                    is SearchSection.Podcasts ->
-
-                        podcasts(
-                            items = section.items,
-                            title = R.string.tab_tracks.str,
-                            sessionId = "search",
-                            sessionTitle = "Search",
-                            sessionSource = PlaybackSource.SEARCH
-                        )
-
-                    is SearchSection.Videos ->
-
-                        videos(
-                            items = section.items,
-                            title = R.string.tab_videos.str,
-                            sessionId = "search",
-                            sessionTitle = "Search",
-                            sessionSource = PlaybackSource.SEARCH
-                        )
-
-                    is SearchSection.Artists ->
-
-                        artists(
-                            items = section.items,
-                            title = R.string.artists.str,
-                            sessionId = "search",
-                            sessionTitle = "Search",
-                            sessionSource = PlaybackSource.SEARCH
-                        )
-
-                    is SearchSection.Albums ->
-
-                        albums(
-                            items = section.items,
-                            title = R.string.tab_albums.str,
-                            sessionId = "search",
-                            sessionTitle = "Search",
-                            sessionSource = PlaybackSource.SEARCH
-                        )
+                    is SearchSection.Songs -> songs(
+                        items = section.items, title = context.getString(ir.hamrahang.core.R.string.Songs),
+                        sessionId = "search_songs", sessionTitle = context.getString(ir.hamrahang.core.R.string.Songs),
+                        sessionSource = PlaybackSource.SEARCH
+                    )
+                    is SearchSection.Artists -> artists(
+                        items = section.items, title = context.getString(ir.hamrahang.core.R.string.Artists),
+                        sessionId = "search_artists", sessionTitle = context.getString(ir.hamrahang.core.R.string.Artists),
+                        sessionSource = PlaybackSource.SEARCH
+                    )
+                    is SearchSection.MusicVideos -> musicvideos(
+                        items = section.items, title = context.getString(ir.hamrahang.core.R.string.Music_videos),
+                        sessionId = "search_musicvideos", sessionTitle = context.getString(ir.hamrahang.core.R.string.Music_videos),
+                        sessionSource = PlaybackSource.SEARCH
+                    )
+                    is SearchSection.Podcasts -> podcasts(
+                        items = section.items, title = context.getString(ir.hamrahang.core.R.string.Podcasts),
+                        sessionId = "search_podcasts", sessionTitle = context.getString(ir.hamrahang.core.R.string.Podcasts),
+                        sessionSource = PlaybackSource.SEARCH
+                    )
+                    is SearchSection.Videos -> videos(
+                        items = section.items, title = context.getString(ir.hamrahang.core.R.string.Videos),
+                        sessionId = "search_videos", sessionTitle = context.getString(ir.hamrahang.core.R.string.Videos),
+                        sessionSource = PlaybackSource.SEARCH
+                    )
+                    is SearchSection.Albums -> albums(
+                        items = section.items, title = context.getString(ir.hamrahang.core.R.string.Albums),
+                        sessionId = "search_albums", sessionTitle = context.getString(ir.hamrahang.core.R.string.Albums),
+                        sessionSource = PlaybackSource.SEARCH
+                    )
                 }
             }
         }
+        val liveRows = buildList {
+            val tv = lives.filter { it.isVideo }
+            if (tv.isNotEmpty()) add(ContentRow.Live(
+                title = context.getString(ir.hamrahang.core.R.string.Live_tv), owner = null,
+                items = tv, mediaType = MediaType.VIDEO, systemOwner = true, showHeader = true,
+                sessionId = "search_live_tv", sessionTitle = context.getString(ir.hamrahang.core.R.string.Live_tv),
+                sessionSource = PlaybackSource.SEARCH
+            ))
+            val radio = lives.filterNot { it.isVideo }
+            if (radio.isNotEmpty()) add(ContentRow.Live(
+                title = context.getString(ir.hamrahang.core.R.string.Live_radio), owner = null,
+                items = radio, mediaType = MediaType.AUDIO, systemOwner = true, showHeader = true,
+                sessionId = "search_live_radio", sessionTitle = context.getString(ir.hamrahang.core.R.string.Live_radio),
+                sessionSource = PlaybackSource.SEARCH
+            ))
+        }
+        return rows + liveRows
     }
 }

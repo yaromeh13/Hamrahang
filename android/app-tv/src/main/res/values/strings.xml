@@ -17,10 +17,14 @@
     <string name="live_search_empty">No live streams found.</string>
     <string name="live_search_failed">Search failed; showing cached results.</string>
 
-    <string name="tab_result">Result</string>
+    <string name="tab_result">All</string>
     <string name="tab_tracks">Tracks</string>
     <string name="tab_artists">Artists</string>
-    <string name="tab_videos">Music Videos</string>
+    <string name="tab_music_videos">Music Videos</string>
+    <string name="tab_podcasts">Podcasts</string>
+    <string name="tab_videos">Videos</string>
+    <string name="tab_tv">TV</string>
+    <string name="tab_radio">Radio</string>
     <string name="tab_albums">Albums</string>
     <string name="section_tracks">Tracks</string>
     <string name="section_albums">Albums</string>
