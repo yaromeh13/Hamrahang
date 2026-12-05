@@ -67,7 +67,7 @@ class LibraryShortcutsAdapter(
             val binding = holder.binding
             binding.title.setText(category.titleRes)
             binding.icon.setImageResource(category.iconRes)
-            binding.iconPanel.setBackgroundColor(category.accentColor)
+            binding.iconPanel.setBackgroundColor(holder.itemView.context.getColor(category.accentColorRes))
             holder.itemView.setOnClickListener { onClick(category) }
         }
     }
