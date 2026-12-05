@@ -31,7 +31,12 @@ object TvMediaCard {
             height = ((if (landscape) 96f else 170f) * density).toInt()
         }
 
-        cover.scaleType = ImageView.ScaleType.CENTER_CROP
+        // Match Home's square artwork treatment; crop only landscape media.
+        cover.scaleType = if (landscape) {
+            ImageView.ScaleType.CENTER_CROP
+        } else {
+            ImageView.ScaleType.CENTER_INSIDE
+        }
         cover.outlineProvider = if (card.contentType == ContentType.ARTIST) {
             object : ViewOutlineProvider() {
                 override fun getOutline(view: View, outline: android.graphics.Outline) {
@@ -44,10 +49,12 @@ object TvMediaCard {
 
         val placeholder = TvMediaPlaceholders.forContent(card.contentType, card.isVideoLive)
         val request = TvImageLoader.request(cover, card.artwork, placeholder)
-        if (card.contentType == ContentType.ARTIST) {
-            request.circleCrop().into(cover)
-        } else {
-            request.transform(CenterCrop(), RoundedCorners((7 * density).toInt())).into(cover)
+        when {
+            card.contentType == ContentType.ARTIST -> request.circleCrop().into(cover)
+            landscape -> request
+                .transform(CenterCrop(), RoundedCorners((7 * density).toInt()))
+                .into(cover)
+            else -> request.into(cover)
         }
     }
 

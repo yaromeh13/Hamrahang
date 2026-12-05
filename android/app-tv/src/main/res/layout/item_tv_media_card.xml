@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="180dp"
     android:layout_height="wrap_content"
     android:orientation="vertical"
@@ -12,33 +13,31 @@
         android:id="@+id/tvMediaCoverFrame"
         android:layout_width="170dp"
         android:layout_height="170dp"
-        android:background="@drawable/library_card_bg">
+        android:background="@drawable/card_bg">
+
         <ImageView
             android:id="@+id/tvMediaCover"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:layout_margin="6dp"
-            android:scaleType="centerCrop"
+            android:scaleType="centerInside"
             android:background="@drawable/card_thumbnail_surface"
             android:clipToOutline="true" />
     </FrameLayout>
 
     <TextView
         android:id="@+id/tvMediaTitle"
-        android:layout_width="170dp"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:paddingTop="6dp"
-        android:textColor="#FFFFFF"
+        android:textColor="#FFF"
         android:textSize="@dimen/_9ssp"
-        android:maxLines="1"
-        android:ellipsize="end" />
+        android:maxLines="1" />
 
     <TextView
         android:id="@+id/tvMediaSubtitle"
-        android:layout_width="170dp"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:textColor="#CCCCCC"
+        android:textColor="#ccc"
         android:textSize="@dimen/_7ssp"
-        android:maxLines="1"
-        android:ellipsize="end" />
+        android:maxLines="1" />
 </LinearLayout>
