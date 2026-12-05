@@ -41,7 +41,7 @@ data class TvLibraryCard(
 )
 
 private enum class LibraryGroup {
-    SONGS, PODCASTS, PLAYLISTS, LIVE_RADIO, LIVE_TV, MUSIC_VIDEOS, VIDEOS, ARTISTS, ALBUMS
+    PLAYLISTS, SONGS, PODCASTS, LIVE_RADIO, LIVE_TV, MUSIC_VIDEOS, VIDEOS, ARTISTS, ALBUMS
 }
 
 class LibraryFragment : Fragment(R.layout.fragment_library), Focusable {
@@ -51,13 +51,13 @@ class LibraryFragment : Fragment(R.layout.fragment_library), Focusable {
     private lateinit var empty: TextView
     private lateinit var tabsAdapter: LibraryTabAdapter
     private lateinit var gridAdapter: TvLibraryGridAdapter
-    private var selectedGroup = LibraryGroup.SONGS
+    private var selectedGroup = LibraryGroup.PLAYLISTS
     private var cardsByGroup: Map<LibraryGroup, List<TvLibraryCard>> = emptyMap()
 
     private val tabItems = listOf(
+        LibraryTab(ir.hamrahang.core.R.string.Playlists, ir.hamrahang.core.R.drawable.ic_playlist, ir.hamrahang.core.R.color.library_shortcut_playlist),
         LibraryTab(ir.hamrahang.core.R.string.Songs, ir.hamrahang.core.R.drawable.ic_song, ir.hamrahang.core.R.color.library_shortcut_song),
         LibraryTab(ir.hamrahang.core.R.string.Podcasts, ir.hamrahang.core.R.drawable.ic_podcast, ir.hamrahang.core.R.color.library_shortcut_podcast),
-        LibraryTab(ir.hamrahang.core.R.string.Playlists, ir.hamrahang.core.R.drawable.ic_playlist, ir.hamrahang.core.R.color.library_shortcut_playlist),
         LibraryTab(ir.hamrahang.core.R.string.Live_radio, ir.hamrahang.core.R.drawable.ic_radio, ir.hamrahang.core.R.color.library_shortcut_live),
         LibraryTab(ir.hamrahang.core.R.string.Live_tv, ir.hamrahang.core.R.drawable.ic_tv, ir.hamrahang.core.R.color.library_shortcut_live),
         LibraryTab(ir.hamrahang.core.R.string.Music_videos, ir.hamrahang.core.R.drawable.ic_music_video, ir.hamrahang.core.R.color.library_shortcut_music_video),
@@ -158,11 +158,9 @@ class LibraryFragment : Fragment(R.layout.fragment_library), Focusable {
 
         val playlists = runCatching {
             playlistRepository.refreshFromServer()
-            val own = playlistRepository.getPlaylists()
             val favoriteIds = FavoriteManager.observeFavorites(ContentType.PLAYLIST).first()
                 .map { it.mediaId.toString() }
-            val favorites = playlistRepository.getFavoritePlaylists(favoriteIds)
-            (own + favorites).distinctBy { it.localId }
+            playlistRepository.getFavoritePlaylists(favoriteIds)
         }.getOrDefault(emptyList()).map { item ->
             TvLibraryCard(
                 id = item.remoteId ?: item.localId,
