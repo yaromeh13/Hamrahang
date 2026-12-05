@@ -36,4 +36,6 @@
     <string name="Menu_settings">تنظیمات</string>
     <string name="Menu_bookmarks">نشان‌شده‌ها</string>
     <string name="Menu_profile">پروفایل</string>
+    <string name="Live_radio">رادیو زنده</string>
+    <string name="Live_tv">تلویزیون زنده</string>
 </resources>

@@ -1182,3 +1182,23 @@ Acceptance:
 3. Top Music Videos, Latest Podcasts, and all other non-Promoted Home rows show localized headings.
 4. Promoted card focus updates the existing Hero/background, and selecting a card opens its matching detail type.
 5. Existing row order after Promoted, D-pad focus, playback, favorites, and playlist rows remain unchanged.
+
+
+## Android TV Library screen
+
+- The side-menu Library entry opens the native LibraryFragment; it must not fall back to Home.
+- The Library screen uses a fixed horizontal tab strip at the top, visually based on the Settings category tabs (icon above label, enlarged icon on focus, rounded selected background). The selected tab background uses its corresponding shared Core library_shortcut_* color; it does not use Settings' red selection color.
+- The tab strip remains fixed while navigating and scrolling the content. Only the content grid below the tabs may scroll vertically; TV Library has no list presentation mode.
+- Tabs cover Songs, Podcasts, Playlists, Live Radio, Live TV, Music Videos, Videos, Artists, and Albums. Shared tab labels and icons use Core resources.
+- The TV Library grid uses the reusable TvMediaCard renderer. It chooses the correct placeholder and presentation for the content type: square artwork for audio/album/playlist cards, landscape artwork for Video/Music Video/Live Video, and circular artwork for Artists. Keep the renderer TV-native and D-pad friendly; do not reuse mobile View classes.
+- Selecting a tab updates the grid below without moving or recreating the tab strip. DPAD_DOWN enters the grid, and DPAD_UP from the first grid row returns to the selected tab.
+- The initial Library data source is the existing local favorites and playlist repositories, including followed Live channels; do not create a parallel API or persistence model.
+- Preserve the existing detail, playback, auto-play, playlist and artist navigation paths. Do not modify shared playback, Cast, or Mobile behavior for this TV-only screen.
+
+Acceptance:
+1. Selecting Library in the side menu opens the Library page.
+2. The tab strip remains visible and stationary while the grid scrolls.
+3. Focused tabs use their own shared Core accent colors; icons scale on focus.
+4. Each tab shows only its matching content in a vertically scrolling grid.
+5. The reusable TV card renders correct crop/placeholder/artist shape by content type.
+6. D-pad navigation works between tabs and the first grid row; cards open the correct details or playback flow.

@@ -9,6 +9,7 @@ import androidx.lifecycle.lifecycleScope
 import ir.hamrahang.tv.contract.Focusable
 import ir.hamrahang.tv.player.BackgroundManager
 import ir.hamrahang.tv.ui.*
+import ir.hamrahang.tv.ui.library.LibraryFragment
 import ir.hamrahang.tv.databinding.ActivityMainBinding
 import ir.hamrahang.tv.network.ApiClient
 import ir.hamrahang.tv.network.NetworkEvents
@@ -216,6 +217,7 @@ class MainActivity : BaseActivity(),
         val fragment = when (menuId) {
             R.id.menuHome -> HomeFragment()
             R.id.menuLive -> LiveFragment()
+            R.id.menuLibrary -> LibraryFragment()
             R.id.menuSearch -> SearchFragment()
             R.id.menuSettings -> SettingsFragment()
             else -> HomeFragment()

@@ -60,16 +60,12 @@ object UiNavigator {
 
     // ---------------- ARTIST ----------------
 
-    fun openArtist(artist: Artist) {
+    fun openArtist(artist: Artist) = openArtistById(artist.id)
 
+    fun openArtistById(artistId: String) {
         val act = activity ?: return
-
         act.supportFragmentManager.beginTransaction()
-            .replace(
-                R.id.contentContainer,
-                ArtistFragment.newInstance(artist.id)
-                //ArtistFragment.newInstance(artist.id)
-            )
+            .replace(R.id.contentContainer, ArtistFragment.newInstance(artistId))
             .addToBackStack("artist")
             .commit()
     }
