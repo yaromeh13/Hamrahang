@@ -61,7 +61,7 @@ This document governs `:app-tv`, and the shared behavior of `:core` as the TV ap
 ### Module rules
 
 - `:core` must not depend on `:app-tv` or `:app-mobile`, or on their screens, widgets, Android Views, image-loading adapters or resources. The apps depend on `:core`.
-- Shared image code in `:core` resolves artwork metadata to URLs only. Loading images into `ImageView` (or another UI component) and choosing UI placeholders belongs to the consuming app.
+- `:core` owns shared artwork URL resolution, the semantic content-to-placeholder contract (`MediaPlaceholderKey` and `ContentType.toMediaPlaceholderKey()`), and the actual shared media icon/placeholder drawable assets. Each consuming app owns its UI renderer: mapping the shared semantic key to a Core drawable, image loading, tint, crop, size, and placement. Shared code must not depend on either app's Views or rendering classes.
 - Shared repositories return domain/data models, never app-specific presentation models. Home-feed content groups belong in `:core`; TV row/adapter models such as `ContentRow` belong in `:app-tv`, and mobile maps the shared feed to its own presentation model.
 - Leanback, Hero and D-pad/remote navigation stay in `:app-tv`; the mobile application does not use them.
 - A change in `:core` affects both applications. Build both, and preserve existing TV behavior. The shared `PlaybackSession.autoPlay` flag defaults to `true`; Android TV playback must retain that default unless a TV feature explicitly requires otherwise.
@@ -365,7 +365,7 @@ All Hamrahang clients use the same card-artwork priority contract. Selection is 
 Rules:
 - The image-area ratio wins for selecting artwork fields. MusicVideo and Video cards with the same landscape viewport use the same landscape priority; do not give Video `cvr` priority merely because it is a Video.
 - Try fields in order and use the first usable image. Treat null, empty, whitespace-only, and failed image resources as unavailable and continue to the next field where the resolver supports failure fallback.
-- The fallback icon is selected by the item's actual content type, not by the image-area ratio. Never borrow unrelated artist artwork. Use the platform's matching type icon for Song (`svg_sng`), Album (`svg_dsk`), Playlist (`svg_pls`), Video/MusicVideo (`svg_vdo`), and Artist/User (`svg_usr`); Podcast uses its dedicated Podcast icon where supported.
+- The fallback identity is selected by the item's actual content type, not by the image-area ratio. Never borrow unrelated artist artwork. Android Mobile and TV use the shared Core resources: Song (`ic_song`), Podcast (`ic_podcast`), MusicVideo (`ic_music_video`), Video (`ic_video`), Album (`ic_album`), Playlist (`ic_playlist`), Artist (`ic_artist`), Live Audio (`ic_radio`), and Live Video (`ic_tv`). The semantic mapping is defined by `MediaPlaceholderKey`; app-specific renderers choose the appropriate shared drawable.
 - Live is classified by the Live item's actual `media_type` (or equivalent domain classification), independently of image ratio: Live Video always uses a TV icon, and Live Audio always uses a Radio icon. A missing/unrecognized Live media type follows the existing audio fallback and therefore uses the Radio icon. Do not use one generic Live icon for both media types.
 - Track-line rows, where present, use a square image area with their explicit order: `meta.tmb` → `meta.tmv` → `meta.cvr` → the item's own type-specific preview/placeholder icon. The track-line rule changes artwork-field priority only; it does not change the fallback icon identity.
 - The UI supplies the image-area shape; shared `ImageResolver` remains responsible for resolving the metadata key/URL. Do not duplicate URL construction in adapters.
@@ -406,8 +406,8 @@ Do not use `tmb`, `cvr`, owner artwork, or generic type icons as Hero background
 - Preserve the exact priority order above.
 - Resolve thumbnail keys using the existing Android convention documented here: `https://cdn.hamrahang.ir/thumb/{key}.jpg`.
 - For Hero backgrounds, both `meta.art` and `meta.tmv` use the thumbnail URL builder, matching the web reference's `resolveHeroBgUrl()` behavior.
-- A missing/broken image falls back to the appropriate type icon and must not break the card, list, Hero, or playback UI.
-- Keep image-key selection in the shared `ImageResolver`; card loaders use the same resolver request helper and a type-specific placeholder/error.
+- A missing/broken artwork image uses the matching full-surface `bg_placeholder_*` drawable and must not break the card, list, or playback UI. Standalone type badges use the corresponding `ic_*` drawable; keep these two resource roles separate.
+- Keep artwork-key/URL selection in the shared `ImageResolver`. The shared `MediaPlaceholderKey` contract determines content identity; the TV renderer (`TvMediaPlaceholders`) supplies the matching Core placeholder resource for loading, error, and null-source fallback.
 - Hero resolution is separate because its priority differs from thumbnails.
 - Playlist artwork resolution is available in `ImageResolver`, but the current Android TV tree has no Playlist domain model/card adapter; the fallback is ready for the point where Playlist UI is introduced.
 - Image loading remains asynchronous and independent of playback.
@@ -585,6 +585,54 @@ The existing web thumbnail helper currently uses `tmv → tmb` for generic video
 - The shared artwork view uses the common 70%-width, full-height, center-crop layout and `fadeStart = 0.4f`. Its placement is defined in XML, not changed by per-Hero Kotlin layout code.
 - The shared layer is anchored with `endToEnd` and inherits the locale layout direction, so it automatically mirrors between LTR and RTL. Do not add runtime positioning functions for individual Hero types.
 - When a Hero has no wide artwork, hide and clear the shared image so the previous Hero's artwork cannot remain visible. Playlist currently exposes only its local thumbnail field and has no `meta.art`/`meta.tmv` metadata; keep that thumbnail in its existing cover position unless the data model is extended with wide artwork.
+
+## 2.11 Shared media icon and content-placeholder system
+
+Android Mobile and Android TV use one shared media-icon asset set and one semantic content-to-placeholder contract. This is a shared resource/identity layer; it does not make the two apps share their View renderers or presentation rules.
+
+**Single source of truth**
+
+- All shared media icon and artwork-placeholder drawables live in android/core/src/main/res/drawable/ and are referenced from app code through ir.hamrahang.core.R.drawable.
+- Standalone type icons use the ic_* family: ic_song, ic_podcast, ic_music_video, ic_video, ic_album, ic_artist, ic_playlist, ic_radio, and ic_tv.
+- Full artwork fallback surfaces use the bg_placeholder_* family: bg_placeholder_song, bg_placeholder_podcast, bg_placeholder_music_video, bg_placeholder_video, bg_placeholder_album, bg_placeholder_artist, bg_placeholder_playlist, bg_placeholder_live_radio, and bg_placeholder_live_tv.
+- The shared semantic mapping is MediaPlaceholderKey plus ContentType.toMediaPlaceholderKey() in android/core/src/main/java/ir/hamrahang/tv/data/local/MediaPlaceholderKey.kt. It distinguishes LIVE_AUDIO from LIVE_VIDEO; never collapse both into one generic Live key.
+- Resource names intentionally have no shared_ prefix. Do not reintroduce that prefix, duplicate these assets in app modules, or add aliases that create multiple sources of truth.
+
+**Renderer and usage rules**
+
+- :core owns the semantic key and drawable assets only. It must not depend on app-specific Views, Fragments, Glide requests, layouts, focus handling, tinting, sizing, or placement.
+- :app-tv maps the shared key to full artwork placeholders through TvMediaPlaceholders. It may separately map the same key to an ic_* drawable when a surface needs a compact type badge.
+- :app-mobile maps the shared key to Core resources through CardPlaceholders. Its crop, tint, card style, dimensions, and loading behavior remain mobile-specific and are governed by the mobile policy.
+- A content artwork surface uses bg_placeholder_*; a standalone type indicator uses ic_*. Do not substitute one family for the other.
+- Live classification must come from the actual Live media type. Live Video uses the TV identity; Live Audio and an absent/unrecognized Live media type use the Radio identity, as defined by the shared mapping contract.
+- Keep app-specific image-loading/error handling in the consuming app. Missing or failed artwork must show the correct content fallback and must never change playback identity, queue item type, or media type.
+
+**Current source map**
+
+| Responsibility | Source |
+|---|---|
+| Shared semantic content mapping | android/core/src/main/java/ir/hamrahang/tv/data/local/MediaPlaceholderKey.kt |
+| Shared icons and artwork placeholders | android/core/src/main/res/drawable/ic_*.xml and bg_placeholder_*.xml |
+| TV placeholder renderer | android/app-tv/src/main/java/ir/hamrahang/tv/util/TvMediaPlaceholders.kt |
+| Mobile placeholder renderer | android/app-mobile/src/main/java/ir/hamrahang/app/ui/home/CardPlaceholders.kt |
+
+## 2.12 TV playback artwork and background fallback
+
+Playback surfaces have different image roles and must not all use the same fallback:
+
+- The compact artwork cover in Playback (PlaybackFragment) uses TvMediaPlaceholders.forContent() based on the current item's ContentType. The same content-aware drawable is applied for loading, missing source, and image-load failure. For Live, use the actual stream media type to distinguish Live Audio from Live Video.
+- The small cover in the main Player header (PlayerFragment) also uses the content-aware placeholder returned by placeholderFor(). Keep this behavior separate from the large backdrop.
+- The large blurred/full player backdrop uses the app background resource R.drawable.bg_default as its missing/failed-image fallback, not a content-specific bg_placeholder_* asset. bg_default is #1B1B1B. This keeps the backdrop as a neutral app surface while the small header cover retains its content identity.
+- The playback queue artwork uses the content-specific bg_placeholder_* resource. Its compact type badge is a separate ic_* resource selected from the same shared MediaPlaceholderKey; do not use the badge icon as the full artwork placeholder.
+- The Hero wide background is a separate role governed by sections 2.4 and 2.10. Do not automatically apply card or player-cover placeholders to that wide layer.
+
+Relevant source files:
+
+- android/app-tv/src/main/java/ir/hamrahang/tv/ui/PlaybackFragment.kt
+- android/app-tv/src/main/java/ir/hamrahang/tv/player/PlayerFragment.kt
+- android/app-tv/src/main/java/ir/hamrahang/tv/playback/PlaybackQueueAdapter.kt
+- android/app-tv/src/main/java/ir/hamrahang/tv/player/BackgroundManager.kt
+- android/app-tv/src/main/res/drawable/bg_default.xml
 
 # 3. Code Reference Index
 
