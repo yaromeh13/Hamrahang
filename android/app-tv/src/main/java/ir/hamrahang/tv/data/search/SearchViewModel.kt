@@ -145,7 +145,7 @@ class SearchViewModel : ViewModel() {
             } catch (error: Exception) {
                 android.util.Log.w(TAG, "Search page failed: $type", error)
             } finally {
-                loadingTypes.remove(type)
+                if (currentQuery == query) loadingTypes.remove(type)
             }
         }
     }
