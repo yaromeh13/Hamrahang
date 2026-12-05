@@ -742,17 +742,18 @@ This policy covers Live card data, grouping, artwork, card presentation, incompl
 - Show separate fixed sections:
   1. **Live Video**
   2. **Live Audio**
-- Show the Live icon in the section artwork area.
+- Show the shared `ic_live` icon in the row header immediately beside each system section title (not inside the card artwork).
 - Do not show an empty/unknown owner title for these system sections.
-- Keep the two media types in separate horizontal rows; do not mix audio and video cards in one row.
+- Keep the two media types in separate horizontal rows, in Video-then-Audio order; do not mix audio and video cards in one row.
+- Both system rows show their own heading and Live icon, even when both rows belong to the same system group.
 
 ### B. Live cards belonging to other owners
 
 - Group cards by their owner.
 - Preserve the owner's display name and owner artwork.
-- If an owner has both media types, show separate Video and Audio rows under that owner.
-- Avoid repeating the same owner header for both rows when the layout can represent the split as one owner group.
-- Do not merge different owners into one queue or one visual group.
+- If an owner has both media types, show separate Video and Audio rows under that owner, with Video first and Audio second.
+- Show the owner's artwork and display name in the first row header only. Suppress the repeated header on the following Audio row; if the owner has only Audio, that Audio row must show the owner header.
+- Keep each owner's rows adjacent and preserve the source owner order. Do not merge different owners into one queue or one visual group.
 
 ### C. Card artwork and aspect ratio
 
@@ -782,6 +783,14 @@ This policy covers Live card data, grouping, artwork, card presentation, incompl
 - A search failure must not make cached Live cards unusable; local search/filtering remains available.
 - Do not overwrite a complete local Live record with an incomplete summary response.
 - Preserve existing owner data, card ordering and unrelated cached Live records when merging results.
+
+### Shared Home/Live row-header contract
+
+- Home and Live use the same `ContentRowsAdapter` and `item_row.xml`; do not reintroduce a separate Live row/header adapter or layout.
+- The shared row model controls the optional header icon and title visibility. Home rows show a bold title with no header icon. Live rows show the appropriate Live/system or owner icon only when that row owns the visible header.
+- For system-owned Live rows, the header icon is the shared `ic_live` drawable. For owner rows, use the owner's artwork. This is a header treatment; it does not replace the per-card artwork or its media-type-specific placeholder.
+- Live rows do not show a See All action. Keep the card row, owner grouping, queue, and click behavior specific to Live while reusing the common row container.
+- Library is intentionally separate: its tab strip and grid use their own adapters and card renderer, not the Home/Live row-header layout.
 
 ## 4.3 Current Android implementation — source audit
 
@@ -1166,38 +1175,66 @@ The Android TV app can be a playback target for the Hamrahang mobile app. The co
 - Shared navigation icons `ic_library`, `ic_live`, and `ic_search` are owned by `:core`. Use `ir.hamrahang.core.R.drawable` in Kotlin or the merged `@drawable/...` names in XML; do not duplicate them in `:app-tv`.
 
 
-## Android TV Home — Promoted row and section headings
+## Android TV Home — Feed order, row headers and Promoted
 
 - The Home feed starts with the mixed-media **Promoted** row, followed by the regular content rows.
-- Promoted has no section title or See All heading. Its cards use a landscape 16:9 artwork frame and show the actual content-type icon beside the card text, matching the mobile Promoted card treatment.
+- Promoted has no section header and no See All action. Its cards use a landscape 16:9 artwork frame and show the actual content-type icon beside the card text, matching the approved Promoted card treatment.
 - Promoted supports Song, Podcast, Video, Music Video, and Album entries. Preserve each entry's real subtype for its placeholder/icon and detail navigation; do not infer subtype from the grouped API response array.
 - Display the first four valid Promoted entries in the TV Home preview, following the established Web TV Promoted preview window. Audio cards share an audio queue and video/music-video cards share a video queue, preserving each item's actual content subtype; do not mix audio and video in one session. Album cards remain navigable but are not converted into playable queue entries.
-- Every other Home content row must display a section title. Resolve shared Home titles from `:core` resources; in particular, Top Music Videos uses `Music_videos` and Latest Podcasts uses `Latest_podcasts`. A missing domain title must fall back to the row's session title rather than hiding the heading.
+- After Promoted, keep the current Home row order. Empty sections are omitted, but the relative order of the remaining rows must not change:
+  1. Top Music Videos
+  2. Top Songs
+  3. Latest Songs
+  4. Latest Podcasts
+  5. Latest Music Videos
+  6. Artists
+  7. Videos
+  8. Latest Albums
+  9. Recently Played Songs
+  10. Recently Played Music Videos
+  11. Recently Played Videos
+  12. Your Playlists
+  13. Favorite Music Videos
+  14. Favorite Songs
+  15. Favorite Podcasts
+  16. Favorite Artists
+  17. Favorite Videos
+  18. Favorite Albums
+  19. Bookmarked Playlists
+- Every non-Promoted Home row must display a section title. Resolve shared Home titles from `:core` resources; in particular, Top Music Videos uses `Music_videos` and Latest Podcasts uses `Latest_podcasts`. If a domain title is absent, use the row's session title; never hide a non-Promoted heading merely because one title field is missing.
+- Home section headings use the shared `item_row.xml` header through `ContentRowsAdapter`: bold localized text, with the optional row icon hidden. Do not add a separate Home-only header renderer or show Live owner/system icons on Home rows.
+- The Home rows and Live rows share `ContentRowsAdapter` and `item_row.xml`; keep their header differences data-driven through the row model (see the Live section). Do not fork duplicate row/header layouts for Home and Live.
 - The Promoted row is a TV presentation model in `:app-tv`; keep the mixed feed data and canonical records in `:core`. Do not change API contracts, shared playback, Cast, or mobile UI for this TV-only presentation change.
 
 Acceptance:
-1. Promoted is the first visible Home row and has no heading.
+1. Promoted is the first visible Home row and has no section header.
 2. Promoted cards show a type icon beside their text and use the correct subtype-specific placeholder when artwork is missing.
-3. Top Music Videos, Latest Podcasts, and all other non-Promoted Home rows show localized headings.
+3. The remaining non-empty Home rows retain the documented order and show bold localized headings without row icons.
 4. Promoted card focus updates the existing Hero/background, and selecting a card opens its matching detail type.
-5. Existing row order after Promoted, D-pad focus, playback, favorites, and playlist rows remain unchanged.
+5. Home and Live continue to use one shared row/header renderer without changing their different header presentation.
+6. Existing D-pad focus, playback, favorites, playlist rows and Home scroll behavior remain intact.
 
 
 ## Android TV Library screen
 
-- The side-menu Library entry opens the native LibraryFragment; it must not fall back to Home.
-- The Library screen uses a fixed horizontal tab strip at the top, visually based on the Settings category tabs (icon above label, enlarged icon on focus, rounded selected background). The selected tab background uses its corresponding shared Core library_shortcut_* color; it does not use Settings' red selection color.
+- The side-menu Library entry opens the native `LibraryFragment`; it must not fall back to Home.
+- Library is a dedicated tab-and-grid screen, not a Home/Live section-row page. It does not use `item_row.xml` or the Home/Live `ContentRowsAdapter` header. Its tabs have their own icon-above-label presentation.
+- The screen uses a fixed horizontal tab strip at the top, visually based on the Settings category tabs: icon above label, icon enlarged while focused, and a rounded selected background. The selected tab background uses its corresponding shared Core `library_shortcut_*` color; it does not use Settings' red selection color.
 - The tab strip remains fixed while navigating and scrolling the content. Only the content grid below the tabs may scroll vertically; TV Library has no list presentation mode.
-- Tabs cover Songs, Podcasts, Playlists, Live Radio, Live TV, Music Videos, Videos, Artists, and Albums. Shared tab labels and icons use Core resources.
-- The TV Library grid uses the reusable TvMediaCard renderer. It chooses the correct placeholder and presentation for the content type: square artwork for audio/album/playlist cards, landscape artwork for Video/Music Video/Live Video, and circular artwork for Artists. Keep the renderer TV-native and D-pad friendly; do not reuse mobile View classes.
-- Selecting a tab updates the grid below without moving or recreating the tab strip. DPAD_DOWN enters the grid, and DPAD_UP from the first grid row returns to the selected tab.
-- The initial Library data source is the existing local favorites and playlist repositories, including followed Live channels; do not create a parallel API or persistence model.
-- Preserve the existing detail, playback, auto-play, playlist and artist navigation paths. Do not modify shared playback, Cast, or Mobile behavior for this TV-only screen.
+- Tabs appear in this order: Playlists, Songs, Podcasts, Live Radio, Live TV, Music Videos, Videos, Artists, and Albums. Shared tab labels, icons and accent colors use Core resources.
+- The selected tab controls only the grid content below it. Switching tabs keeps the tab strip and selected tab in place, updates the grid, and returns the grid to its first item. The initial selected tab is Playlists.
+- The TV Library grid uses the reusable TV-native `TvMediaCard` renderer. It chooses the correct placeholder and presentation by content type: square artwork for Songs, Podcasts, Albums, and Playlists; landscape 16:9 artwork for Videos, Music Videos, and Live TV; circular artwork for Artists; and square artwork for Live Radio. Do not reuse mobile View classes.
+- Grid density is category-specific: five columns for Playlists, Songs, Podcasts, Live Radio, Artists and Albums; four columns for Live TV, Music Videos and Videos. Wide-card width must be calculated from the actual available grid width and spacing, not copied from a fixed screen-width assumption.
+- The initial Library data comes from existing local favorites and playlist storage: favorited Songs, Podcasts, Music Videos, Videos, Artists and Albums; bookmarked Playlists; and followed Live channels. The Playlists tab represents bookmarked playlists, not an unrestricted list of every playlist owned by the account. Do not create a parallel API or persistence model.
+- D-pad navigation is explicit: DPAD_DOWN from a tab enters the first grid card; DPAD_UP from any card in the first grid row returns focus to the currently selected tab. Horizontal/vertical grid movement remains native to the Leanback grid.
+- Empty categories show the Library empty-state message instead of an empty grid. A category switch must not move or recreate the tab strip.
+- Preserve the existing detail, playback, auto-play, playlist and artist navigation paths. Live Radio and Live TV retain their actual Live media type; do not convert them to Song or Video for convenience. Do not modify shared playback, Cast, or Mobile behavior for this TV-only screen.
 
 Acceptance:
 1. Selecting Library in the side menu opens the Library page.
 2. The tab strip remains visible and stationary while the grid scrolls.
 3. Focused tabs use their own shared Core accent colors; icons scale on focus.
-4. Each tab shows only its matching content in a vertically scrolling grid.
-5. The reusable TV card renders correct crop/placeholder/artist shape by content type.
+4. Each tab shows only its matching content in a vertically scrolling grid, with the documented five/four-column density.
+5. The reusable TV card renders the correct crop, ratio, placeholder and circular Artist shape by content type.
 6. D-pad navigation works between tabs and the first grid row; cards open the correct details or playback flow.
+7. Playlist, favorite and followed-Live contents come from the existing repositories without duplicate persistence.
