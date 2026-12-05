@@ -11662,7 +11662,7 @@ $stmt->execute();*/
     //   page is 1-based and applies independently to every requested type.
     //   The initial All request returns page 1 for every type. More requests
     //   must send the selected tab's t and next page (e.g. t=podcast&page=2).
-    //   Existing page sizes are preserved: songs=50; other types=21.
+    //   All content types use 21 results per page.
     //   search.pagination.{type}.has_more indicates whether another page exists.
     //
     // Visibility:
@@ -11695,7 +11695,7 @@ $stmt->execute();*/
         $pageSizes = [
             'artists' => 21,
             'albums' => 21,
-            'songs' => 50,
+            'songs' => 21,
             'podcasts' => 21,
             'videos' => 21,
             'musicvideos' => 21,
