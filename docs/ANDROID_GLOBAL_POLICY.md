@@ -1046,6 +1046,8 @@ This section records the remote-playback capability of the mobile app. It is the
 - When a title is needed by both apps, add or reuse its Core key first, then update both consumers to reference that key. Do not introduce parallel mobile and TV title definitions.
 - Keep non-title, app-specific strings in the owning app unless the same concept is demonstrably shared by both apps. This policy does not require moving every app string into Core.
 - Before adding a title, inspect the existing Core English and Persian resources for a semantically equivalent key and reuse it where possible. Preserve the established displayed wording unless the product requirement explicitly changes it.
+- Shared navigation labels used by the Android apps are also owned by `:core` in the English and Persian resource files. Reuse the `Menu_*` keys instead of defining app-local duplicates.
+- Shared navigation icons `ic_library`, `ic_live`, and `ic_search` are Core drawable resources. Kotlin must reference them through `ir.hamrahang.core.R.drawable`; XML must use the merged `@drawable/...` resource names. Do not keep app-local copies of these shared icons.
 
 ### 35.10 DLNA / UPnP renderers (non-Android TVs)
 
