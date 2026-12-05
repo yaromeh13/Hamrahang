@@ -228,7 +228,7 @@ class PlaybackFragment : Fragment(R.layout.fragment_playback) {
 
 
 
-                val isLive = currentPlaybackItem()?.liveMedia != null
+                val isLive = currentPlaybackItem()?.isLiveStation == true
                 if (isLive) {
                     // Keep the current ExoPlayer seek window; only label duration as LIVE.
                     seekBar.max = ui.duration.coerceAtLeast(1L)

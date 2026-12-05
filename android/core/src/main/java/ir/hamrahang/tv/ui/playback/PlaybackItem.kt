@@ -15,4 +15,11 @@ data class PlaybackItem(
     val liveMedia: PlayerMedia? = null,
     /** Public API ID used for account actions; queue IDs may remain namespaced. */
     val publicId: String? = null
-)
+) {
+    /**
+     * True only for a real Live station. liveMedia is also used for ready-made streams such as
+     * phone-local files (contentType SONG/VIDEO), which are finite and must not be treated as Live.
+     */
+    val isLiveStation: Boolean
+        get() = liveMedia != null && contentType == ContentType.LIVE
+}

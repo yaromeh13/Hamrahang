@@ -196,8 +196,8 @@ class PlaybackQueueAdapter(
 
         // A live queue item carries its actual stream type in PlayerMedia.
         // Keep the type badge and the artwork placeholder as separate resources.
-        val isVideoLive = item.liveMedia?.type == MediaType.VIDEO
-        val contentType = if (item.liveMedia != null) ContentType.LIVE else item.contentType
+        val isVideoLive = item.isLiveStation && item.liveMedia?.type == MediaType.VIDEO
+        val contentType = if (item.isLiveStation) ContentType.LIVE else item.contentType
         val placeholderKey = contentType.toMediaPlaceholderKey(isVideoLive)
 
         val typeIcon = when (placeholderKey) {

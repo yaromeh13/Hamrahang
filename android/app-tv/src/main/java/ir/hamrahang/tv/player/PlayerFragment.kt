@@ -543,7 +543,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player) {
 
                 // Live keeps the ExoPlayer timeline and seek window.
                 // Only replace the finite duration label with LIVE.
-                val isLive = PlaybackManager.currentItem.value?.liveMedia != null
+                val isLive = PlaybackManager.currentItem.value?.isLiveStation == true
                 if (isLive) {
                     txtCurrentTime.text = format(ui.position)
                     txtDuration.text = "LIVE"
