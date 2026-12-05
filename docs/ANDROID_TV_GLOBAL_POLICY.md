@@ -1152,3 +1152,20 @@ The Android TV app can be a playback target for the Hamrahang mobile app. The co
 - TV Home section titles that are part of the shared Home/Library vocabulary must use the localized resources from `:core` (`ir.hamrahang.core.R.string`), not TV-local duplicates.
 - TV-only labels such as remote pairing, D-pad guidance, Kids/navigation labels, and TV-specific categories remain in `:app-tv` resources.
 - When adding a shared section, add its English and Persian values to `android/core/src/main/res/values/strings.xml` and `values-fa/strings.xml`; do not recreate old TV-local title keys.
+
+
+## Android TV Home — Promoted row and section headings
+
+- The Home feed starts with the mixed-media **Promoted** row, followed by the regular content rows.
+- Promoted has no section title or See All heading. Its cards use a landscape 16:9 artwork frame and show the actual content-type icon beside the card text, matching the mobile Promoted card treatment.
+- Promoted supports Song, Podcast, Video, Music Video, and Album entries. Preserve each entry's real subtype for its placeholder/icon and detail navigation; do not infer subtype from the grouped API response array.
+- Display the first four valid Promoted entries in the TV Home preview, following the established Web TV Promoted preview window. Album cards remain navigable but are not converted into playable queue entries.
+- Every other Home content row must display a section title. Resolve shared Home titles from `:core` resources; in particular, Top Music Videos uses `Music_videos` and Latest Podcasts uses `Latest_podcasts`. A missing domain title must fall back to the row's session title rather than hiding the heading.
+- The Promoted row is a TV presentation model in `:app-tv`; keep the mixed feed data and canonical records in `:core`. Do not change API contracts, shared playback, Cast, or mobile UI for this TV-only presentation change.
+
+Acceptance:
+1. Promoted is the first visible Home row and has no heading.
+2. Promoted cards show a type icon beside their text and use the correct subtype-specific placeholder when artwork is missing.
+3. Top Music Videos, Latest Podcasts, and all other non-Promoted Home rows show localized headings.
+4. Promoted card focus updates the existing Hero/background, and selecting a card opens its matching detail type.
+5. Existing row order after Promoted, D-pad focus, playback, favorites, and playlist rows remain unchanged.
