@@ -1238,3 +1238,21 @@ Acceptance:
 5. The reusable TV card renders the correct crop, ratio, placeholder and circular Artist shape by content type.
 6. D-pad navigation works between tabs and the first grid row; cards open the correct details or playback flow.
 7. Playlist, favorite and followed-Live contents come from the existing repositories without duplicate persistence.
+
+
+## Android TV Search
+
+- Search uses the shared Core `SearchRepository` and the server contract `?_qjs=ep&p=search&q1=<query>&t=<type>&page=<number>`. Do not reintroduce the legacy `/search/{query}` path or a parallel TV-only content search API.
+- The initial All request returns the first page for each category. Category continuation requests use the exact type key (`song`, `artist`, `musicvideo`, `podcast`, `video`, or `album`) and the next page number. Live TV and Radio use the shared `live` type and are separated by `LiveItem.isVideo`.
+- Every response category remains independent: Songs, Artists, Music Videos, Podcasts, Videos, Albums, and Live. Podcast must never be inserted into the Songs row; Music Video must never be inserted into the Videos row. Shared server host tables do not change Android content types or repositories.
+- Read `search.pagination.<type>.has_more` before requesting another page. Each category currently returns 21 results per page. Append by stable content ID, prevent duplicate requests while a page is loading, and ignore results from an older query.
+- In category grids, request the next page near the end of the current list and preserve the selected card/focus position when new results are appended. All remains a preview of the first page and must not trigger category pagination.
+- Live search continues through `LiveRepository`, which resolves incomplete cards and upserts only the returned records. Paging must not clear unrelated cached Live rows or alter the default Live-page order.
+- Keep existing card presentation, 4-column wide Video/Music Video grids, 5-column square grids, D-pad focus paths, detail routing and playback queue separation unchanged.
+
+Acceptance:
+1. All shows the available independent content rows; Podcast and Music Video never appear in the Song and Video rows.
+2. Each category tab shows only its matching result type and loads the next page at the end without duplicates.
+3. Live TV and Radio remain visually and functionally separate while sharing the paginated Live API type.
+4. Appending a page does not jump the selected TV grid card back to the beginning.
+5. A new search cannot be overwritten by a late response from the previous query.
