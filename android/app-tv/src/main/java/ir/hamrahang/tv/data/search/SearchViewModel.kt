@@ -6,6 +6,7 @@ import ir.hamrahang.tv.data.album.AlbumDto
 import ir.hamrahang.tv.data.artist.ArtistDto
 import ir.hamrahang.tv.data.live.LiveItem
 import ir.hamrahang.tv.data.live.LiveRepository
+import ir.hamrahang.tv.data.musicvideo.MusicVideoRepository
 import ir.hamrahang.tv.data.podcast.PodcastDto
 import ir.hamrahang.tv.data.search.SearchRepository
 import ir.hamrahang.tv.data.search.SearchSection
