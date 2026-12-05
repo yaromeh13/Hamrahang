@@ -49,7 +49,7 @@ The phone uses the Google Cast sender SDK (`play-services-cast-framework`, `andr
 
 | Device | Model | Software / firmware | Year | Result | Notes |
 |---|---|---|---|---|---|
-| _to be provided_ | _to be provided_ | _to be provided_ | | Not recorded yet | |
+| TCL TV | C755 (Chromecast built-in, Android TV) | Android 14 | not recorded | Works (Cast from the phone succeeded) | More details to be added |
 
 ## 3. Hamrahang TV (Android TV receiver)
 
@@ -116,8 +116,8 @@ A standard way for many non-Android TVs and receivers to play a URL. The phone f
 - Compatibility differs between models: formats, MIME types, DLNA profile flags and seek support vary. A device that plays a file from a USB drive may still refuse the same file over DLNA.
 - Mute, subtitles, showing the phone queue in the TV menu, and AirPlay are not supported.
 
-### Known issue: Samsung UA46D5500 refuses phone-local files
-The 2011 Samsung answers "format not supported" for a phone-local file that plays normally from a USB drive. Not yet investigated on a device. Likely causes to check first (unverified): older Samsung TVs often need an exact DLNA profile (`DLNA.ORG_PN=...`) in `protocolInfo` and the `contentFeatures.dlna.org` / `transferMode.dlna.org` HTTP headers from the server, and may reject a MIME type or container the USB player accepts. The code now also sends the DLNA headers and flags and a profile name for MP3 (not for other formats); whether this fixes the Samsung is not confirmed.
+### Samsung UA46D5500: phone-local files (fixed after a code change)
+The first test of the 2011 Samsung answered "format not supported" for a phone-local file that plays from a USB drive. After the phone's file server started sending the DLNA headers (`transferMode.dlna.org`, `contentFeatures.dlna.org`) and the DLNA flags in the metadata (and a profile name for MP3), the same kind of test succeeded. The exact file format was not recorded. Which part of the change fixed it was not isolated; if another older TV refuses a file, check these headers and the profile name (`DlnaProfile`) first.
 
 ### Code
 `android/app-mobile/src/main/java/ir/hamrahang/app/remote/` (`DlnaDiscovery.kt`, `DlnaLink.kt`, `LanHttp.kt`, `LocalMediaServer.kt`) and `.../cast/RemotePicker.kt`.
@@ -127,8 +127,8 @@ The 2011 Samsung answers "format not supported" for a phone-local file that play
 | Device | Model | Software / firmware | Year | Result | Notes |
 |---|---|---|---|---|---|
 | Satellite receiver | i45_HW_VFD_N256_DDR256 (hardware OUI 0x3, HW 0x50) | Halo_V1.0.7.0_0x1_1338, Linux kernel 2.6.35.7 built 7 Apr 2016 | not recorded (firmware kernel build: April 2016) | Plays phone-local files over DLNA | Tested with local files only |
-| Samsung TV | UA46D5500 | not recorded | 2011 | Fails: "format not supported" for a phone-local file that plays from USB | See known issue above |
-| Third device | _name and model to be provided_ | _to be provided_ | | Tested, details not recorded | Needs name, model and result |
+| Samsung TV | UA46D5500 | not recorded | 2011 | Works after the DLNA header change (first test failed with "format not supported") | Phone-local file; format not recorded. See section above |
+| TCL TV | C755 (Android TV) | Android 14 | not recorded | Works | Details to be added |
 
 ## 5. Adding a device to a table
 
