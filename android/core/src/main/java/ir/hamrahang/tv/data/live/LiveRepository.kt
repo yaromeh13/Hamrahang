@@ -18,11 +18,11 @@ class LiveRepository {
      * Search uses the same web search endpoint as the admin/web client.
      * Search results are upserted only; they must never evict unrelated cached lives.
      */
-    suspend fun search(query: String): List<LiveItem> {
+    suspend fun search(query: String, page: Int = 1): List<LiveItem> {
         val term = query.trim()
         if (term.isEmpty()) return emptyList()
 
-        val response = ApiClient.api.searchLives(query = term)
+        val response = ApiClient.api.searchLives(query = term, pageNumber = page)
         val cards = response.search.lives.orEmpty()
         val now = System.currentTimeMillis()
 
