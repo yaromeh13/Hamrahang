@@ -42,6 +42,7 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
     private lateinit var tabs: List<TextView>
     private lateinit var rows: VerticalGridView
     private var selectedTab = 0
+    private var renderedTab = -1
     private var fullData: List<SearchSection> = emptyList()
     private var liveData: List<LiveItem> = emptyList()
     private var categories: List<SearchGridCategory> = emptyList()
@@ -236,6 +237,7 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
     }
 
     private fun showAllRows() {
+        renderedTab = 0
         applyRowsBounds(gridMode = false)
         rows.setNumColumns(1)
         rows.setHorizontalSpacing(0)
@@ -254,6 +256,8 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
     }
 
     private fun showCategoryGrid(category: SearchGridCategory) {
+        val restorePosition = if (renderedTab == selectedTab) rows.getSelectedPosition() else 0
+        renderedTab = selectedTab
         applyRowsBounds(gridMode = true)
         val columns = if (category.mediaType == MediaType.VIDEO) 4 else 5
         val spacing = (18 * resources.displayMetrics.density).toInt()
@@ -269,6 +273,7 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
         )
         rows.post {
             val adapter = rows.adapter as? TvLibraryGridAdapter ?: return@post
+            if (adapter.itemCount > 0) rows.setSelectedPosition(restorePosition.coerceIn(0, adapter.itemCount - 1))
             if (category.mediaType != MediaType.VIDEO) {
                 adapter.setWideCardWidth(null)
             } else {
