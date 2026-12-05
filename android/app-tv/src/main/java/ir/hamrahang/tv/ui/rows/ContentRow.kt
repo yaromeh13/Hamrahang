@@ -7,6 +7,7 @@ import ir.hamrahang.tv.domain.podcast.Podcast
 import ir.hamrahang.tv.domain.song.Song
 import ir.hamrahang.tv.domain.video.Video
 import ir.hamrahang.tv.data.local.entity.PlaylistEntity
+import ir.hamrahang.tv.data.home.HomeFeedEntry
 import ir.hamrahang.tv.playback.PlaybackSource
 
 sealed class ContentRow(
@@ -136,6 +137,14 @@ sealed class ContentRow(
         sessionTitle,
         sessionSource
     )
+
+    data class Promoted(
+        override val title: String?,
+        val items: List<HomeFeedEntry>,
+        override val sessionId: String,
+        override val sessionTitle: String,
+        override val sessionSource: PlaybackSource
+    ) : ContentRow(title, sessionId, sessionTitle, sessionSource)
 
     data class Playlists(
         override val title: String?,
