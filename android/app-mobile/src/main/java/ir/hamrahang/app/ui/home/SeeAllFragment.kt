@@ -114,6 +114,16 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
             override fun onTabReselected(tab: TabLayout.Tab) = Unit
         })
         bound.retry.setOnClickListener { searchViewModel.retry() }
+        bound.grid.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                if (dy <= 0 || searchQuery == null || selectedCategoryId == null) return
+                val manager = recyclerView.layoutManager as? LinearLayoutManager ?: return
+                val last = manager.findLastVisibleItemPosition()
+                if (last >= manager.itemCount - 4) {
+                    searchTypeForCategory(selectedCategoryId)?.let(searchViewModel::loadMore)
+                }
+            }
+        })
 
         searchQuery?.let { query ->
             bound.toolbar.title = query
@@ -201,6 +211,17 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
             listOf(getString(R.string.search_tab_all)) + categories.map { getString(it.tabTitle) }
         showTabs(keys, titles, keys.indexOf(selectedCategoryId).coerceAtLeast(0), TabLayout.MODE_SCROLLABLE)
         showSelectedCategory()
+    }
+
+    private fun searchTypeForCategory(id: String?): String? = when (id) {
+        "mobile_search_song" -> "song"
+        "mobile_search_podcast" -> "podcast"
+        "mobile_search_video" -> "video"
+        "mobile_search_musicvideo" -> "musicvideo"
+        "mobile_search_artist" -> "artist"
+        "mobile_search_album" -> "album"
+        "mobile_search_live_tv", "mobile_search_live_radio" -> "live"
+        else -> null
     }
 
     private fun showSelectedCategory() {

@@ -6,6 +6,11 @@ import ir.hamrahang.tv.data.local.entity.OwnerEntity
 import ir.hamrahang.tv.network.ApiClient
 import kotlinx.coroutines.CancellationException
 
+data class LiveSearchPage(
+    val items: List<LiveItem>,
+    val hasMore: Boolean
+)
+
 class LiveRepository {
     private val liveDao = DatabaseProvider.database().liveDao()
     private val ownerDao = DatabaseProvider.database().ownerDao()
@@ -18,11 +23,14 @@ class LiveRepository {
      * Search uses the same web search endpoint as the admin/web client.
      * Search results are upserted only; they must never evict unrelated cached lives.
      */
-    suspend fun search(query: String): List<LiveItem> {
-        val term = query.trim()
-        if (term.isEmpty()) return emptyList()
+    suspend fun search(query: String, page: Int = 1): List<LiveItem> =
+        searchPage(query, page).items
 
-        val response = ApiClient.api.searchLives(query = term)
+    suspend fun searchPage(query: String, page: Int = 1): LiveSearchPage {
+        val term = query.trim()
+        if (term.isEmpty()) return LiveSearchPage(emptyList(), false)
+
+        val response = ApiClient.api.searchLives(query = term, pageNumber = page)
         val cards = response.search.lives.orEmpty()
         val now = System.currentTimeMillis()
 
@@ -74,7 +82,10 @@ class LiveRepository {
         }
 
         if (entities.isNotEmpty()) liveDao.upsertAll(entities)
-        return getByIds(cards.mapNotNull { it.id })
+        return LiveSearchPage(
+            items = getByIds(cards.mapNotNull { it.id }),
+            hasMore = response.search.pagination?.get("live")?.has_more == true
+        )
     }
 
     suspend fun resolveByIds(ids: List<String>): List<LiveItem> {

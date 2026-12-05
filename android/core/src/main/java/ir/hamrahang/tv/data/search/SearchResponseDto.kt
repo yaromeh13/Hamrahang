@@ -19,5 +19,13 @@ data class SearchDto(
     val musicvideos: List<VideoDto>? = null,
     val podcasts: List<PodcastDto>? = null,
     val videos: List<VideoDto>? = null,
-    val lives: List<LiveDto>? = null
+    val lives: List<LiveDto>? = null,
+    val playlists: List<com.google.gson.JsonObject>? = null,
+    val pagination: Map<String, SearchPaginationDto>? = null
+)
+
+data class SearchPaginationDto(
+    val page: Int = 1,
+    val per_page: Int = 21,
+    val has_more: Boolean = false
 )

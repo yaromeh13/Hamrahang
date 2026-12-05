@@ -213,7 +213,10 @@ Room, shared repositories, API models, and domain-level data are owned by `:core
 - The production API host is `https://hamrahang.ir`.
 - The backend implementation is root-level `h_api.php`; `ha.php` includes it.
 - Android's Retrofit interface is `ApiService.kt`; its client and base URL are in `ApiClient.kt`.
-- Existing routes include content, search, artist, album, song, video, live, playlist, owner, favorite, and account-related operations. The exact route, HTTP method, query parameters, request body, authentication requirements, and response shape must be verified in the current server implementation before use.
+- Search uses the root endpoint with the explicit contract `?_qjs=ep&p=search&q1=<query>&t=<type>&page=<number>`; do not use the legacy `/search/{query}` path.
+- Valid search types are `all`, `artist`, `album`, `song`, `podcast`, `video`, `musicvideo`, `live`, and `playlist`. The initial `all` request returns page 1 for each category; a category continuation requests its own type and page.
+- Each category returns a separate array and a matching `search.pagination.<type>` object containing `page`, `per_page`, and `has_more`. The current server page size is 21. Podcast shares the Song host table and Music Video shares the Video host table, but their API arrays, Android DTOs and repositories remain separate.
+- Existing routes include content, artist, album, song, video, live, playlist, owner, favorite, and account-related operations. Verify each route's HTTP method, query parameters, request body, authentication requirements, and response shape against the current server implementation before use.
 - Preserve existing query conventions such as `_qjs` where the current endpoint requires them.
 - Do not create a parallel API implementation in the mobile module.
 - Do not silently change server response expectations or database-backed field meanings.
@@ -949,6 +952,8 @@ The fractional values intentionally allow part of the next card to remain visibl
 - Results open in `SeeAllFragment` with the query as the toolbar title and no search input. Back returns to Search with the typed text kept.
 - Tabs, in order: All, Tracks, Artists, Music videos, Podcasts, Videos, Albums, TV, Radio. Categories without results are hidden.
 - All shows at most 5 list rows per category, using `MediaListAdapter`; each category's See All selects its tab. The layout button is hidden on All. Playback from All queues the complete category.
+- The initial All request fetches page 1 (21 results) for each content type. Category tabs request their own next page when the user approaches the end of the list; append results by ID, preserve scroll position, and stop when that type's `has_more` is false. Do not fetch a page for another category or mix Podcast with Song / Music Video with Video.
+- Live TV and Radio share the `live` API type but remain split in presentation by `LiveItem.isVideo`; their next pages use the same Live repository and retain separate filtered queues.
 - Category tabs follow the section 33 list/grid rules; Tracks and Podcasts open as lists, others as grids. TV cards are wide and Radio cards square.
 - Tapping a result follows the same autoplay and detail rules as the rest of See All. A live channel's queue is the found channels of its own type (TV or Radio). Every result row shows the More button.
 - A submitted term is trimmed, saved to history (a repeated term moves to the top), and opens the results. Tapping a history row puts it in the input and submits it.

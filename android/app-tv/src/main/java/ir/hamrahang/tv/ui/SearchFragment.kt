@@ -42,6 +42,7 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
     private lateinit var tabs: List<TextView>
     private lateinit var rows: VerticalGridView
     private var selectedTab = 0
+    private var renderedTab = -1
     private var fullData: List<SearchSection> = emptyList()
     private var liveData: List<LiveItem> = emptyList()
     private var categories: List<SearchGridCategory> = emptyList()
@@ -63,6 +64,28 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
             view.findViewById(R.id.tabRadio)
         )
         rows = view.findViewById(R.id.searchRecycler)
+        rows.addOnScrollListener(object : androidx.recyclerview.widget.RecyclerView.OnScrollListener() {
+            override fun onScrolled(recyclerView: androidx.recyclerview.widget.RecyclerView, dx: Int, dy: Int) {
+                if (dy <= 0 || selectedTab == 0) return
+                val last = (0 until rows.childCount)
+                    .mapNotNull { rows.getChildAdapterPosition(rows.getChildAt(it)).takeIf { position -> position >= 0 } }
+                    .maxOrNull() ?: return
+                val total = rows.adapter?.itemCount ?: return
+                if (last >= (total - 5)) {
+                    val type = when (selectedTab) {
+                        1 -> "song"
+                        2 -> "artist"
+                        3 -> "musicvideo"
+                        4 -> "podcast"
+                        5 -> "video"
+                        6 -> "album"
+                        7, 8 -> "live"
+                        else -> null
+                    }
+                    type?.let(viewModel::loadMore)
+                }
+            }
+        })
         rows.apply {
             setNumColumns(1)
             setItemAlignmentOffset(0)
@@ -214,6 +237,7 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
     }
 
     private fun showAllRows() {
+        renderedTab = 0
         applyRowsBounds(gridMode = false)
         rows.setNumColumns(1)
         rows.setHorizontalSpacing(0)
@@ -232,6 +256,8 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
     }
 
     private fun showCategoryGrid(category: SearchGridCategory) {
+        val restorePosition = if (renderedTab == selectedTab) rows.getSelectedPosition() else 0
+        renderedTab = selectedTab
         applyRowsBounds(gridMode = true)
         val columns = if (category.mediaType == MediaType.VIDEO) 4 else 5
         val spacing = (18 * resources.displayMetrics.density).toInt()
@@ -247,6 +273,7 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
         )
         rows.post {
             val adapter = rows.adapter as? TvLibraryGridAdapter ?: return@post
+            if (adapter.itemCount > 0) rows.setSelectedPosition(restorePosition.coerceIn(0, adapter.itemCount - 1))
             if (category.mediaType != MediaType.VIDEO) {
                 adapter.setWideCardWidth(null)
             } else {

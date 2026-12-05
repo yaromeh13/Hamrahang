@@ -32,10 +32,18 @@ class SearchViewModel : ViewModel() {
     private val _liveResult = MutableStateFlow<List<LiveItem>>(emptyList())
     val liveResult: StateFlow<List<LiveItem>> = _liveResult
     private var searchJob: Job? = null
+    private var currentQuery: String? = null
+    private val nextPage = mutableMapOf<String, Int>()
+    private val hasMore = mutableMapOf<String, Boolean>()
+    private val loadingTypes = mutableSetOf<String>()
 
     fun search(query: String) {
         val term = query.trim()
         searchJob?.cancel()
+        currentQuery = term
+        nextPage.clear()
+        hasMore.clear()
+        loadingTypes.clear()
         if (term.isEmpty()) {
             _result.value = emptyList()
             _liveResult.value = emptyList()
@@ -48,7 +56,9 @@ class SearchViewModel : ViewModel() {
             // discard content results, and vice versa.
             launch {
                 try {
-                    _result.value = loadContent(term)
+                    val response = repository.search(term)
+                    updatePagination(response.search.pagination.orEmpty())
+                    _result.value = mapContent(response.search)
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (error: Exception) {
@@ -69,17 +79,12 @@ class SearchViewModel : ViewModel() {
         }
     }
 
-    private suspend fun loadContent(query: String): List<SearchSection> {
-        // The mobile Search screen maps the API DTOs directly. Do the same here
-        // instead of reading them back through Room getByIds(), which can omit
-        // valid API hits when a cached row is absent or stored under another type.
-        val found = repository.search(query).search
+    private fun mapContent(found: ir.hamrahang.tv.data.search.SearchDto): List<SearchSection> {
         val artists = found.artists.orEmpty().map(ArtistDto::toDomain)
         val albums = found.albums.orEmpty().map(AlbumDto::toDomain)
         val songs = found.songs.orEmpty().mapNotNull(SongDto::toDomain)
         val musicVideos = found.musicvideos.orEmpty().mapNotNull(VideoDto::toDomain)
         val videos = found.videos.orEmpty().mapNotNull(VideoDto::toDomain)
-            .filterNot { it.isMusicVideo }
         val podcasts = found.podcasts.orEmpty().mapNotNull(PodcastDto::toDomain)
 
         return buildList {
@@ -89,6 +94,59 @@ class SearchViewModel : ViewModel() {
             if (podcasts.isNotEmpty()) add(SearchSection.Podcasts(podcasts))
             if (videos.isNotEmpty()) add(SearchSection.Videos(videos))
             if (albums.isNotEmpty()) add(SearchSection.Albums(albums))
+        }
+    }
+
+    private fun updatePagination(values: Map<String, ir.hamrahang.tv.data.search.SearchPaginationDto>) {
+        values.forEach { (type, page) ->
+            hasMore[type] = page.has_more
+            nextPage[type] = page.page + 1
+        }
+    }
+
+    fun loadMore(type: String) {
+        val query = currentQuery ?: return
+        if (hasMore[type] != true || !loadingTypes.add(type)) return
+        val page = nextPage[type] ?: 2
+        viewModelScope.launch {
+            try {
+                if (type == "live") {
+                    val nextPageResult = liveRepository.searchPage(query, page)
+                    if (currentQuery != query) return@launch
+                    _liveResult.value = (_liveResult.value + nextPageResult.items).distinctBy { it.id }
+                    hasMore[type] = nextPageResult.hasMore
+                    nextPage[type] = page + 1
+                    return@launch
+                }
+                val response = repository.search(query, type, page).search
+                if (currentQuery != query) return@launch
+                updatePagination(response.pagination.orEmpty())
+                val incoming = mapContent(response)
+                val old = _result.value
+                val merged = (old + incoming).groupBy { it::class }.map { (_, sections) ->
+                    when (val first = sections.first()) {
+                        is SearchSection.Songs -> SearchSection.Songs(
+                            (sections.filterIsInstance<SearchSection.Songs>().flatMap { it.items }).distinctBy { it.id })
+                        is SearchSection.Artists -> SearchSection.Artists(
+                            sections.filterIsInstance<SearchSection.Artists>().flatMap { it.items }.distinctBy { it.id })
+                        is SearchSection.Albums -> SearchSection.Albums(
+                            sections.filterIsInstance<SearchSection.Albums>().flatMap { it.items }.distinctBy { it.id })
+                        is SearchSection.MusicVideos -> SearchSection.MusicVideos(
+                            sections.filterIsInstance<SearchSection.MusicVideos>().flatMap { it.items }.distinctBy { it.id })
+                        is SearchSection.Podcasts -> SearchSection.Podcasts(
+                            sections.filterIsInstance<SearchSection.Podcasts>().flatMap { it.items }.distinctBy { it.id })
+                        is SearchSection.Videos -> SearchSection.Videos(
+                            sections.filterIsInstance<SearchSection.Videos>().flatMap { it.items }.distinctBy { it.id })
+                    }
+                }
+                _result.value = merged
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                android.util.Log.w(TAG, "Search page failed: $type", error)
+            } finally {
+                if (currentQuery == query) loadingTypes.remove(type)
+            }
         }
     }
 
