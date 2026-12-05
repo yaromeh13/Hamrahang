@@ -6,6 +6,7 @@ import ir.hamrahang.tv.data.album.AlbumDto
 import ir.hamrahang.tv.data.artist.ArtistDto
 import ir.hamrahang.tv.data.live.LiveItem
 import ir.hamrahang.tv.data.live.LiveRepository
+import ir.hamrahang.tv.data.musicvideo.MusicVideoRepository
 import ir.hamrahang.tv.data.podcast.PodcastDto
 import ir.hamrahang.tv.data.search.SearchRepository
 import ir.hamrahang.tv.data.search.SearchSection
@@ -77,7 +78,7 @@ class SearchViewModel : ViewModel() {
         val artists = found.artists.orEmpty().map(ArtistDto::toDomain)
         val albums = found.albums.orEmpty().map(AlbumDto::toDomain)
         val songs = found.songs.orEmpty().mapNotNull(SongDto::toDomain)
-        val musicVideos = found.musicvideos.orEmpty().mapNotNull(VideoDto::toDomain)
+        val musicVideos = MusicVideoRepository().getByIds(found.musicvideos.orEmpty().mapNotNull { it.id })
         val videos = found.videos.orEmpty().mapNotNull(VideoDto::toDomain)
             .filterNot { it.isMusicVideo }
         val podcasts = found.podcasts.orEmpty().mapNotNull(PodcastDto::toDomain)
