@@ -234,12 +234,11 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
         val next = category?.section?.let { full ->
             if (type != null && !SearchPaginationPreferences.isAutoEnabled(requireContext()) &&
                 currentState.hasMore[type] == true && type !in currentState.loadingTypes) {
-                val moreCard = HomeCard(
+                val moreCard = full.cards.last().copy(
                     id = "search_more_$type",
                     title = getString(ir.hamrahang.core.R.string.More),
                     subtitle = "",
                     image = null,
-                    contentType = full.cards.lastOrNull()?.contentType,
                     isLoadMore = true
                 )
                 full.copy(cards = full.cards + moreCard)
