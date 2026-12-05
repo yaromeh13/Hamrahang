@@ -40,7 +40,7 @@ object TvMediaCard {
             }
         } else ViewOutlineProvider.BACKGROUND
         cover.clipToOutline = true
-        frame.isSelected = focused
+        setFocused(root, focused)
 
         val placeholder = TvMediaPlaceholders.forContent(card.contentType, card.isVideoLive)
         val request = TvImageLoader.request(cover, card.artwork, placeholder)
@@ -49,5 +49,9 @@ object TvMediaCard {
         } else {
             request.transform(CenterCrop(), RoundedCorners((7 * density).toInt())).into(cover)
         }
+    }
+
+    fun setFocused(root: View, focused: Boolean) {
+        root.findViewById<View>(R.id.tvMediaCoverFrame).isSelected = focused
     }
 }
