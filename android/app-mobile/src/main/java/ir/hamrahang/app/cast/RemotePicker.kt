@@ -18,6 +18,9 @@ import androidx.lifecycle.lifecycleScope
 import androidx.mediarouter.media.MediaRouteSelector
 import androidx.mediarouter.media.MediaRouter
 import ir.hamrahang.app.R
+import ir.hamrahang.app.remote.DlnaDevice
+import ir.hamrahang.app.remote.DlnaDiscovery
+import ir.hamrahang.app.remote.DlnaLink
 import ir.hamrahang.app.remote.TvDevice
 import ir.hamrahang.app.remote.TvDiscovery
 import ir.hamrahang.app.remote.TvLink
@@ -121,6 +124,16 @@ object RemotePicker {
                 })
             }
 
+            list.addView(header(activity.getString(R.string.remote_section_dlna)))
+            val dlnaDevices = DlnaDiscovery.devices.value
+            if (dlnaDevices.isEmpty()) list.addView(hint(activity.getString(R.string.remote_dlna_none)))
+            dlnaDevices.forEach { tv ->
+                list.addView(row(tv.name, activity.getString(R.string.remote_dlna_hint)) {
+                    dialog.dismiss()
+                    connectDlna(activity, tv)
+                })
+            }
+
             if (selector != null) {
                 list.addView(header(activity.getString(R.string.remote_section_cast)))
                 val routes = router.routes.filter {
@@ -146,6 +159,7 @@ object RemotePicker {
         // Not a show listener: AppDialogStyle already owns the dialog's OnShowListener.
         fun begin() {
             TvDiscovery.start(activity)
+            DlnaDiscovery.start(activity)
             if (selector != null) {
                 router.addCallback(
                     selector, routerCallback,
@@ -154,17 +168,26 @@ object RemotePicker {
             }
             collectJob = activity.lifecycleScope.launch {
                 launch { TvDiscovery.devices.collect { render() } }
+                launch { DlnaDiscovery.devices.collect { render() } }
                 launch { RemotePlaybackRouter.connectedLabel.collect { render() } }
             }
         }
         dialog.setOnDismissListener {
             collectJob?.cancel()
             TvDiscovery.stop()
+            DlnaDiscovery.stop()
             if (selector != null) router.removeCallback(routerCallback)
         }
         render()
         dialog.show()
         begin()
+    }
+
+    private fun connectDlna(activity: FragmentActivity, tv: DlnaDevice) {
+        Toast.makeText(activity, activity.getString(R.string.remote_connecting, tv.name), Toast.LENGTH_SHORT).show()
+        DlnaLink.connect(tv) { error ->
+            if (error != null) Toast.makeText(activity, R.string.remote_dlna_failed, Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun connectTv(activity: FragmentActivity, tv: TvDevice) {

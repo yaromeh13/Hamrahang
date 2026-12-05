@@ -264,6 +264,10 @@
     <string name="remote_section_cast">Cast devices</string>
     <string name="remote_searching">Looking for TVs on this network…</string>
     <string name="remote_no_cast">No Cast devices found</string>
+    <string name="remote_section_dlna">Other TVs (DLNA)</string>
+    <string name="remote_dlna_hint">One item at a time, without a queue on the TV</string>
+    <string name="remote_dlna_none">No DLNA TVs found</string>
+    <string name="remote_dlna_failed">Could not connect to this TV. Make sure it is on the same Wi-Fi and DLNA is enabled.</string>
     <string name="remote_paired">Paired</string>
     <string name="remote_needs_pairing">Needs pairing</string>
     <string name="remote_connecting">Connecting to %1$s…</string>

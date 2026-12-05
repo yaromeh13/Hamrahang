@@ -960,7 +960,7 @@ This section records the remote-playback capability of the mobile app. It is the
 
 ### 35.1 Behavior
 
-- The Now Playing screen has one cast button (portrait and landscape). It opens a single "Play on" list (`RemotePicker`) with three parts: the currently connected target with a disconnect row, **Hamrahang TV** devices found on the local network, and **Cast devices**. Selecting a row connects to it; selecting the connected row's disconnect action ends the session.
+- The Now Playing screen has one cast button (portrait and landscape). It opens a single "Play on" list (`RemotePicker`) with four parts: the currently connected target with a disconnect row, **Hamrahang TV** devices found on the local network, **Other TVs (DLNA)**, and **Cast devices**. Selecting a row connects to it; selecting the connected row's disconnect action ends the session.
 - Exactly one remote target is active at a time. `RemotePlaybackRouter` (in `ui/../cast/`) is the only `PlayerManager.remote`. A target calls `activate` when its session is ready, which silently ends the previous target (the previous TV is stopped; local playback is not resumed), and `deactivate` when it ends.
 - While a target is active the phone's own ExoPlayer stays silent for items routed to it. When the user disconnects, or the connection ends unexpectedly, playback resumes on the phone from the remote's last known item and position.
 - The cast button is tinted with the accent color while a target is connected. Remote state (playing, paused, loading, position, duration) is shown in the existing mini player and Now Playing UI.
@@ -972,6 +972,7 @@ This section records the remote-playback capability of the mobile app. It is the
 |---|---|---|
 | Google Cast | `cast/CastBridge.kt` | Cast SDK `RemoteMediaClient.load` with the Default Media Receiver. The receiver streams the item URL itself. Cast Connect (launching the Android TV app) is **not** used because it needs a registered receiver ID. |
 | Hamrahang TV | `remote/TvLink.kt` + `remote/TvDiscovery.kt` | Own LAN protocol (section 35.3). The TV app plays the item with its own player and UI. |
+| DLNA / UPnP renderer | `remote/DlnaLink.kt` + `remote/DlnaDiscovery.kt` | Standard MediaRenderer control for non-Android TVs (section 35.10). One item at a time, no queue on the TV. |
 
 ### 35.3 Hamrahang TV link
 
@@ -1020,6 +1021,7 @@ This section records the remote-playback capability of the mobile app. It is the
 | `android/app-mobile/src/main/java/ir/hamrahang/app/remote/TvLink.kt` | Hamrahang TV controller: connect, pair, commands, mirroring. |
 | `android/app-mobile/src/main/java/ir/hamrahang/app/remote/TvDiscovery.kt` | NSD discovery of TVs. |
 | `android/app-mobile/src/main/java/ir/hamrahang/app/remote/LocalMediaServer.kt` | LAN HTTP server for phone-local files. |
+| `android/app-mobile/src/main/java/ir/hamrahang/app/remote/DlnaLink.kt`, `DlnaDiscovery.kt`, `LanHttp.kt` | DLNA renderer target, SSDP discovery, plain-HTTP LAN client. |
 | `android/core/src/main/java/ir/hamrahang/tv/remote/RemoteProtocol.kt` | Shared wire protocol and crypto. |
 | `android/core/src/main/java/ir/hamrahang/tv/remote/QueueCodec.kt` | Queue serialization. |
 | `android/core/src/main/java/ir/hamrahang/tv/player/RemotePlayback.kt` | Remote target interface and queue commands. |
@@ -1044,3 +1046,15 @@ This section records the remote-playback capability of the mobile app. It is the
 - When a title is needed by both apps, add or reuse its Core key first, then update both consumers to reference that key. Do not introduce parallel mobile and TV title definitions.
 - Keep non-title, app-specific strings in the owning app unless the same concept is demonstrably shared by both apps. This policy does not require moving every app string into Core.
 - Before adding a title, inspect the existing Core English and Persian resources for a semantically equivalent key and reuse it where possible. Preserve the established displayed wording unless the product requirement explicitly changes it.
+
+### 35.10 DLNA / UPnP renderers (non-Android TVs)
+
+- Purpose: reach TVs that have neither Cast nor the Hamrahang TV app (many Samsung, LG and older smart TVs). Status: implemented in source; **not build-tested and not device-tested on any real TV**; compatibility differs a lot between TV models.
+- Discovery (`DlnaDiscovery`): SSDP `M-SEARCH` over UDP multicast for `MediaRenderer:1`, repeated every few seconds only while the picker is open (reference-counted, with a Wi-Fi multicast lock). The device description XML is read over plain HTTP and only renderers that expose an `AVTransport` service are listed. External XML entities and DOCTYPE are disabled when parsing.
+- Control (`DlnaLink`): UPnP SOAP actions `SetAVTransportURI` (with DIDL-Lite metadata), `Play`, `Pause`, `Stop`, `Seek` (`REL_TIME`), `GetTransportInfo` and `GetPositionInfo`. The phone polls the renderer every second to follow state and progress, and treats `STOPPED`/`NO_MEDIA_PRESENT` after playing as the end of the item. Six failed polls in a row end the session and resume playback on the phone.
+- There is **no queue on the TV**: `handOffQueue` stays false, the phone owns the queue and sends one item at a time. The TV's own remote cannot skip to the next phone item. Seeking to the saved position happens after the TV reports `PLAYING`.
+- Phone-local files use `LocalMediaServer` without IP binding (some TVs fetch from several connections); the unguessable token is the only protection, and anyone on the same network who learns a URL can read that file while the session is active.
+- Plain HTTP is done through a small raw-socket client (`LanHttp`) instead of enabling cleartext traffic for the whole app. Only `http://` LAN addresses are accepted.
+- DLNA has no pairing or authentication: any device on the network can control the same renderer. Do not describe it as private or secure. No new permissions or dependencies were added.
+- Not supported: queue on the TV, volume, subtitles, AirPlay (no supported sender API on Android).
+- Acceptance: a DLNA TV appears under "Other TVs (DLNA)"; an online item and a phone-local file play on it; pause, resume and seek work; the end of an item starts the next phone queue item; disconnecting resumes on the phone from the last position.

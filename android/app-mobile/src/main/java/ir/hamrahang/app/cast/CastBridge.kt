@@ -221,7 +221,7 @@ object CastBridge : RemoteTarget {
         client?.stop()
     }
 
-    private fun contentTypeFor(url: String, mime: String?, isVideo: Boolean): String {
+    internal fun contentTypeFor(url: String, mime: String?, isVideo: Boolean): String {
         mime?.takeIf { it.contains('/') }?.let { return it }
         val path = url.substringBefore('?').substringBefore('#').lowercase()
         return when {
