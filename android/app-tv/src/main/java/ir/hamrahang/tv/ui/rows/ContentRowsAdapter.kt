@@ -66,7 +66,7 @@ class ContentRowsAdapter(
                 params.marginStart = 0
                 title.layoutParams = params
             }
-            if (row.title.isNullOrBlank() || (liveRow != null && !liveRow.showHeader)) {
+            if (row.title.isNullOrBlank()) {
                 title.visibility = View.GONE
                 val compactPadding = 0
                 itemView.setPadding(
@@ -287,7 +287,6 @@ class ContentRowsAdapter(
                             bindingAdapterPosition == 0
                         )
                     }
-                    fixedCardHeight = (220 * itemView.resources.displayMetrics.density).toInt()
                     if (row.mediaType == MediaType.VIDEO) R.layout.item_musicvideo else R.layout.item_content
                 }
 
