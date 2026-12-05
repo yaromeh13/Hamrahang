@@ -112,12 +112,14 @@ class SearchViewModel : ViewModel() {
             try {
                 if (type == "live") {
                     val nextPageResult = liveRepository.searchPage(query, page)
+                    if (currentQuery != query) return@launch
                     _liveResult.value = (_liveResult.value + nextPageResult.items).distinctBy { it.id }
                     hasMore[type] = nextPageResult.hasMore
                     nextPage[type] = page + 1
                     return@launch
                 }
                 val response = repository.search(query, type, page).search
+                if (currentQuery != query) return@launch
                 updatePagination(response.pagination.orEmpty())
                 val incoming = mapContent(response)
                 val old = _result.value
