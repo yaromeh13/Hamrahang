@@ -25,7 +25,6 @@ import ir.hamrahang.tv.player.MediaType
 import ir.hamrahang.tv.player.PlayerMedia
 import ir.hamrahang.tv.ui.library.TvLibraryCard
 import ir.hamrahang.tv.ui.library.TvLibraryGridAdapter
-import ir.hamrahang.tv.ui.rows.ContentRow
 import ir.hamrahang.tv.ui.rows.ContentRowsAdapter
 import ir.hamrahang.tv.ui.search.SearchRows
 import ir.hamrahang.tv.ui.search.SearchViewModel
@@ -227,11 +226,6 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
             onNavigateUp = { tabs.getOrNull(selectedTab)?.requestFocus() },
             onLiveItemClick = ::playLive,
             onLiveItemFocus = { item -> BackgroundManager.set(item.thumb.takeIf { it.isNotBlank() }) },
-            maxItemsForRow = { row ->
-                if (row is ContentRow.Videos || row is ContentRow.MusicVideos ||
-                    (row is ContentRow.Live && row.mediaType == MediaType.VIDEO)
-                ) 4 else 5
-            }
         )
         rows.adapter = allRowsAdapter
     }
