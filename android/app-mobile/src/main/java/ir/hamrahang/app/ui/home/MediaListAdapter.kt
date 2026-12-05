@@ -43,7 +43,7 @@ class MediaListAdapter(
             card.contentType == ContentType.PODCAST
         val circle = adaptive && section.style == CardStyle.CIRCLE
         val wide = adaptive && !isAudio && section.style == CardStyle.WIDE
-        binding.subtitle.isVisible = !circle
+        binding.subtitle.isVisible = !circle && !card.isLoadMore
         binding.songMore.isVisible = !card.isLoadMore && hasMoreButton(section.id)
 
         val density = binding.root.resources.displayMetrics.density
