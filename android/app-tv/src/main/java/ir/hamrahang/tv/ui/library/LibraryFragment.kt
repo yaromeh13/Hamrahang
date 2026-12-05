@@ -52,6 +52,8 @@ class LibraryFragment : Fragment(R.layout.fragment_library), Focusable {
     private lateinit var tabsAdapter: LibraryTabAdapter
     private lateinit var gridAdapter: TvLibraryGridAdapter
     private var selectedGroup = LibraryGroup.PLAYLISTS
+    private var currentColumnCount = 5
+    private val gridHorizontalSpacingPx by lazy { (18 * resources.displayMetrics.density).toInt() }
     private var cardsByGroup: Map<LibraryGroup, List<TvLibraryCard>> = emptyMap()
 
     private val tabItems = listOf(
@@ -78,8 +80,8 @@ class LibraryFragment : Fragment(R.layout.fragment_library), Focusable {
         tabs.setItemAlignmentOffset(0)
         tabs.setItemAlignmentOffsetPercent(50f)
 
-        grid.setNumColumns(5)
-        grid.setHorizontalSpacing((18 * resources.displayMetrics.density).toInt())
+        grid.setNumColumns(currentColumnCount)
+        grid.setHorizontalSpacing(gridHorizontalSpacingPx)
         grid.setVerticalSpacing((24 * resources.displayMetrics.density).toInt())
         grid.setWindowAlignment(BaseGridView.WINDOW_ALIGN_NO_EDGE)
         grid.setItemAlignmentOffset(0)
@@ -93,7 +95,8 @@ class LibraryFragment : Fragment(R.layout.fragment_library), Focusable {
         gridAdapter = TvLibraryGridAdapter(
             onClick = ::openCard,
             onFocus = { card -> ir.hamrahang.tv.player.BackgroundManager.set(card.artwork) },
-            onNavigateUp = ::focusSelectedTab
+            onNavigateUp = ::focusSelectedTab,
+            isFirstRowPosition = { position -> position in 0 until currentColumnCount }
         )
         grid.adapter = gridAdapter
 
@@ -229,6 +232,19 @@ class LibraryFragment : Fragment(R.layout.fragment_library), Focusable {
 
     private fun renderSelectedGroup() {
         val cards = cardsByGroup[selectedGroup].orEmpty()
+        currentColumnCount = if (selectedGroup in setOf(
+                LibraryGroup.LIVE_TV, LibraryGroup.MUSIC_VIDEOS, LibraryGroup.VIDEOS
+            )
+        ) 4 else 5
+        grid.setNumColumns(currentColumnCount)
+        gridAdapter.setWideCardWidth(null)
+        grid.post {
+            if (!isAdded || !::gridAdapter.isInitialized) return@post
+            val availableWidth = grid.width - grid.paddingLeft - grid.paddingRight -
+                gridHorizontalSpacingPx * (currentColumnCount - 1)
+            val cardWidth = (availableWidth / currentColumnCount).coerceAtLeast(1)
+            gridAdapter.setWideCardWidth(cardWidth)
+        }
         gridAdapter.submit(cards)
         grid.scrollToPosition(0)
         empty.visibility = if (cards.isEmpty()) View.VISIBLE else View.GONE
@@ -297,10 +313,12 @@ class LibraryFragment : Fragment(R.layout.fragment_library), Focusable {
 private class TvLibraryGridAdapter(
     private val onClick: (TvLibraryCard, Int) -> Unit,
     private val onFocus: (TvLibraryCard) -> Unit,
-    private val onNavigateUp: () -> Unit
+    private val onNavigateUp: () -> Unit,
+    private val isFirstRowPosition: (Int) -> Boolean
 ) : RecyclerView.Adapter<TvLibraryGridAdapter.Holder>() {
 
     private var items: List<TvLibraryCard> = emptyList()
+    private var wideCardWidthPx: Int? = null
 
     inner class Holder(view: View) : RecyclerView.ViewHolder(view) {
         init {
@@ -314,7 +332,7 @@ private class TvLibraryGridAdapter(
             itemView.setOnKeyListener { _, keyCode, event ->
                 if (event.action == KeyEvent.ACTION_DOWN &&
                     keyCode == KeyEvent.KEYCODE_DPAD_UP &&
-                    bindingAdapterPosition in 0 until 5
+                    isFirstRowPosition(bindingAdapterPosition)
                 ) {
                     onNavigateUp()
                     true
@@ -331,10 +349,16 @@ private class TvLibraryGridAdapter(
         Holder(android.view.LayoutInflater.from(parent.context).inflate(R.layout.item_tv_media_card, parent, false))
 
     override fun onBindViewHolder(holder: Holder, position: Int) {
-        TvMediaCard.bind(holder.itemView, items[position], holder.itemView.hasFocus())
+        TvMediaCard.bind(holder.itemView, items[position], holder.itemView.hasFocus(), wideCardWidthPx)
     }
 
     override fun getItemCount(): Int = items.size
+
+    fun setWideCardWidth(widthPx: Int?) {
+        if (wideCardWidthPx == widthPx) return
+        wideCardWidthPx = widthPx
+        notifyDataSetChanged()
+    }
 
     fun submit(newItems: List<TvLibraryCard>) {
         items = newItems
