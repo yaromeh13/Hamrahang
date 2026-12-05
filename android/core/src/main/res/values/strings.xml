@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="Recently_played">Recently Played</string>
+    <string name="Recently_played_musicvideos">Recently Played Music Videos</string>
+    <string name="Recently_played_videos">Recently Played Videos</string>
+    <string name="Promoted">Promoted</string>
+    <string name="Top_songs">Top Songs</string>
+    <string name="Latest_songs">Latest Songs</string>
+    <string name="Latest_podcasts">Latest Podcasts</string>
+    <string name="Music_videos">Music Videos</string>
+    <string name="Latest_musicvideos">Latest Music Videos</string>
+    <string name="Videos">Videos</string>
+    <string name="Artists">Artists</string>
+    <string name="Latest_albums">Latest Albums</string>
+    <string name="Favorite_musicvideos">Favorite Music Videos</string>
+    <string name="Favorite_songs">Favorite Songs</string>
+    <string name="Favorite_podcasts">Bookmarked Podcasts</string>
+    <string name="Favorite_artists">Followed Artists</string>
+    <string name="Favorite_videos">Bookmarked Videos</string>
+    <string name="Favorite_albums">Bookmarked Albums</string>
+    <string name="Followed_channels">Followed Live Channels</string>
+    <string name="Favorite_live_tv">Favorite TV</string>
+    <string name="Favorite_live_radio">Favorite Radio</string>
+    <string name="Your_playlists">Your Playlists</string>
+    <string name="Bookmarked_playlists">Bookmarked Playlists</string>
+</resources>

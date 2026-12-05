@@ -254,17 +254,24 @@ class ContentRowsAdapter(
 
     private fun localizedRowTitle(row: ContentRow, context: android.content.Context): String? {
         val resource = when (row.sessionId) {
-            "home_musicvideo" -> R.string.section_videos
-            "home_latest_musicvideos" -> R.string.last_music_videos
-            "home_latest_podcasts" -> R.string.last_podcasts
-            "home_favorite_musicvideos" -> R.string.favorite_music_videos
-            "home_favorite_songs" -> R.string.favorite_songs
-            "home_favorite_podcasts" -> R.string.favorite_podcasts
-            "home_favorite_artists" -> R.string.followed_artists
-            "home_favorite_videos" -> R.string.favorite_videos
+            "home_history_songs" -> ir.hamrahang.core.R.string.Recently_played
+            "home_history_musicvideo" -> ir.hamrahang.core.R.string.Recently_played_musicvideos
+            "home_history_videos" -> ir.hamrahang.core.R.string.Recently_played_videos
+            "home_song" -> ir.hamrahang.core.R.string.Top_songs
+            "home_latest_songs" -> ir.hamrahang.core.R.string.Latest_songs
+            "home_latest_podcasts" -> ir.hamrahang.core.R.string.Latest_podcasts
+            "home_musicvideo" -> ir.hamrahang.core.R.string.Music_videos
+            "home_latest_musicvideos" -> ir.hamrahang.core.R.string.Latest_musicvideos
+            "home_videos" -> ir.hamrahang.core.R.string.Videos
+            "home_artist" -> ir.hamrahang.core.R.string.Artists
+            "home_latest_albums" -> ir.hamrahang.core.R.string.Latest_albums
+            "home_favorite_musicvideos" -> ir.hamrahang.core.R.string.Favorite_musicvideos
+            "home_favorite_songs" -> ir.hamrahang.core.R.string.Favorite_songs
+            "home_favorite_podcasts" -> ir.hamrahang.core.R.string.Favorite_podcasts
+            "home_favorite_artists" -> ir.hamrahang.core.R.string.Favorite_artists
+            "home_favorite_videos" -> ir.hamrahang.core.R.string.Favorite_videos
+            "home_favorite_albums" -> ir.hamrahang.core.R.string.Favorite_albums
             "home_favorite_playlists" -> R.string.favorite_playlists
-            "home_favorite_albums" -> R.string.favorite_albums
-            "home_latest_albums" -> R.string.last_albums
             else -> 0
         }
         return if (resource != 0) context.getString(resource) else row.title

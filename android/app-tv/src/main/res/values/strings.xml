@@ -14,12 +14,7 @@
     <string name="menu_categories">Categories</string>
     <string name="menu_bookmark">Bookmarks</string>
     <string name="menu_profile">Profile</string>
-
-    <string name="last_albums">Last Albums</string>
     <string name="last_videos">Last Videos</string>
-    <string name="top_songs">Top Songs</string>
-    <string name="last_songs">Latest Songs</string>
-    <string name="last_podcasts">Latest Podcasts</string>
     <string name="top_artists">Top Artists</string>
     <string name="artists">Artists</string>
     <string name="trending">Trending</string>
@@ -36,9 +31,6 @@
     <string name="tab_artists">Artists</string>
     <string name="tab_videos">Music Videos</string>
     <string name="tab_albums">Albums</string>
-
-    <string name="section_videos">Music Videos</string>
-    <string name="last_music_videos">Latest Music Videos</string>
     <string name="section_tracks">Tracks</string>
     <string name="section_albums">Albums</string>
 
@@ -103,18 +95,7 @@
     <string name="settings_medium">Medium</string>
     <string name="settings_large">Large</string>
     <string name="no_lyrics">No lyrics</string>
-
-    <string name="favorite_music_videos">Favorite Music Videos</string>
-    <string name="favorite_songs">Favorite Songs</string>
-    <string name="favorite_podcasts">Favorite Podcasts</string>
-    <string name="favorite_artists">Favorite Artists</string>
-    <string name="followed_artists">Followed Artists</string>
-    <string name="favorite_videos">Favorite Videos</string>
     <string name="favorite_playlists">Favorite Playlists</string>
-    <string name="your_playlists">Your playlists</string>
-    <string name="bookmarked_playlists">Bookmarked playlists</string>
-    <string name="favorite_albums">Favorite Albums</string>
-
     <string name="auth_username_email">Username or email</string>
     <string name="auth_password">Password</string>
     <string name="auth_login">Login</string>

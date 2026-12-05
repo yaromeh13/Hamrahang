@@ -125,7 +125,7 @@ fun HomeData.toUi(context: Context): List<HomeSection> = buildList {
             add(
                 HomeSection(
                     id = "home_promoted",
-                    title = context.getString(R.string.section_promoted),
+                    title = context.getString(ir.hamrahang.core.R.string.Promoted),
                     source = PlaybackSource.HOME,
                     style = CardStyle.WIDE,
                     cards = promotedCards
@@ -136,7 +136,7 @@ fun HomeData.toUi(context: Context): List<HomeSection> = buildList {
     sections
         .filterNot { row -> LibraryCategory.entries.any { it.sectionId == row.sessionId } }
         .forEach { add(it.toUi(context)) }
-    playlistSection(context, "home_playlists", R.string.your_playlists, playlists)?.let(::add)
+    playlistSection(context, "home_playlists", ir.hamrahang.core.R.string.Your_playlists, playlists)?.let(::add)
     LibraryCategory.entries.filterNot { it == LibraryCategory.CHANNELS }.forEach { category ->
         add(librarySection(category, context))
     }
@@ -200,14 +200,14 @@ private fun HomeData.librarySection(
         else -> emptyList()
     }
     val titleRes = when (category) {
-        LibraryCategory.SONGS -> R.string.section_favorite_songs
-        LibraryCategory.PODCASTS -> R.string.section_favorite_podcasts
-        LibraryCategory.MUSIC_VIDEOS -> R.string.section_favorite_musicvideos
-        LibraryCategory.VIDEOS -> R.string.section_favorite_videos
-        LibraryCategory.ARTISTS -> R.string.section_favorite_artists
-        LibraryCategory.ALBUMS -> R.string.section_favorite_albums
-        LibraryCategory.PLAYLISTS -> R.string.bookmarked_playlists
-        LibraryCategory.CHANNELS -> R.string.section_followed_channels
+        LibraryCategory.SONGS -> ir.hamrahang.core.R.string.Favorite_songs
+        LibraryCategory.PODCASTS -> ir.hamrahang.core.R.string.Favorite_podcasts
+        LibraryCategory.MUSIC_VIDEOS -> ir.hamrahang.core.R.string.Favorite_musicvideos
+        LibraryCategory.VIDEOS -> ir.hamrahang.core.R.string.Favorite_videos
+        LibraryCategory.ARTISTS -> ir.hamrahang.core.R.string.Favorite_artists
+        LibraryCategory.ALBUMS -> ir.hamrahang.core.R.string.Favorite_albums
+        LibraryCategory.PLAYLISTS -> ir.hamrahang.core.R.string.Bookmarked_playlists
+        LibraryCategory.CHANNELS -> ir.hamrahang.core.R.string.Followed_channels
     }
     val style = when (category) {
         LibraryCategory.MUSIC_VIDEOS, LibraryCategory.VIDEOS -> CardStyle.WIDE
@@ -232,7 +232,7 @@ fun HomeData.liveFavoriteSection(isVideo: Boolean, context: Context): HomeSectio
         context = context,
         id = if (isVideo) FAVORITE_LIVE_TV_SECTION_ID else FAVORITE_LIVE_RADIO_SECTION_ID,
         title = context.getString(
-            if (isVideo) R.string.section_favorite_live_tv else R.string.section_favorite_live_radio
+            if (isVideo) ir.hamrahang.core.R.string.Favorite_live_tv else ir.hamrahang.core.R.string.Favorite_live_radio
         ),
         source = PlaybackSource.LIVE,
         isVideo = isVideo,
@@ -358,22 +358,22 @@ private fun names(artists: List<Artist>): String =
 /** Core section titles are English; translate the known ones. */
 @StringRes
 private fun sectionTitle(id: String): Int? = when (id) {
-    "home_history_songs" -> R.string.section_history_songs
-    "home_history_musicvideo" -> R.string.section_history_musicvideos
-    "home_history_videos" -> R.string.section_history_videos
-    "home_song" -> R.string.section_top_songs
-    "home_latest_songs" -> R.string.section_latest_songs
-    "home_latest_podcasts" -> R.string.section_latest_podcasts
-    "home_musicvideo" -> R.string.section_musicvideos
-    "home_latest_musicvideos" -> R.string.section_latest_musicvideos
-    "home_videos" -> R.string.section_videos
-    "home_artist" -> R.string.section_artists
-    "home_latest_albums" -> R.string.section_latest_albums
-    "home_favorite_musicvideos" -> R.string.section_favorite_musicvideos
-    "home_favorite_songs" -> R.string.section_favorite_songs
-    "home_favorite_podcasts" -> R.string.section_favorite_podcasts
-    "home_favorite_artists" -> R.string.section_favorite_artists
-    "home_favorite_videos" -> R.string.section_favorite_videos
-    "home_favorite_albums" -> R.string.section_favorite_albums
+    "home_history_songs" -> ir.hamrahang.core.R.string.Recently_played
+    "home_history_musicvideo" -> ir.hamrahang.core.R.string.Recently_played_musicvideos
+    "home_history_videos" -> ir.hamrahang.core.R.string.Recently_played_videos
+    "home_song" -> ir.hamrahang.core.R.string.Top_songs
+    "home_latest_songs" -> ir.hamrahang.core.R.string.Latest_songs
+    "home_latest_podcasts" -> ir.hamrahang.core.R.string.Latest_podcasts
+    "home_musicvideo" -> ir.hamrahang.core.R.string.Music_videos
+    "home_latest_musicvideos" -> ir.hamrahang.core.R.string.Latest_musicvideos
+    "home_videos" -> ir.hamrahang.core.R.string.Videos
+    "home_artist" -> ir.hamrahang.core.R.string.Artists
+    "home_latest_albums" -> ir.hamrahang.core.R.string.Latest_albums
+    "home_favorite_musicvideos" -> ir.hamrahang.core.R.string.Favorite_musicvideos
+    "home_favorite_songs" -> ir.hamrahang.core.R.string.Favorite_songs
+    "home_favorite_podcasts" -> ir.hamrahang.core.R.string.Favorite_podcasts
+    "home_favorite_artists" -> ir.hamrahang.core.R.string.Favorite_artists
+    "home_favorite_videos" -> ir.hamrahang.core.R.string.Favorite_videos
+    "home_favorite_albums" -> ir.hamrahang.core.R.string.Favorite_albums
     else -> null
 }

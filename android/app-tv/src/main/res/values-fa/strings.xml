@@ -12,12 +12,7 @@
     <string name="menu_categories">دسته‌بندی‌</string>
     <string name="menu_bookmark">نشان‌شده‌ها</string>
     <string name="menu_profile">پروفایل</string>
-
-    <string name="last_albums">آلبوم های جدید</string>
     <string name="last_videos">ویدئو های جدید</string>
-    <string name="top_songs">آهنگ‌های برتر</string>
-    <string name="last_songs">آخرین آهنگ‌ها</string>
-    <string name="last_podcasts">آخرین پادکست‌ها</string>
     <string name="top_artists">هنرمندان برتر</string>
     <string name="artists">هنرمندان</string>
     <string name="trending">پر بازدید</string>
@@ -34,9 +29,6 @@
     <string name="tab_artists">هنرمندان</string>
     <string name="tab_videos">موزیک ویدیو</string>
     <string name="tab_albums">آلبم ها</string>
-
-    <string name="section_videos">موزیک ویدیو</string>
-    <string name="last_music_videos">آخرین موزیک ویدیوها</string>
     <string name="section_tracks">آهنگ ها</string>
     <string name="section_albums">آلوم ها</string>
 
@@ -102,18 +94,7 @@
     <string name="settings_medium">متوسط</string>
     <string name="settings_large">بزرگ</string>
     <string name="no_lyrics">متنی برای نمایش وجود ندارد</string>
-
-    <string name="favorite_music_videos">موزیک‌ویدیوهای موردعلاقه</string>
-    <string name="favorite_songs">آهنگ‌های موردعلاقه</string>
-    <string name="favorite_podcasts">پادکست‌های موردعلاقه</string>
-    <string name="favorite_artists">هنرمندان موردعلاقه</string>
-    <string name="followed_artists">هنرمندان دنبال‌شده</string>
-    <string name="favorite_videos">ویدئوهای موردعلاقه</string>
     <string name="favorite_playlists">پلی‌لیست‌های موردعلاقه</string>
-    <string name="your_playlists">پلی‌لیست‌های شما</string>
-    <string name="bookmarked_playlists">پلی‌لیست‌های نشان‌شده</string>
-    <string name="favorite_albums">آلبوم‌های موردعلاقه</string>
-
     <string name="auth_username_email">نام کاربری یا ایمیل</string>
     <string name="auth_password">رمز عبور</string>
     <string name="auth_login">ورود</string>

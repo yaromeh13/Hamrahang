@@ -45,11 +45,11 @@ fun SearchState.toCategories(context: Context): List<SearchCategory> = buildList
             CardStyle.SQUARE, found.songs.orEmpty().mapNotNull { it.toCard(ContentType.SONG) }
         )
         addCategory(
-            R.string.search_tab_artists, "mobile_search_artist", R.string.section_artists,
+            R.string.search_tab_artists, "mobile_search_artist", ir.hamrahang.core.R.string.Artists,
             CardStyle.CIRCLE, found.artists.orEmpty().mapNotNull { it.toCard() }
         )
         addCategory(
-            R.string.search_tab_music_videos, "mobile_search_musicvideo", R.string.section_musicvideos,
+            R.string.search_tab_music_videos, "mobile_search_musicvideo", ir.hamrahang.core.R.string.Music_videos,
             CardStyle.WIDE, found.musicvideos.orEmpty().mapNotNull { it.toCard(ContentType.MUSICVIDEO) }
         )
         addCategory(
@@ -57,7 +57,7 @@ fun SearchState.toCategories(context: Context): List<SearchCategory> = buildList
             CardStyle.SQUARE, found.podcasts.orEmpty().mapNotNull { it.toCard(ContentType.PODCAST) }
         )
         addCategory(
-            R.string.search_tab_videos, "mobile_search_video", R.string.section_videos,
+            R.string.search_tab_videos, "mobile_search_video", ir.hamrahang.core.R.string.Videos,
             CardStyle.WIDE, found.videos.orEmpty().mapNotNull { it.toCard(ContentType.VIDEO) }
         )
         addCategory(
