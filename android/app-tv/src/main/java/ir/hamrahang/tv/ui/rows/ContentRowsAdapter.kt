@@ -27,7 +27,8 @@ class ContentRowsAdapter(
     private val onNavigateUp: (() -> Unit)? = null,
     private val onNavigateLeft: (() -> Unit)? = null,
     private val onLiveItemClick: ((LiveItem, List<LiveItem>) -> Unit)? = null,
-    private val onLiveItemFocus: ((LiveItem) -> Unit)? = null
+    private val onLiveItemFocus: ((LiveItem) -> Unit)? = null,
+    private val maxItemsForRow: ((ContentRow) -> Int?)? = null
 ) : RecyclerView.Adapter<ContentRowsAdapter.RowVH>() {
 
     inner class RowVH(view: View) : RecyclerView.ViewHolder(view) {
@@ -110,7 +111,7 @@ class ContentRowsAdapter(
             val cardLayoutRes = when (row) {
                 is ContentRow.Promoted -> {
                     recycler.adapter = PromotedAdapter(
-                        items = row.items,
+                        items = visibleItems(row, row.items),
                         onFocus = { heroContent, artwork ->
                             onBackgroundChange(artwork)
                             onHeroFocus(heroContent)
@@ -122,7 +123,7 @@ class ContentRowsAdapter(
 
                 is ContentRow.Songs -> {
                     recycler.adapter = SongAdapter(
-                        items = row.items,
+                        items = visibleItems(row, row.items),
                         onNavigateUp = onNavigateUp,
                         onNavigateLeft = onNavigateLeft,
                         onFocus = { item ->
@@ -155,7 +156,7 @@ class ContentRowsAdapter(
 
                 is ContentRow.Podcasts -> {
                     recycler.adapter = PodcastAdapter(
-                        items = row.items,
+                        items = visibleItems(row, row.items),
                         onFocus = { item ->
                             onBackgroundChange(item.heroBackground)
                             onHeroFocus(HeroContent.PodcastHero(item))
@@ -186,7 +187,7 @@ class ContentRowsAdapter(
 
                 is ContentRow.Videos -> {
                     recycler.adapter = VideoAdapter(
-                        items = row.items,
+                        items = visibleItems(row, row.items),
                         onFocus = { item ->
                             onBackgroundChange(item.heroBackground)
                             onHeroFocus(HeroContent.VideoHero(item))
@@ -217,7 +218,7 @@ class ContentRowsAdapter(
 
                 is ContentRow.MusicVideos -> {
                     recycler.adapter = VideoAdapter(
-                        items = row.items,
+                        items = visibleItems(row, row.items),
                         onFocus = { item ->
                             onBackgroundChange(item.heroBackground)
                             onHeroFocus(HeroContent.MusicVideoHero(item))
@@ -248,7 +249,7 @@ class ContentRowsAdapter(
 
                 is ContentRow.Artists -> {
                     recycler.adapter = ArtistAdapter(
-                        items = row.items,
+                        items = visibleItems(row, row.items),
                         onFocus = { item ->
                             onBackgroundChange(item.heroBackground)
                             onHeroFocus(HeroContent.ArtistHero(item))
@@ -262,7 +263,7 @@ class ContentRowsAdapter(
 
                 is ContentRow.Playlists -> {
                     recycler.adapter = PlaylistAdapter(
-                        items = row.items,
+                        items = visibleItems(row, row.items),
                         onFocus = { item ->
                             onBackgroundChange(item.thumbnail)
                             onHeroFocus(HeroContent.PlaylistHero(item))
@@ -281,7 +282,7 @@ class ContentRowsAdapter(
                         recycler.adapter = null
                     } else {
                         recycler.adapter = ir.hamrahang.tv.ui.LiveAdapter(
-                            row.items,
+                            visibleItems(row, row.items),
                             { item -> liveClick(item, row.items) },
                             liveFocus,
                             bindingAdapterPosition == 0
@@ -292,7 +293,7 @@ class ContentRowsAdapter(
 
                 is ContentRow.Albums -> {
                     recycler.adapter = AlbumAdapter(
-                        items = row.items,
+                        items = visibleItems(row, row.items),
                         onFocus = { item ->
                             onBackgroundChange(item.heroBackground)
                             onHeroFocus(HeroContent.AlbumHero(item))
@@ -315,6 +316,11 @@ class ContentRowsAdapter(
         }
     }
 
+
+    private fun <T> visibleItems(row: ContentRow, items: List<T>): List<T> {
+        val limit = maxItemsForRow?.invoke(row) ?: return items
+        return items.take(limit.coerceAtLeast(0))
+    }
 
     private fun localizedRowTitle(row: ContentRow, context: android.content.Context): String? {
         val resource = when (row.sessionId) {
