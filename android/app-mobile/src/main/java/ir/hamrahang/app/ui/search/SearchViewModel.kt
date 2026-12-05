@@ -6,7 +6,6 @@ import ir.hamrahang.tv.data.live.LiveItem
 import ir.hamrahang.tv.data.live.LiveRepository
 import ir.hamrahang.tv.data.search.SearchDto
 import ir.hamrahang.tv.data.search.SearchRepository
-import ir.hamrahang.tv.data.search.SearchDto
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -93,14 +92,26 @@ class SearchViewModel : ViewModel() {
         mutableState.update { it.copy(loadingTypes = it.loadingTypes + type) }
         viewModelScope.launch {
             try {
-                val response = SearchRepository().search(currentQuery, type, page).search
-                mutableState.update { state ->
-                    state.copy(
-                        data = mergeSearchData(state.data, response, type),
-                        hasMore = state.hasMore + (type to (response.pagination?.get(type)?.has_more == true)),
-                        nextPage = state.nextPage + (type to ((response.pagination?.get(type)?.page ?: page) + 1)),
-                        loadingTypes = state.loadingTypes - type
-                    )
+                if (type == "live") {
+                    val nextLives = LiveRepository().search(currentQuery, page)
+                    mutableState.update { state ->
+                        state.copy(
+                            lives = (state.lives + nextLives).distinctBy { it.id },
+                            hasMore = state.hasMore + (type to (nextLives.size >= 21)),
+                            nextPage = state.nextPage + (type to (page + 1)),
+                            loadingTypes = state.loadingTypes - type
+                        )
+                    }
+                } else {
+                    val response = SearchRepository().search(currentQuery, type, page).search
+                    mutableState.update { state ->
+                        state.copy(
+                            data = mergeSearchData(state.data, response, type),
+                            hasMore = state.hasMore + (type to (response.pagination?.get(type)?.has_more == true)),
+                            nextPage = state.nextPage + (type to ((response.pagination?.get(type)?.page ?: page) + 1)),
+                            loadingTypes = state.loadingTypes - type
+                        )
+                    }
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
