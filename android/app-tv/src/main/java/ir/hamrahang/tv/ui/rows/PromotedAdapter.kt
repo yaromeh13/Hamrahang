@@ -35,6 +35,7 @@ class PromotedAdapter(
         val title: String,
         val subtitle: String,
         val artwork: String?,
+        val background: String?,
         val hero: HeroContent,
         val click: UiClickEvent
     )
@@ -69,7 +70,7 @@ class PromotedAdapter(
 
         holder.itemView.setOnFocusChangeListener { _, focused ->
             holder.coverFrame.isSelected = focused
-            if (focused) onFocus(data.hero, data.artwork)
+            if (focused) onFocus(data.hero, data.background)
         }
         holder.itemView.setOnClickListener {
             if (holder.bindingAdapterPosition != RecyclerView.NO_POSITION) {
@@ -89,26 +90,26 @@ class PromotedAdapter(
         is HomeFeedContent.SongItem -> CardData(
             ContentType.SONG, item.value.displayTitle(),
             item.value.artists.joinToString(" • ") { it.displayTitle() },
-            item.value.thumb, HeroContent.SongHero(item.value), UiClickEvent.SongClick(item.value)
+            item.value.thumb, item.value.heroBackground, HeroContent.SongHero(item.value), UiClickEvent.SongClick(item.value)
         )
         is HomeFeedContent.PodcastItem -> CardData(
             ContentType.PODCAST, item.value.displayTitle(),
             item.value.artists.joinToString(" • ") { it.displayTitle() },
-            item.value.thumb, HeroContent.PodcastHero(item.value), UiClickEvent.PodcastClick(item.value)
+            item.value.thumb, item.value.heroBackground, HeroContent.PodcastHero(item.value), UiClickEvent.PodcastClick(item.value)
         )
         is HomeFeedContent.VideoItem -> CardData(
             ContentType.VIDEO, item.value.displayTitle(),
             item.value.artists.joinToString(" • ") { it.displayTitle() },
-            item.value.thumb, HeroContent.VideoHero(item.value), UiClickEvent.VideoClick(item.value)
+            item.value.thumb, item.value.heroBackground, HeroContent.VideoHero(item.value), UiClickEvent.VideoClick(item.value)
         )
         is HomeFeedContent.MusicVideoItem -> CardData(
             ContentType.MUSICVIDEO, item.value.displayTitle(),
             item.value.artists.joinToString(" • ") { it.displayTitle() },
-            item.value.thumb, HeroContent.MusicVideoHero(item.value), UiClickEvent.MusicVideoClick(item.value)
+            item.value.thumb, item.value.heroBackground, HeroContent.MusicVideoHero(item.value), UiClickEvent.MusicVideoClick(item.value)
         )
         is HomeFeedContent.AlbumItem -> CardData(
             ContentType.ALBUM, item.value.displayTitle(), "",
-            item.value.thumb, HeroContent.AlbumHero(item.value), UiClickEvent.AlbumClick(item.value)
+            item.value.thumb, item.value.heroBackground, HeroContent.AlbumHero(item.value), UiClickEvent.AlbumClick(item.value)
         )
         null -> null
     }
