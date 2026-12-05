@@ -47,7 +47,8 @@ interface ApiService {
         @Query("_qjs") qjs: String = "ep",
         @Query("p") page: String = "search",
         @Query("q1") query: String,
-        @Query("t") type: String = "live"
+        @Query("t") type: String = "live",
+        @Query("page") pageNumber: Int = 1
     ): SearchResponseDto
 
     // Resolve incomplete public Live cards without incrementing play counts.
@@ -95,10 +96,15 @@ interface ApiService {
         @Query("_qjs") qjs: String = "ep"
     ): List<AlbumDto>
 
-    @GET("search/{query}")
+    // Unified web search: ?_qjs=ep&p=search&q1=<query>&t=<type>&page=<page>
+    // type is all, artist, album, song, podcast, video, musicvideo, live or playlist.
+    @GET("/")
     suspend fun search(
-        @retrofit2.http.Path("query") query: String,
-        @Query("_qjs") qjs: String = "ep"
+        @Query("_qjs") qjs: String = "ep",
+        @Query("p") page: String = "search",
+        @Query("q1") query: String,
+        @Query("t") type: String = "all",
+        @Query("page") pageNumber: Int = 1
     ): SearchResponseDto
 
     // Web API detail response: { "artist": { ... } }
