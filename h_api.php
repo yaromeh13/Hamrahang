@@ -11636,39 +11636,99 @@ $stmt->execute();*/
         exit();
     }
     
+    // =========================================================================
+    // SEARCH API POLICY
+    // -------------------------------------------------------------------------
+    // Request:
+    //   _qjs=ep&p=search&q1={query}&t={type}&page={number}
+    //
+    // Types:
+    //   all (default), artist, album, song, podcast, video, musicvideo, live, playlist
+    //
+    // Storage mapping:
+    //   song     -> song table, song_data.typ != 2 (including missing/invalid typ)
+    //   podcast  -> song table, song_data.typ = 2
+    //   video    -> video table, video_data.typ = 2
+    //   musicvideo -> video table, video_data.typ != 2 (including missing/invalid typ)
+    //   Other types each use their own table.
+    //
+    // Response:
+    //   Each type has its own array under search (songs, podcasts, videos,
+    //   musicvideos, ...). A type-specific request fills only that array.
+    //   This keeps the API contract aligned with the dedicated Android models
+    //   and repositories, even when two content types share a server table.
+    //
+    // Pagination:
+    //   page is 1-based and applies independently to every requested type.
+    //   The initial All request returns page 1 for every type. More requests
+    //   must send the selected tab's t and next page (e.g. t=podcast&page=2).
+    //   Existing page sizes are preserved: songs=50; other types=21.
+    //   search.pagination.{type}.has_more indicates whether another page exists.
+    //
+    // Visibility:
+    //   Public clients cannot see inactive items. The CDN admin client at act 9+
+    //   can also search inactive records, preserving the existing admin behavior.
+    //   Artist visibility retains its existing logged-in / public rules.
+    //
+    // Ranking:
+    //   Exact title matches first, then title-prefix matches, then other matches;
+    //   release date DESC remains the secondary ordering where it was used.
+    // =========================================================================
     if ($Page == "search" && $QJS == 'ep') {
 
-        // Optional type filter: omitted/"all" keeps the legacy all-types search.
-        $allowedSearchTypes = ['artist', 'album', 'song', 'video', 'live', 'playlist'];
+        $allowedSearchTypes = [
+            'artist', 'album', 'song', 'podcast',
+            'video', 'musicvideo', 'live', 'playlist'
+        ];
         if ($T !== '' && $T !== 'all' && !in_array($T, $allowedSearchTypes, true)) {
-            echo json_encode(['error' => 'invalid_search_type', 'allowed' => $allowedSearchTypes]);
+            echo json_encode([
+                'error' => 'invalid_search_type',
+                'allowed' => array_merge(['all'], $allowedSearchTypes)
+            ], JSON_UNESCAPED_UNICODE);
             exit();
         }
-        $searchAll = ($T === '' || $T === 'all');
 
+        $searchAll = ($T === '' || $T === 'all');
         $q = trim((string)$Q1);
+        $page = isset($_REQUEST['page']) ? (int)$_REQUEST['page'] : 1;
+        $page = max(1, min($page, 100000));
+        $pageSizes = [
+            'artists' => 21,
+            'albums' => 21,
+            'songs' => 50,
+            'podcasts' => 21,
+            'videos' => 21,
+            'musicvideos' => 21,
+            'lives' => 21,
+            'playlists' => 21
+        ];
+        $offset = ($page - 1) * 50;
+
         $search_obj = [
-            "search" => [
-                "q" => $q,
-                "artists" => [],
-                "albums" => [],
-                "songs" => [],
-                "videos" => [],
-                "lives" => [],
-                "playlists" => []
+            'search' => [
+                'q' => $q,
+                'artists' => [],
+                'albums' => [],
+                'songs' => [],
+                'podcasts' => [],
+                'videos' => [],
+                'musicvideos' => [],
+                'lives' => [],
+                'playlists' => [],
+                'pagination' => []
             ]
         ];
 
         if ($q === '') {
-            echo json_encode($search_obj);
+            echo json_encode($search_obj, JSON_UNESCAPED_UNICODE);
             exit();
         }
 
-        // ---- caller (same pattern as SONG) ----
-        $callerId  = 0;
+        // ---- caller / admin visibility ----
+        $callerId = 0;
         $callerAct = 0;
         try {
-            $callerId = (int) GetUserIdFromAccessToken();
+            $callerId = (int)GetUserIdFromAccessToken();
             if ($callerId > 0) {
                 $stU = $conn->prepare('SELECT act FROM user WHERE id_user = ? LIMIT 1');
                 if ($stU) {
@@ -11688,47 +11748,64 @@ $stmt->execute();*/
             isset($_SERVER['HTTP_X_HAMRAHANG_CLIENT'])
             && $_SERVER['HTTP_X_HAMRAHANG_CLIENT'] === 'cdn_admin'
         );
-        // act9 on admin panel may search deactivated items
         $allowInactive = ($isAdminPanel && $callerAct >= 9);
 
         $like = $conn->real_escape_string($q);
-        $likeFull  = '%' . $like . '%';
+        $likeFull = '%' . $like . '%';
         $likeStart = $like . '%';
 
+        // Fetch one independently paginated type. The extra row is used only
+        // to calculate has_more and is never included in the returned cards.
+        $runSearchType = function ($type, $arrayKey, $sql, $pageSize, $cardBuilder)
+            use (&$search_obj, $page, $conn) {
+                $offset = ($page - 1) * $pageSize;
+                $result = $conn->query(
+                    $sql . ' LIMIT ' . ($pageSize + 1) . ' OFFSET ' . $offset
+                );
+
+                $count = 0;
+                if ($result) {
+                    while ($row = $result->fetch_assoc()) {
+                        if ($count < $pageSize) {
+                            $search_obj['search'][$arrayKey][] = call_user_func($cardBuilder, $row);
+                        }
+                        $count++;
+                    }
+                }
+
+                $search_obj['search']['pagination'][$type] = [
+                    'page' => $page,
+                    'per_page' => $pageSize,
+                    'has_more' => ($count > $pageSize)
+                ];
+            };
+
+        // ---- artists ----
         if ($searchAll || $T === 'artist') {
-            // ---- artists ----
             if ($allowInactive) {
-                $ACTSRC = '1=1';
+                $artistActSql = '1=1';
             } elseif (!empty($_SESSION['loggedin'])) {
-                $ACTSRC = 'artist_act != 0';
+                $artistActSql = 'artist_act != 0';
             } else {
-                $ACTSRC = 'artist_act != 3';
+                $artistActSql = 'artist_act != 3';
             }
-    
+
             $sql = "
                 SELECT * FROM artist
                 WHERE (artist_name LIKE '$likeFull' OR artist_data LIKE '$likeFull')
-                  AND $ACTSRC
+                  AND $artistActSql
                 ORDER BY
                     CASE
                         WHEN LOWER(artist_name) = LOWER('$like') THEN 1
                         WHEN LOWER(artist_name) LIKE LOWER('$likeStart') THEN 2
                         ELSE 3
                     END
-                LIMIT 21
             ";
-            $res = $conn->query($sql);
-            if ($res) {
-                while ($row = $res->fetch_assoc()) {
-                    $search_obj["search"]["artists"][] = ARTIST_CARD($row);
-                }
-            }
-    
-    
+            $runSearchType('artist', 'artists', $sql, $pageSizes['artists'], 'ARTIST_CARD');
         }
 
+        // ---- albums ----
         if ($searchAll || $T === 'album') {
-            // ---- albums ----
             $albumActSql = $allowInactive ? '1=1' : 'album_act != 0';
             $sql = "
                 SELECT * FROM album
@@ -11741,20 +11818,12 @@ $stmt->execute();*/
                         ELSE 3
                     END,
                     album_rd DESC
-                LIMIT 21
             ";
-            $res = $conn->query($sql);
-            if ($res) {
-                while ($row = $res->fetch_assoc()) {
-                    $search_obj["search"]["albums"][] = ALBUM_CARD($row);
-                }
-            }
-    
-    
+            $runSearchType('album', 'albums', $sql, $pageSizes['albums'], 'ALBUM_CARD');
         }
 
+        // ---- songs: shared song table, excluding Podcast (typ=2) ----
         if ($searchAll || $T === 'song') {
-            // ---- songs ----
             $songActSql = $allowInactive ? '1=1' : 'song_act != 0';
             $sql = "
                 SELECT * FROM song
@@ -11763,6 +11832,12 @@ $stmt->execute();*/
                     OR song_data LIKE '$likeFull'
                 )
                   AND $songActSql
+                  AND COALESCE(
+                      CASE WHEN JSON_VALID(song_data)
+                           THEN JSON_UNQUOTE(JSON_EXTRACT(song_data, '$.typ'))
+                           ELSE '0' END,
+                      '0'
+                  ) != '2'
                 ORDER BY
                     CASE
                         WHEN LOWER(song_name) = LOWER('$like') THEN 1
@@ -11770,20 +11845,36 @@ $stmt->execute();*/
                         ELSE 3
                     END,
                     song_rd DESC
-                LIMIT 50
             ";
-            $res = $conn->query($sql);
-            if ($res) {
-                while ($row = $res->fetch_assoc()) {
-                    $search_obj["search"]["songs"][] = SONG_CARD($row);
-                }
-            }
-    
-    
+            $runSearchType('song', 'songs', $sql, $pageSizes['songs'], 'SONG_CARD');
         }
 
+        // ---- podcasts: shared song table, only typ=2 ----
+        if ($searchAll || $T === 'podcast') {
+            $songActSql = $allowInactive ? '1=1' : 'song_act != 0';
+            $sql = "
+                SELECT * FROM song
+                WHERE (
+                    song_name LIKE '$likeFull'
+                    OR song_data LIKE '$likeFull'
+                )
+                  AND $songActSql
+                  AND CASE WHEN JSON_VALID(song_data)
+                           THEN JSON_UNQUOTE(JSON_EXTRACT(song_data, '$.typ'))
+                           ELSE '' END = '2'
+                ORDER BY
+                    CASE
+                        WHEN LOWER(song_name) = LOWER('$like') THEN 1
+                        WHEN LOWER(song_name) LIKE LOWER('$likeStart') THEN 2
+                        ELSE 3
+                    END,
+                    song_rd DESC
+            ";
+            $runSearchType('podcast', 'podcasts', $sql, $pageSizes['podcasts'], 'SONG_CARD');
+        }
+
+        // ---- videos: shared video table, only typ=2 ----
         if ($searchAll || $T === 'video') {
-            // ---- videos ----
             $videoActSql = $allowInactive ? '1=1' : 'video_act != 0';
             $sql = "
                 SELECT * FROM video
@@ -11792,6 +11883,9 @@ $stmt->execute();*/
                     OR video_data LIKE '$likeFull'
                 )
                   AND $videoActSql
+                  AND CASE WHEN JSON_VALID(video_data)
+                           THEN JSON_UNQUOTE(JSON_EXTRACT(video_data, '$.typ'))
+                           ELSE '0' END = '2'
                 ORDER BY
                     CASE
                         WHEN LOWER(video_name) = LOWER('$like') THEN 1
@@ -11799,21 +11893,39 @@ $stmt->execute();*/
                         ELSE 3
                     END,
                     video_rd DESC
-                LIMIT 21
             ";
-            $res = $conn->query($sql);
-            if ($res) {
-                while ($row = $res->fetch_assoc()) {
-                    $search_obj["search"]["videos"][] = VIDEO_CARD($row);
-                }
-            }
-    
-    
-    
+            $runSearchType('video', 'videos', $sql, $pageSizes['videos'], 'VIDEO_CARD');
         }
 
+        // ---- music videos: shared video table, all typ values except 2 ----
+        if ($searchAll || $T === 'musicvideo') {
+            $videoActSql = $allowInactive ? '1=1' : 'video_act != 0';
+            $sql = "
+                SELECT * FROM video
+                WHERE (
+                    video_name LIKE '$likeFull'
+                    OR video_data LIKE '$likeFull'
+                )
+                  AND $videoActSql
+                  AND COALESCE(
+                      CASE WHEN JSON_VALID(video_data)
+                           THEN JSON_UNQUOTE(JSON_EXTRACT(video_data, '$.typ'))
+                           ELSE '0' END,
+                      '0'
+                  ) != '2'
+                ORDER BY
+                    CASE
+                        WHEN LOWER(video_name) = LOWER('$like') THEN 1
+                        WHEN LOWER(video_name) LIKE LOWER('$likeStart') THEN 2
+                        ELSE 3
+                    END,
+                    video_rd DESC
+            ";
+            $runSearchType('musicvideo', 'musicvideos', $sql, $pageSizes['musicvideos'], 'VIDEO_CARD');
+        }
+
+        // ---- live ----
         if ($searchAll || $T === 'live') {
-            // ---- lives ----
             $liveActSql = $allowInactive ? '1=1' : 'live_act != 0';
             $sql = "
                 SELECT * FROM live
@@ -11829,26 +11941,17 @@ $stmt->execute();*/
                         ELSE 3
                     END,
                     live_rd DESC
-                LIMIT 21
             ";
-            $res = $conn->query($sql);
-            if ($res) {
-                while ($row = $res->fetch_assoc()) {
-                    $search_obj["search"]["lives"][] = LIVE_CARD($row);
-                }
-            }
-    
-    
+            $runSearchType('live', 'lives', $sql, $pageSizes['lives'], 'LIVE_CARD');
         }
 
+        // ---- playlists ----
         if ($searchAll || $T === 'playlist') {
-            // ---- playlists ----
-            // act9 panel: also allow inactive special lists if you store them with other acts
-            $plActSql = $allowInactive ? 'pl_act IN (0,1,2,9)' : 'pl_act IN (2, 9)';
+            $playlistActSql = $allowInactive ? 'pl_act IN (0,1,2,9)' : 'pl_act IN (2,9)';
             $sql = "
                 SELECT * FROM playlist
                 WHERE playlist_name LIKE '$likeFull'
-                  AND $plActSql
+                  AND $playlistActSql
                 ORDER BY
                     CASE
                         WHEN LOWER(playlist_name) = LOWER('$like') THEN 1
@@ -11856,18 +11959,11 @@ $stmt->execute();*/
                         ELSE 3
                     END,
                     updated_at DESC
-                LIMIT 21
             ";
-            $res = $conn->query($sql);
-            if ($res) {
-                while ($row = $res->fetch_assoc()) {
-                    $search_obj["search"]["playlists"][] = PLAYLIST_CARD($row);
-                }
-            }
-    
+            $runSearchType('playlist', 'playlists', $sql, $pageSizes['playlists'], 'PLAYLIST_CARD');
         }
 
-        echo json_encode($search_obj);
+        echo json_encode($search_obj, JSON_UNESCAPED_UNICODE);
         exit();
     }
 
