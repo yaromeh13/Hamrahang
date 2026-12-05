@@ -97,7 +97,7 @@ class SearchViewModel : ViewModel() {
         }
     }
 
-    private fun updatePagination(values: Map<String, ir.hamrahhang.tv.data.search.SearchPaginationDto>) {
+    private fun updatePagination(values: Map<String, ir.hamrahang.tv.data.search.SearchPaginationDto>) {
         values.forEach { (type, page) ->
             hasMore[type] = page.has_more
             nextPage[type] = page.page + 1
@@ -110,6 +110,13 @@ class SearchViewModel : ViewModel() {
         val page = nextPage[type] ?: 2
         viewModelScope.launch {
             try {
+                if (type == "live") {
+                    val nextLives = liveRepository.search(query, page)
+                    _liveResult.value = (_liveResult.value + nextLives).distinctBy { it.id }
+                    hasMore[type] = nextLives.size >= 21
+                    nextPage[type] = page + 1
+                    return@launch
+                }
                 val response = repository.search(query, type, page).search
                 updatePagination(response.pagination.orEmpty())
                 val incoming = mapContent(response)
