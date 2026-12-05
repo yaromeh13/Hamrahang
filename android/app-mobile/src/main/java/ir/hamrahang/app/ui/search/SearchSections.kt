@@ -10,6 +10,7 @@ import ir.hamrahang.tv.data.album.AlbumDto
 import ir.hamrahang.tv.data.artist.ArtistDto
 import ir.hamrahang.tv.data.local.ContentType
 import ir.hamrahang.tv.data.song.SongDto
+import ir.hamrahang.tv.data.podcast.PodcastDto
 import ir.hamrahang.tv.data.video.VideoDto
 import ir.hamrahang.tv.playback.PlaybackSource
 import ir.hamrahang.tv.util.ImageResolver
@@ -54,7 +55,7 @@ fun SearchState.toCategories(context: Context): List<SearchCategory> = buildList
         )
         addCategory(
             R.string.search_tab_podcasts, SEARCH_PODCASTS_SECTION_ID, R.string.library_podcasts,
-            CardStyle.SQUARE, found.podcasts.orEmpty().mapNotNull { it.toCard(ContentType.PODCAST) }
+            CardStyle.SQUARE, found.podcasts.orEmpty().mapNotNull { it.toCard() }
         )
         addCategory(
             R.string.search_tab_videos, "mobile_search_video", ir.hamrahang.core.R.string.Videos,
@@ -92,6 +93,18 @@ private fun SongDto.toCard(type: ContentType): HomeCard? {
         .joinToString(" · ")
     val image = if (type == ContentType.PODCAST) ImageResolver.podcast(meta) else ImageResolver.song(meta)
     return HomeCard(id, title.ifBlank { id }, artistsText, image, type, playCount = meta?.ncp)
+}
+
+private fun PodcastDto.toCard(): HomeCard? {
+    val id = id?.takeIf(String::isNotBlank) ?: return null
+    val title = name?.takeIf(String::isNotBlank) ?: names?.values?.firstOrNull().orEmpty()
+    val artistsText = artists.orEmpty().mapNotNull {
+        it.name?.takeIf(String::isNotBlank) ?: it.names?.values?.firstOrNull()
+    }.joinToString(" · ")
+    return HomeCard(
+        id, title.ifBlank { id }, artistsText, ImageResolver.podcast(meta),
+        ContentType.PODCAST, playCount = meta?.ncp
+    )
 }
 
 private fun ArtistDto.toCard(): HomeCard? {
