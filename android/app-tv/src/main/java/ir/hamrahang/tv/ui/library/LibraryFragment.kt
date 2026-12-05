@@ -307,7 +307,7 @@ private class TvLibraryGridAdapter(
             itemView.setOnFocusChangeListener { _, focused ->
                 val position = bindingAdapterPosition
                 if (position != RecyclerView.NO_POSITION) {
-                    TvMediaCard.bind(itemView, items[position], focused)
+                    TvMediaCard.setFocused(itemView, focused)
                     if (focused) onFocus(items[position])
                 }
             }
