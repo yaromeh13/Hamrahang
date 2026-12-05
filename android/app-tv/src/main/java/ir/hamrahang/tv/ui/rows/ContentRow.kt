@@ -9,6 +9,9 @@ import ir.hamrahang.tv.domain.video.Video
 import ir.hamrahang.tv.data.local.entity.PlaylistEntity
 import ir.hamrahang.tv.data.home.HomeFeedEntry
 import ir.hamrahang.tv.playback.PlaybackSource
+import ir.hamrahang.tv.data.SourceOwner
+import ir.hamrahang.tv.data.live.LiveItem
+import ir.hamrahang.tv.player.MediaType
 
 sealed class ContentRow(
 
@@ -144,6 +147,18 @@ sealed class ContentRow(
         override val sessionId: String,
         override val sessionTitle: String,
         override val sessionSource: PlaybackSource
+    ) : ContentRow(title, sessionId, sessionTitle, sessionSource)
+
+    data class Live(
+        override val title: String?,
+        val owner: SourceOwner?,
+        val items: List<LiveItem>,
+        val mediaType: MediaType,
+        val systemOwner: Boolean = false,
+        val showHeader: Boolean = true,
+        override val sessionId: String,
+        override val sessionTitle: String,
+        override val sessionSource: PlaybackSource = PlaybackSource.LIVE
     ) : ContentRow(title, sessionId, sessionTitle, sessionSource)
 
     data class Playlists(
