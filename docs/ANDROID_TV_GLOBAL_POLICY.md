@@ -1159,7 +1159,7 @@ The Android TV app can be a playback target for the Hamrahang mobile app. The co
 - The Home feed starts with the mixed-media **Promoted** row, followed by the regular content rows.
 - Promoted has no section title or See All heading. Its cards use a landscape 16:9 artwork frame and show the actual content-type icon beside the card text, matching the mobile Promoted card treatment.
 - Promoted supports Song, Podcast, Video, Music Video, and Album entries. Preserve each entry's real subtype for its placeholder/icon and detail navigation; do not infer subtype from the grouped API response array.
-- Display the first four valid Promoted entries in the TV Home preview, following the established Web TV Promoted preview window. Album cards remain navigable but are not converted into playable queue entries.
+- Display the first four valid Promoted entries in the TV Home preview, following the established Web TV Promoted preview window. Audio cards share an audio queue and video/music-video cards share a video queue, preserving each item's actual content subtype; do not mix audio and video in one session. Album cards remain navigable but are not converted into playable queue entries.
 - Every other Home content row must display a section title. Resolve shared Home titles from `:core` resources; in particular, Top Music Videos uses `Music_videos` and Latest Podcasts uses `Latest_podcasts`. A missing domain title must fall back to the row's session title rather than hiding the heading.
 - The Promoted row is a TV presentation model in `:app-tv`; keep the mixed feed data and canonical records in `:core`. Do not change API contracts, shared playback, Cast, or mobile UI for this TV-only presentation change.
 
