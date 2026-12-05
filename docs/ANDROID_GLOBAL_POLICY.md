@@ -401,6 +401,7 @@ The mobile app currently supports Persian and English language selection.
 - Do not store credentials in source code, resources, BuildConfig literals committed to Git, or this policy document.
 - Keep authentication and account operations aligned with the existing shared session and API implementation.
 - Do not weaken manifest component export rules or permission requirements without a clear security review.
+- Remote playback (section 35) declares `ACCESS_WIFI_STATE` and `CHANGE_WIFI_MULTICAST_STATE`, runs a `mediaPlayback` foreground service while a remote target is active, and opens a LAN HTTP server for phone-local files. Keep those limited to the behavior in section 35 and do not log pairing codes, secrets, or file URLs.
 
 ## 11. Build and verification
 
@@ -458,6 +459,7 @@ For substantial behavior or architecture changes that go beyond the explicit req
 | Network monitor | `android/core/src/main/java/ir/hamrahang/tv/network/NetworkMonitor.kt` |
 | Network events | `android/core/src/main/java/ir/hamrahang/tv/network/NetworkEvents.kt` |
 | Mobile playback service | `android/app-mobile/src/main/java/ir/hamrahang/app/playback/MobilePlaybackService.kt` |
+| Remote playback (Cast, Hamrahang TV, local file server) | `android/app-mobile/src/main/java/ir/hamrahang/app/cast/` and `.../remote/` (section 35) |
 | Server API implementation | `h_api.php` |
 | Web entry point | `ha.php` |
 | Web client/reference | `index.html` |
@@ -920,3 +922,82 @@ The fractional values intentionally allow part of the next card to remain visibl
 - Tapping a result follows the same autoplay and detail rules as the rest of See All. A live channel's queue is the found channels of its own type (TV or Radio). Every result row shows the More button.
 - A submitted term is trimmed, saved to history (a repeated term moves to the top), and opens the results. Tapping a history row puts it in the input and submits it.
 - Content and live-channel requests run together and are shown as they arrive. Results are kept in `SearchViewModel`, so switching tabs, rotation and returning from a detail screen do not request again. Loading, no-result and failure with retry are shown on the results screen.
+
+## 35. Remote playback: Google Cast, Hamrahang TV, and phone-local streaming
+
+This section records the remote-playback capability of the mobile app. It is the controller side; the TV receiver side is documented in section 8 of `docs/ANDROID_TV_GLOBAL_POLICY.md`. Status: implemented in source; **not build-tested and not device-tested** at the time of writing.
+
+### 35.1 Behavior
+
+- The Now Playing screen has one cast button (portrait and landscape). It opens a single "Play on" list (`RemotePicker`) with three parts: the currently connected target with a disconnect row, **Hamrahang TV** devices found on the local network, and **Cast devices**. Selecting a row connects to it; selecting the connected row's disconnect action ends the session.
+- Exactly one remote target is active at a time. `RemotePlaybackRouter` (in `ui/../cast/`) is the only `PlayerManager.remote`. A target calls `activate` when its session is ready, which silently ends the previous target (the previous TV is stopped; local playback is not resumed), and `deactivate` when it ends.
+- While a target is active the phone's own ExoPlayer stays silent for items routed to it. When the user disconnects, or the connection ends unexpectedly, playback resumes on the phone from the remote's last known item and position.
+- The cast button is tinted with the accent color while a target is connected. Remote state (playing, paused, loading, position, duration) is shown in the existing mini player and Now Playing UI.
+- Devices without Google Play services keep working: Cast stays unavailable and only Hamrahang TV targets are offered.
+
+### 35.2 Targets
+
+| Target | Class | How the item is played |
+|---|---|---|
+| Google Cast | `cast/CastBridge.kt` | Cast SDK `RemoteMediaClient.load` with the Default Media Receiver. The receiver streams the item URL itself. Cast Connect (launching the Android TV app) is **not** used because it needs a registered receiver ID. |
+| Hamrahang TV | `remote/TvLink.kt` + `remote/TvDiscovery.kt` | Own LAN protocol (section 35.3). The TV app plays the item with its own player and UI. |
+
+### 35.3 Hamrahang TV link
+
+- Discovery: NSD service type `_hamrahang-tv._tcp` with TXT attributes `id` (stable TV identifier) and `name` (display name). `TvDiscovery` is reference-counted and runs only while the picker is open.
+- Transport: one TCP connection per controller, one JSON object per line (UTF-8). The shared protocol and crypto live in `core` (`remote/RemoteProtocol.kt`, `RemoteCrypto.kt`); the controller and the receiver must always use the same file.
+- Pairing happens once per TV: the TV shows a 6-digit code (valid 2 minutes, 3 wrong attempts), the phone proves knowledge of the code with an HMAC and receives a 32-byte secret, stored in `SharedPreferences` (`tv_link`). Later sessions authenticate with an HMAC challenge-response using that secret and need no code. A TV that no longer knows the phone makes the phone pair again.
+- Security limits to keep in mind: the link is plain TCP on the local network (no TLS). The pairing secret is protected by a mask derived from the on-screen code, so it is exposed to an attacker who can capture the pairing exchange. Do not describe the link as encrypted in store listings or privacy text.
+- Playback modes:
+  1. **Queue handoff** (default): the phone sends the whole queue (`queue_load`) with the current index, position, shuffle and repeat mode. The TV loads it into its own `PlaybackManager`, resolves items through its own API access, and manages the queue (More menu, shuffle, repeat, removal, reordering). The phone mirrors state and forwards edits (`qcmd`: next, previous, shuffle, repeat, jump, remove, reorder, add). The TV reports `now`, `order`, and `mode` so the phone follows changes. The phone is free for other tasks.
+  2. **Item by item**: used when the queue contains a phone-local item (id starting with `device:`). The phone owns the queue and sends one item at a time (`load`); end-of-item, skip and failure events return to the phone.
+- Account-bound data on the TV (favorites, likes) depends on the TV app's own sign-in; the handoff does not transfer authentication.
+
+### 35.4 Streaming phone-local files
+
+- `remote/LocalMediaServer.kt` is a small HTTP server that exposes a `content://` item (or a file inside the app's own cache/files directories) at `http://<phone-ip>:<port>/m/<token>[.ext]`. It supports `GET`/`HEAD` and byte ranges, and sends `Access-Control-Allow-Origin: *`.
+- Each item gets an unguessable 128-bit token. For a Hamrahang TV target the token is bound to the TV's IP address and other addresses receive 403; for Cast the address is not restricted. At most 200 tokens are kept. The server is stopped, and all tokens are discarded, when no remote target is active.
+- `RemotePlayback.resolveUrl` decides what the target can fetch: network URLs pass through; `content://` and cached artwork are served through the media server. Arbitrary file paths are never served.
+- Chromecast limits apply to Cast (supported formats, the Default Media Receiver). Phone-local files over a VPN on the phone may be unreachable if the VPN does not bypass local traffic (not handled).
+
+### 35.5 Keeping the session alive
+
+- `cast/RemoteSessionService.kt` is a foreground service of type `mediaPlayback`, started by `RemotePlaybackRouter.activate` and stopped by `deactivate`. It holds a partial wake lock (maximum 6 hours) and a Wi-Fi lock, and shows a notification with a Disconnect action. If Android refuses to start it (background restrictions), the session continues without it.
+
+### 35.6 Dependencies, permissions, and privacy
+
+- Dependencies added for this feature (explicitly requested): `com.google.android.gms:play-services-cast-framework` 22.3.1 and `androidx.mediarouter:mediarouter` 1.7.0, declared in `android/gradle/libs.versions.toml`. Do not change their versions without approval.
+- Manifest: `ACCESS_WIFI_STATE`, `CHANGE_WIFI_MULTICAST_STATE`, the Cast `OPTIONS_PROVIDER_CLASS_NAME` meta-data, and the `RemoteSessionService` service (`foregroundServiceType="mediaPlayback"`, not exported).
+- No new data is sent to Hamrahang servers. Item URLs, titles and queue data go only to the selected local or Cast device; with Cast, the item URL is also seen by the Cast receiver. Queue data sent to the TV contains ids, titles, artist names and artwork URLs. Update the store Data Safety answers when the policy text is published.
+- Android versions that add a local-network permission may require a runtime request for discovery; this is not implemented.
+
+### 35.7 Shared-code hooks
+
+- `core`: `RemotePlayback`, `QueueCommand`, `ReceiverEvents` (`player/RemotePlayback.kt`); `PlayerManager` routes items to `remote` (`routedRemote`, `queueHandedOff`) and exposes `onRemote*` callbacks; `PlaybackManager` forwards queue edits while the queue is handed off and mirrors the TV (`syncRemoteIndex`, `applyRemoteOrder`); `remote/QueueCodec.kt` encodes the queue.
+- The TV app never sets `PlayerManager.remote`, so TV playback behavior is unchanged except while a phone controls it (see the TV policy).
+
+### 35.8 Code reference
+
+| File | Role |
+|---|---|
+| `android/app-mobile/src/main/java/ir/hamrahang/app/cast/RemotePlaybackRouter.kt` | Active target selection, `RemoteTarget`, forwarding. |
+| `android/app-mobile/src/main/java/ir/hamrahang/app/cast/CastBridge.kt` | Google Cast target. |
+| `android/app-mobile/src/main/java/ir/hamrahang/app/cast/CastOptionsProvider.kt` | Cast options and receiver ID. |
+| `android/app-mobile/src/main/java/ir/hamrahang/app/cast/RemotePicker.kt` | Unified "Play on" list and pairing code dialog. |
+| `android/app-mobile/src/main/java/ir/hamrahang/app/cast/RemoteSessionService.kt` | Foreground service, locks, notification. |
+| `android/app-mobile/src/main/java/ir/hamrahang/app/remote/TvLink.kt` | Hamrahang TV controller: connect, pair, commands, mirroring. |
+| `android/app-mobile/src/main/java/ir/hamrahang/app/remote/TvDiscovery.kt` | NSD discovery of TVs. |
+| `android/app-mobile/src/main/java/ir/hamrahang/app/remote/LocalMediaServer.kt` | LAN HTTP server for phone-local files. |
+| `android/core/src/main/java/ir/hamrahang/tv/remote/RemoteProtocol.kt` | Shared wire protocol and crypto. |
+| `android/core/src/main/java/ir/hamrahang/tv/remote/QueueCodec.kt` | Queue serialization. |
+| `android/core/src/main/java/ir/hamrahang/tv/player/RemotePlayback.kt` | Remote target interface and queue commands. |
+
+### 35.9 Acceptance criteria
+
+1. With a Cast device, an online item plays on the device, pause/seek/next work, and disconnecting resumes on the phone from the same position.
+2. With a paired Hamrahang TV, starting or continuing a queue hands it to the TV; next, previous, shuffle, repeat, removal, reordering and More work on the TV, and the phone shows the same current item.
+3. A queue containing phone-local files plays item by item and is served only to the connected TV.
+4. The session survives the phone screen turning off (foreground service notification visible).
+5. Switching between Cast and a TV, or between two TVs, ends the previous target without resuming on the phone.
+6. Turning off Wi-Fi or closing the TV app ends the session and resumes local playback.
+7. Both `:app-mobile` and `:app-tv` build.

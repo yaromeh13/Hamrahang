@@ -266,7 +266,7 @@ This subsection records the implementation that exists in the source snapshot in
 | Startup decision | `SplashActivity.kt` observes `SplashViewModel.state`. `SplashViewModel.kt` moves to Error on unsuccessful HTTP response or exception; Retry calls `viewModel.retry()`; Offline sets `AppState.offlineMode = true` and opens MainActivity. | Manual Retry and Offline choices exist. No automatic retry loop is present in this state flow. |
 | Successful startup | In `SplashActivity.kt`, Success clears `AppState.offlineMode` and opens MainActivity. | Prevents a previous Offline selection from leaking into a later successful startup. |
 | Device network observation | `android/core/src/main/java/ir/hamrahang/tv/network/NetworkMonitor.kt` registers Android connectivity callbacks and checks `NET_CAPABILITY_INTERNET`. `App.kt` initializes NetworkMonitor. | This observes device network capability only; it does not establish API health. |
-| Network permission | `android/app-tv/src/main/AndroidManifest.xml` and `android/core/src/main/AndroidManifest.xml` declare `INTERNET` and `ACCESS_NETWORK_STATE`. | The required connectivity-state permission is now declared. |
+| Network permission | `android/app-tv/src/main/AndroidManifest.xml` and `android/core/src/main/AndroidManifest.xml` declare `INTERNET` and `ACCESS_NETWORK_STATE`. The TV manifest also declares `ACCESS_WIFI_STATE` and `CHANGE_WIFI_MULTICAST_STATE` and sets `usesCleartextTraffic` for the phone remote receiver (section 8). | The required connectivity-state permission is now declared. |
 | Runtime request timeout | `NetworkInterceptor.kt` emits `NetworkEvents.Event.Timeout` for a `SocketTimeoutException`. `MainActivity.kt` currently handles this event as `Unit`. | A single request timeout no longer opens a blocking overlay or reloads the screen through this MainActivity event handler. The interceptor still emits the event; other collectors/call sites must be checked before removing the event type. |
 | Runtime network loss | `MainActivity.kt` handles `InternetLost` by setting `apiReachable = false` and showing a non-blocking message through `MessageManager.warning`. | The current screen is not replaced by this handler. Local data/playback continuity still requires end-to-end testing. |
 | Device network recovery | `MainActivity.kt` handles `InternetAvailable` by showing a connected message and calling `HomeChannelPublisher.publish()`. If `apiReachable` is false and no recovery job is active, it launches a health check using `ApiClient.pingApi.ping()`. | Device connectivity and API health are now treated as separate checks. The connected message means device network available, not that the API is healthy. |
@@ -1054,3 +1054,46 @@ Acceptance:
 1. Shared Room and API models can persist, sync, and resolve Live playlist items.
 2. Live Audio and Live Video retain their media type and sources after a remote playlist reload.
 3. Existing Song, Podcast, Music Video, and Video playlist behavior remains unchanged.
+
+
+## 8. Phone remote receiver (Hamrahang TV target)
+
+The Android TV app can be a playback target for the Hamrahang mobile app. The controller side is documented in section 35 of `docs/ANDROID_GLOBAL_POLICY.md`; read both before changing the shared protocol. Status: implemented in source; **not build-tested and not device-tested** at the time of writing.
+
+### 8.1 Behavior
+
+- `TvRemoteReceiver` starts in `App.onCreate`. It advertises the TV on the local network (NSD `_hamrahang-tv._tcp`, TXT `id` and `name`) and accepts one phone connection at a time; a new authenticated phone replaces the previous one.
+- It works only while the TV app process is alive (the app must have been opened). It cannot launch the app from the network. There is no boot-time start.
+- Pairing: on a pairing request the TV shows a 6-digit code in a dialog (or a message when no activity is visible), valid for 2 minutes with 3 attempts. A paired phone stores a secret on the TV (`tv_remote_trust` preferences) and later connects without a code. `forgetAllDevices()` clears all pairings; no settings screen exists for it yet.
+- **Queue handoff**: the phone sends its whole queue; the TV starts it with `PlaybackManager.start`, sets shuffle and repeat, seeks to the phone's position when playback is ready, and opens the player UI (`UiNavigator.openRemotePlayer`). From then the TV runs the queue natively: queue panel, More menu, shuffle, repeat, removal and reordering use the TV's own code and API access. The TV reports the current item, queue order and shuffle/repeat to the phone, and executes commands the phone forwards.
+- **Single item**: for items the phone serves itself (phone-local files), the phone sends one item at a time. The TV plays it without a queue; end of item, skip, and source failure are sent to the phone (`PlayerManager.receiverEvents`), and the TV's own next/previous buttons are forwarded to the phone.
+- A single-item load after a handoff clears the TV's own session first, so the two modes never mix.
+- When the phone disconnects, the TV stops what the phone started and the TV returns to its normal behavior (`receiverEvents` cleared).
+- Account-bound features on the TV (favorites, likes) use the TV app's own sign-in; the phone does not transfer authentication.
+
+### 8.2 Security and platform notes
+
+- The link is plain TCP on the local network without TLS; pairing and per-session HMAC authentication prevent casual control, but traffic can be observed by a device on the same network. Do not describe it as encrypted.
+- `android:usesCleartextTraffic="true"` is set on the TV application so the TV can stream phone-local files over HTTP from the phone's LAN address. This also allows other cleartext HTTP traffic from the TV app; remove it (and use pinned TLS to the phone) if the store review or security policy requires.
+- Permissions added: `ACCESS_WIFI_STATE`, `CHANGE_WIFI_MULTICAST_STATE`.
+- Do not change the protocol on one side only; `RemoteProtocol`, `QueueCodec`, and the message types are shared through `:core`.
+
+### 8.3 Code reference
+
+| File | Role |
+|---|---|
+| `android/app-tv/src/main/java/ir/hamrahang/tv/remote/TvRemoteReceiver.kt` | Advertising, pairing, commands, playback, state reporting. |
+| `android/app-tv/src/main/java/ir/hamrahang/tv/ui/UiNavigator.kt` | `currentActivity()` and `openRemotePlayer()`. |
+| `android/app-tv/src/main/java/ir/hamrahang/tv/App.kt` | Starts the receiver. |
+| `android/app-tv/src/main/AndroidManifest.xml` | Wi-Fi permissions and cleartext setting. |
+| `android/core/src/main/java/ir/hamrahang/tv/remote/RemoteProtocol.kt`, `QueueCodec.kt` | Shared protocol and queue serialization. |
+| `android/core/src/main/java/ir/hamrahang/tv/player/PlayerManager.kt`, `RemotePlayback.kt` | `receiverEvents`, start position, remote routing hooks. |
+| `android/core/src/main/java/ir/hamrahang/tv/ui/playback/PlaybackManager.kt` | Skip forwarding (`receiverEvents`) and queue hooks. |
+
+### 8.4 Acceptance criteria
+
+1. A paired phone starts a queue on the TV and the TV queue, More menu, shuffle, repeat, removal and reordering work.
+2. A phone-local item plays on the TV, and the TV's next/previous buttons move the phone's queue.
+3. Pairing needs the code once; reconnecting afterwards does not.
+4. Disconnecting returns the TV to normal behavior and TV-only playback is unchanged.
+5. Both `:app-tv` and `:app-mobile` build.
