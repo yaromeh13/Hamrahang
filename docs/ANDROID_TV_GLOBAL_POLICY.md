@@ -1242,17 +1242,52 @@ Acceptance:
 
 ## Android TV Search
 
-- Search uses the shared Core `SearchRepository` and the server contract `?_qjs=ep&p=search&q1=<query>&t=<type>&page=<number>`. Do not reintroduce the legacy `/search/{query}` path or a parallel TV-only content search API.
-- The All tab is a preview only: show at most 4 results in wide-card rows (Music Videos, Videos, Live TV) and at most 5 results in standard-card rows (Songs, Artists, Podcasts, Albums, Live Radio). Do not append a More card to All and do not paginate All. Category continuation requests use the exact type key (`song`, `artist`, `musicvideo`, `podcast`, `video`, or `album`) and the next page number. Live TV and Radio use the shared `live` type and are separated by `LiveItem.isVideo`.
-- Every response category remains independent: Songs, Artists, Music Videos, Podcasts, Videos, Albums, and Live. Podcast must never be inserted into the Songs row; Music Video must never be inserted into the Videos row. Shared server host tables do not change Android content types or repositories.
-- Read `search.pagination.<type>.has_more` before requesting another page. Each category currently returns 21 results per page. Append by stable content ID, prevent duplicate requests while a page is loading, and ignore results from an older query.
-- By default, category grids do not request pages on scroll. Append a final card using the same TV grid card renderer, with the shared Core plus icon and localized `More` label; selecting it with the remote requests the next page for that category. The optional Search auto-pagination setting defaults OFF; when enabled, near-end scrolling requests the next page and the manual More card is hidden. Preserve the selected card/focus position when new results are appended. All remains a preview of the first page and never paginates.
-- Live search continues through `LiveRepository`, which resolves incomplete cards and upserts only the returned records. Paging must not clear unrelated cached Live rows or alter the default Live-page order.
-- Keep existing card presentation, 4-column wide Video/Music Video grids, 5-column square grids, D-pad focus paths, detail routing and playback queue separation unchanged.
+This section defines the Android TV Search screen, result rows/grids, remote navigation, pagination and focus restoration. Keep these rules TV-specific; mobile Search presentation is defined in section 34 of `docs/ANDROID_GLOBAL_POLICY.md`.
 
-Acceptance:
-1. All shows the available independent content rows; Podcast and Music Video never appear in the Song and Video rows.
-2. Each category tab shows only its matching result type and loads the next page at the end without duplicates.
-3. Live TV and Radio remain visually and functionally separate while sharing the paginated Live API type.
-4. Appending a page does not jump the selected TV grid card back to the beginning.
-5. A new search cannot be overwritten by a late response from the previous query.
+### Search entry and query lifecycle
+
+- Search uses the shared Core `SearchRepository` and the existing server contract `?_qjs=ep&p=search&q1=<query>&t=<type>&page=<number>`. Do not reintroduce the legacy `/search/{query}` path or a parallel TV-only content search API.
+- The search input receives initial focus. DPAD Down moves from the input to the All tab; DPAD Down from a tab focuses the first result. DPAD Left from the input returns to the navigation menu. Submitting a non-empty query trims it, stores it through `SearchHistoryStore`, selects All and starts the search.
+- Tabs are ordered: All, Tracks, Artists, Music Videos, Podcasts, Videos, Albums, TV, Radio. Hide category tabs without results. The All tab remains available as the combined preview.
+- Content results and Live results load independently through `SearchRepository` and `LiveRepository`; a failure in one must not discard the successful result set from the other. A new query cancels the previous search and stale page responses must not overwrite the current query.
+
+### All-tab presentation
+
+- All is preview-only. Show at most 4 results in wide-card rows (Music Videos, Videos, Live TV) and at most 5 results in standard-card rows (Songs, Artists, Podcasts, Albums, Live Radio).
+- Preserve independent titled rows and their existing TV renderers. Podcast must never be inserted into the Songs row; Music Video must never be inserted into the Videos row. Live TV and Live Radio are separate rows.
+- Do not append a More card to All and do not paginate All. All is a first-page preview even when Search auto-pagination is enabled.
+
+### Category-tab presentation and actions
+
+- A selected category is displayed as a TV-native grid using the existing `TvLibraryGridAdapter` / `TvMediaCard` renderer. Standard/audio categories use 5 columns; wide/video categories use 4 columns. Keep the existing card dimensions, artwork treatment, focus outline, spacing and category-specific presentation.
+- Each category tab contains only its matching result type: Tracks, Artists, Music Videos, Podcasts, Videos, Albums, Live TV or Live Radio. Never merge Podcast with Song or Music Video with Video.
+- Selecting an Artist opens Artist detail; selecting an Album opens Album detail. Other content opens its existing media detail route with the selected category's playback session/queue. Live TV and Radio use separate filtered playback queues even though they share the Live API type.
+- D-pad navigation between tabs and results must remain usable. DPAD Up from the first grid row returns to the selected tab. Switching to a different category starts that category at its first item; re-rendering the currently selected category should preserve its current selection/position where possible.
+
+### Search pagination and focus contract
+
+- The initial `all` request loads page 1 independently for each content type. The current server page size is 21. Read `search.pagination.<type>.has_more` and the returned page before requesting another page. Category continuation requests use the exact type key (`song`, `artist`, `musicvideo`, `podcast`, `video`, or `album`); Live TV and Radio share `live` and are split by `LiveItem.isVideo`.
+- Append results by stable content ID, prevent duplicate requests while a type is loading, and ignore results from an older query. Podcast and Music Video remain independent API arrays, Android models and UI categories even though the backend stores them alongside Song and Video data.
+- Manual paging is the default. When a category has `has_more=true` and is not loading, append one final card using the same TV grid card renderer, with the shared Core `ic_plus` and localized `More` label. Selecting it with the remote requests the next page for that category only. Do not append this item to All.
+- The optional Search auto-pagination setting defaults OFF. When enabled, near-end scrolling requests the next page and the manual More card is hidden. All remains preview-only in either mode.
+- **After the user selects More, remember the index of the first item that will be appended. Once the new page is rendered, move both the grid's selected position and actual View focus to that first newly loaded item in the same category.** Do not leave focus on the removed More card, lose focus, or jump to the beginning/another category. This applies to manual category paging; normal category re-rendering must also preserve the existing selection where possible.
+- If the requested page contains no new IDs, do not fabricate a focus target or an extra More item. When `has_more=false`, remove the pagination item and do not request another page.
+
+### Live search and implementation ownership
+
+- Live search and paging continue through Core `LiveRepository`, which resolves incomplete cards and upserts only returned records. Paging must not clear unrelated cached Live rows or alter the default Live-page order.
+- Main screen implementation: `android/app-tv/src/main/java/ir/hamrahang/tv/ui/SearchFragment.kt`.
+- All preview row limits and row composition: `android/app-tv/src/main/java/ir/hamrahang/tv/data/search/SearchRow.kt`.
+- Query, per-type pagination and result merging: `android/app-tv/src/main/java/ir/hamrahang/tv/data/search/SearchViewModel.kt`.
+- Category grid card renderer: `android/app-tv/src/main/java/ir/hamrahang/tv/ui/library/TvLibraryGridAdapter.kt` and `TvMediaCard.kt`.
+- Shared repositories, DTOs and API contract remain in `:core`. Do not duplicate them in `:app-tv`.
+
+### Acceptance criteria
+
+1. All shows the available independent content rows with wide4/standard5 preview limits and never paginates.
+2. Each category tab shows only its matching type and appends the next page without duplicates.
+3. Live TV and Radio remain separate in the UI and playback queues while sharing the paginated Live API type.
+4. Manual paging is the default; the More item uses the existing TV card renderer and Core plus icon.
+5. Selecting More moves focus to the first newly appended item after rendering; focus is not lost and does not remain on the removed More card.
+6. Enabling auto-pagination hides More and loads near the end without changing All's preview-only behavior.
+7. A new search cannot be overwritten by a late response from the previous query.
