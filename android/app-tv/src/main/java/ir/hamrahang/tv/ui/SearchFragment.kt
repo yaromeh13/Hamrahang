@@ -298,9 +298,10 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
 
         // Keep each history chip attached while the user types. Only synchronize the
         // cached views when the underlying stored history actually changes.
+        val focusedHistoryView = historyItems.findFocus()
         val removedItems = historyChips.keys - storedItems.toSet()
         removedItems.forEach { term ->
-            historyItems.removeView(historyChips.remove(term))
+            historyChips.remove(term)?.let(historyItems::removeView)
             historyLabels.remove(term)
         }
         storedItems.forEach { term ->
@@ -330,6 +331,9 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
             if (visible && historyFirstFocusable == null) {
                 historyFirstFocusable = historyLabels[term]
             }
+        }
+        if (focusedHistoryView != null && focusedHistoryView.visibility != View.VISIBLE) {
+            historyFirstFocusable?.requestFocus()
         }
         historyEmpty.visibility = if (visibleItems.isEmpty()) View.VISIBLE else View.GONE
         view?.findViewById<View>(R.id.searchHistoryClear)?.visibility =
