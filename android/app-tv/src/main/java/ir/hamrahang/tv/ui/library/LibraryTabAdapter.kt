@@ -6,12 +6,12 @@ import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.view.animation.DecelerateInterpolator
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.RecyclerView
 import ir.hamrahang.tv.R
+import ir.hamrahang.tv.ui.TvIconFocusAnimator
 
 data class LibraryTab(val titleRes: Int, val iconRes: Int, val accentColorRes: Int)
 
@@ -31,7 +31,7 @@ class LibraryTabAdapter(
 
         init {
             root.setOnFocusChangeListener { _, focused ->
-                animateIcon(icon, focused)
+                TvIconFocusAnimator.setFocused(icon, focused)
                 if (focused) select(bindingAdapterPosition)
             }
             root.setOnClickListener { select(bindingAdapterPosition) }
@@ -54,6 +54,7 @@ class LibraryTabAdapter(
         holder.title.setText(item.titleRes)
         holder.icon.setImageResource(item.iconRes)
         holder.icon.setColorFilter(Color.WHITE)
+        TvIconFocusAnimator.setFocused(holder.icon, holder.root.hasFocus(), animate = false)
         holder.root.isSelected = false
         val color = if (position == selectedPosition) {
             ContextCompat.getColor(holder.root.context, item.accentColorRes)
@@ -72,11 +73,5 @@ class LibraryTabAdapter(
         notifyItemChanged(previous)
         notifyItemChanged(selectedPosition)
         onSelected(position)
-    }
-
-    private fun animateIcon(view: View, focused: Boolean) {
-        val scale = if (focused) 1.35f else 1f
-        view.animate().scaleX(scale).scaleY(scale)
-            .setInterpolator(DecelerateInterpolator()).setDuration(170).start()
     }
 }
