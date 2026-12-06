@@ -525,6 +525,39 @@ CREATE TABLE IF NOT EXISTS `video2artist` (
   UNIQUE KEY `uq_video_artist` (`id_video`,`id_artist`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `mode`
+--
+
+DROP TABLE IF EXISTS `mode`;
+CREATE TABLE IF NOT EXISTS `mode` (
+  `id_mode` int(11) NOT NULL AUTO_INCREMENT,
+  `slug` varchar(64) NOT NULL,
+  `name` varchar(100) NOT NULL,
+  `data` text DEFAULT NULL,
+  `mode_act` tinyint(4) NOT NULL DEFAULT 1,
+  PRIMARY KEY (`id_mode`),
+  UNIQUE KEY `uq_mode_slug` (`slug`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `item2mode`
+--
+
+DROP TABLE IF EXISTS `item2mode`;
+CREATE TABLE IF NOT EXISTS `item2mode` (
+  `item_type` tinyint(4) NOT NULL,
+  `item_id` int(11) NOT NULL,
+  `id_mode` int(11) NOT NULL,
+  PRIMARY KEY (`item_type`,`item_id`,`id_mode`),
+  KEY `idx_mode_item` (`id_mode`,`item_type`,`item_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 --
 -- Constraints for dumped tables
 --
