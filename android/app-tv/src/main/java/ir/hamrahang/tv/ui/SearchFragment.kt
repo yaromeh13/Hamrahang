@@ -332,7 +332,7 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
                 historyFirstFocusable = historyLabels[term]
             }
         }
-        if (focusedHistoryView != null && focusedHistoryView.visibility != View.VISIBLE) {
+        if (focusedHistoryView != null && !focusedHistoryView.isShown) {
             historyFirstFocusable?.requestFocus()
         }
         historyEmpty.visibility = if (visibleItems.isEmpty()) View.VISIBLE else View.GONE
