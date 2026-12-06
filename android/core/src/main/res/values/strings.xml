@@ -39,4 +39,7 @@
     <string name="Live_radio">Live Radio</string>
     <string name="Live_tv">Live TV</string>
     <string name="More">More</string>
+    <string name="dialog_cancel">Cancel</string>
+    <string name="search_history_clear_all">Clear all</string>
+    <string name="search_history_clear_confirm">Remove all recent searches?</string>
 </resources>
