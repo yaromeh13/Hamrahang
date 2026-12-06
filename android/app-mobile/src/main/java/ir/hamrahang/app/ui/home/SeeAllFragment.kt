@@ -164,7 +164,7 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
                         val loaded = data.toUi(requireContext())
                             .firstOrNull { it.id == sectionId } ?: return@collect
                         val next = if (sectionId == HOME_TOP_SONGS_SECTION_ID) {
-                            if (homePage == 1) homeHasMore = loaded.cards.size > PaginationPreferences.PAGE_SIZE
+                            if (homePage == 1) homeHasMore = viewModel.topSongsHasMore.value
                             loaded.copy(
                                 cards = loaded.cards.take(PaginationPreferences.PAGE_SIZE) + homeAdditionalCards
                             )
