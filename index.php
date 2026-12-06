@@ -2449,7 +2449,11 @@ function taxLangs() {
   const raw = (window.SN && Array.isArray(window.SN.lan) && window.SN.lan.length)
     ? window.SN.lan
     : (state.langs || []);
-  return raw.map(x => Array.isArray(x) ? { code: x[0], label: x[1] } : x);
+  return raw.map(x => Array.isArray(x)
+    ? { code: x[0], label: x[1] }
+    : Object.assign({}, x, {
+        label: x.label || (x.data && x.data.des) || x.name || x.code
+      }));
 }
 function taxGenres() {
   const raw = (window.SN && Array.isArray(window.SN.gnr) && window.SN.gnr.length)
