@@ -2,6 +2,7 @@ package ir.hamrahang.tv.data.live
 
 import com.google.gson.Gson
 import ir.hamrahang.tv.data.local.DatabaseProvider
+import ir.hamrahang.tv.data.search.SearchApiContract
 import ir.hamrahang.tv.data.local.entity.OwnerEntity
 import ir.hamrahang.tv.network.ApiClient
 import kotlinx.coroutines.CancellationException
@@ -23,10 +24,10 @@ class LiveRepository {
      * Search uses the same web search endpoint as the admin/web client.
      * Search results are upserted only; they must never evict unrelated cached lives.
      */
-    suspend fun search(query: String, page: Int = 1): List<LiveItem> =
+    suspend fun search(query: String, page: Int = SearchApiContract.FIRST_PAGE): List<LiveItem> =
         searchPage(query, page).items
 
-    suspend fun searchPage(query: String, page: Int = 1): LiveSearchPage {
+    suspend fun searchPage(query: String, page: Int = SearchApiContract.FIRST_PAGE): LiveSearchPage {
         val term = query.trim()
         if (term.isEmpty()) return LiveSearchPage(emptyList(), false)
 

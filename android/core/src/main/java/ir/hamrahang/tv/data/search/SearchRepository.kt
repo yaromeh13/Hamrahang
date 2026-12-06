@@ -15,12 +15,12 @@ class SearchRepository(
 ) {
     suspend fun search(
         query: String,
-        type: String = "all",
-        page: Int = 1
+        type: String = SearchApiContract.DEFAULT_TYPE,
+        page: Int = SearchApiContract.FIRST_PAGE
     ): SearchResponseDto {
         val term = query.trim()
-        require(type in SEARCH_TYPES) { "Unsupported search type: $type" }
-        require(page >= 1) { "Search page must be 1 or greater" }
+        require(type in SearchApiContract.TYPES) { "Unsupported search type: $type" }
+        require(page >= SearchApiContract.FIRST_PAGE) { "Search page must be 1 or greater" }
         if (term.isEmpty()) return SearchResponseDto(SearchDto())
 
         val response = ApiClient.api.search(
@@ -38,12 +38,5 @@ class SearchRepository(
         response.search.podcasts?.let { if (it.isNotEmpty()) podcastRepository.sync(it) }
 
         return response
-    }
-
-    private companion object {
-        val SEARCH_TYPES = setOf(
-            "all", "artist", "album", "song", "podcast",
-            "video", "musicvideo", "live", "playlist"
-        )
     }
 }

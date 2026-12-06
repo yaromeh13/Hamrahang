@@ -25,7 +25,7 @@ data class SearchDto(
 )
 
 data class SearchPaginationDto(
-    val page: Int = 1,
-    val per_page: Int = 21,
+    val page: Int = SearchApiContract.FIRST_PAGE,
+    val per_page: Int = SearchApiContract.PAGE_SIZE,
     val has_more: Boolean = false
 )
