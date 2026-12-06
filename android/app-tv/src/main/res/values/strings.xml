@@ -11,6 +11,18 @@
     <string name="trending">Trending</string>
 
     <string name="search_hint">Search...</string>
+    <string name="search_history">Recent searches</string>
+    <string name="search_history_empty">Your recent searches will appear here.</string>
+    <string name="search_history_clear_all">Clear all</string>
+    <string name="search_history_clear_confirm">Clear all recent searches?</string>
+    <string name="search_history_remove">Remove search %1$s</string>
+    <string name="search_loading">Searching…</string>
+    <string name="search_loading_more">Loading more results…</string>
+    <string name="search_no_results">No results found.</string>
+    <string name="search_failed">Search could not be completed. Try again.</string>
+    <string name="search_partial_failed">Some results could not be loaded. Try again.</string>
+    <string name="search_page_failed">Could not load more results. Select Retry to try again.</string>
+    <string name="search_retry">Retry</string>
     <string name="live_search_hint">Search live streams</string>
     <string name="live_search_submit">Search</string>
     <string name="live_search_clear">Clear search</string>

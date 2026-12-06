@@ -1,10 +1,13 @@
 package ir.hamrahang.tv.ui
 
 import android.os.Bundle
+import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.widget.EditText
+import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.leanback.widget.BaseGridView
@@ -50,10 +53,34 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
     private var allRowsAdapter: ContentRowsAdapter? = null
     private var pendingFocusTab: Int? = null
     private var pendingFocusPosition: Int? = null
+    private var activeQuery: String? = null
+    private var historyFirstFocusable: View? = null
+    private lateinit var historyPanel: View
+    private lateinit var historyItems: LinearLayout
+    private lateinit var historyEmpty: TextView
+    private lateinit var tabsScroll: View
+    private lateinit var searchFeedback: View
+    private lateinit var searchStatus: TextView
+    private lateinit var searchRetry: TextView
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         val searchInput = view.findViewById<EditText>(R.id.searchInput)
+        historyPanel = view.findViewById(R.id.searchHistoryPanel)
+        historyItems = view.findViewById(R.id.searchHistoryItems)
+        historyEmpty = view.findViewById(R.id.searchHistoryEmpty)
+        tabsScroll = view.findViewById(R.id.searchTabsScroll)
+        searchFeedback = view.findViewById(R.id.searchFeedback)
+        searchStatus = view.findViewById(R.id.searchStatus)
+        searchRetry = view.findViewById(R.id.searchRetry)
+        view.findViewById<View>(R.id.searchHistoryClear).setOnClickListener { confirmClearHistory() }
+        searchRetry.setOnClickListener { viewModel.retryInitial() }
+        searchRetry.setOnKeyListener { _, keyCode, event ->
+            if (event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
+                focusFirstResult()
+                true
+            } else false
+        }
         val tabResult = view.findViewById<TextView>(R.id.tabResult)
         tabs = listOf(
             tabResult,
@@ -101,7 +128,10 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
         searchInput.setOnKeyListener { _, keyCode, event ->
             if (event.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
             when (keyCode) {
-                KeyEvent.KEYCODE_DPAD_DOWN -> { tabResult.requestFocus(); true }
+                KeyEvent.KEYCODE_DPAD_DOWN -> {
+                    if (activeQuery == null) historyFirstFocusable?.requestFocus() == true
+                    else { tabResult.requestFocus(); true }
+                }
                 KeyEvent.KEYCODE_DPAD_LEFT -> { (activity as? MainActivity)?.onReturnToMenu(); true }
                 else -> false
             }
@@ -113,34 +143,181 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
             }
             tab.setOnKeyListener { _, keyCode, event ->
                 if (event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
-                    focusFirstResult()
+                    if (searchRetry.visibility == View.VISIBLE) {
+                        searchRetry.requestFocus()
+                    } else {
+                        focusFirstResult()
+                    }
                     true
                 } else false
             }
         }
-        searchInput.setOnEditorActionListener { input, _, _ ->
-            val query = input.text?.toString()?.trim().orEmpty()
-            if (query.isNotEmpty()) {
-                SearchHistoryStore.add(requireContext(), query)
-                selectTab(0)
-                viewModel.search(query)
+        searchInput.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                if (activeQuery == null) renderHistory()
             }
+            override fun afterTextChanged(s: android.text.Editable?) = Unit
+        })
+        searchInput.setOnEditorActionListener { input, _, _ ->
+            submitSearch(input.text?.toString().orEmpty())
             true
         }
+        renderHistory()
+        updateSearchMode()
 
         viewLifecycleOwner.lifecycleScope.launch {
             combine(viewModel.result, viewModel.liveResult, viewModel.pagination) { content, lives, _ ->
                 content to lives
             }.collect { (content, lives) ->
-                    fullData = content
-                    liveData = lives
-                    categories = buildCategories(content, lives)
-                    if (selectedTab != 0 && categories.none { it.tabIndex == selectedTab }) selectedTab = 0
-                    updateTabsVisibility()
-                    renderSelectedTab()
-                }
+                fullData = content
+                liveData = lives
+                categories = buildCategories(content, lives)
+                if (selectedTab != 0 && categories.none { it.tabIndex == selectedTab }) selectedTab = 0
+                updateTabsVisibility()
+                renderSelectedTab()
+                refreshSearchFeedback()
+            }
         }
-        selectTab(0)
+        viewLifecycleOwner.lifecycleScope.launch {
+            combine(
+                combine(viewModel.contentLoading, viewModel.liveLoading) { content, live -> content || live },
+                combine(viewModel.contentFailed, viewModel.liveFailed) { content, live -> content || live },
+                combine(viewModel.pageLoading, viewModel.pageFailed) { loading, failed -> loading to failed }
+            ) { _, _, _ -> Unit }.collect {
+                refreshSearchFeedback()
+                renderSelectedTab()
+            }
+        }
+    }
+
+    private fun submitSearch(value: String) {
+        val query = value.trim()
+        if (query.isEmpty()) return
+        SearchHistoryStore.add(requireContext(), query)
+        activeQuery = query
+        selectedTab = 0
+        fullData = emptyList()
+        liveData = emptyList()
+        categories = emptyList()
+        rows.adapter = null
+        updateSearchMode()
+        updateTabsVisibility()
+        viewModel.search(query)
+        renderHistory()
+        refreshSearchFeedback()
+    }
+
+    private fun updateSearchMode() {
+        val searching = activeQuery != null
+        historyPanel.visibility = if (searching) View.GONE else View.VISIBLE
+        tabsScroll.visibility = if (searching) View.VISIBLE else View.GONE
+        rows.visibility = if (searching) View.VISIBLE else View.GONE
+    }
+
+    private fun renderHistory() {
+        if (!isAdded || activeQuery != null) return
+        val query = view?.findViewById<EditText>(R.id.searchInput)?.text?.toString()?.trim().orEmpty()
+        val items = SearchHistoryStore.list(requireContext())
+            .filter { it.contains(query, ignoreCase = true) }
+        historyItems.removeAllViews()
+        historyFirstFocusable = null
+        items.forEach { term ->
+            val chip = LinearLayout(requireContext()).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                val margin = (6 * resources.displayMetrics.density).toInt()
+                val params = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    (42 * resources.displayMetrics.density).toInt()
+                ).apply { marginEnd = margin }
+                layoutParams = params
+                isFocusable = false
+            }
+            val label = TextView(requireContext()).apply {
+                text = term
+                setTextColor(android.graphics.Color.WHITE)
+                textSize = 15f
+                setBackgroundResource(R.drawable.tab_bg)
+                minHeight = (44 * resources.displayMetrics.density).toInt()
+                gravity = Gravity.CENTER
+                setPadding(16, 8, 8, 8)
+                isFocusable = true
+                isFocusableInTouchMode = true
+                setOnClickListener {
+                    view?.findViewById<EditText>(R.id.searchInput)?.setText(term)
+                    submitSearch(term)
+                }
+                setOnKeyListener { _, keyCode, event ->
+                    if (event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_CENTER) {
+                        performClick()
+                    } else false
+                }
+            }
+            val remove = TextView(requireContext()).apply {
+                text = "×"
+                contentDescription = getString(R.string.search_history_remove, term)
+                setTextColor(android.graphics.Color.LTGRAY)
+                textSize = 20f
+                setBackgroundResource(R.drawable.tab_bg)
+                minWidth = (44 * resources.displayMetrics.density).toInt()
+                minHeight = (44 * resources.displayMetrics.density).toInt()
+                gravity = Gravity.CENTER
+                setPadding(8, 4, 8, 4)
+                isFocusable = true
+                isFocusableInTouchMode = true
+                setOnClickListener {
+                    SearchHistoryStore.remove(requireContext(), term)
+                    renderHistory()
+                }
+            }
+            chip.addView(label)
+            chip.addView(remove)
+            historyItems.addView(chip)
+            if (historyFirstFocusable == null) historyFirstFocusable = label
+        }
+        historyEmpty.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
+        view?.findViewById<View>(R.id.searchHistoryClear)?.visibility =
+            if (items.isEmpty()) View.GONE else View.VISIBLE
+    }
+
+    private fun confirmClearHistory() {
+        AlertDialog.Builder(requireContext())
+            .setMessage(R.string.search_history_clear_confirm)
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.search_history_clear_all) { _, _ ->
+                SearchHistoryStore.clear(requireContext())
+                renderHistory()
+            }
+            .show()
+    }
+
+    private fun refreshSearchFeedback() {
+        if (activeQuery == null) {
+            searchFeedback.visibility = View.GONE
+            return
+        }
+        val contentLoading = viewModel.contentLoading.value
+        val liveLoading = viewModel.liveLoading.value
+        val contentFailed = viewModel.contentFailed.value
+        val liveFailed = viewModel.liveFailed.value
+        val pageType = searchTypeForTab(selectedTab)
+        val pageLoading = pageType != null && pageType in viewModel.pageLoading.value
+        val pageFailed = pageType != null && pageType in viewModel.pageFailed.value
+        val anyData = fullData.isNotEmpty() || liveData.isNotEmpty()
+        val message = when {
+            contentLoading || liveLoading -> R.string.search_loading
+            pageLoading -> R.string.search_loading_more
+            pageFailed -> R.string.search_page_failed
+            contentFailed || liveFailed -> if (anyData) R.string.search_partial_failed else R.string.search_failed
+            !anyData -> R.string.search_no_results
+            else -> null
+        }
+        searchFeedback.visibility = if (message == null) View.GONE else View.VISIBLE
+        if (message != null) searchStatus.setText(message)
+        searchRetry.visibility = if ((contentFailed || liveFailed) && !contentLoading && !liveLoading) {
+            View.VISIBLE
+        } else View.GONE
     }
 
     private fun buildCategories(
@@ -211,19 +388,27 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
     }
 
     private fun updateTabsVisibility() {
+        tabsScroll.visibility = if (activeQuery == null) View.GONE else View.VISIBLE
         tabs.forEachIndexed { index, tab ->
-            tab.visibility = if (index == 0 || categories.any { it.tabIndex == index }) View.VISIBLE else View.GONE
+            tab.visibility = if (activeQuery != null && (index == 0 || categories.any { it.tabIndex == index })) View.VISIBLE else View.GONE
             tab.isSelected = selectedTab == index
         }
     }
 
     private fun selectTab(index: Int) {
+        if (activeQuery == null) return
         selectedTab = index
         updateTabsVisibility()
         renderSelectedTab()
+        refreshSearchFeedback()
     }
 
     private fun renderSelectedTab() {
+        if (activeQuery == null) {
+            rows.visibility = View.GONE
+            return
+        }
+        rows.visibility = View.VISIBLE
         if (selectedTab == 0) { showAllRows(); return }
         val category = categories.firstOrNull { it.tabIndex == selectedTab }
         if (category == null) { showAllRows(); return }
@@ -237,7 +422,7 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
         rows.setHorizontalSpacing(0)
         rows.setVerticalSpacing(0)
         rows.adapter = null
-        if (fullData.isEmpty() && liveData.isEmpty()) return
+        if (fullData.isEmpty() && liveData.isEmpty()) { rows.adapter = null; return }
         allRowsAdapter = ContentRowsAdapter(
             rows = SearchRows.build(fullData, liveData, requireContext()),
             onBackgroundChange = { artwork -> BackgroundManager.set(artwork) },
@@ -263,11 +448,13 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
         rows.setHorizontalSpacing(spacing)
         rows.setVerticalSpacing((24 * resources.displayMetrics.density).toInt())
         val pageType = searchTypeForTab(category.tabIndex)
-        val gridCards = if (pageType != null && !SettingsManager.isSearchAutoPaginationEnabled() && viewModel.hasMore(pageType)) {
+        val pageFailed = pageType != null && pageType in viewModel.pageFailed.value
+        val gridCards = if (pageType != null && (pageFailed ||
+            (!SettingsManager.isSearchAutoPaginationEnabled() && viewModel.hasMore(pageType)))) {
             val template = category.cards.last()
             category.cards + TvLibraryCard(
                 id = "search_more_$pageType",
-                title = getString(ir.hamrahang.core.R.string.More),
+                title = getString(if (pageFailed) R.string.search_retry else ir.hamrahang.core.R.string.More),
                 contentType = template.contentType,
                 isVideoLive = template.isVideoLive,
                 isLoadMore = true
@@ -396,6 +583,7 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
     }
 
     private fun focusFirstResult() {
+        if (activeQuery == null) return
         rows.post {
             if (rows.adapter?.itemCount == 0) return@post
             rows.setSelectedPosition(0)
@@ -415,6 +603,7 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
     override fun onDestroyView() {
         rows.adapter = null
         allRowsAdapter = null
+        historyFirstFocusable = null
         tabs = emptyList()
         categories = emptyList()
         pendingFocusTab = null
