@@ -20,7 +20,7 @@ class SearchRepository(
     ): SearchResponseDto {
         val term = query.trim()
         require(type in SearchApiContract.TYPES) { "Unsupported search type: $type" }
-        require(page >= 1) { "Search page must be 1 or greater" }
+        require(page >= SearchApiContract.FIRST_PAGE) { "Search page must be 1 or greater" }
         if (term.isEmpty()) return SearchResponseDto(SearchDto())
 
         val response = ApiClient.api.search(
