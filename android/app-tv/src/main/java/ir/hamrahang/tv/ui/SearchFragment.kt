@@ -55,7 +55,7 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
     private var pendingFocusPosition: Int? = null
     private var activeQuery: String? = null
     private var historyFirstFocusable: View? = null
-    private lateinit var historyPanel: View
+    private lateinit var discoveryPanel: View
     private lateinit var historyItems: LinearLayout
     private lateinit var historyEmpty: TextView
     private lateinit var tabsScroll: View
@@ -67,7 +67,7 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
         super.onViewCreated(view, savedInstanceState)
         val searchInput = view.findViewById<EditText>(R.id.searchInput)
         val searchClear = view.findViewById<TextView>(R.id.searchClear)
-        historyPanel = view.findViewById(R.id.searchHistoryPanel)
+        discoveryPanel = view.findViewById(R.id.searchDiscoveryPanel)
         historyItems = view.findViewById(R.id.searchHistoryItems)
         historyEmpty = view.findViewById(R.id.searchHistoryEmpty)
         tabsScroll = view.findViewById(R.id.searchTabsScroll)
@@ -283,7 +283,7 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
 
     private fun updateSearchMode() {
         val searching = activeQuery != null
-        historyPanel.visibility = if (searching) View.GONE else View.VISIBLE
+        discoveryPanel.visibility = if (searching) View.GONE else View.VISIBLE
         tabsScroll.visibility = if (searching) View.VISIBLE else View.GONE
         rows.visibility = if (searching) View.VISIBLE else View.GONE
     }
