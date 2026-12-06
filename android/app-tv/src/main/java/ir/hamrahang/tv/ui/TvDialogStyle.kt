@@ -1,57 +1,63 @@
 package ir.hamrahang.tv.ui
 
-import android.app.Dialog
 import android.content.Context
 import android.graphics.drawable.GradientDrawable
 import android.view.View
 import android.widget.Button
 import android.widget.TextView
+import androidx.appcompat.app.AlertDialog
+import androidx.core.content.ContextCompat
 
-/** TV renderer for shared Core tokens, with explicit D-pad focus feedback. */
+/** TV renderer for shared Core dialog resources, retaining D-pad-specific focus behavior. */
 object TvDialogStyle {
     fun apply(
-        dialog: Dialog,
+        dialog: AlertDialog,
         context: Context,
-        positiveColor: Int = DialogAppearance.positiveColor
+        positiveColor: Int? = null
     ) {
         dialog.setOnShowListener {
-            val density = context.resources.displayMetrics.density
-            val background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                setColor(DialogAppearance.backgroundColor)
-                cornerRadius = DialogAppearance.cornerRadiusDp * density
-                setStroke(
-                    (DialogAppearance.strokeWidthDp * density).toInt().coerceAtLeast(1),
-                    DialogAppearance.strokeColor
-                )
-            }
-            dialog.window?.setBackgroundDrawable(background)
-            (dialog.findViewById<TextView>(androidx.appcompat.R.id.alertTitle)
-                ?: dialog.findViewById(android.R.id.alertTitle))
-                ?.setTextColor(DialogAppearance.titleColor)
+            dialog.window?.setBackgroundDrawableResource(ir.hamrahang.core.R.drawable.bg_dialog)
+
+            dialog.findViewById<TextView>(androidx.appcompat.R.id.alertTitle)
+                ?.setTextAppearance(context, ir.hamrahang.core.R.style.HamrahangDialogTitle)
             dialog.findViewById<TextView>(android.R.id.message)
-                ?.setTextColor(DialogAppearance.messageColor)
+                ?.setTextAppearance(context, ir.hamrahang.core.R.style.HamrahangDialogMessage)
 
-            val negative = dialog.findViewById<Button>(android.R.id.button2)
-            val positive = dialog.findViewById<Button>(android.R.id.button1)
+            val negative = dialog.getButton(AlertDialog.BUTTON_NEGATIVE)
+            val positive = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+            val negativeColor = ContextCompat.getColor(context, ir.hamrahang.core.R.color.dialog_negative)
+            val normalPositiveColor = positiveColor
+                ?: ContextCompat.getColor(context, ir.hamrahang.core.R.color.dialog_positive)
+            val focusColor = ContextCompat.getColor(context, ir.hamrahang.core.R.color.dialog_focus_background)
+            val titleColor = ContextCompat.getColor(context, ir.hamrahang.core.R.color.dialog_title)
+            val buttonRadius = context.resources.getDimension(ir.hamrahang.core.R.dimen.dialog_button_corner_radius)
 
-            fun styleButton(button: Button?, normalColor: Int) {
+            fun styleButton(button: Button?, normalColor: Int, textStyle: Int) {
                 button ?: return
                 button.isFocusable = true
                 button.isFocusableInTouchMode = true
+                button.setTextAppearance(context, textStyle)
                 button.setTextColor(normalColor)
                 button.setOnFocusChangeListener { view, hasFocus ->
                     view.background = GradientDrawable().apply {
                         shape = GradientDrawable.RECTANGLE
-                        cornerRadius = DialogAppearance.buttonCornerRadiusDp * density
-                        setColor(if (hasFocus) DialogAppearance.focusBackgroundColor else android.graphics.Color.TRANSPARENT)
+                        cornerRadius = buttonRadius
+                        setColor(if (hasFocus) focusColor else android.graphics.Color.TRANSPARENT)
                     }
-                    button.setTextColor(if (hasFocus) DialogAppearance.titleColor else normalColor)
+                    button.setTextColor(if (hasFocus) titleColor else normalColor)
                 }
             }
 
-            styleButton(negative, DialogAppearance.negativeColor)
-            styleButton(positive, positiveColor)
+            styleButton(
+                negative,
+                negativeColor,
+                ir.hamrahang.core.R.style.HamrahangDialogNegativeButton
+            )
+            styleButton(
+                positive,
+                normalPositiveColor,
+                ir.hamrahang.core.R.style.HamrahangDialogPositiveButton
+            )
             dialog.window?.decorView?.post {
                 (positive?.takeIf { it.visibility == View.VISIBLE }
                     ?: negative?.takeIf { it.visibility == View.VISIBLE })?.requestFocus()
