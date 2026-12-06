@@ -17,6 +17,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import ir.hamrahang.app.MainActivity
 import ir.hamrahang.app.R
+import ir.hamrahang.app.ui.AppDialogStyle
 import ir.hamrahang.tv.data.local.SearchHistoryStore
 
 /** Search input and history. Results open in See All after the user submits. */
@@ -95,14 +96,17 @@ open class SearchFragment : Fragment(R.layout.fragment_search) {
     }
 
     private fun confirmClear() {
-        AlertDialog.Builder(requireContext())
+        val context = requireContext()
+        val dialog = AlertDialog.Builder(context)
             .setMessage(R.string.search_history_clear_confirm)
             .setNegativeButton(android.R.string.cancel, null)
             .setPositiveButton(R.string.search_history_clear_all) { _, _ ->
-                context?.let(SearchHistoryStore::clear)
+                SearchHistoryStore.clear(context)
                 renderHistory()
             }
-            .show()
+            .create()
+        AppDialogStyle.apply(dialog, context)
+        dialog.show()
     }
 
     override fun onDestroyView() {
