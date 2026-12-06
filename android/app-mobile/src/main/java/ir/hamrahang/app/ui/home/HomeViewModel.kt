@@ -58,8 +58,11 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** Loads a page from the endpoint belonging to the requested Home section. */
-    suspend fun loadHomePage(sectionId: String, page: Int): Pair<HomeFeedSection, Boolean> =
-        repository.getHomePage(sectionId, page)
+    suspend fun loadHomePage(sectionId: String, page: Int): Pair<HomeFeedSection, Boolean> {
+        val result = repository.getHomePage(sectionId, page)
+        _homeHasMore.value = _homeHasMore.value + (sectionId to result.second)
+        return result
+    }
 
     fun hasMore(sectionId: String): Boolean = _homeHasMore.value[sectionId] == true
 
