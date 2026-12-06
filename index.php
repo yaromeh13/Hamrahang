@@ -2510,6 +2510,9 @@ function buildDraft(table, full) {
   const gnr = genres.length
     ? genres.map(g => ({ id: Number(g.id) || 0, name: g.name || '', slug: g.slug || '' }))
     : (Array.isArray(meta.gnr) ? meta.gnr.map(id => ({ id: Number(id) || 0, name: '', slug: '' })) : []);
+  const modes = Array.isArray(full.modes) ? full.modes.map(m => ({
+    id: Number(m.id) || 0, name: m.name || '', slug: m.slug || ''
+  })) : [];
 
   // Media rows: meta exposes resolved file keys (id_img). Build full preview URLs.
   const media = mediaFromMeta(meta);
@@ -2524,6 +2527,7 @@ function buildDraft(table, full) {
     des     : (meta.des === undefined || meta.des === null) ? '' : String(meta.des),
     lan     : lan || '',
     gnr     : gnr,
+    modes   : modes,
     url     : full.url || '',
     rls     : meta.rls || '',
     act     : (meta.act === undefined || meta.act === null || meta.act === '') ? 1 : Number(meta.act),
@@ -3059,6 +3063,11 @@ function payloadToDraft(p) {
         ? { id: Number(g.id) || 0, name: g.name || '', slug: g.slug || '' }
         : { id: Number(g) || 0, name: '', slug: '' }
     ),
+    modes   : (Array.isArray(p.modes) ? p.modes : []).map(m =>
+      (m && typeof m === 'object')
+        ? { id: Number(m.id) || 0, name: m.name || '', slug: m.slug || '' }
+        : { id: Number(m) || 0, name: '', slug: '' }
+    ),
     url     : p.url || '',
     rls     : p.rd || '',
     act     : Number(p.act) || 0,
@@ -3206,6 +3215,7 @@ function emptyDraft(table, type) {
     des     : '',
     lan     : '',
     gnr     : [],
+    modes   : [],
     url     : '',
     rls     : '',
     act     : 1,
@@ -4791,6 +4801,35 @@ function genreRowHtml(d) {
   '</div>';
 }
 
+
+/** Chosen Modes as chips; persisted in item2mode for every supported item type. */
+function modeChipsHtml(d, displayOnly) {
+  if (!d.modes || !d.modes.length) return '<span class="chip is-empty">No Mode set</span>';
+  return d.modes.map(m =>
+    '<span class="chip">' + esc(m.name || ('#' + m.id)) +
+      (displayOnly ? '' :
+        '<button class="x" type="button" data-mode-del="' + esc(m.id) +
+        '" title="Remove" aria-label="Remove Mode ' + esc(m.name || m.id) + '">&times;</button>') +
+    '</span>'
+  ).join('');
+}
+
+/** Mode row mirrors the existing Genre picker and uses the cached server list. */
+function modeRowHtml(d) {
+  return '<div class="estep-row">' +
+    '<label>Moods / Modes</label>' +
+    '<div>' +
+      '<div class="artist-chips genre-chips" id="modeChips">' + modeChipsHtml(d, false) + '</div>' +
+      '<div class="genre-line" style="margin-top:9px">' +
+        '<input class="input" id="modeSearch" type="text" placeholder="Type a mood or mode name ..." spellcheck="false">' +
+        '<button class="btn btn-ghost icon-btn is-add" type="button" id="modeAdd" title="Add the pinned Mode" aria-label="Add Mode">+</button>' +
+      '</div>' +
+      '<div class="pick-list" id="modePicks"></div>' +
+      '<div class="hint" style="margin-top:6px">Choose one or more moods / modes. The list comes from the server and is cached for 30 days.</div>' +
+    '</div>' +
+  '</div>';
+}
+
 function lyricKndLabel(knd) {
   return knd === 'srt' ? 'subtitle' : 'lyric';
 }
@@ -5226,6 +5265,7 @@ function renderEditor() {
 
   steps +=
     genreRowHtml(d) +
+    modeRowHtml(d) +
     '<div class="estep-row">' +
       '<label for="fAct">Status (act)</label>' +
       '<div><select class="select" id="fAct">' + actOptions(d.act) + '</select>' +
@@ -5801,6 +5841,7 @@ async function submitItem(event) {
       body: x.body != null ? x.body : ''
     })),
     gnr    : d.gnr,
+    modes  : d.modes,
     artists: d.artists,
     albums : d.albums,
     videos : d.videos,
@@ -6049,7 +6090,9 @@ function renderSaved(p, res) {
       esc(d.des || '—') +
     '</span></div>' +
     '<div class="saved-cell" style="grid-column:1/-1"><b>Genres</b>' +
-      '<div class="artist-chips genre-chips" style="margin-top:3px">' + genreChipsHtml(d, true) + '</div></div>';
+      '<div class="artist-chips genre-chips" style="margin-top:3px">' + genreChipsHtml(d, true) + '</div></div>' +
+    '<div class="saved-cell" style="grid-column:1/-1"><b>Moods / Modes</b>' +
+      '<div class="artist-chips genre-chips" style="margin-top:3px">' + modeChipsHtml(d, true) + '</div></div>';
 
   // Live uses Owner (id_owner / source user), not Artists
   if (isLive) {
@@ -6291,6 +6334,8 @@ let albumSearchTimer  = null;
 let videoSearchTimer  = null;
 let genreSearchTimer  = null;
 let genrePinned       = null;   // exact match currently pinned in the list
+let modeSearchTimer   = null;
+let modePinned        = null;
 
 /**
  * Genre list : filtered LOCALLY against SN.gnr (from ha_gnr).
@@ -6598,6 +6643,82 @@ function renderGenrePicks(rows, query) {
   }).join('');
 }
 
+
+function modeSuggestions(query) {
+  const q = String(query || '').trim().toLowerCase();
+  if (!q) return Promise.resolve([]);
+  const score = m => {
+    const n = (m.name || '').toLowerCase();
+    const slug = (m.slug || '').toLowerCase();
+    if (n === q || slug === q) return 0;
+    if (n.indexOf(q) === 0 || slug.indexOf(q) === 0) return 1;
+    return 2;
+  };
+  return Promise.resolve(taxModes()
+    .filter(m => (m.name && m.name.toLowerCase().indexOf(q) !== -1) ||
+                 (m.slug && m.slug.toLowerCase().indexOf(q) !== -1))
+    .sort((a, b) => score(a) - score(b) || String(a.name).localeCompare(String(b.name))));
+}
+
+function addMode(m) {
+  if (!m || !m.id || !state.item) return false;
+  if (!state.item.modes) state.item.modes = [];
+  if (state.item.modes.some(x => x.id === m.id)) return false;
+  collectDraft();
+  state.item.modes.push({ id: m.id, name: m.name || ('#' + m.id), slug: m.slug || '' });
+  const chips = $('#modeChips');
+  if (chips) chips.innerHTML = modeChipsHtml(state.item, false);
+  const input = $('#modeSearch'), picks = $('#modePicks');
+  if (input) input.value = '';
+  if (picks) picks.innerHTML = '';
+  modePinned = null;
+  if (input) input.focus();
+  return true;
+}
+
+function renderModePicks(rows, query) {
+  const box = $('#modePicks');
+  if (!box) return;
+  if (!rows) {
+    box.innerHTML = '<div class="hint">The Mode list is not available right now.</div>';
+    return;
+  }
+  const have = (state.item.modes || []).map(m => m.id);
+  const fresh = rows.filter(m => have.indexOf(m.id) === -1);
+  modePinned = fresh.find(m => (m.name || '').toLowerCase() === query.toLowerCase() ||
+    (m.slug || '').toLowerCase() === query.toLowerCase()) || null;
+  if (!fresh.length) {
+    box.innerHTML = '<div class="hint">' +
+      (query ? 'No Mode matches "' + esc(query) + '".' : 'All Modes are already attached.') + '</div>';
+    return;
+  }
+  box.innerHTML = fresh.slice(0, 8).map(m => {
+    const on = modePinned && modePinned.id === m.id;
+    return '<button class="pick' + (on ? ' is-on' : '') + '" type="button" data-mode-pick="' +
+      esc(m.id) + '" data-name="' + esc(m.name) + '" data-slug="' + esc(m.slug) + '">' +
+      '<b>' + esc(m.name) + '</b>' +
+      (m.slug ? '<span class="rid">' + esc(m.slug) + '</span>' : '') +
+      (on ? '<span class="rid pin-flag">pinned</span>' : '') +
+    '</button>';
+  }).join('');
+}
+
+function commitMode() {
+  const input = $('#modeSearch');
+  const q = input ? input.value.trim() : '';
+  if (modePinned) { addMode(modePinned); return; }
+  const first = $('#modePicks .pick');
+  if (first) {
+    addMode({
+      id: Number(first.getAttribute('data-mode-pick')),
+      name: first.getAttribute('data-name') || '',
+      slug: first.getAttribute('data-slug') || ''
+    });
+    return;
+  }
+  if (q) setItemStatus('Type a Mode and pick a match first.', 'warn');
+}
+
 function bindEditor() {
   const form = $('#itemForm');
   if (form) form.addEventListener('submit', submitItem);
@@ -6729,6 +6850,26 @@ function bindEditor() {
   });
   const gAdd = $('#genreAdd');
   if (gAdd) gAdd.addEventListener('click', commitGenre);
+
+  // Mode type-ahead uses the same local taxonomy cache as Genre.
+  const mSearch = $('#modeSearch');
+  if (mSearch) mSearch.addEventListener('input', () => {
+    clearTimeout(modeSearchTimer);
+    const q = mSearch.value.trim();
+    if (!q) { const box = $('#modePicks'); if (box) box.innerHTML = ''; modePinned = null; return; }
+    modeSearchTimer = setTimeout(async () => {
+      const box = $('#modePicks');
+      if (box) box.innerHTML = '<div class="hint">Filtering ...</div>';
+      const rows = await modeSuggestions(q);
+      if (!$('#modeSearch') || $('#modeSearch').value.trim() !== q) return;
+      renderModePicks(rows, q);
+    }, 120);
+  });
+  if (mSearch) mSearch.addEventListener('keydown', event => {
+    if (event.key === 'Enter') { event.preventDefault(); commitMode(); }
+  });
+  const mAdd = $('#modeAdd');
+  if (mAdd) mAdd.addEventListener('click', commitMode);
 
   bindMediaEditor();
   bindSourcesEditor();
@@ -7647,6 +7788,25 @@ function handleZoneClick(event) {
       id  : Number(genrePick.getAttribute('data-genre-pick')),
       name: genrePick.getAttribute('data-name') || '',
       slug: genrePick.getAttribute('data-slug') || ''
+    });
+    return;
+  }
+
+  const modeDel = t.closest('[data-mode-del]');
+  if (modeDel && state.item) {
+    const id = Number(modeDel.getAttribute('data-mode-del'));
+    state.item.modes = (state.item.modes || []).filter(m => m.id !== id);
+    const box = $('#modeChips');
+    if (box) box.innerHTML = modeChipsHtml(state.item, false);
+    return;
+  }
+
+  const modePick = t.closest('[data-mode-pick]');
+  if (modePick && state.item) {
+    addMode({
+      id: Number(modePick.getAttribute('data-mode-pick')),
+      name: modePick.getAttribute('data-name') || '',
+      slug: modePick.getAttribute('data-slug') || ''
     });
     return;
   }
