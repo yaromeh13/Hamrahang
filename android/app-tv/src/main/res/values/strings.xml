@@ -150,6 +150,8 @@
     <string name="clean_recent">Clear Recently Played</string>
     <string name="clean_search">Clear Search History</string>
     <string name="clean_favorites">Clear Favorites</string>
+    <string name="clean_taxonomy">Refresh Genre, Mode and Language cache</string>
+    <string name="clean_taxonomy_success">Genre, Mode and Language data refreshed.</string>
 
     <!-- Splash screen -->
     <string name="splash_error_connection">Unable to connect to the server</string>
