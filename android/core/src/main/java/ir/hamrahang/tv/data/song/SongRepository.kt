@@ -102,7 +102,7 @@ class SongRepository {
         return try {
 
             // The song endpoint is shared with podcasts; keep this repository song-only.
-            val dto = ApiClient.api.getTopSongs().filter { it.meta?.type != "podcast" }
+            val dto = ApiClient.api.getTopSongs(type = "song")
 
             dto.forEach { song ->
                 song.artists?.forEach { DatabaseUpdater.artist.syncMini(it.toArtistDto()) }
@@ -133,7 +133,8 @@ class SongRepository {
         val response = try {
             ApiClient.api.getTopSongs(
                 pageNumber = page,
-                perPage = pageSize
+                perPage = pageSize,
+                type = "song"
             )
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -165,7 +166,7 @@ class SongRepository {
     suspend fun getLatestSongsPage(page: Int, pageSize: Int = PageResult.PAGE_SIZE): SongPageResult {
         require(page >= 1)
         val response = try {
-            ApiClient.api.getLatestSongs(pageNumber = page, perPage = pageSize)
+            ApiClient.api.getLatestSongs(pageNumber = page, perPage = pageSize, type = "song")
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
@@ -186,7 +187,7 @@ class SongRepository {
     suspend fun getLatestSongs(): List<Song> {
         return try {
             // The song endpoint is shared with podcasts; keep this repository song-only.
-            val dto = ApiClient.api.getLatestSongs().filter { it.meta?.type != "podcast" }
+            val dto = ApiClient.api.getLatestSongs(type = "song")
 
             dto.forEach { song ->
                 song.artists?.forEach { DatabaseUpdater.artist.syncMini(it.toArtistDto()) }
