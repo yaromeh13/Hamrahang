@@ -4,7 +4,7 @@ import android.content.Context
 import android.graphics.drawable.GradientDrawable
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
-import ir.hamrahang.core.ui.DialogAppearance
+import ir.hamrahang.tv.ui.DialogAppearance
 
 /** Mobile renderer for the shared Core dialog appearance. */
 object AppDialogStyle {
