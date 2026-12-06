@@ -61,11 +61,13 @@ class MediaListAdapter(
             binding.artwork.setImageResource(ir.hamrahang.core.R.drawable.ic_plus)
             binding.artwork.imageTintList = android.content.res.ColorStateList.valueOf(0xFFFFFFFF.toInt())
             binding.artwork.scaleType = android.widget.ImageView.ScaleType.CENTER
-            binding.artwork.background = placeholder
+            binding.artwork.background = (placeholder as? android.graphics.drawable.LayerDrawable)
+                ?.takeIf { it.numberOfLayers > 0 }?.getDrawable(0) ?: placeholder
             binding.artwork.clipToOutline = circle
         } else {
             binding.artwork.imageTintList = null
             binding.artwork.background = null
+            binding.artwork.scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
             CardPlaceholders.loadArtwork(
                 binding.artwork,
                 card.image,
