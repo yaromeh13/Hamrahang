@@ -9,6 +9,7 @@
     <string name="trending">پر بازدید</string>
 
     <string name="search_hint">جستجو کنید</string>
+    <string name="search_clear_input">پاک کردن متن جستجو</string>
     <string name="search_history">جست‌وجوهای اخیر</string>
     <string name="search_history_empty">جست‌وجوهای اخیر شما اینجا نمایش داده می‌شوند.</string>
     <string name="search_history_remove">حذف جست‌وجوی %1$s</string>
