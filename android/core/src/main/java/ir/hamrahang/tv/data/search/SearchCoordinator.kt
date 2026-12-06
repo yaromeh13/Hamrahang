@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.currentCoroutineContext
 
 /**
  * UI-independent state and orchestration for the shared Mobile and TV Search screens.
@@ -136,7 +137,7 @@ class SearchCoordinator(
                 if (isCurrent(term, token)) {
                     mutableState.update { it.copy(pageLoading = it.pageLoading - type) }
                 }
-                pageJobs.remove(type)
+                if (pageJobs[type] === currentCoroutineContext()[Job]) pageJobs.remove(type)
             }
         }
     }
@@ -206,7 +207,7 @@ class SearchCoordinator(
         liveJob?.cancel()
         contentJob = null
         liveJob = null
-        pageJobs.values.forEach(Job::cancel)
+        pageJobs.values.forEach { it.cancel() }
         pageJobs.clear()
     }
 
