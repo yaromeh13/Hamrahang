@@ -165,4 +165,6 @@
     <string name="tv_remote_paired">%1$s جفت شد</string>
     <string name="library_empty">موردی در این دسته وجود ندارد.</string>
     <string name="settings_search_auto_pagination">صفحه‌بندی خودکار جستجو</string>
+    <string name="lyrics_settings_title">تنظیمات متن ترانه</string>
+    <string name="lyrics_settings_apply">اعمال</string>
 </resources>
