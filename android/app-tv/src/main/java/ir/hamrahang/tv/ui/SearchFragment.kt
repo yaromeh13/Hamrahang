@@ -234,7 +234,6 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
                 ).apply { marginEnd = margin }
                 layoutParams = params
                 isFocusable = false
-                isSelected = false
             }
             val label = TextView(requireContext()).apply {
                 text = term
@@ -249,9 +248,6 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
                 setOnClickListener {
                     view?.findViewById<EditText>(R.id.searchInput)?.setText(term)
                     submitSearch(term)
-                }
-                setOnFocusChangeListener { _, focused ->
-                    chip.isSelected = focused || chip.hasFocus()
                 }
                 setOnKeyListener { _, keyCode, event ->
                     if (event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_CENTER) {
@@ -274,9 +270,6 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
                 setOnClickListener {
                     SearchHistoryStore.remove(requireContext(), term)
                     renderHistory()
-                }
-                setOnFocusChangeListener { _, focused ->
-                    chip.isSelected = focused || chip.hasFocus()
                 }
             }
             chip.addView(label)
