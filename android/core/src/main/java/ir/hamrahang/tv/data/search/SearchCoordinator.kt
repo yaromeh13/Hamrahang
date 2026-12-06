@@ -3,6 +3,7 @@ package ir.hamrahang.tv.data.search
 import ir.hamrahang.tv.data.live.LiveItem
 import ir.hamrahang.tv.data.live.LiveRepository
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -103,7 +104,7 @@ class SearchCoordinator(
             )
         }
 
-        pageJobs[type] = scope.launch {
+        pageJobs[type] = scope.launch(start = CoroutineStart.LAZY) {
             try {
                 if (type == LIVE_TYPE) {
                     val response = liveRepository.searchPage(term, page)
@@ -182,7 +183,7 @@ class SearchCoordinator(
                     current.copy(
                         lives = response.items,
                         hasMore = current.hasMore + (LIVE_TYPE to response.hasMore),
-                        nextPage = current.nextPage + (LIVE_TYPE to 2)
+                        nextPage = current.nextPage + (LIVE_TYPE to (SearchApiContract.FIRST_PAGE + 1))
                     )
                 }
             } catch (cancelled: CancellationException) {
