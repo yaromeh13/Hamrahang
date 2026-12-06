@@ -19,18 +19,15 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent">
 
-        <LinearLayout
+        <FrameLayout
             android:id="@+id/searchInputRow"
             android:layout_width="match_parent"
-            android:layout_height="60dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:layout_height="60dp">
 
             <EditText
                 android:id="@+id/searchInput"
-                android:layout_width="0dp"
-                android:layout_height="60dp"
-                android:layout_weight="1"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
                 android:background="@drawable/bg_search_input"
                 android:textColor="#FFFFFF"
                 android:textColorHint="#AAAAAA"
@@ -40,25 +37,26 @@
                 android:focusable="true"
                 android:focusableInTouchMode="true"
                 android:paddingStart="20dp"
-                android:paddingEnd="20dp"
+                android:paddingEnd="68dp"
                 android:imeOptions="actionSearch"
                 android:inputType="text" />
 
             <TextView
                 android:id="@+id/searchClear"
-                android:layout_width="56dp"
-                android:layout_height="56dp"
-                android:layout_marginStart="10dp"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_gravity="end|center_vertical"
+                android:layout_marginEnd="6dp"
                 android:background="@drawable/bg_detail_play"
                 android:gravity="center"
                 android:text="×"
                 android:textColor="#FFFFFF"
-                android:textSize="30sp"
+                android:textSize="28sp"
                 android:contentDescription="@string/search_clear_input"
                 android:focusable="true"
                 android:clickable="true"
                 android:visibility="gone" />
-        </LinearLayout>
+        </FrameLayout>
 
         <LinearLayout
             android:id="@+id/searchDiscoveryPanel"
