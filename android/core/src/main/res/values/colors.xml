@@ -8,4 +8,11 @@
     <color name="library_shortcut_playlist">#514264</color>
     <color name="library_shortcut_album">#6B5533</color>
     <color name="library_shortcut_live">#6A3555</color>
+    <color name="dialog_background">#202027</color>
+    <color name="dialog_title">#FFFFFF</color>
+    <color name="dialog_message">#D0D0D6</color>
+    <color name="dialog_positive">#BB231A</color>
+    <color name="dialog_negative">#BFC0C8</color>
+    <color name="dialog_stroke">#2FFFFFFF</color>
+    <color name="dialog_focus_background">#33BB231A</color>
 </resources>

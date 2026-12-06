@@ -60,7 +60,7 @@ This document governs `:app-tv`, and the shared behavior of `:core` as the TV ap
 
 ### Module rules
 
-- `:core` must not depend on `:app-tv` or `:app-mobile`, or on their screens, widgets, Android Views, image-loading adapters or resources. The apps depend on `:core`.
+- `:core` must not depend on `:app-tv` or `:app-mobile`, or on their screens, widgets, Android Views, image-loading adapters or app-owned resources. The apps depend on `:core`; shared Android library resources may be owned by Core and consumed by both apps.
 - `:core` owns shared artwork URL resolution, the semantic content-to-placeholder contract (`MediaPlaceholderKey` and `ContentType.toMediaPlaceholderKey()`), and the actual shared media icon/placeholder drawable assets. Each consuming app owns its UI renderer: mapping the shared semantic key to a Core drawable, image loading, tint, crop, size, and placement. Shared code must not depend on either app's Views or rendering classes.
 - Shared repositories return domain/data models, never app-specific presentation models. Home-feed content groups belong in `:core`; TV row/adapter models such as `ContentRow` belong in `:app-tv`, and mobile maps the shared feed to its own presentation model.
 - Leanback, Hero and D-pad/remote navigation stay in `:app-tv`; the mobile application does not use them.
@@ -71,11 +71,11 @@ This document governs `:app-tv`, and the shared behavior of `:core` as the TV ap
 
 ### Shared dialog appearance
 
-- Shared dialog appearance tokens are owned by Core in `android/core/src/main/java/ir/hamrahang/tv/ui/DialogAppearance.kt`. Core owns only semantic colors and dimensions; it must not depend on Android Views, app resources, or either application module.
-- Each app renders those shared values locally: mobile uses `AppDialogStyle` in `android/app-mobile/`; TV uses `TvDialogStyle` in `android/app-tv/`.
-- Keep touch sizing and presentation in Mobile. Keep D-pad focusability, visible focus feedback, and initial button focus in TV. Core must not own either interaction model.
-- Dialog content, actions, cancellation behavior, and lifecycle remain owned by the screen or feature that creates the dialog.
-- Standard dialogs must use the renderer belonging to their app rather than duplicating shared colors, radius, or border values.
+- Core is the single source of truth for shared dialog presentation resources: colors in `android/core/src/main/res/values/colors.xml`, dimensions in `values/dimens.xml`, text styles in `values/styles.xml`, and the common dialog background drawable in `drawable/bg_dialog.xml`.
+- Shared dialog wording belongs in Core's English and Persian `strings.xml` files when the same concept is used by both apps. Keep TV-only wording (such as remote pairing and lyrics-specific controls) in `:app-tv`, and mobile-only wording in `:app-mobile`.
+- Mobile renders the shared resources through `AppDialogStyle`; TV renders them through `TvDialogStyle`. Keep touch presentation in Mobile and D-pad focusability, visible focus feedback, and initial button focus in TV.
+- Dialog content, actions, cancellation behavior, and lifecycle remain owned by the screen or feature that creates the dialog. Core resources must not introduce dependencies on either app's Views, Activities, Fragments, or interaction model.
+- Standard dialogs must consume Core resources rather than duplicating shared colors, dimensions, text styles, or background definitions in app modules.
 
 ### Build
 
@@ -1206,6 +1206,8 @@ The Android TV app can be a playback target for the Hamrahang mobile app. The co
 - Shared section-title keys use the approved title vocabulary and exact spelling/capitalization, such as `Latest_albums`, `Latest_podcasts`, `Top_songs`, and `Promoted`. Do not add a `section_` prefix or create a second alias for an existing shared title.
 - When a title is needed by both apps, add or reuse its Core key first, then update both consumers to reference that key. Do not introduce parallel mobile and TV title definitions.
 - Keep non-title, app-specific strings in the owning app unless the same concept is demonstrably shared by both apps. This policy does not require moving every app string into Core.
+- Shared dialog action/content strings used by both apps (for example, clearing Search history and the common Cancel action) belong in Core's English and Persian resources. Reference them from Kotlin through `ir.hamrahang.core.R.string` and from XML through the merged `@string` name; do not keep duplicate app-local copies.
+- Shared dialog colors, dimensions, text styles and background drawable belong in Core resources. App modules retain only their interaction-specific renderers; TV-only dialog labels remain in TV resources.
 - Before adding a title, inspect the existing Core English and Persian resources for a semantically equivalent key and reuse it where possible. Preserve the established displayed wording unless the product requirement explicitly changes it.
 
 ### TV-specific localization boundary
