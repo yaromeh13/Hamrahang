@@ -55,6 +55,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         refresh()
     }
 
+    /** Loads the next remote Top Songs page for the shared See All screen. */
+    suspend fun loadTopSongsPage(page: Int): Pair<HomeFeedSection, Boolean> =
+        repository.getTopSongsPage(page)
+
     fun refresh() {
         job?.cancel()
         _data.value = HomeData()
