@@ -160,6 +160,28 @@ class SongRepository {
         )
     }
 
+    /** Fetches one ordered page from /song/latest; Podcast records are excluded by the API. */
+    suspend fun getLatestSongsPage(page: Int, pageSize: Int = 20): SongPageResult {
+        require(page >= 1)
+        val response = try {
+            ApiClient.api.getLatestSongs(pageNumber = page, perPage = pageSize)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            if (page != 1) throw error
+            val cached = getLatestSongs()
+            return SongPageResult(cached.take(pageSize), cached.size > pageSize)
+        }
+        val hasMore = response.size > pageSize
+        val items = response.take(pageSize)
+        items.forEach { song ->
+            song.artists?.forEach { DatabaseUpdater.artist.syncMini(it.toArtistDto()) }
+            DatabaseUpdater.syncParents(song.parents ?: emptyList())
+        }
+        items.forEach { DatabaseUpdater.song.syncMini(it) }
+        return SongPageResult(getByIds(items.mapNotNull { it.id }), hasMore)
+    }
+
     suspend fun getLatestSongs(): List<Song> {
         return try {
             // The song endpoint is shared with podcasts; keep this repository song-only.
