@@ -1414,16 +1414,16 @@ class PlayerFragment : Fragment(R.layout.fragment_player) {
                     cornerRadius = 8.dp.toFloat()
                 }
                 clipToOutline = true
-                setImageResource(R.drawable.ic_general)
+                setImageResource(ir.hamrahang.core.R.drawable.ic_general)
             }
             val thumbUrl = sourceOwnerThumbUrl(ownerWithThumb)
             if (!thumbUrl.isNullOrBlank()) {
                 Glide.with(ownerImage)
                     .load(thumbUrl)
                     .transform(CenterCrop(), RoundedCorners(8.dp))
-                    .placeholder(R.drawable.ic_general)
-                    .error(R.drawable.ic_general)
-                    .fallback(R.drawable.ic_general)
+                    .placeholder(ir.hamrahang.core.R.drawable.ic_general)
+                    .error(ir.hamrahang.core.R.drawable.ic_general)
+                    .fallback(ir.hamrahang.core.R.drawable.ic_general)
                     .into(ownerImage)
             }
             row.addView(ownerImage)

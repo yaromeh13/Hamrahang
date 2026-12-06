@@ -45,11 +45,11 @@ class HeroMetaBinder() {
             formatCompactCount(meta.lik)
         )
 
-        addItem(container, R.drawable.ic_language, meta.lan)
+        addItem(container, ir.hamrahang.core.R.drawable.ic_language, meta.lan)
 
         addItem(
             container,
-            R.drawable.ic_language,
+            ir.hamrahang.core.R.drawable.ic_language,
             meta.gnr?.takeIf { it.isNotEmpty() }?.joinToString(" • ")
         )
     }
