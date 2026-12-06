@@ -1,38 +1,35 @@
 package ir.hamrahang.app.ui
 
 import android.content.Context
-import android.graphics.drawable.GradientDrawable
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
-import ir.hamrahang.tv.ui.DialogAppearance
+import androidx.core.content.ContextCompat
 
-/** Mobile renderer for the shared Core dialog appearance. */
+/** Mobile renderer for shared Core dialog resources. */
 object AppDialogStyle {
     fun apply(
         dialog: AlertDialog,
         context: Context,
-        positiveColor: Int = DialogAppearance.positiveColor
+        positiveColor: Int? = null
     ) {
         dialog.setOnShowListener {
-            val density = context.resources.displayMetrics.density
-            val background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                setColor(DialogAppearance.backgroundColor)
-                cornerRadius = DialogAppearance.cornerRadiusDp * density
-                setStroke(
-                    (DialogAppearance.strokeWidthDp * density).toInt().coerceAtLeast(1),
-                    DialogAppearance.strokeColor
+            dialog.window?.setBackgroundDrawableResource(ir.hamrahang.core.R.drawable.bg_dialog)
+
+            dialog.findViewById<TextView>(androidx.appcompat.R.id.alertTitle)
+                ?.setTextAppearance(context, ir.hamrahang.core.R.style.HamrahangDialogTitle)
+            dialog.findViewById<TextView>(android.R.id.message)
+                ?.setTextAppearance(context, ir.hamrahang.core.R.style.HamrahangDialogMessage)
+
+            dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.apply {
+                setTextAppearance(context, ir.hamrahang.core.R.style.HamrahangDialogNegativeButton)
+                setTextColor(ContextCompat.getColor(context, ir.hamrahang.core.R.color.dialog_negative))
+            }
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.apply {
+                setTextAppearance(context, ir.hamrahang.core.R.style.HamrahangDialogPositiveButton)
+                setTextColor(
+                    positiveColor ?: ContextCompat.getColor(context, ir.hamrahang.core.R.color.dialog_positive)
                 )
             }
-            dialog.window?.setBackgroundDrawable(background)
-            dialog.findViewById<TextView>(androidx.appcompat.R.id.alertTitle)
-                ?.setTextColor(DialogAppearance.titleColor)
-            dialog.findViewById<TextView>(android.R.id.message)
-                ?.setTextColor(DialogAppearance.messageColor)
-            dialog.getButton(AlertDialog.BUTTON_NEGATIVE)
-                ?.setTextColor(DialogAppearance.negativeColor)
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-                ?.setTextColor(positiveColor)
         }
     }
 }
