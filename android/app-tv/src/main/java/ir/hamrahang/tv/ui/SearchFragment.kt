@@ -75,6 +75,12 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
         searchRetry = view.findViewById(R.id.searchRetry)
         view.findViewById<View>(R.id.searchHistoryClear).setOnClickListener { confirmClearHistory() }
         searchRetry.setOnClickListener { viewModel.retryInitial() }
+        searchRetry.setOnKeyListener { _, keyCode, event ->
+            if (event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
+                focusFirstResult()
+                true
+            } else false
+        }
         val tabResult = view.findViewById<TextView>(R.id.tabResult)
         tabs = listOf(
             tabResult,
@@ -137,7 +143,7 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
             }
             tab.setOnKeyListener { _, keyCode, event ->
                 if (event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
-                    if (rows.adapter?.itemCount == 0 && searchRetry.visibility == View.VISIBLE) {
+                    if (searchRetry.visibility == View.VISIBLE) {
                         searchRetry.requestFocus()
                     } else {
                         focusFirstResult()
@@ -309,7 +315,9 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
         }
         searchFeedback.visibility = if (message == null) View.GONE else View.VISIBLE
         if (message != null) searchStatus.setText(message)
-        searchRetry.visibility = if (contentFailed || liveFailed) View.VISIBLE else View.GONE
+        searchRetry.visibility = if ((contentFailed || liveFailed) && !contentLoading && !liveLoading) {
+            View.VISIBLE
+        } else View.GONE
     }
 
     private fun buildCategories(
