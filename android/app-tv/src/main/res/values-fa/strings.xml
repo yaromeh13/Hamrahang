@@ -9,6 +9,18 @@
     <string name="trending">پر بازدید</string>
 
     <string name="search_hint">جستجو کنید</string>
+    <string name="search_history">جست‌وجوهای اخیر</string>
+    <string name="search_history_empty">جست‌وجوهای اخیر شما اینجا نمایش داده می‌شوند.</string>
+    <string name="search_history_clear_all">پاک‌کردن همه</string>
+    <string name="search_history_clear_confirm">همه تاریخچه جست‌وجو پاک شود؟</string>
+    <string name="search_history_remove">حذف جست‌وجوی %1$s</string>
+    <string name="search_loading">در حال جست‌وجو…</string>
+    <string name="search_loading_more">در حال دریافت نتایج بیشتر…</string>
+    <string name="search_no_results">نتیجه‌ای پیدا نشد.</string>
+    <string name="search_failed">جست‌وجو انجام نشد. دوباره تلاش کنید.</string>
+    <string name="search_partial_failed">دریافت بخشی از نتایج ناموفق بود. دوباره تلاش کنید.</string>
+    <string name="search_page_failed">دریافت نتایج بیشتر انجام نشد. برای تلاش مجدد Retry را انتخاب کنید.</string>
+    <string name="search_retry">تلاش مجدد</string>
     <string name="live_search_hint">جستجو در پخش زنده</string>
     <string name="live_search_submit">جستجو</string>
     <string name="live_search_clear">پاک کردن جست‌وجو</string>
