@@ -1,5 +1,6 @@
 package ir.hamrahang.tv.data.musicvideo
 
+import ir.hamrahang.tv.data.PageResult
 import ir.hamrahang.tv.data.artist.ArtistRepository
 import ir.hamrahang.tv.data.local.DatabaseProvider
 import ir.hamrahang.tv.data.local.DatabaseUpdater
@@ -71,6 +72,38 @@ class MusicVideoRepository {
         topCache = result
         topCacheAt = now
         return result
+    }
+
+    suspend fun getTopMusicVideosPage(page: Int, pageSize: Int = PageResult.PAGE_SIZE): PageResult<MusicVideo> =
+        getPagedMusicVideos(page, pageSize, top = true)
+
+    suspend fun getLatestMusicVideosPage(page: Int, pageSize: Int = PageResult.PAGE_SIZE): PageResult<MusicVideo> =
+        getPagedMusicVideos(page, pageSize, top = false)
+
+    private suspend fun getPagedMusicVideos(
+        page: Int,
+        pageSize: Int,
+        top: Boolean
+    ): PageResult<MusicVideo> {
+        require(page >= 1)
+        val response = try {
+            val request = if (top) ApiClient.api.getTopVideos(
+                pageNumber = page, perPage = pageSize, type = "musicvideo"
+            ) else ApiClient.api.getLatestVideos(
+                pageNumber = page, perPage = pageSize, type = "musicvideo"
+            )
+            request
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            if (page != 1) throw error
+            val cached = if (top) getTopMusicVideos() else getLatestMusicVideos()
+            return PageResult(cached.take(pageSize), cached.size > pageSize)
+        }
+        val hasMore = response.size > pageSize
+        val items = response.take(pageSize)
+        sync(items)
+        return PageResult(getByIds(items.mapNotNull { it.id }), hasMore)
     }
 
     suspend fun getLatestMusicVideos(): List<MusicVideo> {

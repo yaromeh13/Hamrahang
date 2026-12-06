@@ -1,5 +1,6 @@
 package ir.hamrahang.tv.data.song
 
+import ir.hamrahang.tv.data.PageResult
 import ir.hamrahang.tv.data.artist.ArtistRepository
 import ir.hamrahang.tv.data.local.DatabaseProvider
 import ir.hamrahang.tv.data.local.DatabaseUpdater
@@ -127,7 +128,7 @@ class SongRepository {
     }
 
     /** Fetches one 20-item Top Songs page; the API's extra row only signals hasMore. */
-    suspend fun getTopSongsPage(page: Int, pageSize: Int = 20): SongPageResult {
+    suspend fun getTopSongsPage(page: Int, pageSize: Int = PageResult.PAGE_SIZE): SongPageResult {
         require(page >= 1)
         val response = try {
             ApiClient.api.getTopSongs(
@@ -158,6 +159,28 @@ class SongRepository {
             items = getByIds(pageItems.mapNotNull { it.id }),
             hasMore = hasMore
         )
+    }
+
+    /** Fetches one ordered page from /song/latest; Podcast records are excluded by the API. */
+    suspend fun getLatestSongsPage(page: Int, pageSize: Int = PageResult.PAGE_SIZE): SongPageResult {
+        require(page >= 1)
+        val response = try {
+            ApiClient.api.getLatestSongs(pageNumber = page, perPage = pageSize)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            if (page != 1) throw error
+            val cached = getLatestSongs()
+            return SongPageResult(cached.take(pageSize), cached.size > pageSize)
+        }
+        val hasMore = response.size > pageSize
+        val items = response.take(pageSize)
+        items.forEach { song ->
+            song.artists?.forEach { DatabaseUpdater.artist.syncMini(it.toArtistDto()) }
+            DatabaseUpdater.syncParents(song.parents ?: emptyList())
+        }
+        items.forEach { DatabaseUpdater.song.syncMini(it) }
+        return SongPageResult(getByIds(items.mapNotNull { it.id }), hasMore)
     }
 
     suspend fun getLatestSongs(): List<Song> {

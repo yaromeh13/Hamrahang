@@ -9744,12 +9744,27 @@ $stmt->execute();*/
     //ORDER BY artist_flw DESC
         if ($Q1 === 'top') {
             $artists_obj = [];
-            $sql_artist = "
-                SELECT *
-                FROM artist
-                WHERE artist_act != 0
-                LIMIT 21
-            ";
+            if (isset($_REQUEST['page'])) {
+                $page = max(1, min((int)$_REQUEST['page'], 100000));
+                $pageSize = isset($_REQUEST['per_page'])
+                    ? max(1, min((int)$_REQUEST['per_page'], 20))
+                    : 20;
+                $offset = ($page - 1) * $pageSize;
+                $sql_artist = "
+                    SELECT *
+                    FROM artist
+                    WHERE artist_act != 0
+                    ORDER BY artist.id_artist ASC
+                    LIMIT " . ($pageSize + 1) . " OFFSET " . $offset . "
+                ";
+            } else {
+                $sql_artist = "
+                    SELECT *
+                    FROM artist
+                    WHERE artist_act != 0
+                    LIMIT 21
+                ";
+            }
             $result_artist = $conn->query($sql_artist);
             if ($result_artist) {
                 while ($row_artist = $result_artist->fetch_assoc()) {
@@ -10243,13 +10258,28 @@ $stmt->execute();*/
         }
     
         $albums_obj = [];
-        $sql_album = "
-            SELECT *
-            FROM album
-            WHERE $QACT
-            ORDER BY album.album_rd DESC, album.album_act DESC, album.id_album DESC
-            LIMIT 40
-        ";
+        if (isset($_REQUEST['page'])) {
+            $page = max(1, min((int)$_REQUEST['page'], 100000));
+            $pageSize = isset($_REQUEST['per_page'])
+                ? max(1, min((int)$_REQUEST['per_page'], 20))
+                : 20;
+            $offset = ($page - 1) * $pageSize;
+            $sql_album = "
+                SELECT *
+                FROM album
+                WHERE $QACT
+                ORDER BY album.album_rd DESC, album.album_act DESC, album.id_album DESC
+                LIMIT " . ($pageSize + 1) . " OFFSET " . $offset . "
+            ";
+        } else {
+            $sql_album = "
+                SELECT *
+                FROM album
+                WHERE $QACT
+                ORDER BY album.album_rd DESC, album.album_act DESC, album.id_album DESC
+                LIMIT 40
+            ";
+        }
         $result_album = $conn->query($sql_album);
         if ($result_album && $result_album->num_rows > 0) {
             while ($row_album = $result_album->fetch_assoc()) {
@@ -10738,10 +10768,8 @@ $stmt->execute();*/
                 ? max(1, min((int)$_REQUEST['per_page'], 20))
                 : 20;
             $offset = ($page - 1) * $pageSize;
-            // Paged Top Songs is song-only; Podcast uses its own Home section.
-            $songTypeFilter = ($Q1 === 'top')
-                ? " AND COALESCE(CASE WHEN JSON_VALID(song.song_data) THEN JSON_UNQUOTE(JSON_EXTRACT(song.song_data, '$.typ')) ELSE '0' END, '0') != '2'"
-                : "";
+            // Paged Home song feeds are song-only; Podcasts remain Room-backed.
+            $songTypeFilter = " AND COALESCE(CASE WHEN JSON_VALID(song.song_data) THEN JSON_UNQUOTE(JSON_EXTRACT(song.song_data, '$.typ')) ELSE '0' END, '0') != '2'";
             $sql_song = "
                 SELECT *
                 FROM song
@@ -11062,16 +11090,39 @@ $stmt->execute();*/
         }
     
         $new_videos_obj = [];
-        $sql_video = "
-            SELECT *
-            FROM video
-            WHERE $QACT
-            ORDER BY
-                video.video_rd DESC,
-                video.video_act DESC,
-                video.id_video DESC
-            LIMIT 40
-        ";
+        if (isset($_REQUEST['page'])) {
+            $page = max(1, min((int)$_REQUEST['page'], 100000));
+            $pageSize = isset($_REQUEST['per_page'])
+                ? max(1, min((int)$_REQUEST['per_page'], 20))
+                : 20;
+            $offset = ($page - 1) * $pageSize;
+            $type = isset($_REQUEST['type']) ? strtolower(trim((string)$_REQUEST['type'])) : '';
+            $videoTypeFilter = '';
+            if ($type === 'video') {
+                $videoTypeFilter = " AND CASE WHEN JSON_VALID(video.video_data) THEN JSON_UNQUOTE(JSON_EXTRACT(video.video_data, '$.typ')) ELSE '0' END = '2'";
+            } elseif ($type === 'musicvideo') {
+                $videoTypeFilter = " AND COALESCE(CASE WHEN JSON_VALID(video.video_data) THEN JSON_UNQUOTE(JSON_EXTRACT(video.video_data, '$.typ')) ELSE '0' END, '0') != '2'";
+            }
+            $sql_video = "
+                SELECT *
+                FROM video
+                WHERE $QACT
+                  $videoTypeFilter
+                ORDER BY video.video_rd DESC, video.video_act DESC, video.id_video DESC
+                LIMIT " . ($pageSize + 1) . " OFFSET " . $offset . "
+            ";
+        } else {
+            $sql_video = "
+                SELECT *
+                FROM video
+                WHERE $QACT
+                ORDER BY
+                    video.video_rd DESC,
+                    video.video_act DESC,
+                    video.id_video DESC
+                LIMIT 40
+            ";
+        }
         $result_video = $conn->query($sql_video);
         if ($result_video && $result_video->num_rows > 0) {
             while ($row_video = $result_video->fetch_assoc()) {

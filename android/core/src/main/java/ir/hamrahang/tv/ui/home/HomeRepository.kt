@@ -190,6 +190,42 @@ class HomeRepository(
         ) to result.hasMore
     }
 
+    /** Source-aware Home paging. Each section keeps its own endpoint, type filter and API order. */
+    suspend fun getHomePage(sectionId: String, page: Int): Pair<HomeFeedSection, Boolean> {
+        require(page >= 1)
+        return when (sectionId) {
+            "home_song" -> {
+                val result = songRepository.getTopSongsPage(page)
+                HomeFeedSection.Songs("Top Songs", result.items, "home_song", "Top Songs", PlaybackSource.HOME) to result.hasMore
+            }
+            "home_latest_songs" -> {
+                val result = songRepository.getLatestSongsPage(page)
+                HomeFeedSection.Songs(null, result.items, "home_latest_songs", "Latest Songs", PlaybackSource.HOME) to result.hasMore
+            }
+            "home_musicvideo" -> {
+                val result = musicVideoRepository.getTopMusicVideosPage(page)
+                HomeFeedSection.MusicVideos(null, result.items, "home_musicvideo", "Music Videos", PlaybackSource.HOME) to result.hasMore
+            }
+            "home_latest_musicvideos" -> {
+                val result = musicVideoRepository.getLatestMusicVideosPage(page)
+                HomeFeedSection.MusicVideos(null, result.items, "home_latest_musicvideos", "Latest Music Videos", PlaybackSource.HOME) to result.hasMore
+            }
+            "home_artist" -> {
+                val result = artistRepository.getTopArtistsPage(page)
+                HomeFeedSection.Artists(null, result.items, "home_artist", "Artists", PlaybackSource.HOME) to result.hasMore
+            }
+            "home_videos" -> {
+                val result = videoRepository.getLatestRegularVideosPage(page)
+                HomeFeedSection.Videos("Videos", result.items, "home_videos", "Videos", PlaybackSource.HOME) to result.hasMore
+            }
+            "home_latest_albums" -> {
+                val result = albumRepository.getLatestAlbumsPage(page)
+                HomeFeedSection.Albums("Last Albums", result.items, "home_latest_albums", "Last Albums", PlaybackSource.HOME) to result.hasMore
+            }
+            else -> error("Home section is not API-paginated: $sectionId")
+        }
+    }
+
     /** Latest songs are fetched from /song/latest; preserve the API date/act ordering. */
     suspend fun buildLatestSongsRow(): HomeFeedSection? {
         return try {
