@@ -347,6 +347,19 @@ object DatabaseProvider {
         }
     }
 
+    private val MIGRATION_39_40 = object : Migration(39, 40) {
+        override fun migrate(database: SupportSQLiteDatabase) {
+            database.execSQL("""
+                CREATE TABLE IF NOT EXISTS taxonomy_cache (
+                    key TEXT NOT NULL,
+                    data TEXT NOT NULL,
+                    lastFetchedAt INTEGER NOT NULL,
+                    PRIMARY KEY(key)
+                )
+            """.trimIndent())
+        }
+    }
+
     fun init(context: Context) {
         db = Room.databaseBuilder(
             context.applicationContext,
@@ -364,7 +377,8 @@ object DatabaseProvider {
                 MIGRATION_35_36,
                 MIGRATION_36_37,
                 MIGRATION_37_38,
-                MIGRATION_38_39
+                MIGRATION_38_39,
+                MIGRATION_39_40
             )
             // Never erase a user's offline library to recover from an unknown schema.
             // Missing migration paths now fail visibly instead of silently deleting data.
