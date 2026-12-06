@@ -6872,52 +6872,45 @@ function bindEditor() {
       const have = (state.item.videos || []).map(v => v.id);
       const fresh = rows.filter(r => have.indexOf(r.id) === -1).slice(0, 6);
       const box2 = $('#videoPicks');
-      if (!box2) r  bindModePicker();Genre();
+      if (!box2) return;
+      box2.innerHTML = fresh.length
+        ? fresh.map(r =>
+            '<button class="pick" type="button" data-video-pick="' + esc(r.id) + '" data-name="' + esc(r.name) +
+              '" data-thumb="' + esc(r.thumb || '') + '">' +
+              thumbHtml(r) + '<b>' + esc(r.name) + '</b>' +
+              (r.nameAlt ? '<span class="fa">' + esc(r.nameAlt) + '</span>' : '') +
+              '<span class="rid">#' + esc(r.id) + '</span>' +
+            '</button>'
+          ).join('')
+        : '<div class="hint">No video found for "' + esc(q) + '". ' +
+          'Tip: a numeric video id (public or raw) always resolves.</div>';
+    }, 320);
+  });
+
+  // genre type-ahead : filter char-by-char, exact match pins the row
+  const gSearch = $('#genreSearch');
+  if (gSearch) gSearch.addEventListener('input', () => {
+    clearTimeout(genreSearchTimer);
+    const q = gSearch.value.trim();
+    if (!q) { const b = $('#genrePicks'); if (b) b.innerHTML = ''; genrePinned = null; return; }
+    genreSearchTimer = setTimeout(async () => {
+      const box = $('#genrePicks');
+      if (box) box.innerHTML = '<div class="hint">Filtering ...</div>';
+      const rows = await genreSuggestions(q);
+      if (!$('#genreSearch') || $('#genreSearch').value.trim() !== q) return; // stale
+      renderGenrePicks(rows, q);
+    }, 120);
+  });
+  if (gSearch) gSearch.addEventListener('keydown', event => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      commitGenre();
     }
   });
   const gAdd = $('#genreAdd');
   if (gAdd) gAdd.addEventListener('click', commitGenre);
 
-  // Mode type-ahead uses the same local taxonomy cache as Genre.
-  const mSearch = $('#modeSearch');
-  if (mSearch) mSearch.addEventListener('input', () => {
-    clearTimeout(modeSearchTimer);
-    const q = mSearch.value.trim();
-    if (!q) { const box = $('#modePicks'); if (box) box.innerHTML = ''; modePinned = null; return; }
-    modeSearchTimer = setTimeout(async () => {
-      const box = $('#modePicks');
-      if (box) box.innerHTML = '<div class="hint">Filtering ...</div>';
-      const rows = await modeSuggestions(q);
-      if (!$('#modeSearch') || $('#modeSearch').value.trim() !== q) return;
-      renderModePicks(rows, q);
-    }, 120);
-  });
-  if (mSearch) mSearch.addEventListener('keydown', event => {
-    if (event.key === 'Enter') { event.preventDefault(); commitMode(); }
-  });
-  const mAdd = $('#modeAdd');
-  if (mAdd) mAdd.addEventListener('click', commitMode);
-
-  const taxRefresh = $('#taxRefresh');
-  if (taxRefresh) taxRefresh.addEventListener('click', async () => {
-    taxRefresh.disabled = true;
-    const label = taxRefresh.textContent;
-    taxRefresh.textContent = 'Refreshing ...';
-    clearTaxonomyCache();
-    try {
-      await ensureTaxonomy(true);
-      taxRefresh.textContent = 'Lists refreshed';
-    } catch (e) {
-      taxRefresh.textContent = 'Refresh failed';
-    }
-    setTimeout(() => {
-      if (taxRefresh.isConnected) {
-        taxRefresh.disabled = false;
-        taxRefresh.textContent = label;
-      }
-    }, 1200);
-  });
-
+  bindModePicker();
   bindMediaEditor();
   bindSourcesEditor();
   bindTrackSearch();
