@@ -1414,3 +1414,5 @@ Acceptance:
 - Do not confuse the TV interface language setting with the separate content-language preference.
 - A TV Clear Cache action must clear only taxonomy cache through `TaxonomyRepository.clearCache()` when taxonomy cache is included in that action's scope; preserve local media, favorites, playlists, history and playback state.
 
+
+- Settings → General includes `clean_taxonomy`, which calls `TaxonomyRepository.clearCacheAndRefresh()`. It clears only Genre, Mode and Language metadata, then refreshes them immediately; it must not clear user or offline media data.
