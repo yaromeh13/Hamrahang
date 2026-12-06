@@ -1262,7 +1262,7 @@ This section defines the Android TV Search screen, result rows/grids, remote nav
 - A selected category is displayed as a TV-native grid using the existing `TvLibraryGridAdapter` / `TvMediaCard` renderer. Standard/audio categories use 5 columns; wide/video categories use 4 columns. Keep the existing card dimensions, artwork treatment, focus outline, spacing and category-specific presentation.
 - Each category tab contains only its matching result type: Tracks, Artists, Music Videos, Podcasts, Videos, Albums, Live TV or Live Radio. Never merge Podcast with Song or Music Video with Video.
 - Selecting an Artist opens Artist detail; selecting an Album opens Album detail. Other content opens its existing media detail route with the selected category's playback session/queue. Live TV and Radio use separate filtered playback queues even though they share the Live API type.
-- D-pad navigation between tabs and results must remain usable. DPAD Up from the first grid row returns to the selected tab. Preserve category selection and scroll/selection state when switching between All and a category or when a category is re-rendered.
+- D-pad navigation between tabs and results must remain usable. DPAD Up from the first grid row returns to the selected tab. Switching to a different category starts that category at its first item; re-rendering the currently selected category should preserve its current selection/position where possible.
 
 ### Search pagination and focus contract
 
