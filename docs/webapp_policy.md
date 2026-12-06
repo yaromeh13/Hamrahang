@@ -493,3 +493,6 @@ Still to document only after reading the code, not from memory: every `gjs`/`gja
 - `clearTaxonomyCache()` removes only these three datasets and their timestamps. It must not clear `ha_profile`, user history, favorites, playlists or other local data. The existing app Clear Cache action must invoke it when taxonomy data is in scope.
 - Content-language preference is distinct from the interface locale. Its future search behavior is ranking preference, not exclusion of other languages; do not invent a request parameter before the API contract exists.
 
+
+- In the CDN Admin SPA (`index.php`), the item editor exposes **Refresh Genre, Mode and Language lists**. This action removes only the three taxonomy cache envelopes/timestamps and immediately fetches all three endpoints again; it must preserve `ha_profile` and all content drafts.
+- The admin editor offers Mode chips alongside Genre chips. Both are multi-select and submit their selected IDs in `modes` / `gnr`; Mode assignments are stored in `item2mode`. Mode options remain server-managed through the Mode API dataset; do not hardcode a separate client list.
