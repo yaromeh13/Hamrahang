@@ -86,7 +86,7 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
         binding.themeDarkRadio.isChecked = true
         binding.audioAutoPlaySwitch.isChecked = AudioAutoPlayPreferences.isEnabled(requireContext())
         binding.videoAutoPlaySwitch.isChecked = VideoAutoPlayPreferences.isEnabled(requireContext())
-        binding.searchAutoPaginationSwitch.isChecked = SearchPaginationPreferences.isAutoEnabled(requireContext())
+        binding.searchAutoPaginationSwitch.isChecked = PaginationPreferences.isAutoEnabled(requireContext())
         binding.audioAutoPlaySwitch.setOnCheckedChangeListener { _, enabled ->
             AudioAutoPlayPreferences.setEnabled(requireContext(), enabled)
         }
@@ -100,7 +100,7 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
             binding.videoAutoPlaySwitch.isChecked = !binding.videoAutoPlaySwitch.isChecked
         }
         binding.searchAutoPaginationSwitch.setOnCheckedChangeListener { _, enabled ->
-            SearchPaginationPreferences.setAutoEnabled(requireContext(), enabled)
+            PaginationPreferences.setAutoEnabled(requireContext(), enabled)
         }
         binding.searchAutoPagination.setOnClickListener {
             binding.searchAutoPaginationSwitch.isChecked = !binding.searchAutoPaginationSwitch.isChecked
@@ -270,7 +270,7 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
                 SettingsManager.resetToDefaults()
                 AudioAutoPlayPreferences.reset(requireContext())
                 VideoAutoPlayPreferences.reset(requireContext())
-                SearchPaginationPreferences.setAutoEnabled(requireContext(), false)
+                PaginationPreferences.setAutoEnabled(requireContext(), false)
                 PlaybackQualityManager.clearSessionQuality(MediaType.AUDIO)
                 PlaybackQualityManager.clearSessionQuality(MediaType.VIDEO)
 
