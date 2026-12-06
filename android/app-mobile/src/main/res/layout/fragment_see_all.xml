@@ -35,6 +35,9 @@
             android:paddingBottom="6dp"
             android:text="@string/search_partial_failed"
             android:textColor="?attr/colorError"
+            android:clickable="true"
+            android:focusable="false"
+            android:background="?attr/selectableItemBackground"
             android:visibility="gone" />
 
         <androidx.recyclerview.widget.RecyclerView
