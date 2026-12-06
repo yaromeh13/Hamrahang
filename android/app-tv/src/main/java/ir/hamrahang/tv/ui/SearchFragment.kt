@@ -226,7 +226,7 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
             val chip = LinearLayout(requireContext()).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setBackgroundResource(R.drawable.tab_bg)
+                setBackgroundResource(R.drawable.search_history_chip_bg)
                 val margin = (8 * resources.displayMetrics.density).toInt()
                 val params = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -238,6 +238,7 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
             }
             val label = TextView(requireContext()).apply {
                 text = term
+                setBackgroundResource(R.drawable.search_history_action_bg)
                 setTextColor(android.graphics.Color.WHITE)
                 textSize = 15f
                 minHeight = (44 * resources.displayMetrics.density).toInt()
@@ -250,7 +251,7 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
                     submitSearch(term)
                 }
                 setOnFocusChangeListener { _, focused ->
-                    chip.isSelected = focused
+                    chip.isSelected = focused || remove.hasFocus()
                 }
                 setOnKeyListener { _, keyCode, event ->
                     if (event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_CENTER) {
@@ -260,6 +261,7 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
             }
             val remove = TextView(requireContext()).apply {
                 text = "×"
+                setBackgroundResource(R.drawable.search_history_action_bg)
                 contentDescription = getString(R.string.search_history_remove, term)
                 setTextColor(android.graphics.Color.LTGRAY)
                 textSize = 20f
