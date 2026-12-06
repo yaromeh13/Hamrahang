@@ -118,7 +118,14 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
             override fun onTabUnselected(tab: TabLayout.Tab) = Unit
             override fun onTabReselected(tab: TabLayout.Tab) = Unit
         })
-        bound.retry.setOnClickListener { searchViewModel.retry() }
+        bound.retry.setOnClickListener {
+            val pageType = searchTypeForCategory(selectedCategoryId)
+            if (pageType != null && pageType in searchViewModel.state.value.pageFailed) {
+                searchViewModel.loadMore(pageType)
+            } else {
+                searchViewModel.retry()
+            }
+        }
         bound.grid.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
                 if (dy <= 0 || !PaginationPreferences.isAutoEnabled(requireContext())) return
@@ -218,7 +225,15 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
         bound.loading.isVisible = state.loading && empty
         bound.empty.isVisible = !state.loading && empty
         bound.empty.setText(if (state.failed) R.string.search_failed else R.string.search_no_results)
-        bound.retry.isVisible = !state.loading && state.failed && empty
+        val selectedType = searchTypeForCategory(selectedCategoryId)
+        val selectedPageFailed = selectedType != null && selectedType in state.pageFailed
+        bound.searchError.isVisible = !state.loading &&
+            ((state.failed && !empty) || selectedPageFailed)
+        bound.searchError.setText(
+            if (selectedPageFailed) R.string.search_page_failed else R.string.search_partial_failed
+        )
+        // Initial failures can be retried independently even when the other source has results.
+        bound.retry.isVisible = !state.loading && state.failed
         // Keep the chosen tab while a later response may still bring its results.
         if (!state.loading && categories.none { it.section.id == selectedCategoryId }) {
             selectedCategoryId = null
@@ -251,7 +266,10 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
                 currentState.hasMore[type] == true && type !in currentState.loadingTypes) {
                 val moreCard = full.cards.last().copy(
                     id = "search_more_$type",
-                    title = getString(ir.hamrahang.core.R.string.More),
+                    title = getString(
+                        if (type in currentState.pageFailed) R.string.search_retry
+                        else ir.hamrahang.core.R.string.More
+                    ),
                     subtitle = "",
                     image = null,
                     isLoadMore = true
