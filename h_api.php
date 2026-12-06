@@ -10731,13 +10731,34 @@ $stmt->execute();*/
         }
     
         $new_songs_obj = [];
-        $sql_song = "
-            SELECT *
-            FROM song
-            WHERE $QACT
-            ORDER BY song.song_rd DESC, song.song_act DESC, song.id_song DESC
-            LIMIT 40
-        ";
+        $isPagedRequest = isset($_REQUEST['page']);
+        if ($isPagedRequest) {
+            $page = max(1, min((int)$_REQUEST['page'], 100000));
+            $pageSize = isset($_REQUEST['per_page'])
+                ? max(1, min((int)$_REQUEST['per_page'], 20))
+                : 20;
+            $offset = ($page - 1) * $pageSize;
+            // Paged Top Songs is song-only; Podcast uses its own Home section.
+            $songTypeFilter = ($Q1 === 'top')
+                ? " AND COALESCE(CASE WHEN JSON_VALID(song.song_data) THEN JSON_UNQUOTE(JSON_EXTRACT(song.song_data, '$.typ')) ELSE '0' END, '0') != '2'"
+                : "";
+            $sql_song = "
+                SELECT *
+                FROM song
+                WHERE $QACT
+                  $songTypeFilter
+                ORDER BY song.song_rd DESC, song.song_act DESC, song.id_song DESC
+                LIMIT " . ($pageSize + 1) . " OFFSET " . $offset . "
+            ";
+        } else {
+            $sql_song = "
+                SELECT *
+                FROM song
+                WHERE $QACT
+                ORDER BY song.song_rd DESC, song.song_act DESC, song.id_song DESC
+                LIMIT 40
+            ";
+        }
         $result_song = $conn->query($sql_song);
     
         if ($result_song && $result_song->num_rows > 0) {
