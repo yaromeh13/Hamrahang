@@ -48,6 +48,8 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
     private var liveData: List<LiveItem> = emptyList()
     private var categories: List<SearchGridCategory> = emptyList()
     private var allRowsAdapter: ContentRowsAdapter? = null
+    private var pendingFocusTab: Int? = null
+    private var pendingFocusPosition: Int? = null
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -248,7 +250,11 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
     }
 
     private fun showCategoryGrid(category: SearchGridCategory) {
-        val restorePosition = if (renderedTab == selectedTab) rows.getSelectedPosition() else 0
+        val pendingPosition = pendingFocusPosition
+        val shouldFocusNewItem = pendingFocusTab == selectedTab &&
+            pendingPosition != null && category.cards.size > pendingPosition
+        val restorePosition = if (shouldFocusNewItem) pendingPosition!!
+            else if (renderedTab == selectedTab) rows.getSelectedPosition() else 0
         renderedTab = selectedTab
         applyRowsBounds(gridMode = true)
         val columns = if (category.mediaType == MediaType.VIDEO) 4 else 5
@@ -282,6 +288,27 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
             } else {
                 val width = rows.width - rows.paddingLeft - rows.paddingRight - spacing * (columns - 1)
                 adapter.setWideCardWidth((width / columns).coerceAtLeast(1))
+            }
+            if (shouldFocusNewItem) {
+                val targetPosition = pendingPosition!!.coerceIn(0, adapter.itemCount - 1)
+                rows.setSelectedPosition(targetPosition)
+                rows.post {
+                    val target = rows.findViewHolderForAdapterPosition(targetPosition)?.itemView
+                    if (target?.requestFocus() == true) {
+                        if (pendingFocusTab == selectedTab && pendingFocusPosition == pendingPosition) {
+                            pendingFocusTab = null
+                            pendingFocusPosition = null
+                        }
+                    } else {
+                        rows.post {
+                            rows.findViewHolderForAdapterPosition(targetPosition)?.itemView?.requestFocus()
+                            if (pendingFocusTab == selectedTab && pendingFocusPosition == pendingPosition) {
+                                pendingFocusTab = null
+                                pendingFocusPosition = null
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -321,6 +348,8 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
 
     private fun openCategoryCard(category: SearchGridCategory, card: TvLibraryCard, position: Int) {
         if (card.isLoadMore) {
+            pendingFocusTab = category.tabIndex
+            pendingFocusPosition = category.cards.size
             searchTypeForTab(category.tabIndex)?.let(viewModel::loadMore)
             return
         }
@@ -388,6 +417,8 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
         allRowsAdapter = null
         tabs = emptyList()
         categories = emptyList()
+        pendingFocusTab = null
+        pendingFocusPosition = null
         fullData = emptyList()
         liveData = emptyList()
         super.onDestroyView()
