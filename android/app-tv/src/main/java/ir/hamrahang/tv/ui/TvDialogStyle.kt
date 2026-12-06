@@ -6,7 +6,6 @@ import android.graphics.drawable.GradientDrawable
 import android.view.View
 import android.widget.Button
 import android.widget.TextView
-import ir.hamrahang.core.ui.DialogAppearance
 
 /** TV renderer for shared Core tokens, with explicit D-pad focus feedback. */
 object TvDialogStyle {
