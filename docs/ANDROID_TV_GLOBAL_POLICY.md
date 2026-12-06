@@ -85,6 +85,7 @@ If the change modifies `:core` or another shared component, follow the cross-mod
 1. [Network, Offline Mode & Recovery Policy](#1-network-offline-mode--recovery-policy)
 2. [Image & Media Policy](#2-image--media-policy)
 3. [Code Reference Index](#3-code-reference-index)
+   - [Shared TV presentation components](#36-shared-tv-presentation-components)
 4. [Live — Audio & Video Behavior](#4-live--audio--video-behavior)
 5. [Future Policy Sections](#5-future-policy-sections)
 
@@ -716,6 +717,41 @@ Paths below are repository-relative and were checked against the current `main` 
 
 ---
 
+## 3.6 Shared TV presentation components
+
+This section is the single reference for reusable TV row, card and Grid presentation infrastructure. Screen-specific sections must describe only their content, ordering, density, interaction and intentional exceptions; refer here instead of repeating adapter and layout ownership.
+
+### A. Section rows and row headers
+
+- `ContentRowsAdapter` (`android/app-tv/src/main/java/ir/hamrahang/tv/ui/rows/ContentRowsAdapter.kt`) owns the shared vertical list of horizontal content rows and their header container.
+- `item_row.xml` is the shared row/header layout. Header title and optional icon visibility are data-driven through the row model; do not create parallel Home- or Live-specific row/header layouts.
+- `ContentRowsAdapter` selects the inner card adapter and layout according to the row model/content type. Concrete media adapters remain responsible for binding their own card content and interactions.
+- Home and Live consume this shared row infrastructure. Search's All tab also uses `ContentRowsAdapter` for independent preview rows; its category tabs use the Grid contract below.
+- Live-specific grouping, owner/system header data, Live card behavior and playback queues remain owned by Live. Reuse of the row container does not make Live data or behavior generic.
+
+### B. TV media card and Grid
+
+- `TvLibraryGridAdapter` (`android/app-tv/src/main/java/ir/hamrahang/tv/ui/library/TvLibraryGridAdapter.kt`) owns the reusable vertical TV Grid adapter and delegates card binding to `TvMediaCard`.
+- `TvMediaCard` (`android/app-tv/src/main/java/ir/hamrahang/tv/ui/library/TvMediaCard.kt`) is the shared TV-native card renderer for Library and Search category grids. It owns content-type-specific artwork shape/ratio, placeholders, card text, focus treatment and card binding.
+- The consuming screen supplies category data, click/focus callbacks, column count and available Grid width. Grid density and screen-specific navigation/paging remain owned by that screen.
+- Do not create another screen-specific card renderer or duplicate card artwork/focus rules when the existing `TvLibraryGridAdapter` / `TvMediaCard` contract applies. Do not reuse mobile View classes in TV.
+
+### C. Screen-to-component ownership
+
+| TV screen / mode | Shared presentation component | Screen-owned responsibilities |
+|---|---|---|
+| Home rows | `ContentRowsAdapter` + `item_row.xml`; content-type-specific inner adapters | Feed order, row composition, Promoted behavior, Home focus/Hero behavior |
+| Live rows | `ContentRowsAdapter` + `item_row.xml`; Live card adapter for Live cards | Owner grouping, Audio/Video separation, header data, Live queues and actions |
+| Search — All | `ContentRowsAdapter` + `item_row.xml`; content-type-specific inner adapters | Search preview rows, result limits and query lifecycle |
+| Library Grid | `TvLibraryGridAdapter` + `TvMediaCard` | Tabs, source collections, category-to-Grid mapping, column count and empty state |
+| Search category Grid | `TvLibraryGridAdapter` + `TvMediaCard` | Search category mapping, result data, paging item, query-scoped state and focus restoration |
+
+### D. Maintenance rule
+
+- If a shared adapter, card renderer or shared layout changes, update this section once and verify every listed consumer.
+- A screen section may refer to this contract and document only its deviations; do not copy the shared adapter/layout description into each screen section.
+- A screen-specific difference must remain explicit in that screen's section and must not be generalized to other consumers without approval.
+
 # 4. Live — Audio & Video Behavior
 
 ## 4.1 Scope and relationship to Web TV
@@ -784,13 +820,11 @@ This policy covers Live card data, grouping, artwork, card presentation, incompl
 - Do not overwrite a complete local Live record with an incomplete summary response.
 - Preserve existing owner data, card ordering and unrelated cached Live records when merging results.
 
-### Shared Home/Live row-header contract
+### Shared row presentation reference
 
-- Home and Live use the same `ContentRowsAdapter` and `item_row.xml`; do not reintroduce a separate Live row/header adapter or layout.
-- The shared row model controls the optional header icon and title visibility. Home rows show a bold title with no header icon. Live rows show the appropriate Live/system or owner icon only when that row owns the visible header.
-- For system-owned Live rows, the header icon is the shared `ic_live` drawable. For owner rows, use the owner's artwork. This is a header treatment; it does not replace the per-card artwork or its media-type-specific placeholder.
-- Live rows do not show a See All action. Keep the card row, owner grouping, queue, and click behavior specific to Live while reusing the common row container.
-- Library is intentionally separate: its tab strip and grid use their own adapters and card renderer, not the Home/Live row-header layout.
+- Live uses the shared row/header contract in [Section 3.6](#36-shared-tv-presentation-components). Its owner/system header data, Audio/Video grouping, Live card behavior and playback queues remain Live-specific.
+- For system-owned Live rows, the header icon is the shared `ic_live` drawable. For owner rows, use the owner's artwork. This header treatment does not replace per-card artwork or its media-type-specific placeholder.
+- Live rows do not show a See All action.
 
 ## 4.3 Current Android implementation — source audit
 
@@ -1202,8 +1236,7 @@ The Android TV app can be a playback target for the Hamrahang mobile app. The co
   18. Favorite Albums
   19. Bookmarked Playlists
 - Every non-Promoted Home row must display a section title. Resolve shared Home titles from `:core` resources; in particular, Top Music Videos uses `Music_videos` and Latest Podcasts uses `Latest_podcasts`. If a domain title is absent, use the row's session title; never hide a non-Promoted heading merely because one title field is missing.
-- Home section headings use the shared `item_row.xml` header through `ContentRowsAdapter`: bold localized text, with the optional row icon hidden. Do not add a separate Home-only header renderer or show Live owner/system icons on Home rows.
-- The Home rows and Live rows share `ContentRowsAdapter` and `item_row.xml`; keep their header differences data-driven through the row model (see the Live section). Do not fork duplicate row/header layouts for Home and Live.
+- Home uses the shared row/header contract in [Section 3.6](#36-shared-tv-presentation-components): bold localized headings with the optional row icon hidden. Do not show Live owner/system icons on Home rows.
 - The Promoted row is a TV presentation model in `:app-tv`; keep the mixed feed data and canonical records in `:core`. Do not change API contracts, shared playback, Cast, or mobile UI for this TV-only presentation change.
 
 Acceptance:
@@ -1223,7 +1256,7 @@ Acceptance:
 - The tab strip remains fixed while navigating and scrolling the content. Only the content grid below the tabs may scroll vertically; TV Library has no list presentation mode.
 - Tabs appear in this order: Playlists, Songs, Podcasts, Live Radio, Live TV, Music Videos, Videos, Artists, and Albums. Shared tab labels, icons and accent colors use Core resources.
 - The selected tab controls only the grid content below it. Switching tabs keeps the tab strip and selected tab in place, updates the grid, and returns the grid to its first item. The initial selected tab is Playlists.
-- The TV Library grid uses the reusable TV-native `TvMediaCard` renderer. It chooses the correct placeholder and presentation by content type: square artwork for Songs, Podcasts, Albums, and Playlists; landscape 16:9 artwork for Videos, Music Videos, and Live TV; circular artwork for Artists; and square artwork for Live Radio. Do not reuse mobile View classes.
+- Library uses the shared `TvLibraryGridAdapter` / `TvMediaCard` Grid contract in [Section 3.6](#36-shared-tv-presentation-components). Its category-specific artwork mapping is: square for Songs, Podcasts, Albums, Playlists and Live Radio; landscape 16:9 for Videos, Music Videos and Live TV; circular for Artists.
 - Grid density is category-specific: five columns for Playlists, Songs, Podcasts, Live Radio, Artists and Albums; four columns for Live TV, Music Videos and Videos. Wide-card width must be calculated from the actual available grid width and spacing, not copied from a fixed screen-width assumption.
 - The initial Library data comes from existing local favorites and playlist storage: favorited Songs, Podcasts, Music Videos, Videos, Artists and Albums; bookmarked Playlists; and followed Live channels. The Playlists tab represents bookmarked playlists, not an unrestricted list of every playlist owned by the account. Do not create a parallel API or persistence model.
 - D-pad navigation is explicit: DPAD_DOWN from a tab enters the first grid card; DPAD_UP from any card in the first grid row returns focus to the currently selected tab. Horizontal/vertical grid movement remains native to the Leanback grid.
@@ -1259,7 +1292,7 @@ This section defines the Android TV Search screen, result rows/grids, remote nav
 
 ### Category-tab presentation and actions
 
-- A selected category is displayed as a TV-native grid using the existing `TvLibraryGridAdapter` / `TvMediaCard` renderer. Standard/audio categories use 5 columns; wide/video categories use 4 columns. Keep the existing card dimensions, artwork treatment, focus outline, spacing and category-specific presentation.
+- Category tabs use the shared `TvLibraryGridAdapter` / `TvMediaCard` Grid contract in [Section 3.6](#36-shared-tv-presentation-components). Standard/audio categories use 5 columns; wide/video categories use 4 columns. Search owns these category-specific column counts and must preserve the shared card dimensions, artwork treatment, focus outline and spacing.
 - Each category tab contains only its matching result type: Tracks, Artists, Music Videos, Podcasts, Videos, Albums, Live TV or Live Radio. Never merge Podcast with Song or Music Video with Video.
 - Selecting an Artist opens Artist detail; selecting an Album opens Album detail. Other content opens its existing media detail route with the selected category's playback session/queue. Live TV and Radio use separate filtered playback queues even though they share the Live API type.
 - D-pad navigation between tabs and results must remain usable. DPAD Up from the first grid row returns to the selected tab. Switching to a different category starts that category at its first item; re-rendering the currently selected category should preserve its current selection/position where possible.
@@ -1279,7 +1312,7 @@ This section defines the Android TV Search screen, result rows/grids, remote nav
 - Main screen implementation: `android/app-tv/src/main/java/ir/hamrahang/tv/ui/SearchFragment.kt`.
 - All preview row limits and row composition: `android/app-tv/src/main/java/ir/hamrahang/tv/data/search/SearchRow.kt`.
 - Query, per-type pagination and result merging: `android/app-tv/src/main/java/ir/hamrahang/tv/data/search/SearchViewModel.kt`.
-- Category grid card renderer: `android/app-tv/src/main/java/ir/hamrahang/tv/ui/library/TvLibraryGridAdapter.kt` and `TvMediaCard.kt`.
+- Search's All row and category Grid component ownership is documented centrally in [Section 3.6](#36-shared-tv-presentation-components); the Search screen implementation remains `android/app-tv/src/main/java/ir/hamrahang/tv/ui/SearchFragment.kt`.
 - Shared repositories, DTOs and API contract remain in `:core`. Do not duplicate them in `:app-tv`.
 
 ### Acceptance criteria
