@@ -10185,6 +10185,7 @@ $lan = property_exists($JSD, 'lan') ? strtolower(trim((string)$JSD->lan)) : '';
 
         $typeInt = ContentTypeToInt('album');
         $genres  = LoadItemGenres($typeInt, (int)$row_album['id_album']);
+        $modes   = LoadItemModes($typeInt, (int)$row_album['id_album']);
         $langs   = LoadItemLanguages($typeInt, (int)$row_album['id_album']);
         if ($genres) $album_obj['album']['genres'] = $genres;
         if ($modes)  $album_obj['album']['modes'] = $modes;
@@ -11097,6 +11098,7 @@ $lan = property_exists($JSD, 'lan') ? strtolower(trim((string)$JSD->lan)) : '';
         $typeInt = ContentTypeToInt($typeStr);
 
         $genres = LoadItemGenres($typeInt, (int)$row_song['id_song']);
+        $modes  = LoadItemModes($typeInt, (int)$row_song['id_song']);
         $langs  = LoadItemLanguages($typeInt, (int)$row_song['id_song']);
 
         if ($genres) $song['genres'] = $genres;
@@ -11451,6 +11453,7 @@ $lan = property_exists($JSD, 'lan') ? strtolower(trim((string)$JSD->lan)) : '';
         $typeInt = ContentTypeToInt($typeStr);
 
         $genres = LoadItemGenres($typeInt, (int)$row_video['id_video']);
+        $modes  = LoadItemModes($typeInt, (int)$row_video['id_video']);
         $langs  = LoadItemLanguages($typeInt, (int)$row_video['id_video']);
         if ($genres) $video_obj['video']['genres'] = $genres;
         if ($modes)  $video_obj['video']['modes'] = $modes;
