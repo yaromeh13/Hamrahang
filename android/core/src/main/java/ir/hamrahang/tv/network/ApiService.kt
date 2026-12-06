@@ -73,7 +73,7 @@ interface ApiService {
         @Query("_qjs") qjs: String = "ep",
         @Query("page") pageNumber: Int? = null,
         @Query("per_page") perPage: Int? = null,
-        @Query("type") type: String? = null
+        @Query("t") type: String = "musicvideo"
     ): List<VideoDto>
 
     @GET("artist/top")
