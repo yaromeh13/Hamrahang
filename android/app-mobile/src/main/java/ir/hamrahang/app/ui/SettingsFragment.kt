@@ -86,6 +86,7 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
         binding.themeDarkRadio.isChecked = true
         binding.audioAutoPlaySwitch.isChecked = AudioAutoPlayPreferences.isEnabled(requireContext())
         binding.videoAutoPlaySwitch.isChecked = VideoAutoPlayPreferences.isEnabled(requireContext())
+        binding.searchAutoPaginationSwitch.isChecked = SearchPaginationPreferences.isAutoEnabled(requireContext())
         binding.audioAutoPlaySwitch.setOnCheckedChangeListener { _, enabled ->
             AudioAutoPlayPreferences.setEnabled(requireContext(), enabled)
         }
@@ -97,6 +98,12 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
         }
         binding.videoAutoPlay.setOnClickListener {
             binding.videoAutoPlaySwitch.isChecked = !binding.videoAutoPlaySwitch.isChecked
+        }
+        binding.searchAutoPaginationSwitch.setOnCheckedChangeListener { _, enabled ->
+            SearchPaginationPreferences.setAutoEnabled(requireContext(), enabled)
+        }
+        binding.searchAutoPagination.setOnClickListener {
+            binding.searchAutoPaginationSwitch.isChecked = !binding.searchAutoPaginationSwitch.isChecked
         }
 
         binding.syncAction.setOnClickListener { syncAccountData() }
@@ -263,6 +270,7 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
                 SettingsManager.resetToDefaults()
                 AudioAutoPlayPreferences.reset(requireContext())
                 VideoAutoPlayPreferences.reset(requireContext())
+                SearchPaginationPreferences.setAutoEnabled(requireContext(), false)
                 PlaybackQualityManager.clearSessionQuality(MediaType.AUDIO)
                 PlaybackQualityManager.clearSessionQuality(MediaType.VIDEO)
 
@@ -279,6 +287,7 @@ class SettingsFragment : Fragment(R.layout.fragment_settings) {
                 currentBinding.languageFaRadio.isChecked = true
                 currentBinding.audioAutoPlaySwitch.isChecked = true
                 currentBinding.videoAutoPlaySwitch.isChecked = true
+                currentBinding.searchAutoPaginationSwitch.isChecked = false
 
                 AppCompatDelegate.setApplicationLocales(
                     LocaleListCompat.forLanguageTags(AppState.language)

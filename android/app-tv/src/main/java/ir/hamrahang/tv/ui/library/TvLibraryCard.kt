@@ -11,5 +11,6 @@ data class TvLibraryCard(
     val contentType: ContentType,
     val playbackItem: PlaybackItem? = null,
     val isVideoLive: Boolean = false,
-    val playlistLocalId: String? = null
+    val playlistLocalId: String? = null,
+    val isLoadMore: Boolean = false
 )

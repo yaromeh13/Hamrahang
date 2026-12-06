@@ -275,4 +275,5 @@
     <string name="remote_notification_channel">پخش روی دستگاه دیگر</string>
     <string name="remote_notification_title">پخش از راه دور</string>
     <string name="remote_notification_disconnect">قطع اتصال</string>
+    <string name="settings_search_auto_pagination">صفحه‌بندی خودکار جستجو</string>
 </resources>

@@ -31,6 +31,8 @@ class SearchViewModel : ViewModel() {
     val result: StateFlow<List<SearchSection>> = _result
     private val _liveResult = MutableStateFlow<List<LiveItem>>(emptyList())
     val liveResult: StateFlow<List<LiveItem>> = _liveResult
+    private val _pagination = MutableStateFlow<Map<String, Boolean>>(emptyMap())
+    val pagination: StateFlow<Map<String, Boolean>> = _pagination
     private var searchJob: Job? = null
     private var currentQuery: String? = null
     private val nextPage = mutableMapOf<String, Int>()
@@ -44,6 +46,7 @@ class SearchViewModel : ViewModel() {
         nextPage.clear()
         hasMore.clear()
         loadingTypes.clear()
+        _pagination.value = emptyMap()
         if (term.isEmpty()) {
             _result.value = emptyList()
             _liveResult.value = emptyList()
@@ -102,7 +105,10 @@ class SearchViewModel : ViewModel() {
             hasMore[type] = page.has_more
             nextPage[type] = page.page + 1
         }
+        _pagination.value = hasMore.toMap()
     }
+
+    fun hasMore(type: String): Boolean = hasMore[type] == true
 
     fun loadMore(type: String) {
         val query = currentQuery ?: return
@@ -116,6 +122,7 @@ class SearchViewModel : ViewModel() {
                     _liveResult.value = (_liveResult.value + nextPageResult.items).distinctBy { it.id }
                     hasMore[type] = nextPageResult.hasMore
                     nextPage[type] = page + 1
+                    _pagination.value = hasMore.toMap()
                     return@launch
                 }
                 val response = repository.search(query, type, page).search

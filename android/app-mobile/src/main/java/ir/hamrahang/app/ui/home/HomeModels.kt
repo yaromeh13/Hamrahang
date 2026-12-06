@@ -49,7 +49,9 @@ data class HomeCard(
     val playCount: Long? = null,
     val liveItem: LiveItem? = null,
     /** Original one-based position in a mixed server feed, when applicable. */
-    val feedPosition: Int? = null
+    val feedPosition: Int? = null,
+    /** Synthetic search continuation item; never treated as real media. */
+    val isLoadMore: Boolean = false
 )
 
 data class HomeSection(

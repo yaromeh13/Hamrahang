@@ -34,6 +34,7 @@ import ir.hamrahang.app.ui.search.SearchState
 import ir.hamrahang.app.ui.search.SearchViewModel
 import ir.hamrahang.app.ui.search.toCategories
 import ir.hamrahang.app.ui.MoreSheetDialogFragment
+import ir.hamrahang.app.ui.SearchPaginationPreferences
 import ir.hamrahang.tv.data.local.ContentType
 import kotlinx.coroutines.launch
 
@@ -117,9 +118,9 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
         bound.grid.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
                 if (dy <= 0 || searchQuery == null || selectedCategoryId == null) return
+                if (!SearchPaginationPreferences.isAutoEnabled(requireContext())) return
                 val manager = recyclerView.layoutManager as? LinearLayoutManager ?: return
-                val last = manager.findLastVisibleItemPosition()
-                if (last >= manager.itemCount - 4) {
+                if (manager.findLastVisibleItemPosition() >= manager.itemCount - 4) {
                     searchTypeForCategory(selectedCategoryId)?.let(searchViewModel::loadMore)
                 }
             }
@@ -197,6 +198,7 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
     private fun renderSearch(state: SearchState) {
         val bound = binding ?: return
         categories = state.toCategories(requireContext())
+        // Keep category models canonical; the selected tab adds its continuation item below.
         val empty = categories.isEmpty()
         bound.loading.isVisible = state.loading && empty
         bound.empty.isVisible = !state.loading && empty
@@ -226,7 +228,22 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
 
     private fun showSelectedCategory() {
         val bound = binding ?: return
-        val next = categories.firstOrNull { it.section.id == selectedCategoryId }?.section
+        val category = categories.firstOrNull { it.section.id == selectedCategoryId }
+        val type = searchTypeForCategory(selectedCategoryId)
+        val currentState = searchViewModel.state.value
+        val next = category?.section?.let { full ->
+            if (type != null && !SearchPaginationPreferences.isAutoEnabled(requireContext()) &&
+                currentState.hasMore[type] == true && type !in currentState.loadingTypes) {
+                val moreCard = full.cards.last().copy(
+                    id = "search_more_$type",
+                    title = getString(ir.hamrahang.core.R.string.More),
+                    subtitle = "",
+                    image = null,
+                    isLoadMore = true
+                )
+                full.copy(cards = full.cards + moreCard)
+            } else full
+        }
         section = next
         bound.grid.isVisible = categories.isNotEmpty()
         if (next != null) {
@@ -366,6 +383,11 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
 
     /** Click and auto-play behavior shared by the list and the grid. */
     private fun onItemClick(clicked: HomeSection, index: Int) {
+        val selectedCard = clicked.cards.getOrNull(index)
+        if (selectedCard?.isLoadMore == true) {
+            searchTypeForCategory(clicked.id)?.let(searchViewModel::loadMore)
+            return
+        }
         val selectedLive = clicked.cards.getOrNull(index)?.liveItem
         if (selectedLive != null) {
             val favorites = clicked.id == FAVORITE_LIVE_TV_SECTION_ID ||

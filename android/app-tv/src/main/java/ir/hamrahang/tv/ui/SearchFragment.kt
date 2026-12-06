@@ -28,6 +28,7 @@ import ir.hamrahang.tv.ui.library.TvLibraryGridAdapter
 import ir.hamrahang.tv.ui.rows.ContentRowsAdapter
 import ir.hamrahang.tv.ui.search.SearchRows
 import ir.hamrahang.tv.ui.search.SearchViewModel
+import ir.hamrahang.tv.settings.SettingsManager
 import ir.hamrahang.tv.util.displayTitle
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
@@ -66,23 +67,13 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
         rows = view.findViewById(R.id.searchRecycler)
         rows.addOnScrollListener(object : androidx.recyclerview.widget.RecyclerView.OnScrollListener() {
             override fun onScrolled(recyclerView: androidx.recyclerview.widget.RecyclerView, dx: Int, dy: Int) {
-                if (dy <= 0 || selectedTab == 0) return
+                if (dy <= 0 || selectedTab == 0 || !SettingsManager.isSearchAutoPaginationEnabled()) return
                 val last = (0 until rows.childCount)
                     .mapNotNull { rows.getChildAdapterPosition(rows.getChildAt(it)).takeIf { position -> position >= 0 } }
                     .maxOrNull() ?: return
                 val total = rows.adapter?.itemCount ?: return
-                if (last >= (total - 5)) {
-                    val type = when (selectedTab) {
-                        1 -> "song"
-                        2 -> "artist"
-                        3 -> "musicvideo"
-                        4 -> "podcast"
-                        5 -> "video"
-                        6 -> "album"
-                        7, 8 -> "live"
-                        else -> null
-                    }
-                    type?.let(viewModel::loadMore)
+                if (last >= total - 5) {
+                    searchTypeForTab(selectedTab)?.let(viewModel::loadMore)
                 }
             }
         })
@@ -136,8 +127,9 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
         }
 
         viewLifecycleOwner.lifecycleScope.launch {
-            combine(viewModel.result, viewModel.liveResult) { content, lives -> content to lives }
-                .collect { (content, lives) ->
+            combine(viewModel.result, viewModel.liveResult, viewModel.pagination) { content, lives, _ ->
+                content to lives
+            }.collect { (content, lives) ->
                     fullData = content
                     liveData = lives
                     categories = buildCategories(content, lives)
@@ -264,8 +256,19 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
         rows.setNumColumns(columns)
         rows.setHorizontalSpacing(spacing)
         rows.setVerticalSpacing((24 * resources.displayMetrics.density).toInt())
+        val pageType = searchTypeForTab(category.tabIndex)
+        val gridCards = if (pageType != null && !SettingsManager.isSearchAutoPaginationEnabled() && viewModel.hasMore(pageType)) {
+            val template = category.cards.last()
+            category.cards + TvLibraryCard(
+                id = "search_more_$pageType",
+                title = getString(ir.hamrahang.core.R.string.More),
+                contentType = template.contentType,
+                isVideoLive = template.isVideoLive,
+                isLoadMore = true
+            )
+        } else category.cards
         rows.adapter = TvLibraryGridAdapter(
-            items = category.cards,
+            items = gridCards,
             onClick = { card, position -> openCategoryCard(category, card, position) },
             onFocus = { card -> BackgroundManager.set(card.artwork) },
             onNavigateUp = { tabs.getOrNull(selectedTab)?.requestFocus() },
@@ -305,7 +308,22 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
         rows.layoutParams = params
     }
 
+    private fun searchTypeForTab(tabIndex: Int): String? = when (tabIndex) {
+        1 -> "song"
+        2 -> "artist"
+        3 -> "musicvideo"
+        4 -> "podcast"
+        5 -> "video"
+        6 -> "album"
+        7, 8 -> "live"
+        else -> null
+    }
+
     private fun openCategoryCard(category: SearchGridCategory, card: TvLibraryCard, position: Int) {
+        if (card.isLoadMore) {
+            searchTypeForTab(category.tabIndex)?.let(viewModel::loadMore)
+            return
+        }
         when (card.contentType) {
             ContentType.ARTIST -> UiNavigator.openArtistById(card.id)
             ContentType.ALBUM -> UiNavigator.openMediaDetail(ContentType.ALBUM, card.id)

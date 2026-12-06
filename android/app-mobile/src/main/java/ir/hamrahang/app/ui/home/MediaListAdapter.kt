@@ -43,8 +43,8 @@ class MediaListAdapter(
             card.contentType == ContentType.PODCAST
         val circle = adaptive && section.style == CardStyle.CIRCLE
         val wide = adaptive && !isAudio && section.style == CardStyle.WIDE
-        binding.subtitle.isVisible = !circle
-        binding.songMore.isVisible = hasMoreButton(section.id)
+        binding.subtitle.isVisible = !circle && !card.isLoadMore
+        binding.songMore.isVisible = !card.isLoadMore && hasMoreButton(section.id)
 
         val density = binding.root.resources.displayMetrics.density
         val rowSize = (ROW_HEIGHT_DP * density).toInt()
@@ -56,14 +56,27 @@ class MediaListAdapter(
         params.marginStart = if (circle) (rowSize - height) / 2 else 0
         binding.artwork.layoutParams = params
 
-        CardPlaceholders.loadArtwork(
-            binding.artwork,
-            card.image,
-            CardPlaceholders.drawable(binding.root.context, section, card),
-            circle,
-            width,
-            height
-        )
+        val placeholder = CardPlaceholders.drawable(binding.root.context, section, card)
+        if (card.isLoadMore) {
+            binding.artwork.setImageResource(ir.hamrahang.core.R.drawable.ic_plus)
+            binding.artwork.imageTintList = android.content.res.ColorStateList.valueOf(0xFFFFFFFF.toInt())
+            binding.artwork.scaleType = android.widget.ImageView.ScaleType.CENTER
+            binding.artwork.background = (placeholder as? android.graphics.drawable.LayerDrawable)
+                ?.takeIf { it.numberOfLayers > 0 }?.getDrawable(0) ?: placeholder
+            binding.artwork.clipToOutline = circle
+        } else {
+            binding.artwork.imageTintList = null
+            binding.artwork.background = null
+            binding.artwork.scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+            CardPlaceholders.loadArtwork(
+                binding.artwork,
+                card.image,
+                placeholder,
+                circle,
+                width,
+                height
+            )
+        }
         holder.itemView.setOnClickListener {
             val index = holder.bindingAdapterPosition
             if (index != RecyclerView.NO_POSITION) onClick(section, index)
