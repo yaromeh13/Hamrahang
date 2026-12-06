@@ -15,8 +15,8 @@ class SearchRepository(
 ) {
     suspend fun search(
         query: String,
-        type: String = "all",
-        page: Int = 1
+        type: String = SearchApiContract.DEFAULT_TYPE,
+        page: Int = SearchApiContract.FIRST_PAGE
     ): SearchResponseDto {
         val term = query.trim()
         require(type in SearchApiContract.TYPES) { "Unsupported search type: $type" }
