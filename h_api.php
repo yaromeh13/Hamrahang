@@ -11723,8 +11723,6 @@ $stmt->execute();*/
             'lives' => 20,
             'playlists' => 20
         ];
-        $offset = ($page - 1) * 50;
-
         $search_obj = [
             'search' => [
                 'q' => $q,
