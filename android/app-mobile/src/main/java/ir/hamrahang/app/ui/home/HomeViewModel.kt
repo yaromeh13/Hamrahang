@@ -88,6 +88,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         job = viewModelScope.launch {
             launch { runCatching { playlistRepository.refreshFromServer() } }
 
+            // Startup feed refresh: each remote section below runs independently.
+            // Latest Podcasts refreshes /song/latest?t=podcast into Podcast Room;
+            // Videos loads page 1 from /video/latest?t=video into Video Room.
+            // Keep these calls here so both sections are populated on Home startup.
             // To add, remove or reorder Home sections, edit this list.
             val sources: List<Flow<Loadable>> = listOf(
                 remote { loadInitialHomePage("home_musicvideo") },
