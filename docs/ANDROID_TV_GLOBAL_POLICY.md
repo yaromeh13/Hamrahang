@@ -1379,3 +1379,22 @@ This section defines the Android TV Search screen, result rows/grids, remote nav
 10. Initial content and Live loading/failure states are independent. Empty results are distinct from request failures, and retrying one failed source preserves the successful source.
 11. Category page loading and failure are visible; retry requests the same failed page and preserves previously loaded cards.
 12. The input clear action is visible only for non-empty text; activating it returns to the idle discovery/history state, preserves all stored history, cancels stale work, clears every result/filter/tab/page state, sends no request, and restores input focus.
+
+
+## Android TV Library — Return focus from tabs to the side menu
+
+- The Library tab strip participates in the same side-menu navigation loop as the Settings category strip.
+- From the first tab (the tab at the logical start edge), pressing the physical direction toward the side menu returns focus to the **Library** menu item. Use DPAD_LEFT in LTR and DPAD_RIGHT in RTL.
+- The return action must request focus on `menuLibrary`, not the Home item, and must allow the existing NavFragment focus listener to expand the side menu naturally.
+- DPAD_DOWN from any Library tab continues to enter the first grid card. Horizontal movement between tabs remains native to Leanback. No other tab should intercept the outward direction.
+- This is TV-only navigation behavior. Do not change Settings navigation, tab dimensions, selection behavior, or the shared icon focus animation.
+
+Implementation ownership:
+- `LibraryTabAdapter.kt` handles the first-tab outward D-pad key and delegates the action.
+- `LibraryFragment.kt` connects that action to the Library menu destination.
+- `MainActivity.onReturnToMenu(menuId)` focuses the requested menu item; its default remains Home for existing callers.
+
+Acceptance:
+1. From the first Library tab, the remote direction toward the side menu focuses and expands the Library menu item.
+2. In RTL, the physical key direction is mirrored correctly.
+3. DPAD_DOWN still enters the first card; horizontal tab navigation and Settings focus behavior remain unchanged.
