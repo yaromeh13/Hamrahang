@@ -34,7 +34,7 @@ import ir.hamrahang.app.ui.search.SearchState
 import ir.hamrahang.app.ui.search.SearchViewModel
 import ir.hamrahang.app.ui.search.toCategories
 import ir.hamrahang.app.ui.MoreSheetDialogFragment
-import ir.hamrahang.app.ui.SearchPaginationPreferences
+import ir.hamrahang.app.ui.PaginationPreferences
 import ir.hamrahang.tv.data.local.ContentType
 import kotlinx.coroutines.launch
 
@@ -57,6 +57,10 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
     private var selectedCategoryId: String? = null
     private var tabKeys: List<String?> = emptyList()
     private var updatingTabs = false
+    private var homePage = 1
+    private var homeHasMore = false
+    private var homeLoading = false
+    private var homeAdditionalCards: List<HomeCard> = emptyList()
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         val bound = FragmentSeeAllBinding.bind(view)
@@ -117,11 +121,16 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
         bound.retry.setOnClickListener { searchViewModel.retry() }
         bound.grid.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
-                if (dy <= 0 || searchQuery == null || selectedCategoryId == null) return
-                if (!SearchPaginationPreferences.isAutoEnabled(requireContext())) return
+                if (dy <= 0 || !PaginationPreferences.isAutoEnabled(requireContext())) return
                 val manager = recyclerView.layoutManager as? LinearLayoutManager ?: return
-                if (manager.findLastVisibleItemPosition() >= manager.itemCount - 4) {
-                    searchTypeForCategory(selectedCategoryId)?.let(searchViewModel::loadMore)
+                if (searchQuery != null && selectedCategoryId != null) {
+                    if (manager.findLastVisibleItemPosition() >= manager.itemCount - 4) {
+                        searchTypeForCategory(selectedCategoryId)?.let(searchViewModel::loadMore)
+                    }
+                } else if (section?.id == HOME_TOP_SONGS_SECTION_ID &&
+                    manager.findLastVisibleItemPosition() >= manager.itemCount - 4
+                ) {
+                    loadHomeMore()
                 }
             }
         })
@@ -152,8 +161,14 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
                     if (isLiveFavorites) {
                         renderLiveTab()
                     } else {
-                        val next = data.toUi(requireContext())
+                        val loaded = data.toUi(requireContext())
                             .firstOrNull { it.id == sectionId } ?: return@collect
+                        val next = if (sectionId == HOME_TOP_SONGS_SECTION_ID) {
+                            if (homePage == 1) homeHasMore = viewModel.topSongsHasMore.value
+                            loaded.copy(
+                                cards = loaded.cards.take(PaginationPreferences.PAGE_SIZE) + homeAdditionalCards
+                            )
+                        } else loaded
                         section = next
                         bound.toolbar.title = next.title
                         bound.empty.isVisible = next.cards.isEmpty()
@@ -232,7 +247,7 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
         val type = searchTypeForCategory(selectedCategoryId)
         val currentState = searchViewModel.state.value
         val next = category?.section?.let { full ->
-            if (type != null && !SearchPaginationPreferences.isAutoEnabled(requireContext()) &&
+            if (type != null && !PaginationPreferences.isAutoEnabled(requireContext()) &&
                 currentState.hasMore[type] == true && type !in currentState.loadingTypes) {
                 val moreCard = full.cards.last().copy(
                     id = "search_more_$type",
@@ -314,11 +329,27 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
         // A posted bind can arrive after the user has switched tabs.
         if (!isAdded || section !== this.section || section.cards.isEmpty()) return
         val list = bound.grid
+        val displaySection = if (
+            section.id == HOME_TOP_SONGS_SECTION_ID &&
+            homeHasMore &&
+            !homeLoading &&
+            !PaginationPreferences.isAutoEnabled(requireContext()) &&
+            section.cards.isNotEmpty()
+        ) {
+            val moreCard = section.cards.last().copy(
+                id = "home_more_${section.id}",
+                title = getString(ir.hamrahang.core.R.string.More),
+                subtitle = "",
+                image = null,
+                isLoadMore = true
+            )
+            section.copy(cards = section.cards + moreCard)
+        } else section
         if (layoutFor(section.id) == SeeAllLayout.LIST) {
             val state = list.layoutManager?.onSaveInstanceState()
             list.layoutManager = LinearLayoutManager(requireContext())
             list.adapter = MediaListAdapter(
-                section = section,
+                section = displaySection,
                 onClick = ::onItemClick,
                 onMore = ::onItemMore,
                 adaptive = true
@@ -337,7 +368,7 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
         val state = list.layoutManager?.onSaveInstanceState()
         list.layoutManager = GridLayoutManager(requireContext(), columns)
         list.adapter = CardAdapter(
-            section = section,
+            section = displaySection,
             cardWidth = cellWidth,
             onClick = ::onItemClick,
             fillCell = true
@@ -381,11 +412,46 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
         }
     }
 
+    /** Load the next API page for the first Home rollout (Top Songs). */
+    private fun loadHomeMore() {
+        if (homeLoading || !homeHasMore || section?.id != HOME_TOP_SONGS_SECTION_ID) return
+        val current = section ?: return
+        homeLoading = true
+        bindContent(current)
+        val requestedPage = homePage + 1
+        viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                val result = viewModel.loadTopSongsPage(requestedPage)
+                val pageSection = HomeData(sections = listOf(result.first))
+                    .toUi(requireContext())
+                    .firstOrNull()
+                val incoming = pageSection?.cards.orEmpty()
+                val knownIds = current.cards.map { it.id }.toSet()
+                val unique = incoming.filterNot { it.id in knownIds }
+                homeAdditionalCards = homeAdditionalCards + unique
+                homePage = requestedPage
+                homeHasMore = result.second
+                section = current.copy(cards = current.cards + unique)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                android.util.Log.w("SeeAllFragment", "Home page failed", error)
+            } finally {
+                homeLoading = false
+                section?.let(::bindContent)
+            }
+        }
+    }
+
     /** Click and auto-play behavior shared by the list and the grid. */
     private fun onItemClick(clicked: HomeSection, index: Int) {
         val selectedCard = clicked.cards.getOrNull(index)
         if (selectedCard?.isLoadMore == true) {
-            searchTypeForCategory(clicked.id)?.let(searchViewModel::loadMore)
+            if (searchQuery != null) {
+                searchTypeForCategory(clicked.id)?.let(searchViewModel::loadMore)
+            } else {
+                loadHomeMore()
+            }
             return
         }
         val selectedLive = clicked.cards.getOrNull(index)?.liveItem
@@ -452,6 +518,7 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
         private const val ARG_SECTION_ID = "section_id"
         private const val ARG_QUERY = "search_query"
         private const val SEARCH_PREVIEW_LIMIT = 5
+        private const val HOME_TOP_SONGS_SECTION_ID = "home_song"
 
         fun newInstance(sectionId: String) = SeeAllFragment().apply {
             arguments = bundleOf(ARG_SECTION_ID to sectionId)

@@ -283,5 +283,5 @@
     <string name="remote_notification_channel">Playing on another device</string>
     <string name="remote_notification_title">Remote playback</string>
     <string name="remote_notification_disconnect">Disconnect</string>
-    <string name="settings_search_auto_pagination">Search auto-pagination</string>
+    <string name="settings_search_auto_pagination">Auto pagination</string>
 </resources>

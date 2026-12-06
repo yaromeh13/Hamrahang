@@ -77,7 +77,9 @@ interface ApiService {
 
     @GET("song/top")
     suspend fun getTopSongs(
-        @Query("_qjs") qjs: String = "ep"
+        @Query("_qjs") qjs: String = "ep",
+        @Query("page") pageNumber: Int? = null,
+        @Query("per_page") perPage: Int? = null
     ): List<SongDto>
 
     @GET("song/latest")

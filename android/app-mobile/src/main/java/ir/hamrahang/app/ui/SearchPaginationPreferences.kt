@@ -2,10 +2,12 @@ package ir.hamrahang.app.ui
 
 import android.content.Context
 
-/** Optional scroll-triggered search paging; manual More cards are the default. */
-object SearchPaginationPreferences {
+/** One mobile-wide paging preference shared by Search and Home See All. */
+object PaginationPreferences {
     private const val PREF_NAME = "mobile_search_settings"
     private const val KEY_AUTO_PAGINATION = "auto_pagination"
+
+    const val PAGE_SIZE = 20
 
     fun isAutoEnabled(context: Context): Boolean =
         context.applicationContext.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
@@ -15,4 +17,14 @@ object SearchPaginationPreferences {
         context.applicationContext.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
             .edit().putBoolean(KEY_AUTO_PAGINATION, enabled).apply()
     }
+}
+
+/** Backward-compatible alias for any older mobile call sites. */
+@Deprecated("Use PaginationPreferences")
+object SearchPaginationPreferences {
+    fun isAutoEnabled(context: Context): Boolean =
+        PaginationPreferences.isAutoEnabled(context)
+
+    fun setAutoEnabled(context: Context, enabled: Boolean) =
+        PaginationPreferences.setAutoEnabled(context, enabled)
 }

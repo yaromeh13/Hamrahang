@@ -48,6 +48,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _data = MutableStateFlow(HomeData())
     val data = _data.asStateFlow()
+    private val _topSongsHasMore = MutableStateFlow(false)
+    val topSongsHasMore = _topSongsHasMore.asStateFlow()
 
     private var job: Job? = null
 
@@ -55,16 +57,25 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         refresh()
     }
 
+    /** Loads the next remote Top Songs page for the shared See All screen. */
+    suspend fun loadTopSongsPage(page: Int): Pair<HomeFeedSection, Boolean> =
+        repository.getTopSongsPage(page)
+
     fun refresh() {
         job?.cancel()
         _data.value = HomeData()
+        _topSongsHasMore.value = false
         job = viewModelScope.launch {
             launch { runCatching { playlistRepository.refreshFromServer() } }
 
             // To add, remove or reorder Home sections, edit this list.
             val sources: List<Flow<Loadable>> = listOf(
                 remote { repository.buildTopMusicVideosRow() },
-                remote { repository.buildTopSongsRow() },
+                remote {
+                    val firstPage = repository.getTopSongsPage(1)
+                    _topSongsHasMore.value = firstPage.second
+                    firstPage.first
+                },
                 remote { repository.buildLatestSongsRow() },
                 remote { repository.buildLatestPodcastsRow() },
                 remote { repository.buildLatestMusicVideosRow() },

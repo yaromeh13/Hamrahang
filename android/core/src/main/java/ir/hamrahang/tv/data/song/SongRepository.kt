@@ -9,6 +9,11 @@ import ir.hamrahang.tv.domain.song.Song
 import ir.hamrahang.tv.network.ApiClient
 import kotlinx.coroutines.CancellationException
 
+data class SongPageResult(
+    val items: List<Song>,
+    val hasMore: Boolean
+)
+
 class SongRepository {
 
     companion object {
@@ -119,6 +124,40 @@ class SongRepository {
 
         }
 
+    }
+
+    /** Fetches one 20-item Top Songs page; the API's extra row only signals hasMore. */
+    suspend fun getTopSongsPage(page: Int, pageSize: Int = 20): SongPageResult {
+        require(page >= 1)
+        val response = try {
+            ApiClient.api.getTopSongs(
+                pageNumber = page,
+                perPage = pageSize
+            )
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            // Keep the first Home page usable offline; later pages remain retryable.
+            if (page != 1) throw error
+            val cached = getTopSongs()
+            return SongPageResult(
+                items = cached.take(pageSize),
+                hasMore = cached.size > pageSize
+            )
+        }
+        val hasMore = response.size > pageSize
+        val pageItems = response.take(pageSize)
+
+        pageItems.forEach { song ->
+            song.artists?.forEach { DatabaseUpdater.artist.syncMini(it.toArtistDto()) }
+            DatabaseUpdater.syncParents(song.parents ?: emptyList())
+        }
+        pageItems.forEach { DatabaseUpdater.song.syncMini(it) }
+
+        return SongPageResult(
+            items = getByIds(pageItems.mapNotNull { it.id }),
+            hasMore = hasMore
+        )
     }
 
     suspend fun getLatestSongs(): List<Song> {

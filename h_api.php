@@ -10731,13 +10731,34 @@ $stmt->execute();*/
         }
     
         $new_songs_obj = [];
-        $sql_song = "
-            SELECT *
-            FROM song
-            WHERE $QACT
-            ORDER BY song.song_rd DESC, song.song_act DESC, song.id_song DESC
-            LIMIT 40
-        ";
+        $isPagedRequest = isset($_REQUEST['page']);
+        if ($isPagedRequest) {
+            $page = max(1, min((int)$_REQUEST['page'], 100000));
+            $pageSize = isset($_REQUEST['per_page'])
+                ? max(1, min((int)$_REQUEST['per_page'], 20))
+                : 20;
+            $offset = ($page - 1) * $pageSize;
+            // Paged Top Songs is song-only; Podcast uses its own Home section.
+            $songTypeFilter = ($Q1 === 'top')
+                ? " AND COALESCE(CASE WHEN JSON_VALID(song.song_data) THEN JSON_UNQUOTE(JSON_EXTRACT(song.song_data, '$.typ')) ELSE '0' END, '0') != '2'"
+                : "";
+            $sql_song = "
+                SELECT *
+                FROM song
+                WHERE $QACT
+                  $songTypeFilter
+                ORDER BY song.song_rd DESC, song.song_act DESC, song.id_song DESC
+                LIMIT " . ($pageSize + 1) . " OFFSET " . $offset . "
+            ";
+        } else {
+            $sql_song = "
+                SELECT *
+                FROM song
+                WHERE $QACT
+                ORDER BY song.song_rd DESC, song.song_act DESC, song.id_song DESC
+                LIMIT 40
+            ";
+        }
         $result_song = $conn->query($sql_song);
     
         if ($result_song && $result_song->num_rows > 0) {
@@ -11662,7 +11683,7 @@ $stmt->execute();*/
     //   page is 1-based and applies independently to every requested type.
     //   The initial All request returns page 1 for every type. More requests
     //   must send the selected tab's t and next page (e.g. t=podcast&page=2).
-    //   All content types use 21 results per page.
+    //   All content types return 20 results per page; one extra row is read only to calculate has_more.
     //   search.pagination.{type}.has_more indicates whether another page exists.
     //
     // Visibility:
@@ -11693,17 +11714,15 @@ $stmt->execute();*/
         $page = isset($_REQUEST['page']) ? (int)$_REQUEST['page'] : 1;
         $page = max(1, min($page, 100000));
         $pageSizes = [
-            'artists' => 21,
-            'albums' => 21,
-            'songs' => 21,
-            'podcasts' => 21,
-            'videos' => 21,
-            'musicvideos' => 21,
-            'lives' => 21,
-            'playlists' => 21
+            'artists' => 20,
+            'albums' => 20,
+            'songs' => 20,
+            'podcasts' => 20,
+            'videos' => 20,
+            'musicvideos' => 20,
+            'lives' => 20,
+            'playlists' => 20
         ];
-        $offset = ($page - 1) * 50;
-
         $search_obj = [
             'search' => [
                 'q' => $q,
