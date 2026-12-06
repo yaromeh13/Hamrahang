@@ -39,5 +39,4 @@ class SearchRepository(
 
         return response
     }
-
 }
