@@ -78,10 +78,16 @@ class SearchViewModel : ViewModel() {
 
     private fun loadInitial(query: String, content: Boolean, live: Boolean) {
         searchJob?.cancel()
+        if (content) {
+            _contentLoading.value = true
+            _contentFailed.value = false
+        }
+        if (live) {
+            _liveLoading.value = true
+            _liveFailed.value = false
+        }
         searchJob = viewModelScope.launch {
             if (content) {
-                _contentLoading.value = true
-                _contentFailed.value = false
                 launch {
                     try {
                         val response = repository.search(query)
@@ -99,8 +105,6 @@ class SearchViewModel : ViewModel() {
                 }
             }
             if (live) {
-                _liveLoading.value = true
-                _liveFailed.value = false
                 launch {
                     try {
                         val found = liveRepository.search(query)
