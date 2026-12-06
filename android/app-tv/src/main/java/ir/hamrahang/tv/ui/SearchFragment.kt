@@ -27,6 +27,7 @@ import ir.hamrahang.tv.player.BackgroundManager
 import ir.hamrahang.tv.player.MediaType
 import ir.hamrahang.tv.player.PlayerMedia
 import ir.hamrahang.tv.ui.library.TvLibraryCard
+import ir.hamrahang.tv.ui.TvDialogStyle
 import ir.hamrahang.tv.ui.library.TvLibraryGridAdapter
 import ir.hamrahang.tv.ui.rows.ContentRowsAdapter
 import ir.hamrahang.tv.ui.search.SearchRows
@@ -283,14 +284,17 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
     }
 
     private fun confirmClearHistory() {
-        AlertDialog.Builder(requireContext())
+        val context = requireContext()
+        val dialog = AlertDialog.Builder(context)
             .setMessage(R.string.search_history_clear_confirm)
             .setNegativeButton(R.string.cancel, null)
             .setPositiveButton(R.string.search_history_clear_all) { _, _ ->
-                SearchHistoryStore.clear(requireContext())
+                SearchHistoryStore.clear(context)
                 renderHistory()
             }
-            .show()
+            .create()
+        TvDialogStyle.apply(dialog, context)
+        dialog.show()
     }
 
     private fun refreshSearchFeedback() {
