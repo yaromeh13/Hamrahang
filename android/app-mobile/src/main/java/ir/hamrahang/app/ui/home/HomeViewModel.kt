@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** Raw data only; titles are resolved by the UI so they follow the current language. */
@@ -60,7 +61,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     /** Loads a page from the endpoint belonging to the requested Home section. */
     suspend fun loadHomePage(sectionId: String, page: Int): Pair<HomeFeedSection, Boolean> {
         val result = repository.getHomePage(sectionId, page)
-        _homeHasMore.value = _homeHasMore.value + (sectionId to result.second)
+        _homeHasMore.update { it + (sectionId to result.second) }
         return result
     }
 
@@ -68,7 +69,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     private suspend fun loadInitialHomePage(sectionId: String): HomeFeedSection {
         val (section, hasMore) = repository.getHomePage(sectionId, 1)
-        _homeHasMore.value = _homeHasMore.value + (sectionId to hasMore)
+        _homeHasMore.update { it + (sectionId to hasMore) }
         return section
     }
 
