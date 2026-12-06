@@ -6577,7 +6577,7 @@ async function ensureTaxonomy(force) {
           .map(x => [x.code, (x.data && x.data.des) || x.name || x.code]);
         return save(TAX_KEY_LAN, r, rows, 'langs', 'lan');
       }).catch(() => null)
-    : Promise.resolve(null));
+    : Promise.resolve(true));
 
   jobs.push(needGnr
     ? queryGet({ qjs: 'gnr' }).then(r => {
@@ -6586,7 +6586,7 @@ async function ensureTaxonomy(force) {
           .map(x => [Number(x.id) || 0, x.slug || '', x.name || '']);
         return save(TAX_KEY_GNR, r, rows, 'gnrs', 'gnr');
       }).catch(() => null)
-    : Promise.resolve(null));
+    : Promise.resolve(true));
 
   jobs.push(needMod
     ? queryGet({ qjs: 'mod' }).then(r => {
@@ -6595,7 +6595,7 @@ async function ensureTaxonomy(force) {
           .map(x => [Number(x.id) || 0, x.slug || '', x.name || '']);
         return save(TAX_KEY_MOD, r, rows, 'modes', 'mod');
       }).catch(() => null)
-    : Promise.resolve(null));
+    : Promise.resolve(true));
 
   const results = await Promise.all(jobs);
   return results.every(Boolean);
