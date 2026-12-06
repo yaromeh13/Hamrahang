@@ -67,10 +67,18 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     fun hasMore(sectionId: String): Boolean = _homeHasMore.value[sectionId] == true
 
-    private suspend fun loadInitialHomePage(sectionId: String): HomeFeedSection {
+    private suspend fun loadInitialHomePage(sectionId: String): HomeFeedSection? {
         val (section, hasMore) = repository.getHomePage(sectionId, 1)
         _homeHasMore.update { it + (sectionId to hasMore) }
-        return section
+        val hasItems = when (section) {
+            is HomeFeedSection.Songs -> section.items.isNotEmpty()
+            is HomeFeedSection.Podcasts -> section.items.isNotEmpty()
+            is HomeFeedSection.Videos -> section.items.isNotEmpty()
+            is HomeFeedSection.MusicVideos -> section.items.isNotEmpty()
+            is HomeFeedSection.Artists -> section.items.isNotEmpty()
+            is HomeFeedSection.Albums -> section.items.isNotEmpty()
+        }
+        return section.takeIf { hasItems }
     }
 
     fun refresh() {
