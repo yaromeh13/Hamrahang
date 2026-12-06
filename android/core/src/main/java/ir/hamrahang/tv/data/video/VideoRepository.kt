@@ -98,9 +98,8 @@ class VideoRepository {
     }
 
     /**
-     * Regular videos are selected locally because the shared /video/latest feed
-     * has already been fetched by the Music Videos row. Match API ordering:
-     * release date DESC, act DESC, id DESC.
+     * Refresh regular videos through /video/latest?t=video and synchronize them
+     * into the Video Room table. Fall back to the ordered local cache offline.
      */
     suspend fun getLatestRegularVideos(): List<Video> {
         return try {
