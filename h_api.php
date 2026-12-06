@@ -447,6 +447,51 @@
         $int = (int)$int;
         return isset($map[$int]) ? $map[$int] : null;
     }
+
+    /**
+     * Replace an item's Mode relations. Mode uses item2mode for every content
+     * type, including Artist (type 5); unlike Genre, Artist Genre stays in
+     * artist2genre. Only active Mode rows may be assigned.
+     *
+     * @return int[]|false Valid saved Mode ids, or false on SQL failure.
+     */
+    function SyncItemModes($itemType, $realId, $rawModes) {
+        global $conn;
+        $itemType = (int)$itemType;
+        $realId = (int)$realId;
+        if ($itemType < 0 || $realId <= 0 || !is_array($rawModes)) return false;
+
+        $ids = [];
+        foreach ($rawModes as $mode) {
+            $id = is_object($mode) && isset($mode->id) ? (int)$mode->id : (int)$mode;
+            if ($id > 0) $ids[] = $id;
+        }
+        $ids = array_values(array_unique($ids));
+        $valid = [];
+        if ($ids) {
+            $in = implode(',', array_map('intval', $ids));
+            $result = $conn->query("SELECT id_mode FROM mode WHERE mode_act != 0 AND id_mode IN ($in)");
+            if (!$result) return false;
+            while ($row = $result->fetch_assoc()) $valid[] = (int)$row['id_mode'];
+        }
+
+        $del = $conn->prepare('DELETE FROM item2mode WHERE item_type = ? AND item_id = ?');
+        if (!$del) return false;
+        $del->bind_param('ii', $itemType, $realId);
+        if (!$del->execute()) { $del->close(); return false; }
+        $del->close();
+
+        if ($valid) {
+            $ins = $conn->prepare('INSERT IGNORE INTO item2mode (item_type, item_id, id_mode) VALUES (?, ?, ?)');
+            if (!$ins) return false;
+            foreach ($valid as $id) {
+                $ins->bind_param('iii', $itemType, $realId, $id);
+                if (!$ins->execute()) { $ins->close(); return false; }
+            }
+            $ins->close();
+        }
+        return $valid;
+    }
     
     function IsPlaylistItemType($type) {
         return in_array((int)$type, [0, 1, 2, 3, 7], true);
@@ -8895,51 +8940,6 @@ $lan = property_exists($JSD, 'lan') ? strtolower(trim((string)$JSD->lan)) : '';
         exit();
     }
     
-
-    /**
-     * Replace an item's Mode relations. Mode uses item2mode for every content
-     * type, including Artist (type 5); unlike Genre, Artist Genre stays in
-     * artist2genre. Only active Mode rows may be assigned.
-     *
-     * @return int[]|false Valid saved Mode ids, or false on SQL failure.
-     */
-    function SyncItemModes($itemType, $realId, $rawModes) {
-        global $conn;
-        $itemType = (int)$itemType;
-        $realId = (int)$realId;
-        if ($itemType < 0 || $realId <= 0 || !is_array($rawModes)) return false;
-
-        $ids = [];
-        foreach ($rawModes as $mode) {
-            $id = is_object($mode) && isset($mode->id) ? (int)$mode->id : (int)$mode;
-            if ($id > 0) $ids[] = $id;
-        }
-        $ids = array_values(array_unique($ids));
-        $valid = [];
-        if ($ids) {
-            $in = implode(',', array_map('intval', $ids));
-            $result = $conn->query("SELECT id_mode FROM mode WHERE mode_act != 0 AND id_mode IN ($in)");
-            if (!$result) return false;
-            while ($row = $result->fetch_assoc()) $valid[] = (int)$row['id_mode'];
-        }
-
-        $del = $conn->prepare('DELETE FROM item2mode WHERE item_type = ? AND item_id = ?');
-        if (!$del) return false;
-        $del->bind_param('ii', $itemType, $realId);
-        if (!$del->execute()) { $del->close(); return false; }
-        $del->close();
-
-        if ($valid) {
-            $ins = $conn->prepare('INSERT IGNORE INTO item2mode (item_type, item_id, id_mode) VALUES (?, ?, ?)');
-            if (!$ins) return false;
-            foreach ($valid as $id) {
-                $ins->bind_param('iii', $itemType, $realId, $id);
-                if (!$ins->execute()) { $ins->close(); return false; }
-            }
-            $ins->close();
-        }
-        return $valid;
-    }
 
     function LoadItemGenres($itemType, $realId) {
         global $conn;
