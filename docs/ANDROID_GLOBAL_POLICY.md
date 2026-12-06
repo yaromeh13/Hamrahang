@@ -504,7 +504,6 @@ Add verified, user-approved scenarios here as the mobile application evolves. Po
 
 - Startup flow and first-run experience.
 - Detailed offline mode and runtime API recovery UX.
-- Home feed loading, refresh, and pagination.
 - Library, favorites, and account synchronization.
 - Download behavior and local media management.
 - Player controls, queue editing, lyrics, and audio focus.
@@ -523,8 +522,8 @@ Do not fill these sections with assumed behavior. Document each scenario after r
 
 - Each saved Library category has one canonical section ID, defined by `LibraryCategory.sectionId` in `:app-mobile`.
 - `HomeData.toUi()` builds full section models for favorite songs, podcasts, music videos, videos, artists, albums, playlists, and followed live channels. It is the single mapping used by both Home and See All, including empty destinations.
-- Home previews show at most 10 cards in every section, including each Library collection and every other Home feed row. Favorite records are ordered by `createdAt DESC` in the shared favorites DAO, and repository `getByIds` methods preserve the requested ID order, so a Library preview is the 10 newest items. Other rows keep their existing order and show only the first 10 cards. Apply the preview limit only in the mobile Home presentation mapping (`HomeData.toHomePreview`); never truncate repository results, See All, or the Library tab.
-- See All displays the complete cards list for the requested canonical section ID and uses that section's localized title. Followed live channels are the exception: they use the two live section IDs and the tabbed screen defined in section 16. See All also shows search results (section 34).
+- Home previews show at most 10 cards in every section, including each Library collection and every other Home feed row. Favorite records are ordered by `createdAt DESC` in the shared favorites DAO, and repository `getByIds` methods preserve the requested ID order, so a Library preview is the 10 newest items. Other rows keep their existing order and show only the first 10 cards. Apply the preview limit only in the mobile Home presentation mapping (`HomeData.toHomePreview`); do not truncate repository results or the Library tab. See All applies the source-specific pagination contract in section 36.
+- See All uses the requested canonical section ID and its localized title. Home Top Songs currently displays the ordered result set in 20-item API pages using the global Auto/Manual preference; other Home sections retain their existing complete-list behavior during the staged rollout. Followed live channels are the exception: they use the two live section IDs and the tabbed screen defined in section 16. See All also shows search results (section 34).
 - See All offers both list and grid layouts; defaults, the toggle button, list rows, and the More button are defined in section 33.
 - On Home, the Library shortcuts follow the Promoted section. Portrait shows 6 boxes in 2 columns (Albums and Channels are omitted); landscape shows all 8 boxes in 4 columns. Settings shows all 8 boxes in both orientations.
 - Library shortcuts remain visible in both Home and Settings. They are navigation shortcuts only: clicking one passes its `LibraryCategory.sectionId` to the same `MainActivity.openSection()` path used by Home's See All action.
