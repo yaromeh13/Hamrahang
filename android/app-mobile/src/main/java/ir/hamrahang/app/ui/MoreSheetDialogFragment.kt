@@ -491,9 +491,12 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
                 }
             }.isSuccess
             if (!isAdded) return@launch
-            showMessage(
-                getString(if (success) R.string.settings_clear_success else R.string.settings_clear_failed)
-            )
+            val messageRes = when {
+                !success -> R.string.settings_clear_failed
+                action == 3 -> R.string.settings_clear_taxonomy_success
+                else -> R.string.settings_clear_success
+            }
+            showMessage(getString(messageRes))
             dismiss()
         }
     }
