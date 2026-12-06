@@ -121,7 +121,7 @@
                 android:id="@+id/textLive"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="@string/Menu_live"
+                android:text="@string/Live"
                 android:textColor="#FFFFFF"
                 android:paddingStart="@dimen/_8sdp"
                 android:textSize="@dimen/_8ssp"
