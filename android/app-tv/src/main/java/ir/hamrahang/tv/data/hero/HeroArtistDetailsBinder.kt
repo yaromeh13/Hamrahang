@@ -56,7 +56,7 @@ class HeroArtistDetailsBinder(
 
         addItem(
             info,
-            R.drawable.ic_language,
+            ir.hamrahang.core.R.drawable.ic_language,
             meta.nat
         )
 
@@ -66,19 +66,19 @@ class HeroArtistDetailsBinder(
 
         addItem(
             social,
-            R.drawable.ic_language,
+            ir.hamrahang.core.R.drawable.ic_language,
             meta.ytm
         )
 
         addItem(
             social,
-            R.drawable.ic_language,
+            ir.hamrahang.core.R.drawable.ic_language,
             meta.ins
         )
 
         addItem(
             social,
-            R.drawable.ic_language,
+            ir.hamrahang.core.R.drawable.ic_language,
             meta.tlg
         )
 

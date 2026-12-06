@@ -65,13 +65,13 @@ class SettingsFragment : Fragment(R.layout.fragment_settings), ir.hamrahang.tv.c
         // Profile
         SettingCategory(
             "Profile",
-            R.drawable.ic_profile
+            ir.hamrahang.core.R.drawable.ic_profile
         ),
 
         // Settings
         SettingCategory(
             "Audio",
-            R.drawable.ic_volume_up
+            ir.hamrahang.core.R.drawable.ic_audio
         ),
 
         SettingCategory(
@@ -81,17 +81,17 @@ class SettingsFragment : Fragment(R.layout.fragment_settings), ir.hamrahang.tv.c
 
         SettingCategory(
             "General",
-            R.drawable.ic_general
+            ir.hamrahang.core.R.drawable.ic_general
         ),
 
         SettingCategory(
             "Theme",
-            R.drawable.ic_theme
+            ir.hamrahang.core.R.drawable.ic_theme
         ),
 
         SettingCategory(
             "language",
-            R.drawable.ic_language
+            ir.hamrahang.core.R.drawable.ic_language
         ),
 
     )
@@ -360,15 +360,15 @@ class SettingsFragment : Fragment(R.layout.fragment_settings), ir.hamrahang.tv.c
             val avatar = root.findViewById<ImageView>(R.id.userAvatar)
             val avatarUrl = AuthSessionStore.avatarUrl(context)
             if (avatarUrl.isNullOrBlank()) {
-                avatar.setImageResource(R.drawable.ic_profile)
+                avatar.setImageResource(ir.hamrahang.core.R.drawable.ic_profile)
                 avatar.scaleType = ImageView.ScaleType.CENTER_INSIDE
             } else {
                 avatar.scaleType = ImageView.ScaleType.CENTER_CROP
                 Glide.with(avatar)
                     .load(avatarUrl)
                     .circleCrop()
-                    .placeholder(R.drawable.ic_profile)
-                    .error(R.drawable.ic_profile)
+                    .placeholder(ir.hamrahang.core.R.drawable.ic_profile)
+                    .error(ir.hamrahang.core.R.drawable.ic_profile)
                     .into(avatar)
             }
         }
