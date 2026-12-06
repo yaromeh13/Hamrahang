@@ -36,6 +36,7 @@ import ir.hamrahang.app.ui.home.DetailPlaybackQueueStore
 import ir.hamrahang.app.ui.device.DeviceQueue
 import ir.hamrahang.tv.data.local.ContentType
 import ir.hamrahang.tv.data.local.DatabaseProvider
+import ir.hamrahang.tv.data.taxonomy.TaxonomyRepository
 import ir.hamrahang.tv.data.local.SearchHistoryStore
 import ir.hamrahang.tv.data.local.playback.PlaybackHistoryRepository
 import ir.hamrahang.tv.favorite.FavoriteManager
@@ -225,6 +226,9 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
         }
         addActionRow(body, R.drawable.ic_favorite, getString(R.string.settings_clear_favorites)) {
             clearLocalData(2)
+        }
+        addActionRow(body, R.drawable.ic_action_clear, getString(R.string.settings_clear_taxonomy)) {
+            clearLocalData(3)
         }
     }
 
@@ -483,6 +487,7 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
                     ).clear()
                     1 -> SearchHistoryStore.clear(context)
                     2 -> DatabaseProvider.database().favoriteDao().clearAll()
+                    3 -> TaxonomyRepository.clearCacheAndRefresh()
                 }
             }.isSuccess
             if (!isAdded) return@launch
