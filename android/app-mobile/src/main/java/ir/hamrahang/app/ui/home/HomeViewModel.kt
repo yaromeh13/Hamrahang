@@ -48,8 +48,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _data = MutableStateFlow(HomeData())
     val data = _data.asStateFlow()
-    private val _topSongsHasMore = MutableStateFlow(false)
-    val topSongsHasMore = _topSongsHasMore.asStateFlow()
+    private val _homeHasMore = MutableStateFlow<Map<String, Boolean>>(emptyMap())
+    val homeHasMore = _homeHasMore.asStateFlow()
 
     private var job: Job? = null
 
@@ -57,31 +57,35 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         refresh()
     }
 
-    /** Loads the next remote Top Songs page for the shared See All screen. */
-    suspend fun loadTopSongsPage(page: Int): Pair<HomeFeedSection, Boolean> =
-        repository.getTopSongsPage(page)
+    /** Loads a page from the endpoint belonging to the requested Home section. */
+    suspend fun loadHomePage(sectionId: String, page: Int): Pair<HomeFeedSection, Boolean> =
+        repository.getHomePage(sectionId, page)
+
+    fun hasMore(sectionId: String): Boolean = _homeHasMore.value[sectionId] == true
+
+    private suspend fun loadInitialHomePage(sectionId: String): HomeFeedSection {
+        val (section, hasMore) = repository.getHomePage(sectionId, 1)
+        _homeHasMore.value = _homeHasMore.value + (sectionId to hasMore)
+        return section
+    }
 
     fun refresh() {
         job?.cancel()
         _data.value = HomeData()
-        _topSongsHasMore.value = false
+        _homeHasMore.value = emptyMap()
         job = viewModelScope.launch {
             launch { runCatching { playlistRepository.refreshFromServer() } }
 
             // To add, remove or reorder Home sections, edit this list.
             val sources: List<Flow<Loadable>> = listOf(
-                remote { repository.buildTopMusicVideosRow() },
-                remote {
-                    val firstPage = repository.getTopSongsPage(1)
-                    _topSongsHasMore.value = firstPage.second
-                    firstPage.first
-                },
-                remote { repository.buildLatestSongsRow() },
+                remote { loadInitialHomePage("home_musicvideo") },
+                remote { loadInitialHomePage("home_song") },
+                remote { loadInitialHomePage("home_latest_songs") },
                 remote { repository.buildLatestPodcastsRow() },
-                remote { repository.buildLatestMusicVideosRow() },
-                remote { repository.buildArtistRow() },
-                remote { repository.buildVideoRow() },
-                remote { repository.buildLatestAlbumsRow() },
+                remote { loadInitialHomePage("home_latest_musicvideos") },
+                remote { loadInitialHomePage("home_artist") },
+                remote { loadInitialHomePage("home_videos") },
+                remote { loadInitialHomePage("home_latest_albums") },
                 local(repository.observePlaybackHistorySongsRow()),
                 local(repository.observePlaybackHistoryMusicVideosRow()),
                 local(repository.observePlaybackHistoryVideosRow()),
