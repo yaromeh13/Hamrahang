@@ -11,8 +11,6 @@
     <string name="search_hint">جستجو کنید</string>
     <string name="search_history">جست‌وجوهای اخیر</string>
     <string name="search_history_empty">جست‌وجوهای اخیر شما اینجا نمایش داده می‌شوند.</string>
-    <string name="search_history_clear_all">پاک‌کردن همه</string>
-    <string name="search_history_clear_confirm">همه تاریخچه جست‌وجو پاک شود؟</string>
     <string name="search_history_remove">حذف جست‌وجوی %1$s</string>
     <string name="search_loading">در حال جست‌وجو…</string>
     <string name="search_loading_more">در حال دریافت نتایج بیشتر…</string>
