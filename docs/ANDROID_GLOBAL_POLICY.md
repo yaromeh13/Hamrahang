@@ -118,6 +118,13 @@ This document governs `:app-mobile` and the shared behavior of `:core` as used b
 - Kotlin packages in `:core` keep their existing `ir.hamrahang.tv.*` names even though the module is shared. Do not rename packages as part of unrelated mobile work.
 - Kotlin cannot smart-cast a public property declared in another module. Copy it to a local `val` or use safe calls.
 
+### Shared dialog appearance
+
+- Shared dialog appearance tokens are owned by Core in `android/core/src/main/java/ir/hamrahang/core/ui/DialogAppearance.kt`. Core owns only semantic colors and dimensions; it must not depend on Android Views, app resources, or either application module.
+- Each app renders those shared values locally: mobile uses `AppDialogStyle` in `android/app-mobile/`; TV uses `TvDialogStyle` in `android/app-tv/`.
+- Keep touch sizing and presentation in Mobile. Keep D-pad focusability, visible focus feedback, and initial button focus in TV. Core must not own either interaction model.
+- Dialog content, actions, cancellation behavior, and lifecycle remain owned by the screen or feature that creates the dialog.
+- Standard dialogs must use the renderer belonging to their app rather than duplicating shared colors, radius, or border values.
 ### Build
 
 For a mobile-only change, build the mobile application from `android/` (Windows):
