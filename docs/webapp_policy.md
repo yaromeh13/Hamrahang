@@ -496,3 +496,5 @@ Still to document only after reading the code, not from memory: every `gjs`/`gja
 
 - In the CDN Admin SPA (`index.php`), the item editor exposes **Refresh Genre, Mode and Language lists**. This action removes only the three taxonomy cache envelopes/timestamps and immediately fetches all three endpoints again; it must preserve `ha_profile` and all content drafts.
 - The admin editor offers Mode chips alongside Genre chips. Both are multi-select and submit their selected IDs in `modes` / `gnr`; Mode assignments are stored in `item2mode`. Mode options remain server-managed through the Mode API dataset; do not hardcode a separate client list.
+
+- The system-playlist editor also exposes the same Mode picker. Playlist Mode relations use `item_type=6` in `item2mode`; both create and update must replace the relation set only when the `modes` payload key is present. The full playlist detail response returns its active Mode assignments.
