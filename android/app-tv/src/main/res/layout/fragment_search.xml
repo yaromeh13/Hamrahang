@@ -60,14 +60,11 @@
 
                 <TextView
                     android:id="@+id/searchHistoryClear"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
+                    style="@style/SearchTab"
                     android:focusable="true"
+                    android:focusableInTouchMode="true"
                     android:clickable="true"
-                    android:padding="8dp"
-                    android:text="@string/search_history_clear_all"
-                    android:textColor="#BBBBBB"
-                    android:textSize="13sp" />
+                    android:text="@string/search_history_clear_all" />
             </LinearLayout>
 
             <HorizontalScrollView
