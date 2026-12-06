@@ -6557,7 +6557,7 @@ async function ensureTaxonomy(force) {
   const needLan = needsRefresh(TAX_KEY_LAN);
   const needGnr = needsRefresh(TAX_KEY_GNR);
   const needMod = needsRefresh(TAX_KEY_MOD);
-  if (!needLan && !needGnr && !needMod) return;
+  if (!needLan && !needGnr && !needMod) return true;
 
   const save = (key, response, rows, stateKey, snKey) => {
     if (!rows || !rows.length) return null;
@@ -6597,7 +6597,8 @@ async function ensureTaxonomy(force) {
       }).catch(() => null)
     : Promise.resolve(null));
 
-  await Promise.all(jobs);
+  const results = await Promise.all(jobs);
+  return results.every(Boolean);
 }
 
 /** Remove taxonomy data only; preserve profile and all user-owned local data. */
