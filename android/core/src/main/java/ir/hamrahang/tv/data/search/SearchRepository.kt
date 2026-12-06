@@ -19,7 +19,7 @@ class SearchRepository(
         page: Int = 1
     ): SearchResponseDto {
         val term = query.trim()
-        require(type in SEARCH_TYPES) { "Unsupported search type: $type" }
+        require(type in SearchApiContract.TYPES) { "Unsupported search type: $type" }
         require(page >= 1) { "Search page must be 1 or greater" }
         if (term.isEmpty()) return SearchResponseDto(SearchDto())
 
@@ -40,10 +40,4 @@ class SearchRepository(
         return response
     }
 
-    private companion object {
-        val SEARCH_TYPES = setOf(
-            "all", "artist", "album", "song", "podcast",
-            "video", "musicvideo", "live", "playlist"
-        )
-    }
 }
