@@ -104,7 +104,7 @@ class SearchCoordinator(
             )
         }
 
-        pageJobs[type] = scope.launch(start = CoroutineStart.LAZY) {
+        val pageJob = scope.launch(start = CoroutineStart.LAZY) {
             try {
                 if (type == LIVE_TYPE) {
                     val response = liveRepository.searchPage(term, page)
@@ -140,7 +140,9 @@ class SearchCoordinator(
                 }
                 if (pageJobs[type] === currentCoroutineContext()[Job]) pageJobs.remove(type)
             }
-        }.also { it.start() }
+        }
+        pageJobs[type] = pageJob
+        pageJob.start()
     }
 
     private fun requestContent(query: String, token: Int) {
