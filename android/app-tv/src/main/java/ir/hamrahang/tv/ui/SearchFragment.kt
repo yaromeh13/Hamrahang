@@ -251,7 +251,7 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
                     submitSearch(term)
                 }
                 setOnFocusChangeListener { _, focused ->
-                    chip.isSelected = focused || remove.hasFocus()
+                    chip.isSelected = focused || chip.hasFocus()
                 }
                 setOnKeyListener { _, keyCode, event ->
                     if (event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_CENTER) {
@@ -276,7 +276,7 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
                     renderHistory()
                 }
                 setOnFocusChangeListener { _, focused ->
-                    chip.isSelected = focused || label.hasFocus()
+                    chip.isSelected = focused || chip.hasFocus()
                 }
             }
             chip.addView(label)
