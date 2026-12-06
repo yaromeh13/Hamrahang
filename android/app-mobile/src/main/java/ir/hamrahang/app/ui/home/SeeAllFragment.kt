@@ -118,14 +118,7 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
             override fun onTabUnselected(tab: TabLayout.Tab) = Unit
             override fun onTabReselected(tab: TabLayout.Tab) = Unit
         })
-        bound.retry.setOnClickListener {
-            val pageType = searchTypeForCategory(selectedCategoryId)
-            if (pageType != null && pageType in searchViewModel.state.value.pageFailed) {
-                searchViewModel.loadMore(pageType)
-            } else {
-                searchViewModel.retry()
-            }
-        }
+        bound.retry.setOnClickListener { searchViewModel.retry() }
         bound.grid.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
                 if (dy <= 0 || !PaginationPreferences.isAutoEnabled(requireContext())) return
