@@ -98,9 +98,9 @@ open class SearchFragment : Fragment(R.layout.fragment_search) {
     private fun confirmClear() {
         val context = requireContext()
         val dialog = AlertDialog.Builder(context)
-            .setMessage(R.string.search_history_clear_confirm)
-            .setNegativeButton(android.R.string.cancel, null)
-            .setPositiveButton(R.string.search_history_clear_all) { _, _ ->
+            .setMessage(ir.hamrahang.core.R.string.search_history_clear_confirm)
+            .setNegativeButton(ir.hamrahang.core.R.string.dialog_cancel, null)
+            .setPositiveButton(ir.hamrahang.core.R.string.search_history_clear_all) { _, _ ->
                 SearchHistoryStore.clear(context)
                 renderHistory()
             }
