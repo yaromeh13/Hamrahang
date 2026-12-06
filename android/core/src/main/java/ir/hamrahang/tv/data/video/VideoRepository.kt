@@ -1,5 +1,6 @@
 package ir.hamrahang.tv.data.video
 
+import ir.hamrahang.tv.data.PageResult
 import ir.hamrahang.tv.data.artist.ArtistRepository
 import ir.hamrahang.tv.data.local.DatabaseProvider
 import ir.hamrahang.tv.data.local.DatabaseUpdater
@@ -69,6 +70,31 @@ class VideoRepository {
         latestCache = result
         latestCacheAt = now
         return result
+    }
+
+    /** Latest regular-video pages; the API filters before applying LIMIT/OFFSET. */
+    suspend fun getLatestRegularVideosPage(
+        page: Int,
+        pageSize: Int = PageResult.PAGE_SIZE
+    ): PageResult<Video> {
+        require(page >= 1)
+        val response = try {
+            ApiClient.api.getLatestVideos(
+                pageNumber = page,
+                perPage = pageSize,
+                type = "video"
+            ).map(::normalize)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            if (page != 1) throw error
+            val cached = getLatestRegularVideos()
+            return PageResult(cached.take(pageSize), cached.size > pageSize)
+        }
+        val hasMore = response.size > pageSize
+        val items = response.take(pageSize)
+        sync(items)
+        return PageResult(getByIds(items.mapNotNull { it.id }), hasMore)
     }
 
     /**
