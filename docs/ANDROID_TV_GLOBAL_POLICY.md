@@ -1289,7 +1289,7 @@ This section defines the Android TV Search screen, result rows/grids, remote nav
 
 ### Search entry, history and query lifecycle
 
-- Search uses the shared Core `SearchRepository` and the existing server contract `?_qjs=ep&p=search&q1=<query>&t=<type>&page=<number>`. Do not reintroduce the legacy `/search/{query}` path or a parallel TV-only content search API.
+- Search uses the Core `SearchRepository`, `SearchApiContract` and `SearchCoordinator` with the server contract `?_qjs=ep&p=search&q1=<query>&t=<type>&page=<number>`. The canonical contract defines 20 visible cards per type/page; PHP reads one additional row only to calculate `has_more` and does not return that look-ahead row. Do not reintroduce the legacy `/search/{query}` path or a parallel TV-only content search API.
 - The search input receives initial focus. Before the user submits a query, do not show the All or category tabs and do not render an empty All result page. The area directly below the input is the idle Search discovery area.
 - In the idle state, show the locally stored `SearchHistoryStore` terms in a horizontal chip/tab-like strip. Each term has its own separately focusable remove action; selecting the term fills/submits that query. Provide a clear-all action and an explicit empty-history hint.
 - Both Android apps use the same Core `SearchHistoryStore`: it stores only submitted, trimmed, non-empty queries locally, newest first, with case-insensitive duplicate suppression (a repeated query moves to the top) and a maximum of 30 terms. Typing, filtering, selecting a term for editing, and clearing the search input must not add a history entry; only submitting a non-empty query does.
@@ -1301,9 +1301,9 @@ This section defines the Android TV Search screen, result rows/grids, remote nav
 - Keep the idle discovery area structurally separate from the result tabs so future genre, mood and other discovery/filter boxes can be added there without changing the result-tab contract. Do not invent or enable those future filters in this change.
 - DPAD Down from the input moves to the first history term when the idle history has entries; after a query is active it moves to the All tab. DPAD Down from a tab focuses the first result. DPAD Left from the input returns to the navigation menu.
 - Submitting a non-empty query trims it, stores it through `SearchHistoryStore`, switches from the idle discovery area to the result tabs, selects All and starts the search. Tabs are ordered: All, Tracks, Artists, Music Videos, Podcasts, Videos, Albums, TV, Radio. Hide category tabs without results. The All tab remains available after submission as the combined preview.
-- Content results and Live results load independently through `SearchRepository` and `LiveRepository`; a failure in one must not discard the successful result set from the other. A new query cancels the previous search and stale page responses must not overwrite the current query.
+- Content results and Live results load independently through Core `SearchRepository` and `LiveRepository`; a failure in one must not discard the successful result set from the other. A new query cancels the previous search and stale page responses must not overwrite the current query. Core `SearchCoordinator` owns request lifecycle, independent initial failure/retry, per-type page loading/failure, pagination cursors and ID-based merging. Retrying initial search reruns only failed source(s) and preserves successful data.
 - Expose independent initial loading and failure states for content and Live. Show a loading message while either initial request is pending; distinguish a successful empty result from a failed request. If one source succeeds and the other fails, preserve the successful data and offer retry for only the failed source. If both succeed with no results, show the localized no-results state.
-- For category continuation, expose loading and failure per type. Keep already loaded cards when a page fails, preserve `has_more`, and show a retry affordance for that category; retry must request the same next page rather than restarting the full search.
+- For category continuation, expose loading and failure per type. Keep already loaded cards when a page fails, preserve `has_more` and the next-page cursor, and show a retry affordance for that category; retry must request the same next page rather than restarting the full search.
 
 ### All-tab presentation
 
@@ -1320,7 +1320,7 @@ This section defines the Android TV Search screen, result rows/grids, remote nav
 
 ### Search pagination and focus contract
 
-- The initial `all` request loads page 1 independently for each content type. The current server page size is 21. Read `search.pagination.<type>.has_more` and the returned page before requesting another page. Category continuation requests use the exact type key (`song`, `artist`, `musicvideo`, `podcast`, `video`, or `album`); Live TV and Radio share `live` and are split by `LiveItem.isVideo`.
+- The initial `all` request loads page 1 independently for each content type. The canonical Core/PHP page size is 20 returned cards; PHP reads one extra row (21 rows total) solely to calculate `has_more`, and that extra row is not returned. Read `search.pagination.<type>.has_more` and the returned page before requesting another page. Category continuation requests use the exact type key (`song`, `artist`, `musicvideo`, `podcast`, `video`, or `album`); Live TV and Radio share `live` and are split by `LiveItem.isVideo`.
 - Append results by stable content ID, prevent duplicate requests while a type is loading, and ignore results from an older query. Podcast and Music Video remain independent API arrays, Android models and UI categories even though the backend stores them alongside Song and Video data.
 - Manual paging is the default. When a category has `has_more=true` and is not loading, append one final card using the same TV grid card renderer, with the shared Core `ic_plus` and localized `More` label. Selecting it with the remote requests the next page for that category only. Do not append this item to All.
 - The optional Search auto-pagination setting defaults OFF. When enabled, near-end scrolling requests the next page and the manual More card is hidden. All remains preview-only in either mode.
@@ -1332,7 +1332,8 @@ This section defines the Android TV Search screen, result rows/grids, remote nav
 - Live search and paging continue through Core `LiveRepository`, which resolves incomplete cards and upserts only returned records. Paging must not clear unrelated cached Live rows or alter the default Live-page order.
 - Main screen implementation: `android/app-tv/src/main/java/ir/hamrahang/tv/ui/SearchFragment.kt`.
 - All preview row limits and row composition: `android/app-tv/src/main/java/ir/hamrahang/tv/data/search/SearchRow.kt`.
-- Query, per-type pagination and result merging: `android/app-tv/src/main/java/ir/hamrahang/tv/data/search/SearchViewModel.kt`.
+- Shared query lifecycle, independent Content/Live requests and failures, per-type pagination, stale-response protection and ID-based page merging: Core `android/core/src/main/java/ir/hamrahang/tv/data/search/SearchCoordinator.kt`.
+- TV-specific ViewModel state adaptation and DTO-to-TV-domain mapping only: `android/app-tv/src/main/java/ir/hamrahang/tv/data/search/SearchViewModel.kt`; it must not duplicate request orchestration, pagination or merge logic.
 - Search's All row and category Grid component ownership is documented centrally in [Section 3.6](#36-shared-tv-presentation-components); the Search screen implementation remains `android/app-tv/src/main/java/ir/hamrahang/tv/ui/SearchFragment.kt`.
 - Shared repositories, DTOs and API contract remain in `:core`. Do not duplicate them in `:app-tv`.
 
