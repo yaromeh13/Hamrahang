@@ -760,6 +760,34 @@ This section is the single reference for reusable TV row, card and Grid presenta
 - A screen section may refer to this contract and document only its deviations; do not copy the shared adapter/layout description into each screen section.
 - A screen-specific difference must remain explicit in that screen's section and must not be generalized to other consumers without approval.
 
+### E. Library and Settings tab icon focus animation
+
+- `TvIconFocusAnimator` (`android/app-tv/src/main/java/ir/hamrahang/tv/ui/TvIconFocusAnimator.kt`) is the single shared implementation for tab-icon focus animation. Both `LibraryTabAdapter` and `SettingsCategoryAdapter` must use it; do not add screen-specific or duplicate animators.
+- Both tab types use the existing `item_setting_category.xml` layout. Keep the `ImageView` at **42×42dp**, keep the root tab dimensions, spacing, text placement and drawable intrinsic dimensions unchanged. Core icons remain 24×24dp assets; do not create enlarged duplicate drawable resources.
+- Enlarge only the drawable's available drawing area by animating equal padding on all four sides of the fixed `ImageView`: **6dp when unfocused** (30×30dp drawable area) and **1dp when focused** (40×40dp drawable area). Focus loss animates back to the normal padding.
+- Use one **240ms** `ValueAnimator.ofFloat` transition with `PathInterpolator(0.4f, 0f, 0.2f, 1f)`. Animate padding in pixel space and round each frame to the nearest pixel before applying it. Convert the final target padding from dp using the view's display density.
+- Never use `scaleX`/`scaleY`, `View` scaling, animated `LayoutParams`, or parent/layout resizing to enlarge the icon. The tab's measured size and D-pad focus bounds must remain stable throughout the animation.
+- Keep at most one active animator per `ImageView`: cancel its previous animator before starting a new focus transition and remove completed animators from the weak-keyed animator map. A rapid focus change must continue smoothly from the current padding rather than running competing animations.
+- RecyclerView binding must synchronously restore the correct focused/unfocused padding with `animate = false`, based on the holder root's current focus state. Do not animate recycled holders during bind or allow a recycled icon to retain another tab's focus size.
+- The root tab remains the focusable/clickable target. Preserve existing D-pad navigation, selection callbacks, selected background/accent colors and screen-specific selection behavior; this policy changes only the icon's drawable drawing area.
+
+Implementation ownership:
+
+| File | Responsibility |
+|---|---|
+| `android/app-tv/src/main/java/ir/hamrahang/tv/ui/TvIconFocusAnimator.kt` | Shared padding animation, timing/interpolator, per-ImageView animator cancellation and cleanup. |
+| `android/app-tv/src/main/java/ir/hamrahang/tv/ui/library/LibraryTabAdapter.kt` | Library tab focus events and non-animated holder-bind reset through the shared helper. |
+| `android/app-tv/src/main/java/ir/hamrahang/tv/ui/settings/SettingsCategoryAdapter.kt` | Settings category focus events and non-animated holder-bind reset through the shared helper. |
+| `android/app-tv/src/main/res/layout/item_setting_category.xml` | Shared fixed 42×42dp icon viewport and stable tab layout used by both adapters. |
+
+Acceptance:
+1. Library and Settings use the same `TvIconFocusAnimator`; no duplicate animation implementation exists.
+2. The icon's drawable area changes from 30×30dp to 40×40dp inside the unchanged 42×42dp `ImageView`.
+3. Focus-in and focus-out use the 240ms float animation and the documented `PathInterpolator`; rapid focus changes cancel the prior animator cleanly.
+4. Neither the `ImageView`, root tab, nor parent layout scales or changes measured dimensions during focus transitions.
+5. Recycled holders immediately restore the correct padding without an animation on bind.
+6. Existing selected backgrounds, Core accent colors, D-pad focus targets, navigation and selection callbacks remain unchanged.
+
 # 4. Live — Audio & Video Behavior
 
 ## 4.1 Scope and relationship to Web TV
@@ -1262,7 +1290,7 @@ Acceptance:
 
 - The side-menu Library entry opens the native `LibraryFragment`; it must not fall back to Home.
 - Library is a dedicated tab-and-grid screen, not a Home/Live section-row page. It does not use `item_row.xml` or the Home/Live `ContentRowsAdapter` header. Its tabs have their own icon-above-label presentation.
-- The screen uses a fixed horizontal tab strip at the top, visually based on the Settings category tabs: icon above label, icon enlarged while focused, and a rounded selected background. The selected tab background uses its corresponding shared Core `library_shortcut_*` color; it does not use Settings' red selection color.
+- The screen uses a fixed horizontal tab strip at the top, visually based on the Settings category tabs: icon above label, the shared drawable-padding focus animation, and a rounded selected background. The selected tab background uses its corresponding shared Core `library_shortcut_*` color; it does not use Settings' red selection color. The icon animation is defined in [Section 3.6.E](#e-library-and-settings-tab-icon-focus-animation); do not scale the `ImageView` or change tab dimensions.
 - The tab strip remains fixed while navigating and scrolling the content. Only the content grid below the tabs may scroll vertically; TV Library has no list presentation mode.
 - Tabs appear in this order: Playlists, Songs, Podcasts, Live Radio, Live TV, Music Videos, Videos, Artists, and Albums. Shared tab labels, icons and accent colors use Core resources.
 - The selected tab controls only the grid content below it. Switching tabs keeps the tab strip and selected tab in place, updates the grid, and returns the grid to its first item. The initial selected tab is Playlists.
@@ -1276,7 +1304,7 @@ Acceptance:
 Acceptance:
 1. Selecting Library in the side menu opens the Library page.
 2. The tab strip remains visible and stationary while the grid scrolls.
-3. Focused tabs use their own shared Core accent colors; icons scale on focus.
+3. Focused tabs use their own shared Core accent colors; icons use the shared drawable-padding animation in Section 3.6.E without scaling the View or changing tab dimensions.
 4. Each tab shows only its matching content in a vertically scrolling grid, with the documented five/four-column density.
 5. The reusable TV card renders the correct crop, ratio, placeholder and circular Artist shape by content type.
 6. D-pad navigation works between tabs and the first grid row; cards open the correct details or playback flow.
