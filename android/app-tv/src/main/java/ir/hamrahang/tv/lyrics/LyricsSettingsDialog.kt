@@ -114,10 +114,10 @@ object LyricsSettingsDialog {
         root.addView(sizeSeek)
 
         val dialog = AlertDialog.Builder(context)
-            .setTitle("تنظیمات متن ترانه")
+            .setTitle(R.string.lyrics_settings_title)
             .setView(root)
-            .setNegativeButton("لغو", null)
-            .setPositiveButton("اعمال") { _, _ ->
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.lyrics_settings_apply) { _, _ ->
                 fun selected(group: RadioGroup, fallback: String): String =
                     group.findViewById<RadioButton>(group.checkedRadioButtonId)
                         ?.tag as? String ?: fallback
