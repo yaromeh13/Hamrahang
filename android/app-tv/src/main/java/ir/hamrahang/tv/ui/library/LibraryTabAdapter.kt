@@ -18,7 +18,8 @@ data class LibraryTab(val titleRes: Int, val iconRes: Int, val accentColorRes: I
 class LibraryTabAdapter(
     private val items: List<LibraryTab>,
     private val onSelected: (Int) -> Unit,
-    private val onMoveDown: () -> Unit
+    private val onMoveDown: () -> Unit,
+    private val onMoveToMenu: () -> Unit
 ) : RecyclerView.Adapter<LibraryTabAdapter.Holder>() {
 
     var selectedPosition: Int = 0
@@ -36,10 +37,21 @@ class LibraryTabAdapter(
             }
             root.setOnClickListener { select(bindingAdapterPosition) }
             root.setOnKeyListener { _, keyCode, event ->
-                if (event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
-                    onMoveDown()
-                    true
-                } else false
+                if (event.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
+
+                when {
+                    keyCode == KeyEvent.KEYCODE_DPAD_DOWN -> {
+                        onMoveDown()
+                        true
+                    }
+                    bindingAdapterPosition == 0 &&
+                        keyCode == if (root.layoutDirection == View.LAYOUT_DIRECTION_RTL)
+                            KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT -> {
+                        onMoveToMenu()
+                        true
+                    }
+                    else -> false
+                }
             }
         }
     }
