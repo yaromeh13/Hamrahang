@@ -119,6 +119,14 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
             override fun onTabReselected(tab: TabLayout.Tab) = Unit
         })
         bound.retry.setOnClickListener { searchViewModel.retry() }
+        bound.searchError.setOnClickListener {
+            val current = searchViewModel.state.value
+            val pageType = searchTypeForCategory(selectedCategoryId)
+            if (current.failed) searchViewModel.retry()
+            else if (pageType != null && pageType in current.pageFailed) {
+                searchViewModel.loadMore(pageType)
+            }
+        }
         bound.grid.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
                 if (dy <= 0 || !PaginationPreferences.isAutoEnabled(requireContext())) return
@@ -231,7 +239,8 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
             }
         )
         // Initial failures can be retried independently even when the other source has results.
-        bound.retry.isVisible = !state.loading && state.failed
+        bound.retry.isVisible = !state.loading && state.failed && empty
+        bound.searchError.isClickable = !selectedPageLoading && (state.failed || selectedPageFailed)
         // Keep the chosen tab while a later response may still bring its results.
         if (!state.loading && categories.none { it.section.id == selectedCategoryId }) {
             selectedCategoryId = null
