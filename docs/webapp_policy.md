@@ -481,3 +481,15 @@ These belong to the legacy Web TV document (`docs/webtv_policy.md`) / `index.htm
 The Web App's `/live` routes, `SN.live` / `SN.latest_live`, Live cache, and Live resolution flow are documented in section 2.5 above. They are distinct from the legacy Web TV implementation.
 
 Still to document only after reading the code, not from memory: every `gjs`/`gja` action name, and the full favorite/playlist sync sequence after login.
+
+
+## Genre, Mode and Language taxonomy cache
+
+- Genre, Mode and Language lists are server-owned. Do not hardcode option lists in the Web App or CDN admin page.
+- Keep the existing localStorage data keys `ha_lan` and `ha_gnr`; Mode uses `ha_mod`. Store independent successful-fetch timestamps in `ha_lan_fetched_at`, `ha_gnr_fetched_at` and `ha_mod_fetched_at`.
+- Each dataset has a 30-day TTL. Hydrate any existing cache synchronously at boot; use cached values immediately even when expired, then refresh expired datasets independently in the background.
+- Update a dataset and its timestamp only after a successful, non-empty response. Network errors, malformed responses and empty lists retain the old cache and timestamp.
+- The API actions are `?_qjs=lan`, `?_qjs=gnr` and `?_qjs=mod`; all requests use the existing `hamrahang.ir` API bridge.
+- `clearTaxonomyCache()` removes only these three datasets and their timestamps. It must not clear `ha_profile`, user history, favorites, playlists or other local data. The existing app Clear Cache action must invoke it when taxonomy data is in scope.
+- Content-language preference is distinct from the interface locale. Its future search behavior is ranking preference, not exclusion of other languages; do not invent a request parameter before the API contract exists.
+
