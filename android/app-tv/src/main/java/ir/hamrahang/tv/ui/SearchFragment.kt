@@ -55,6 +55,9 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
     private var pendingFocusPosition: Int? = null
     private var activeQuery: String? = null
     private var historyFirstFocusable: View? = null
+    private val historyChips = linkedMapOf<String, View>()
+    private val historyLabels = linkedMapOf<String, TextView>()
+    private var historyOrder: List<String> = emptyList()
     private lateinit var discoveryPanel: View
     private lateinit var historyItems: LinearLayout
     private lateinit var historyEmpty: TextView
@@ -291,68 +294,104 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
     private fun renderHistory() {
         if (!isAdded || activeQuery != null) return
         val query = view?.findViewById<EditText>(R.id.searchInput)?.text?.toString()?.trim().orEmpty()
-        val items = SearchHistoryStore.list(requireContext())
-            .filter { it.contains(query, ignoreCase = true) }
-        historyItems.removeAllViews()
-        historyFirstFocusable = null
-        items.forEach { term ->
-            val chip = LinearLayout(requireContext()).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setBackgroundResource(R.drawable.search_history_chip_bg)
-                val margin = (8 * resources.displayMetrics.density).toInt()
-                val params = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    (44 * resources.displayMetrics.density).toInt()
-                ).apply { marginEnd = margin }
-                layoutParams = params
-                isFocusable = false
-            }
-            val label = TextView(requireContext()).apply {
-                text = term
-                setBackgroundResource(R.drawable.search_history_action_bg)
-                setTextColor(android.graphics.Color.WHITE)
-                textSize = 15f
-                minHeight = (44 * resources.displayMetrics.density).toInt()
-                gravity = Gravity.CENTER
-                setPadding(16, 8, 8, 8)
-                isFocusable = true
-                isFocusableInTouchMode = true
-                setOnClickListener {
-                    view?.findViewById<EditText>(R.id.searchInput)?.setText(term)
-                    submitSearch(term)
-                }
-                setOnKeyListener { _, keyCode, event ->
-                    if (event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_CENTER) {
-                        performClick()
-                    } else false
-                }
-            }
-            val remove = TextView(requireContext()).apply {
-                text = "×"
-                setBackgroundResource(R.drawable.search_history_action_bg)
-                contentDescription = getString(R.string.search_history_remove, term)
-                setTextColor(android.graphics.Color.LTGRAY)
-                textSize = 20f
-                minWidth = (44 * resources.displayMetrics.density).toInt()
-                minHeight = (44 * resources.displayMetrics.density).toInt()
-                gravity = Gravity.CENTER
-                setPadding(8, 4, 8, 4)
-                isFocusable = true
-                isFocusableInTouchMode = true
-                setOnClickListener {
-                    SearchHistoryStore.remove(requireContext(), term)
-                    renderHistory()
-                }
-            }
-            chip.addView(label)
-            chip.addView(remove)
-            historyItems.addView(chip)
-            if (historyFirstFocusable == null) historyFirstFocusable = label
+        val storedItems = SearchHistoryStore.list(requireContext())
+
+        // Keep each history chip attached while the user types. Only synchronize the
+        // cached views when the underlying stored history actually changes.
+        val focusedHistoryView = historyItems.findFocus()
+        val removedItems = historyChips.keys - storedItems.toSet()
+        removedItems.forEach { term ->
+            historyChips.remove(term)?.let(historyItems::removeView)
+            historyLabels.remove(term)
         }
-        historyEmpty.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
+        storedItems.forEach { term ->
+            if (term !in historyChips) {
+                val chip = createHistoryChip(term)
+                historyChips[term] = chip
+                historyLabels[term] = chip.getChildAt(0) as TextView
+            }
+        }
+
+        if (historyOrder != storedItems) {
+            storedItems.forEachIndexed { index, term ->
+                val chip = historyChips[term] ?: return@forEachIndexed
+                if (historyItems.indexOfChild(chip) != index) {
+                    (chip.parent as? LinearLayout)?.removeView(chip)
+                    historyItems.addView(chip, index)
+                }
+            }
+            historyOrder = storedItems
+        }
+
+        val visibleItems = storedItems.filter { it.contains(query, ignoreCase = true) }
+        historyFirstFocusable = null
+        storedItems.forEach { term ->
+            val visible = term in visibleItems
+            historyChips[term]?.visibility = if (visible) View.VISIBLE else View.GONE
+            if (visible && historyFirstFocusable == null) {
+                historyFirstFocusable = historyLabels[term]
+            }
+        }
+        if (focusedHistoryView != null && !focusedHistoryView.isShown) {
+            historyFirstFocusable?.requestFocus()
+        }
+        historyEmpty.visibility = if (visibleItems.isEmpty()) View.VISIBLE else View.GONE
         view?.findViewById<View>(R.id.searchHistoryClear)?.visibility =
-            if (items.isEmpty()) View.GONE else View.VISIBLE
+            if (storedItems.isEmpty()) View.GONE else View.VISIBLE
+    }
+
+    private fun createHistoryChip(term: String): View {
+        val density = resources.displayMetrics.density
+        val chip = LinearLayout(requireContext()).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundResource(R.drawable.search_history_chip_bg)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                (44 * density).toInt()
+            ).apply { marginEnd = (8 * density).toInt() }
+            isFocusable = false
+        }
+        val label = TextView(requireContext()).apply {
+            text = term
+            setBackgroundResource(R.drawable.search_history_action_bg)
+            setTextColor(android.graphics.Color.WHITE)
+            textSize = 15f
+            minHeight = (44 * density).toInt()
+            gravity = Gravity.CENTER
+            setPadding(16, 8, 8, 8)
+            isFocusable = true
+            isFocusableInTouchMode = true
+            setOnClickListener {
+                view?.findViewById<EditText>(R.id.searchInput)?.setText(term)
+                submitSearch(term)
+            }
+            setOnKeyListener { _, keyCode, event ->
+                if (event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_CENTER) {
+                    performClick()
+                } else false
+            }
+        }
+        val remove = TextView(requireContext()).apply {
+            text = "×"
+            setBackgroundResource(R.drawable.search_history_action_bg)
+            contentDescription = getString(R.string.search_history_remove, term)
+            setTextColor(android.graphics.Color.LTGRAY)
+            textSize = 20f
+            minWidth = (44 * density).toInt()
+            minHeight = (44 * density).toInt()
+            gravity = Gravity.CENTER
+            setPadding(8, 4, 8, 4)
+            isFocusable = true
+            isFocusableInTouchMode = true
+            setOnClickListener {
+                SearchHistoryStore.remove(requireContext(), term)
+                renderHistory()
+            }
+        }
+        chip.addView(label)
+        chip.addView(remove)
+        return chip
     }
 
     private fun confirmClearHistory() {
@@ -681,6 +720,9 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
         rows.adapter = null
         allRowsAdapter = null
         historyFirstFocusable = null
+        historyChips.clear()
+        historyLabels.clear()
+        historyOrder = emptyList()
         tabs = emptyList()
         categories = emptyList()
         pendingFocusTab = null
