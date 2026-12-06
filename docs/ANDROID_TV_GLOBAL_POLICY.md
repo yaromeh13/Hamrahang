@@ -60,7 +60,7 @@ This document governs `:app-tv`, and the shared behavior of `:core` as the TV ap
 
 ### Module rules
 
-- `:core` must not depend on `:app-tv` or `:app-mobile`, or on their screens, widgets, Android Views, image-loading adapters or resources. The apps depend on `:core`.
+- `:core` must not depend on `:app-tv` or `:app-mobile`, or on their screens, widgets, Android Views, image-loading adapters or app-owned resources. The apps depend on `:core`; shared Android library resources may be owned by Core and consumed by both apps.
 - `:core` owns shared artwork URL resolution, the semantic content-to-placeholder contract (`MediaPlaceholderKey` and `ContentType.toMediaPlaceholderKey()`), and the actual shared media icon/placeholder drawable assets. Each consuming app owns its UI renderer: mapping the shared semantic key to a Core drawable, image loading, tint, crop, size, and placement. Shared code must not depend on either app's Views or rendering classes.
 - Shared repositories return domain/data models, never app-specific presentation models. Home-feed content groups belong in `:core`; TV row/adapter models such as `ContentRow` belong in `:app-tv`, and mobile maps the shared feed to its own presentation model.
 - Leanback, Hero and D-pad/remote navigation stay in `:app-tv`; the mobile application does not use them.
