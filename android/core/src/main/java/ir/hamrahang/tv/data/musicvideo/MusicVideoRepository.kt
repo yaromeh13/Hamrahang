@@ -61,7 +61,7 @@ class MusicVideoRepository {
         topCache?.let { if (now - topCacheAt < 30_000L) return it }
 
         val result = try {
-            val items = ApiClient.api.getTopVideos().filter { it.meta?.type == "musicvideo" }
+            val items = ApiClient.api.getTopVideos(type = "musicvideo")
             sync(items)
             getByIds(items.mapNotNull { it.id })
         } catch (error: CancellationException) {
@@ -111,7 +111,7 @@ class MusicVideoRepository {
         latestCache?.let { if (now - latestCacheAt < 30_000L) return it }
 
         val result = try {
-            val items = ApiClient.api.getLatestVideos().filter { it.meta?.type == "musicvideo" }
+            val items = ApiClient.api.getLatestVideos(type = "musicvideo")
             sync(items)
             getByIds(items.mapNotNull { it.id })
         } catch (error: CancellationException) {
