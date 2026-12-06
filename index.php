@@ -6682,7 +6682,8 @@ function addMode(m) {
   if (!m || !m.id || !state.item) return false;
   if (!state.item.modes) state.item.modes = [];
   if (state.item.modes.some(x => x.id === m.id)) return false;
-  collectDraft();
+  if (state.item.table === 'playlist') collectPlaylistDraft();
+  else collectDraft();
   state.item.modes.push({ id: m.id, name: m.name || ('#' + m.id), slug: m.slug || '' });
   const chips = $('#modeChips');
   if (chips) chips.innerHTML = modeChipsHtml(state.item, false);
