@@ -1277,12 +1277,17 @@ Acceptance:
 
 This section defines the Android TV Search screen, result rows/grids, remote navigation, pagination and focus restoration. Keep these rules TV-specific; mobile Search presentation is defined in section 34 of `docs/ANDROID_GLOBAL_POLICY.md`.
 
-### Search entry and query lifecycle
+### Search entry, history and query lifecycle
 
 - Search uses the shared Core `SearchRepository` and the existing server contract `?_qjs=ep&p=search&q1=<query>&t=<type>&page=<number>`. Do not reintroduce the legacy `/search/{query}` path or a parallel TV-only content search API.
-- The search input receives initial focus. DPAD Down moves from the input to the All tab; DPAD Down from a tab focuses the first result. DPAD Left from the input returns to the navigation menu. Submitting a non-empty query trims it, stores it through `SearchHistoryStore`, selects All and starts the search.
-- Tabs are ordered: All, Tracks, Artists, Music Videos, Podcasts, Videos, Albums, TV, Radio. Hide category tabs without results. The All tab remains available as the combined preview.
+- The search input receives initial focus. Before the user submits a query, do not show the All or category tabs and do not render an empty All result page. The area directly below the input is the idle Search discovery area.
+- In the idle state, show the locally stored `SearchHistoryStore` terms in a horizontal chip/tab-like strip. Each term has its own separately focusable remove action; selecting the term fills/submits that query. Provide a clear-all action and an explicit empty-history hint. Typing filters the local history only; it must not start a server request until submission.
+- Keep the idle discovery area structurally separate from the result tabs so future genre, mood and other discovery/filter boxes can be added there without changing the result-tab contract. Do not invent or enable those future filters in this change.
+- DPAD Down from the input moves to the first history term when the idle history has entries; after a query is active it moves to the All tab. DPAD Down from a tab focuses the first result. DPAD Left from the input returns to the navigation menu.
+- Submitting a non-empty query trims it, stores it through `SearchHistoryStore`, switches from the idle discovery area to the result tabs, selects All and starts the search. Tabs are ordered: All, Tracks, Artists, Music Videos, Podcasts, Videos, Albums, TV, Radio. Hide category tabs without results. The All tab remains available after submission as the combined preview.
 - Content results and Live results load independently through `SearchRepository` and `LiveRepository`; a failure in one must not discard the successful result set from the other. A new query cancels the previous search and stale page responses must not overwrite the current query.
+- Expose independent initial loading and failure states for content and Live. Show a loading message while either initial request is pending; distinguish a successful empty result from a failed request. If one source succeeds and the other fails, preserve the successful data and offer retry for only the failed source. If both succeed with no results, show the localized no-results state.
+- For category continuation, expose loading and failure per type. Keep already loaded cards when a page fails, preserve `has_more`, and show a retry affordance for that category; retry must request the same next page rather than restarting the full search.
 
 ### All-tab presentation
 
@@ -1324,3 +1329,7 @@ This section defines the Android TV Search screen, result rows/grids, remote nav
 5. Selecting More moves focus to the first newly appended item after rendering; focus is not lost and does not remain on the removed More card.
 6. Enabling auto-pagination hides More and loads near the end without changing All's preview-only behavior.
 7. A new search cannot be overwritten by a late response from the previous query.
+8. Before submission, only the idle discovery/history area is shown; All and category tabs appear only after a non-empty query is submitted.
+9. Search history is local, filterable while typing, individually removable and clearable; each term and its remove action are separately D-pad focusable.
+10. Initial content and Live loading/failure states are independent. Empty results are distinct from request failures, and retrying one failed source preserves the successful source.
+11. Category page loading and failure are visible; retry requests the same failed page and preserves previously loaded cards.
