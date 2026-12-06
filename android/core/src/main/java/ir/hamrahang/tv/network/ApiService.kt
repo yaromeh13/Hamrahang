@@ -42,8 +42,8 @@ interface ApiService {
         @Query("_qjs") qjs: String = "ep"
     ): List<LiveDto>
 
-    // Search API: each type returns 20 cards; PHP reads one look-ahead row for has_more.
-    // Search API: ?_qjs=ep&p=search&q1=<query>&t=live
+    // Search returns 20 cards per type/page; PHP reads one look-ahead row only for has_more.
+    // Query parameters and endpoint path are centralized in SearchApiContract.
     @GET(SearchApiContract.ENDPOINT_PATH)
     suspend fun searchLives(
         @Query(SearchApiContract.QUERY_QJS) qjs: String = SearchApiContract.QJS,
