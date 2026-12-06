@@ -27,7 +27,6 @@ import ir.hamrahang.tv.player.BackgroundManager
 import ir.hamrahang.tv.player.MediaType
 import ir.hamrahang.tv.player.PlayerMedia
 import ir.hamrahang.tv.ui.library.TvLibraryCard
-import ir.hamrahang.tv.ui.TvDialogStyle
 import ir.hamrahang.tv.ui.library.TvLibraryGridAdapter
 import ir.hamrahang.tv.ui.rows.ContentRowsAdapter
 import ir.hamrahang.tv.ui.search.SearchRows
