@@ -3,6 +3,7 @@ package ir.hamrahang.tv.data.taxonomy
 import ir.hamrahang.tv.data.local.DatabaseProvider
 import ir.hamrahang.tv.data.local.entity.TaxonomyCacheEntity
 import ir.hamrahang.tv.network.ApiClient
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 
@@ -29,33 +30,39 @@ object TaxonomyRepository {
     }
 
     private suspend fun refreshOne(key: String, now: Long) {
-        val old = dao().get(key)
-        if (old != null && now - old.lastFetchedAt < TTL_MILLIS) return
+        try {
+            val old = dao().get(key)
+            if (old != null && now - old.lastFetchedAt < TTL_MILLIS) return
 
-        val response = runCatching {
-            when (key) {
+            val response = when (key) {
                 GENRE -> ApiClient.api.getGenres()
                 MODE -> ApiClient.api.getModes()
                 LANGUAGE -> ApiClient.api.getLanguages()
                 else -> return
             }
-        }.getOrNull() ?: return
 
-        val arrayKey = when (key) {
-            GENRE -> "gnr"
-            MODE -> "mod"
-            else -> "lan"
-        }
-        val rows = response.getAsJsonArray(arrayKey)
-        if (rows == null || rows.size() == 0) return
+            val arrayKey = when (key) {
+                GENRE -> "gnr"
+                MODE -> "mod"
+                else -> "lan"
+            }
+            // Reject malformed / empty responses without deleting stale cache
+            // or advancing its successful-fetch timestamp.
+            val rows = response.getAsJsonArray(arrayKey)
+            if (rows == null || rows.size() == 0) return
 
-        dao().put(
-            TaxonomyCacheEntity(
-                key = key,
-                data = response.toString(),
-                lastFetchedAt = System.currentTimeMillis()
+            dao().put(
+                TaxonomyCacheEntity(
+                    key = key,
+                    data = response.toString(),
+                    lastFetchedAt = System.currentTimeMillis()
+                )
             )
-        )
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // Keep the previous cached response and timestamp on all failures.
+        }
     }
 
     /** Deletes taxonomy only; never touches user-owned or offline content data. */
