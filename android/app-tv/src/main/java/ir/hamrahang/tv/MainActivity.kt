@@ -239,12 +239,12 @@ class MainActivity : BaseActivity(),
         )
     }
 
-    fun onReturnToMenu() {
+    fun onReturnToMenu(menuId: Int = R.id.menuHome) {
         val navFragment = supportFragmentManager.findFragmentById(R.id.nav_fragment)
         val navView = navFragment?.view
 
         navView?.post {
-            navView.findViewById<View>(R.id.menuHome)?.requestFocus()
+            navView.findViewById<View>(menuId)?.requestFocus()
         }
     }
 
