@@ -244,10 +244,7 @@ class SearchCoordinator(
     }
 
     private companion object {
-        const val LIVE_TYPE = "live"
-        val PAGED_TYPES = setOf(
-            "artist", "album", "song", "podcast",
-            "video", "musicvideo", "live", "playlist"
-        )
+        const val LIVE_TYPE = SearchApiContract.LIVE_TYPE
+        val PAGED_TYPES = SearchApiContract.TYPES - SearchApiContract.DEFAULT_TYPE
     }
 }
