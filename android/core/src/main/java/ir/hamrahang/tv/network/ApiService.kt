@@ -4,6 +4,7 @@ import ir.hamrahang.tv.data.album.AlbumDto
 import ir.hamrahang.tv.data.artist.ArtistDto
 import ir.hamrahang.tv.data.artist.ArtistResponseDto
 import ir.hamrahang.tv.data.song.SongDto
+import ir.hamrahang.tv.data.search.SearchApiContract
 import ir.hamrahang.tv.data.search.SearchResponseDto
 import ir.hamrahang.tv.data.song.SongResponseDto
 import ir.hamrahang.tv.data.album.AlbumResponseDto
@@ -44,11 +45,11 @@ interface ApiService {
     // Search API: each type returns 20 cards; PHP reads one look-ahead row for has_more.\n    // Web search endpoint: ?_qjs=ep&p=search&q1=<query>&t=live
     @GET("/")
     suspend fun searchLives(
-        @Query("_qjs") qjs: String = "ep",
-        @Query("p") page: String = "search",
-        @Query("q1") query: String,
-        @Query("t") type: String = "live",
-        @Query("page") pageNumber: Int = 1
+        @Query(SearchApiContract.QUERY_QJS) qjs: String = SearchApiContract.QJS,
+        @Query(SearchApiContract.QUERY_PAGE) page: String = SearchApiContract.PAGE,
+        @Query(SearchApiContract.QUERY_TEXT) query: String,
+        @Query(SearchApiContract.QUERY_TYPE) type: String = SearchApiContract.LIVE_TYPE,
+        @Query(SearchApiContract.QUERY_NUMBER) pageNumber: Int = SearchApiContract.FIRST_PAGE
     ): SearchResponseDto
 
     // Resolve incomplete public Live cards without incrementing play counts.
@@ -116,11 +117,11 @@ interface ApiService {
     // type is all, artist, album, song, podcast, video, musicvideo, live or playlist.
     @GET("/")
     suspend fun search(
-        @Query("_qjs") qjs: String = "ep",
-        @Query("p") page: String = "search",
-        @Query("q1") query: String,
-        @Query("t") type: String = "all",
-        @Query("page") pageNumber: Int = 1
+        @Query(SearchApiContract.QUERY_QJS) qjs: String = SearchApiContract.QJS,
+        @Query(SearchApiContract.QUERY_PAGE) page: String = SearchApiContract.PAGE,
+        @Query(SearchApiContract.QUERY_TEXT) query: String,
+        @Query(SearchApiContract.QUERY_TYPE) type: String = SearchApiContract.DEFAULT_TYPE,
+        @Query(SearchApiContract.QUERY_NUMBER) pageNumber: Int = SearchApiContract.FIRST_PAGE
     ): SearchResponseDto
 
     // Web API detail response: { "artist": { ... } }
