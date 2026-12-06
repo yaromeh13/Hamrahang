@@ -250,7 +250,7 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
                     submitSearch(term)
                 }
                 setOnFocusChangeListener { _, focused ->
-                    chip.isSelected = focused || remove.hasFocus()
+                    chip.isSelected = focused
                 }
                 setOnKeyListener { _, keyCode, event ->
                     if (event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_CENTER) {
