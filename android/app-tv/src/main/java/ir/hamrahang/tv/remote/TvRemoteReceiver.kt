@@ -20,6 +20,7 @@ import ir.hamrahang.tv.player.PlayerState
 import ir.hamrahang.tv.player.ReceiverEvents
 import ir.hamrahang.tv.playback.PlaybackManager
 import ir.hamrahang.tv.ui.UiNavigator
+import ir.hamrahang.tv.ui.TvDialogStyle
 import ir.hamrahang.tv.ui.message.MessageManager
 import org.json.JSONObject
 import java.io.BufferedReader
@@ -150,7 +151,11 @@ object TvRemoteReceiver {
                 .setMessage(message)
                 .setCancelable(true)
                 .setOnCancelListener { pairing = null }
-                .show()
+                .create()
+            pairingDialog?.let { dialog ->
+                TvDialogStyle.apply(dialog, act)
+                dialog.show()
+            }
         }
     }
 

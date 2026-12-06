@@ -283,14 +283,17 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
     }
 
     private fun confirmClearHistory() {
-        AlertDialog.Builder(requireContext())
+        val context = requireContext()
+        val dialog = AlertDialog.Builder(context)
             .setMessage(R.string.search_history_clear_confirm)
             .setNegativeButton(R.string.cancel, null)
             .setPositiveButton(R.string.search_history_clear_all) { _, _ ->
-                SearchHistoryStore.clear(requireContext())
+                SearchHistoryStore.clear(context)
                 renderHistory()
             }
-            .show()
+            .create()
+        TvDialogStyle.apply(dialog, context)
+        dialog.show()
     }
 
     private fun refreshSearchFeedback() {

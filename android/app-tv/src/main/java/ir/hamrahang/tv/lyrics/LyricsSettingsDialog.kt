@@ -8,6 +8,7 @@ import android.widget.RadioGroup
 import android.widget.SeekBar
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
+import ir.hamrahang.tv.ui.TvDialogStyle
 
 object LyricsSettingsDialog {
     fun show(
@@ -112,7 +113,7 @@ object LyricsSettingsDialog {
         })
         root.addView(sizeSeek)
 
-        AlertDialog.Builder(context)
+        val dialog = AlertDialog.Builder(context)
             .setTitle("تنظیمات متن ترانه")
             .setView(root)
             .setNegativeButton("لغو", null)
@@ -132,6 +133,8 @@ object LyricsSettingsDialog {
                     )
                 )
             }
-            .show()
+            .create()
+        TvDialogStyle.apply(dialog, context)
+        dialog.show()
     }
 }
