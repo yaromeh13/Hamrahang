@@ -61,12 +61,17 @@
         </LinearLayout>
 
         <LinearLayout
-            android:id="@+id/searchHistoryPanel"
+            android:id="@+id/searchDiscoveryPanel"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:orientation="vertical"
-            android:visibility="gone">
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:id="@+id/searchHistoryPanel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:orientation="vertical">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -116,6 +121,9 @@
                 android:textColor="#AAAAAA"
                 android:textSize="14sp"
                 android:visibility="gone" />
+            </LinearLayout>
+
+            <!-- Future mood, genre and discovery filters belong in this idle-state panel. -->
         </LinearLayout>
 
         <HorizontalScrollView
