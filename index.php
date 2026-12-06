@@ -6381,7 +6381,10 @@ function taxRead(key) {
     const raw = localStorage.getItem(key);
     if (!raw) return null;
     const val = JSON.parse(raw);
-    return (Array.isArray(val) && val.length) ? val : null;
+    if (Array.isArray(val)) return val.length ? val : null; // legacy cache compatibility
+    const responseKey = key === TAX_KEY_LAN ? 'lan' : (key === TAX_KEY_GNR ? 'gnr' : 'mod');
+    return val && Array.isArray(val[responseKey]) && val[responseKey].length
+      ? val[responseKey] : null;
   } catch (e) { return null; }
 }
 
@@ -6543,9 +6546,10 @@ async function ensureTaxonomy(force) {
   const needMod = needsRefresh(TAX_KEY_MOD);
   if (!needLan && !needGnr && !needMod) return;
 
-  const save = (key, rows, stateKey, snKey) => {
+  const save = (key, response, rows, stateKey, snKey) => {
     if (!rows || !rows.length) return null;
-    taxWrite(key, rows);
+    // Keep the complete server envelope so future taxonomy metadata is retained.
+    taxWrite(key, response);
     try { localStorage.setItem(key + '_fetched_at', String(Date.now())); } catch (e) {}
     state[stateKey] = rows;
     if (window.SN) window.SN[snKey] = rows;
@@ -6558,7 +6562,7 @@ async function ensureTaxonomy(force) {
         if (!r || r.error || !Array.isArray(r.lan)) return null;
         const rows = r.lan.filter(x => x && x.code)
           .map(x => [x.code, (x.data && x.data.des) || x.name || x.code]);
-        return save(TAX_KEY_LAN, rows, 'langs', 'lan');
+        return save(TAX_KEY_LAN, r, rows, 'langs', 'lan');
       }).catch(() => null)
     : Promise.resolve(null));
 
@@ -6567,7 +6571,7 @@ async function ensureTaxonomy(force) {
         if (!r || r.error || !Array.isArray(r.gnr)) return null;
         const rows = r.gnr.filter(x => x && x.id)
           .map(x => [Number(x.id) || 0, x.slug || '', x.name || '']);
-        return save(TAX_KEY_GNR, rows, 'gnrs', 'gnr');
+        return save(TAX_KEY_GNR, r, rows, 'gnrs', 'gnr');
       }).catch(() => null)
     : Promise.resolve(null));
 
@@ -6576,7 +6580,7 @@ async function ensureTaxonomy(force) {
         if (!r || r.error || !Array.isArray(r.mod)) return null;
         const rows = r.mod.filter(x => x && x.id)
           .map(x => [Number(x.id) || 0, x.slug || '', x.name || '']);
-        return save(TAX_KEY_MOD, rows, 'modes', 'mod');
+        return save(TAX_KEY_MOD, r, rows, 'modes', 'mod');
       }).catch(() => null)
     : Promise.resolve(null));
 
