@@ -4544,14 +4544,6 @@ $stmt->execute();*/
                     $changes['modes'] = $modeIds;
                 }
 
-
-                // item2mode — Mode associations are shared by all content types.
-                if (property_exists($JSD, 'modes') && is_array($JSD->modes)) {
-                    $modeIds = SyncItemModes($typeInt, $realId, $JSD->modes);
-                    if ($modeIds === false) throw new Exception('mode_relation_sync_failed');
-                    $changes['modes'] = $modeIds;
-                }
-
                 // =========================================================
                 // item2lang — only when lan / languages present
                 // =========================================================
@@ -4984,6 +4976,14 @@ $stmt->execute();*/
                         }
                     }
                     $changes['genres'] = $genreIds;
+                }
+
+
+                // item2mode — Mode associations are shared by all content types.
+                if (property_exists($JSD, 'modes') && is_array($JSD->modes)) {
+                    $modeIds = SyncItemModes($typeInt, $realId, $JSD->modes);
+                    if ($modeIds === false) throw new Exception('mode_relation_sync_failed');
+                    $changes['modes'] = $modeIds;
                 }
 
                 // item2lang — only when lan present
@@ -7623,14 +7623,6 @@ $stmt->execute();*/
                     $changes['modes'] = $modeIds;
                 }
 
-
-                // item2mode — Mode associations are shared by all content types.
-                if (property_exists($JSD, 'modes') && is_array($JSD->modes)) {
-                    $modeIds = SyncItemModes($typeInt, $realId, $JSD->modes);
-                    if ($modeIds === false) throw new Exception('mode_relation_sync_failed');
-                    $changes['modes'] = $modeIds;
-                }
-
                 // ---- item2lang ----
                 $langCodes = [];
                 if (property_exists($JSD, 'lan')) {
@@ -7925,7 +7917,15 @@ $stmt->execute();*/
                         $insG->close();
                     }
                 }
-                $lan = property_exists($JSD, 'lan') ? strtolower(trim((string)$JSD->lan)) : '';
+                
+                // item2mode — Mode associations are shared by all content types.
+                if (property_exists($JSD, 'modes') && is_array($JSD->modes)) {
+                    $modeIds = SyncItemModes($typeInt, $realId, $JSD->modes);
+                    if ($modeIds === false) throw new Exception('mode_relation_sync_failed');
+                    $changes['modes'] = $modeIds;
+                }
+
+$lan = property_exists($JSD, 'lan') ? strtolower(trim((string)$JSD->lan)) : '';
                 if ($lan !== '' && preg_match('/^[a-z]{2,8}$/', $lan)) {
                     $insL = $conn->prepare('INSERT IGNORE INTO item2lang (item_type, item_id, lang_code) VALUES (?, ?, ?)');
                     if ($insL) {
