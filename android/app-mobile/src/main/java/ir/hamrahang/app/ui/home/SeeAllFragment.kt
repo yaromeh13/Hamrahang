@@ -432,6 +432,8 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
                 homePage = requestedPage
                 homeHasMore = result.second
                 section = current.copy(cards = current.cards + unique)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 android.util.Log.w("SeeAllFragment", "Home page failed", error)
             } finally {
