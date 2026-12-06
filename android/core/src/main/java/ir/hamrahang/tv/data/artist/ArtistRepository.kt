@@ -1,5 +1,6 @@
 package ir.hamrahang.tv.data.artist
 
+import ir.hamrahang.tv.data.PageResult
 import ir.hamrahang.tv.data.local.ArtistEntityMapper
 import ir.hamrahang.tv.data.local.DatabaseProvider
 import ir.hamrahang.tv.data.local.DatabaseUpdater
@@ -30,6 +31,26 @@ class ArtistRepository {
         } catch (_: Exception) {
             ArtistEntityMapper.toDomainList(dao.getAll())
         }
+    }
+
+    suspend fun getTopArtistsPage(
+        page: Int,
+        pageSize: Int = PageResult.PAGE_SIZE
+    ): PageResult<Artist> {
+        require(page >= 1)
+        val response = try {
+            ApiClient.api.getTopArtists(pageNumber = page, perPage = pageSize)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            if (page != 1) throw error
+            val cached = getTopArtists()
+            return PageResult(cached.take(pageSize), cached.size > pageSize)
+        }
+        val hasMore = response.size > pageSize
+        val items = response.take(pageSize)
+        items.forEach { DatabaseUpdater.artist.syncMini(it) }
+        return PageResult(getByIds(items.map { it.id }), hasMore)
     }
 
     //==================================================
