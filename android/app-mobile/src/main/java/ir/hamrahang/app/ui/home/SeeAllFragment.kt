@@ -262,8 +262,10 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
         val type = searchTypeForCategory(selectedCategoryId)
         val currentState = searchViewModel.state.value
         val next = category?.section?.let { full ->
-            if (type != null && !PaginationPreferences.isAutoEnabled(requireContext()) &&
-                currentState.hasMore[type] == true && type !in currentState.loadingTypes) {
+            if (type != null &&
+                currentState.hasMore[type] == true &&
+                type !in currentState.loadingTypes &&
+                (!PaginationPreferences.isAutoEnabled(requireContext()) || type in currentState.pageFailed)) {
                 val moreCard = full.cards.last().copy(
                     id = "search_more_$type",
                     title = getString(
