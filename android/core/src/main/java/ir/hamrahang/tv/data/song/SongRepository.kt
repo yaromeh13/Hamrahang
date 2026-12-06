@@ -1,5 +1,6 @@
 package ir.hamrahang.tv.data.song
 
+import ir.hamrahang.tv.data.PageResult
 import ir.hamrahang.tv.data.artist.ArtistRepository
 import ir.hamrahang.tv.data.local.DatabaseProvider
 import ir.hamrahang.tv.data.local.DatabaseUpdater
@@ -127,7 +128,7 @@ class SongRepository {
     }
 
     /** Fetches one 20-item Top Songs page; the API's extra row only signals hasMore. */
-    suspend fun getTopSongsPage(page: Int, pageSize: Int = 20): SongPageResult {
+    suspend fun getTopSongsPage(page: Int, pageSize: Int = PageResult.PAGE_SIZE): SongPageResult {
         require(page >= 1)
         val response = try {
             ApiClient.api.getTopSongs(
@@ -161,7 +162,7 @@ class SongRepository {
     }
 
     /** Fetches one ordered page from /song/latest; Podcast records are excluded by the API. */
-    suspend fun getLatestSongsPage(page: Int, pageSize: Int = 20): SongPageResult {
+    suspend fun getLatestSongsPage(page: Int, pageSize: Int = PageResult.PAGE_SIZE): SongPageResult {
         require(page >= 1)
         val response = try {
             ApiClient.api.getLatestSongs(pageNumber = page, perPage = pageSize)
