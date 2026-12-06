@@ -43,8 +43,8 @@ interface ApiService {
     ): List<LiveDto>
 
     // Search API: each type returns 20 cards; PHP reads one look-ahead row for has_more.
-    // Web search endpoint: ?_qjs=ep&p=search&q1=<query>&t=live
-    @GET("/")
+    // Search API: ?_qjs=ep&p=search&q1=<query>&t=live
+    @GET(SearchApiContract.ENDPOINT_PATH)
     suspend fun searchLives(
         @Query(SearchApiContract.QUERY_QJS) qjs: String = SearchApiContract.QJS,
         @Query(SearchApiContract.QUERY_PAGE) page: String = SearchApiContract.PAGE,
@@ -114,9 +114,8 @@ interface ApiService {
         @Query("_qjs") qjs: String = "ep"
     ): List<AlbumDto>
 
-    // Unified web search: ?_qjs=ep&p=search&q1=<query>&t=<type>&page=<page>
-    // type is all, artist, album, song, podcast, video, musicvideo, live or playlist.
-    @GET("/")
+    // Unified Search contract and supported types are defined in SearchApiContract.
+    @GET(SearchApiContract.ENDPOINT_PATH)
     suspend fun search(
         @Query(SearchApiContract.QUERY_QJS) qjs: String = SearchApiContract.QJS,
         @Query(SearchApiContract.QUERY_PAGE) page: String = SearchApiContract.PAGE,
