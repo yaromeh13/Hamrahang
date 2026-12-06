@@ -71,11 +71,12 @@ This document governs `:app-tv`, and the shared behavior of `:core` as the TV ap
 
 ### Shared dialog appearance
 
-- Shared dialog appearance tokens are owned by Core in `android/core/src/main/java/ir/hamrahang/core/ui/DialogAppearance.kt`. Core owns only semantic colors and dimensions; it must not depend on Android Views, app resources, or either application module.
+- Shared dialog appearance tokens are owned by Core in `android/core/src/main/java/ir/hamrahang/tv/ui/DialogAppearance.kt`. Core owns only semantic colors and dimensions; it must not depend on Android Views, app resources, or either application module.
 - Each app renders those shared values locally: mobile uses `AppDialogStyle` in `android/app-mobile/`; TV uses `TvDialogStyle` in `android/app-tv/`.
 - Keep touch sizing and presentation in Mobile. Keep D-pad focusability, visible focus feedback, and initial button focus in TV. Core must not own either interaction model.
 - Dialog content, actions, cancellation behavior, and lifecycle remain owned by the screen or feature that creates the dialog.
 - Standard dialogs must use the renderer belonging to their app rather than duplicating shared colors, radius, or border values.
+
 ### Build
 
 For a TV-only change, build the TV application from `android/`:
