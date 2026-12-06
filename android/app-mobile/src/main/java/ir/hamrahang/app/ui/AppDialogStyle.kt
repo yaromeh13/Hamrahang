@@ -1,36 +1,36 @@
 package ir.hamrahang.app.ui
 
 import android.content.Context
-import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
+import ir.hamrahang.core.ui.DialogAppearance
 
+/** Mobile renderer for the shared Core dialog appearance. */
 object AppDialogStyle {
-
     fun apply(
         dialog: AlertDialog,
         context: Context,
-        positiveColor: Int = Color.parseColor("#BB231A")
+        positiveColor: Int = DialogAppearance.positiveColor
     ) {
         dialog.setOnShowListener {
             val density = context.resources.displayMetrics.density
             val background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                setColor(Color.parseColor("#202027"))
-                cornerRadius = 20f * density
+                setColor(DialogAppearance.backgroundColor)
+                cornerRadius = DialogAppearance.cornerRadiusDp * density
                 setStroke(
-                    (density * 1f).toInt().coerceAtLeast(1),
-                    Color.parseColor("#2FFFFFFF")
+                    (DialogAppearance.strokeWidthDp * density).toInt().coerceAtLeast(1),
+                    DialogAppearance.strokeColor
                 )
             }
             dialog.window?.setBackgroundDrawable(background)
             dialog.findViewById<TextView>(androidx.appcompat.R.id.alertTitle)
-                ?.setTextColor(Color.WHITE)
+                ?.setTextColor(DialogAppearance.titleColor)
             dialog.findViewById<TextView>(android.R.id.message)
-                ?.setTextColor(Color.parseColor("#D0D0D6"))
+                ?.setTextColor(DialogAppearance.messageColor)
             dialog.getButton(AlertDialog.BUTTON_NEGATIVE)
-                ?.setTextColor(Color.parseColor("#BFC0C8"))
+                ?.setTextColor(DialogAppearance.negativeColor)
             dialog.getButton(AlertDialog.BUTTON_POSITIVE)
                 ?.setTextColor(positiveColor)
         }
