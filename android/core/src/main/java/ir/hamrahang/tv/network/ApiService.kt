@@ -41,7 +41,7 @@ interface ApiService {
         @Query("_qjs") qjs: String = "ep"
     ): List<LiveDto>
 
-    // Web search endpoint: ?_qjs=ep&p=search&q1=<query>&t=live
+    // Search API: each type returns 20 cards; PHP reads one look-ahead row for has_more.\n    // Web search endpoint: ?_qjs=ep&p=search&q1=<query>&t=live
     @GET("/")
     suspend fun searchLives(
         @Query("_qjs") qjs: String = "ep",
