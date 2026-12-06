@@ -90,11 +90,24 @@ class PodcastRepository {
     }
 
     /**
-     * Latest podcasts are selected from Room after the shared /song/latest feed
-     * has already been fetched by the Songs row. Keep the API ordering:
-     * release date DESC, act DESC, id DESC.
+     * Refresh the dedicated podcast feed into the Podcast Room table, then
+     * return the complete local collection in API ordering. The UI remains
+     * Room-backed and does not paginate this local list.
      */
     suspend fun getLatestPodcasts(): List<Podcast> {
+        try {
+            ApiClient.api.getLatestSongs(type = "podcast").forEach { dto ->
+                if (dto.meta?.type != "podcast") return@forEach
+                dto.artists?.forEach { DatabaseUpdater.artist.syncMini(it.toArtistDto()) }
+                DatabaseUpdater.syncParents(dto.parents)
+                DatabaseUpdater.podcast.syncMini(dto)
+            }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            // Keep the locally cached podcast collection available offline.
+        }
+
         return dao.getAll()
             .asSequence()
             .filter { PodcastEntityMapper.jsonToMeta(it.meta)?.type == "podcast" }
