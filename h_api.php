@@ -10760,6 +10760,11 @@ $stmt->execute();*/
                 exit();
         }
     
+        // POLICY — SONG / PODCAST TYPE FILTER (Top + Latest only)
+        // The shared song table serves both Songs and Podcasts. Use t=song or t=podcast;
+        // when t is omitted, default to song. Apply this predicate in SQL before
+        // ORDER BY and LIMIT/OFFSET so every paged response contains only its requested type.
+        // Promoted and all other actions are intentionally outside this type-filter policy.
         $songTypeFilter = '';
         if ($Q1 === 'latest' || $Q1 === 'top') {
             $songType = isset($_REQUEST['t']) ? strtolower(trim((string)$_REQUEST['t'])) : 'song';
@@ -11101,6 +11106,12 @@ $stmt->execute();*/
                 exit();
         }
     
+        // POLICY — VIDEO / MUSIC VIDEO TYPE FILTER (Top + Latest only)
+        // The shared video table serves both regular Videos and Music Videos. Use
+        // t=video or t=musicvideo; when t is omitted, default to musicvideo.
+        // Apply this predicate in SQL before ORDER BY and LIMIT/OFFSET so each page
+        // contains only its requested type. The legacy type parameter is accepted
+        // only as a fallback when t is absent. Promoted and other actions are excluded.
         $videoTypeFilter = '';
         if ($Q1 === 'latest' || $Q1 === 'top') {
             // "t" is canonical; "type" remains a legacy alias for older clients.
