@@ -10760,6 +10760,19 @@ $stmt->execute();*/
                 exit();
         }
     
+        $songTypeFilter = '';
+        if ($Q1 === 'latest' || $Q1 === 'top') {
+            $songType = isset($_REQUEST['t']) ? strtolower(trim((string)$_REQUEST['t'])) : 'song';
+            if (!in_array($songType, ['song', 'podcast'], true)) {
+                http_response_code(400);
+                echo json_encode(['error' => 'invalid_media_type']);
+                exit();
+            }
+            $songTypeFilter = $songType === 'podcast'
+                ? " AND COALESCE(CASE WHEN JSON_VALID(song.song_data) THEN JSON_UNQUOTE(JSON_EXTRACT(song.song_data, '$.typ')) ELSE '0' END, '0') = '2'"
+                : " AND COALESCE(CASE WHEN JSON_VALID(song.song_data) THEN JSON_UNQUOTE(JSON_EXTRACT(song.song_data, '$.typ')) ELSE '0' END, '0') != '2'";
+        }
+
         $new_songs_obj = [];
         $isPagedRequest = isset($_REQUEST['page']);
         if ($isPagedRequest) {
@@ -10768,8 +10781,6 @@ $stmt->execute();*/
                 ? max(1, min((int)$_REQUEST['per_page'], 20))
                 : 20;
             $offset = ($page - 1) * $pageSize;
-            // Paged Home song feeds are song-only; Podcasts remain Room-backed.
-            $songTypeFilter = " AND COALESCE(CASE WHEN JSON_VALID(song.song_data) THEN JSON_UNQUOTE(JSON_EXTRACT(song.song_data, '$.typ')) ELSE '0' END, '0') != '2'";
             $sql_song = "
                 SELECT *
                 FROM song
@@ -10783,6 +10794,7 @@ $stmt->execute();*/
                 SELECT *
                 FROM song
                 WHERE $QACT
+                  $songTypeFilter
                 ORDER BY song.song_rd DESC, song.song_act DESC, song.id_song DESC
                 LIMIT 40
             ";
@@ -11089,6 +11101,22 @@ $stmt->execute();*/
                 exit();
         }
     
+        $videoTypeFilter = '';
+        if ($Q1 === 'latest' || $Q1 === 'top') {
+            // "t" is canonical; "type" remains a legacy alias for older clients.
+            $videoType = isset($_REQUEST['t'])
+                ? strtolower(trim((string)$_REQUEST['t']))
+                : (isset($_REQUEST['type']) ? strtolower(trim((string)$_REQUEST['type'])) : 'musicvideo');
+            if (!in_array($videoType, ['video', 'musicvideo'], true)) {
+                http_response_code(400);
+                echo json_encode(['error' => 'invalid_media_type']);
+                exit();
+            }
+            $videoTypeFilter = $videoType === 'video'
+                ? " AND CASE WHEN JSON_VALID(video.video_data) THEN JSON_UNQUOTE(JSON_EXTRACT(video.video_data, '$.typ')) ELSE '0' END = '2'"
+                : " AND COALESCE(CASE WHEN JSON_VALID(video.video_data) THEN JSON_UNQUOTE(JSON_EXTRACT(video.video_data, '$.typ')) ELSE '0' END, '0') != '2'";
+        }
+
         $new_videos_obj = [];
         if (isset($_REQUEST['page'])) {
             $page = max(1, min((int)$_REQUEST['page'], 100000));
@@ -11096,13 +11124,6 @@ $stmt->execute();*/
                 ? max(1, min((int)$_REQUEST['per_page'], 20))
                 : 20;
             $offset = ($page - 1) * $pageSize;
-            $type = isset($_REQUEST['type']) ? strtolower(trim((string)$_REQUEST['type'])) : '';
-            $videoTypeFilter = '';
-            if ($type === 'video') {
-                $videoTypeFilter = " AND CASE WHEN JSON_VALID(video.video_data) THEN JSON_UNQUOTE(JSON_EXTRACT(video.video_data, '$.typ')) ELSE '0' END = '2'";
-            } elseif ($type === 'musicvideo') {
-                $videoTypeFilter = " AND COALESCE(CASE WHEN JSON_VALID(video.video_data) THEN JSON_UNQUOTE(JSON_EXTRACT(video.video_data, '$.typ')) ELSE '0' END, '0') != '2'";
-            }
             $sql_video = "
                 SELECT *
                 FROM video
@@ -11116,6 +11137,7 @@ $stmt->execute();*/
                 SELECT *
                 FROM video
                 WHERE $QACT
+                  $videoTypeFilter
                 ORDER BY
                     video.video_rd DESC,
                     video.video_act DESC,
