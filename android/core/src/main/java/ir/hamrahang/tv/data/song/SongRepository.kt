@@ -129,10 +129,22 @@ class SongRepository {
     /** Fetches one 20-item Top Songs page; the API's extra row only signals hasMore. */
     suspend fun getTopSongsPage(page: Int, pageSize: Int = 20): SongPageResult {
         require(page >= 1)
-        val response = ApiClient.api.getTopSongs(
-            pageNumber = page,
-            perPage = pageSize
-        )
+        val response = try {
+            ApiClient.api.getTopSongs(
+                pageNumber = page,
+                perPage = pageSize
+            )
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            // Keep the first Home page usable offline; later pages remain retryable.
+            if (page != 1) throw error
+            val cached = getTopSongs()
+            return SongPageResult(
+                items = cached.take(pageSize),
+                hasMore = cached.size > pageSize
+            )
+        }
         val hasMore = response.size > pageSize
         val pageItems = response.take(pageSize)
 
