@@ -672,6 +672,41 @@
         exit();
     }
     
+
+    // Modes  →  ?_qjs=mod
+    // Mirrors the active Genre list and keeps translations in data.names.
+    if ($QJS === 'mod') {
+        header('Content-Type: application/json; charset=utf-8');
+        $list = [];
+        $sql = "
+            SELECT id_mode, slug, name, data
+            FROM mode
+            WHERE mode_act != 0
+            ORDER BY name ASC
+        ";
+        $result = $conn->query($sql);
+        if ($result) {
+            while ($row = $result->fetch_assoc()) {
+                $item = [
+                    'id'   => (int)$row['id_mode'],
+                    'slug' => $row['slug'],
+                    'name' => $row['name'],
+                ];
+                if ($row['data'] !== null && $row['data'] !== '') {
+                    $decoded = json_decode($row['data'], true);
+                    if (json_last_error() === JSON_ERROR_NONE && is_array($decoded)) {
+                        $item['data'] = $decoded;
+                    } else {
+                        $item['data'] = $row['data'];
+                    }
+                }
+                $list[] = $item;
+            }
+        }
+        echo json_encode(['mod' => $list], JSON_UNESCAPED_UNICODE);
+        exit();
+    }
+
     // Owners  →  ?_qjs=own
     // Resolve: ?_qjs=own&ids=11210700
     // Batch:   ?_qjs=own&ids=11210700,11210708
@@ -10055,6 +10090,238 @@ $stmt->execute();*/
         return $album_obj;
     }
     
+
+
+    // =========================================================================
+    // Genre / Mode content listing
+    // -------------------------------------------------------------------------
+    // Requests:
+    //   _qjs=ep&p=genre&q1=pop&t=song&page=1
+    //   _qjs=ep&p=mode&q1=romantic&t=musicvideo&page=1
+    //
+    // t accepts: all, artist, album, song, podcast, video, musicvideo, live, playlist.
+    // Each content type has its own array and pagination entry. The same page
+    // number is applied independently to every requested type.
+    //
+    // Genre Artist relations retain the existing artist2genre table.
+    // Mode uses item2mode for every type, including Artist (item_type=5).
+    // =========================================================================
+    if (($Page === 'genre' || $Page === 'mode') && $QJS === 'ep') {
+        header('Content-Type: application/json; charset=utf-8');
+
+        $taxonomyKind = $Page;
+        $taxonomySlug = trim((string)$Q1);
+        if ($taxonomySlug === '') {
+            http_response_code(400);
+            echo json_encode(['error' => 'missing_taxonomy_slug'], JSON_UNESCAPED_UNICODE);
+            exit();
+        }
+
+        $taxonomyTable = ($taxonomyKind === 'genre') ? 'genre' : 'mode';
+        $taxonomyIdColumn = ($taxonomyKind === 'genre') ? 'id_genre' : 'id_mode';
+        $taxonomyActColumn = ($taxonomyKind === 'genre') ? 'genre_act' : 'mode_act';
+        $taxonomyRelationTable = ($taxonomyKind === 'genre') ? 'item2genre' : 'item2mode';
+        $taxonomyRelationIdColumn = ($taxonomyKind === 'genre') ? 'id_genre' : 'id_mode';
+
+        $safeSlug = $conn->real_escape_string($taxonomySlug);
+        $taxonomySql = "
+            SELECT $taxonomyIdColumn AS id, slug, name, data
+            FROM $taxonomyTable
+            WHERE slug = '$safeSlug' AND $taxonomyActColumn != 0
+            LIMIT 1
+        ";
+        $taxonomyResult = $conn->query($taxonomySql);
+        $taxonomyRow = $taxonomyResult ? $taxonomyResult->fetch_assoc() : null;
+        if (!$taxonomyRow) {
+            http_response_code(404);
+            echo json_encode(['error' => 'taxonomy_not_found'], JSON_UNESCAPED_UNICODE);
+            exit();
+        }
+
+        $taxonomyData = [];
+        if (!empty($taxonomyRow['data'])) {
+            $decodedTaxonomyData = json_decode($taxonomyRow['data'], true);
+            if (json_last_error() === JSON_ERROR_NONE && is_array($decodedTaxonomyData)) {
+                $taxonomyData = $decodedTaxonomyData;
+            }
+        }
+        $taxonomyObject = [
+            'id' => (int)$taxonomyRow['id'],
+            'slug' => $taxonomyRow['slug'],
+            'name' => $taxonomyRow['name']
+        ];
+        if ($taxonomyData) $taxonomyObject['data'] = $taxonomyData;
+
+        $allowedTypes = [
+            'artist', 'album', 'song', 'podcast',
+            'video', 'musicvideo', 'live', 'playlist'
+        ];
+        if ($T !== '' && $T !== 'all' && !in_array($T, $allowedTypes, true)) {
+            http_response_code(400);
+            echo json_encode([
+                'error' => 'invalid_content_type',
+                'allowed' => array_merge(['all'], $allowedTypes)
+            ], JSON_UNESCAPED_UNICODE);
+            exit();
+        }
+
+        $requestedTypes = ($T === '' || $T === 'all') ? $allowedTypes : [$T];
+        $page = isset($_REQUEST['page']) ? (int)$_REQUEST['page'] : 1;
+        $page = max(1, min($page, 100000));
+        $pageSize = 20;
+        $arrayKeys = [
+            'artist' => 'artists',
+            'album' => 'albums',
+            'song' => 'songs',
+            'podcast' => 'podcasts',
+            'video' => 'videos',
+            'musicvideo' => 'musicvideos',
+            'live' => 'lives',
+            'playlist' => 'playlists'
+        ];
+
+        $response = [
+            $taxonomyKind => $taxonomyObject,
+            'artists' => [],
+            'albums' => [],
+            'songs' => [],
+            'podcasts' => [],
+            'videos' => [],
+            'musicvideos' => [],
+            'lives' => [],
+            'playlists' => [],
+            'pagination' => []
+        ];
+
+        // Match the existing public artist visibility policy.
+        $artistActSql = !empty($_SESSION['loggedin'])
+            ? 'c.artist_act != 0'
+            : 'c.artist_act != 3';
+
+        foreach ($requestedTypes as $type) {
+            $typeInt = ContentTypeToInt($type);
+            $table = '';
+            $primaryKey = '';
+            $activeSql = '';
+            $typeSql = '';
+            $orderSql = '';
+            $cardBuilder = '';
+
+            switch ($type) {
+                case 'artist':
+                    $table = 'artist';
+                    $primaryKey = 'id_artist';
+                    $activeSql = $artistActSql;
+                    $orderSql = 'c.artist_name ASC, c.id_artist DESC';
+                    $cardBuilder = 'ARTIST_CARD';
+                    break;
+
+                case 'album':
+                    $table = 'album';
+                    $primaryKey = 'id_album';
+                    $activeSql = 'c.album_act != 0';
+                    $orderSql = 'c.album_rd DESC, c.id_album DESC';
+                    $cardBuilder = 'ALBUM_CARD';
+                    break;
+
+                case 'song':
+                case 'podcast':
+                    $table = 'song';
+                    $primaryKey = 'id_song';
+                    $activeSql = 'c.song_act != 0';
+                    $typeSql = ($type === 'podcast')
+                        ? " AND CASE WHEN JSON_VALID(c.song_data) THEN JSON_UNQUOTE(JSON_EXTRACT(c.song_data, '$.typ')) ELSE '' END = '2'"
+                        : " AND COALESCE(CASE WHEN JSON_VALID(c.song_data) THEN JSON_UNQUOTE(JSON_EXTRACT(c.song_data, '$.typ')) ELSE '0' END, '0') != '2'";
+                    $orderSql = 'c.song_rd DESC, c.id_song DESC';
+                    $cardBuilder = 'SONG_CARD';
+                    break;
+
+                case 'video':
+                case 'musicvideo':
+                    $table = 'video';
+                    $primaryKey = 'id_video';
+                    $activeSql = 'c.video_act != 0';
+                    $typeSql = ($type === 'video')
+                        ? " AND CASE WHEN JSON_VALID(c.video_data) THEN JSON_UNQUOTE(JSON_EXTRACT(c.video_data, '$.typ')) ELSE '0' END = '2'"
+                        : " AND COALESCE(CASE WHEN JSON_VALID(c.video_data) THEN JSON_UNQUOTE(JSON_EXTRACT(c.video_data, '$.typ')) ELSE '0' END, '0') != '2'";
+                    $orderSql = 'c.video_rd DESC, c.id_video DESC';
+                    $cardBuilder = 'VIDEO_CARD';
+                    break;
+
+                case 'live':
+                    $table = 'live';
+                    $primaryKey = 'id_live';
+                    $activeSql = 'c.live_act != 0';
+                    $orderSql = 'c.live_rd DESC, c.id_live DESC';
+                    $cardBuilder = 'LIVE_CARD';
+                    break;
+
+                case 'playlist':
+                    $table = 'playlist';
+                    $primaryKey = 'id_playlist';
+                    // Same public visibility as the existing Playlist search.
+                    $activeSql = 'c.pl_act IN (2, 9)';
+                    $orderSql = 'c.updated_at DESC, c.id_playlist DESC';
+                    $cardBuilder = 'PLAYLIST_CARD';
+                    break;
+            }
+
+            if ($table === '') continue;
+
+            if ($taxonomyKind === 'genre' && $type === 'artist') {
+                // Genre artists use the established artist2genre relation.
+                $relationSql = "
+                    INNER JOIN artist2genre tax_rel
+                        ON tax_rel.id_artist = c.$primaryKey
+                       AND tax_rel.id_genre = " . (int)$taxonomyRow['id'] . "
+                ";
+            } else {
+                $relationSql = "
+                    INNER JOIN $taxonomyRelationTable tax_rel
+                        ON tax_rel.item_id = c.$primaryKey
+                       AND tax_rel.item_type = " . (int)$typeInt . "
+                       AND tax_rel.$taxonomyRelationIdColumn = " . (int)$taxonomyRow['id'] . "
+                ";
+            }
+
+            $offset = ($page - 1) * $pageSize;
+            $sql = "
+                SELECT c.*
+                FROM $table c
+                $relationSql
+                WHERE $activeSql
+                $typeSql
+                ORDER BY $orderSql
+                LIMIT " . ($pageSize + 1) . " OFFSET $offset
+            ";
+            $result = $conn->query($sql);
+            if (!$result) {
+                http_response_code(500);
+                echo json_encode([
+                    'error' => 'taxonomy_items_query_failed',
+                    'type' => $type
+                ], JSON_UNESCAPED_UNICODE);
+                exit();
+            }
+
+            $count = 0;
+            while ($row = $result->fetch_assoc()) {
+                if ($count < $pageSize) {
+                    $response[$arrayKeys[$type]][] = call_user_func($cardBuilder, $row);
+                }
+                $count++;
+            }
+
+            $response['pagination'][$type] = [
+                'page' => $page,
+                'per_page' => $pageSize,
+                'has_more' => ($count > $pageSize)
+            ];
+        }
+
+        echo json_encode($response, JSON_UNESCAPED_UNICODE);
+        exit();
+    }
 
     // Combined promoted Home feed. Return complete Mini Cards in one response.
     if ($Page === "media" && $QJS === 'ep' && $Q1 === 'promoted') {
