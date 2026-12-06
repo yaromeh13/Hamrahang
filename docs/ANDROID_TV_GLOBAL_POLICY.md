@@ -1398,3 +1398,10 @@ Acceptance:
 1. From the first Library tab, the remote direction toward the side menu focuses and expands the Library menu item.
 2. In RTL, the physical key direction is mirrored correctly.
 3. DPAD_DOWN still enters the first card; horizontal tab navigation and Settings focus behavior remain unchanged.
+
+
+## Android TV Settings — General option order
+
+- In the General category, **Keep Playing** must appear immediately after **Exit App**.
+- The following options retain their existing relative order: Search Auto Pagination, Clear Recent, Clear Search History, and Clear Favorites.
+- This is an ordering-only presentation change. Do not change option IDs, toggle values, persistence, actions, or focus behavior.

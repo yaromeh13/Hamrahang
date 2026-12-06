@@ -639,14 +639,14 @@ class SettingsFragment : Fragment(R.layout.fragment_settings), ir.hamrahang.tv.c
                     true
                 ),
                 SettingOption(
+                    "general_keep",
+                    getString(R.string.general_keep_playing)
+                ),
+                SettingOption(
                     "search_auto_pagination",
                     getString(R.string.settings_search_auto_pagination),
                     SettingsManager.isSearchAutoPaginationEnabled(),
                     isToggle = true
-                ),
-                SettingOption(
-                    "general_keep",
-                    getString(R.string.general_keep_playing)
                 ),
                 SettingOption(
                     "clean_recent",
