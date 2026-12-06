@@ -10,8 +10,6 @@
     <string name="search_tab_tv">تلویزیون</string>
     <string name="search_tab_radio">رادیو</string>
     <string name="search_history_title">جستجوهای اخیر</string>
-    <string name="search_history_clear_all">پاک کردن همه</string>
-    <string name="search_history_clear_confirm">همهٔ جستجوهای اخیر پاک شود؟</string>
     <string name="search_history_remove">حذف</string>
     <string name="search_history_empty">جستجوهای اخیر شما اینجا نمایش داده می‌شود</string>
     <string name="search_no_results">نتیجه‌ای پیدا نشد</string>
