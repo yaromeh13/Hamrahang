@@ -15,4 +15,6 @@
     <string name="search_no_results">No results found</string>
     <string name="search_failed">Search failed</string>
     <string name="search_retry">Try again</string>
+    <string name="search_partial_failed">Some results could not be loaded. Try again.</string>
+    <string name="search_page_failed">Could not load more results. Select Retry to try again.</string>
 </resources>
