@@ -48,6 +48,7 @@ class SearchViewModel : ViewModel() {
 
     private var searchJob: Job? = null
     private var currentQuery: String? = null
+    private var searchGeneration = 0
     private val nextPage = mutableMapOf<String, Int>()
     private val hasMore = mutableMapOf<String, Boolean>()
 
@@ -55,6 +56,7 @@ class SearchViewModel : ViewModel() {
         val term = query.trim()
         if (term.isEmpty()) return
         searchJob?.cancel()
+        searchGeneration++
         currentQuery = term
         nextPage.clear()
         hasMore.clear()
@@ -68,6 +70,25 @@ class SearchViewModel : ViewModel() {
         loadInitial(term, content = true, live = true)
     }
 
+    /** Return to the idle Search screen without changing locally stored history. */
+    fun reset() {
+        searchGeneration++
+        searchJob?.cancel()
+        searchJob = null
+        currentQuery = null
+        nextPage.clear()
+        hasMore.clear()
+        _result.value = emptyList()
+        _liveResult.value = emptyList()
+        _pagination.value = emptyMap()
+        _contentLoading.value = false
+        _liveLoading.value = false
+        _contentFailed.value = false
+        _liveFailed.value = false
+        _pageLoading.value = emptySet()
+        _pageFailed.value = emptySet()
+    }
+
     fun retryInitial() {
         val query = currentQuery ?: return
         val retryContent = _contentFailed.value
@@ -78,6 +99,7 @@ class SearchViewModel : ViewModel() {
 
     private fun loadInitial(query: String, content: Boolean, live: Boolean) {
         searchJob?.cancel()
+        val generation = searchGeneration
         if (content) {
             _contentLoading.value = true
             _contentFailed.value = false
@@ -91,16 +113,16 @@ class SearchViewModel : ViewModel() {
                 launch {
                     try {
                         val response = repository.search(query)
-                        if (currentQuery != query) return@launch
+                        if (currentQuery != query || searchGeneration != generation) return@launch
                         updatePagination(response.search.pagination.orEmpty())
                         _result.value = mapContent(response.search)
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (error: Exception) {
                         android.util.Log.w(TAG, "Content search failed", error)
-                        if (currentQuery == query) _contentFailed.value = true
+                        if (currentQuery == query && searchGeneration == generation) _contentFailed.value = true
                     } finally {
-                        if (currentQuery == query) _contentLoading.value = false
+                        if (currentQuery == query && searchGeneration == generation) _contentLoading.value = false
                     }
                 }
             }
@@ -108,14 +130,14 @@ class SearchViewModel : ViewModel() {
                 launch {
                     try {
                         val found = liveRepository.search(query)
-                        if (currentQuery == query) _liveResult.value = found
+                        if (currentQuery == query && searchGeneration == generation) _liveResult.value = found
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (error: Exception) {
                         android.util.Log.w(TAG, "Live search failed", error)
-                        if (currentQuery == query) _liveFailed.value = true
+                        if (currentQuery == query && searchGeneration == generation) _liveFailed.value = true
                     } finally {
-                        if (currentQuery == query) _liveLoading.value = false
+                        if (currentQuery == query && searchGeneration == generation) _liveLoading.value = false
                     }
                 }
             }
@@ -154,20 +176,21 @@ class SearchViewModel : ViewModel() {
         val query = currentQuery ?: return
         if (hasMore[type] != true || type in _pageLoading.value) return
         val page = nextPage[type] ?: 2
+        val generation = searchGeneration
         _pageLoading.value = _pageLoading.value + type
         _pageFailed.value = _pageFailed.value - type
         viewModelScope.launch {
             try {
                 if (type == "live") {
                     val nextPageResult = liveRepository.searchPage(query, page)
-                    if (currentQuery != query) return@launch
+                    if (currentQuery != query || searchGeneration != generation) return@launch
                     _liveResult.value = (_liveResult.value + nextPageResult.items).distinctBy { it.id }
                     hasMore[type] = nextPageResult.hasMore
                     nextPage[type] = page + 1
                     _pagination.value = hasMore.toMap()
                 } else {
                     val response = repository.search(query, type, page).search
-                    if (currentQuery != query) return@launch
+                    if (currentQuery != query || searchGeneration != generation) return@launch
                     updatePagination(response.pagination.orEmpty())
                     val incoming = mapContent(response)
                     val old = _result.value
@@ -193,9 +216,9 @@ class SearchViewModel : ViewModel() {
                 throw cancelled
             } catch (error: Exception) {
                 android.util.Log.w(TAG, "Search page failed: " + type, error)
-                if (currentQuery == query) _pageFailed.value = _pageFailed.value + type
+                if (currentQuery == query && searchGeneration == generation) _pageFailed.value = _pageFailed.value + type
             } finally {
-                if (currentQuery == query) _pageLoading.value = _pageLoading.value - type
+                if (currentQuery == query && searchGeneration == generation) _pageLoading.value = _pageLoading.value - type
             }
         }
     }
