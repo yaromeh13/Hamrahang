@@ -243,7 +243,7 @@ class HomeRepository(
         }
     }
 
-    /** Latest podcasts are filtered and sorted from Room; Latest Songs already fetched the shared feed. */
+    /** Latest Podcasts refreshes its typed feed into Room, then renders the complete local collection. */
     suspend fun buildLatestPodcastsRow(): HomeFeedSection? {
         return try {
             val podcasts = podcastRepository.getLatestPodcasts()
@@ -294,7 +294,7 @@ class HomeRepository(
         }
     }
 
-    /** Regular videos are filtered and sorted from Room; the shared video feed was fetched by the Music Videos row. */
+    /** Regular Videos are fetched with t=video, synchronized to Room, and returned in API order. */
     suspend fun buildVideoRow(): HomeFeedSection? {
         return try {
             val videos = videoRepository.getLatestRegularVideos()
