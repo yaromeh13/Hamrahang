@@ -33,50 +33,86 @@ class SearchViewModel : ViewModel() {
     val liveResult: StateFlow<List<LiveItem>> = _liveResult
     private val _pagination = MutableStateFlow<Map<String, Boolean>>(emptyMap())
     val pagination: StateFlow<Map<String, Boolean>> = _pagination
+    private val _contentLoading = MutableStateFlow(false)
+    val contentLoading: StateFlow<Boolean> = _contentLoading
+    private val _liveLoading = MutableStateFlow(false)
+    val liveLoading: StateFlow<Boolean> = _liveLoading
+    private val _contentFailed = MutableStateFlow(false)
+    val contentFailed: StateFlow<Boolean> = _contentFailed
+    private val _liveFailed = MutableStateFlow(false)
+    val liveFailed: StateFlow<Boolean> = _liveFailed
+    private val _pageLoading = MutableStateFlow<Set<String>>(emptySet())
+    val pageLoading: StateFlow<Set<String>> = _pageLoading
+    private val _pageFailed = MutableStateFlow<Set<String>>(emptySet())
+    val pageFailed: StateFlow<Set<String>> = _pageFailed
+
     private var searchJob: Job? = null
     private var currentQuery: String? = null
     private val nextPage = mutableMapOf<String, Int>()
     private val hasMore = mutableMapOf<String, Boolean>()
-    private val loadingTypes = mutableSetOf<String>()
 
     fun search(query: String) {
         val term = query.trim()
+        if (term.isEmpty()) return
         searchJob?.cancel()
         currentQuery = term
         nextPage.clear()
         hasMore.clear()
-        loadingTypes.clear()
         _pagination.value = emptyMap()
-        if (term.isEmpty()) {
-            _result.value = emptyList()
-            _liveResult.value = emptyList()
-            return
-        }
+        _pageLoading.value = emptySet()
+        _pageFailed.value = emptySet()
         _result.value = emptyList()
         _liveResult.value = emptyList()
+        _contentFailed.value = false
+        _liveFailed.value = false
+        loadInitial(term, content = true, live = true)
+    }
+
+    fun retryInitial() {
+        val query = currentQuery ?: return
+        val retryContent = _contentFailed.value
+        val retryLive = _liveFailed.value
+        if (!retryContent && !retryLive) return
+        loadInitial(query, content = retryContent, live = retryLive)
+    }
+
+    private fun loadInitial(query: String, content: Boolean, live: Boolean) {
+        searchJob?.cancel()
         searchJob = viewModelScope.launch {
-            // Search categories are independent: a failed Live request must not
-            // discard content results, and vice versa.
-            launch {
-                try {
-                    val response = repository.search(term)
-                    updatePagination(response.search.pagination.orEmpty())
-                    _result.value = mapContent(response.search)
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (error: Exception) {
-                    android.util.Log.w(TAG, "Content search failed", error)
-                    _result.value = emptyList()
+            if (content) {
+                _contentLoading.value = true
+                _contentFailed.value = false
+                launch {
+                    try {
+                        val response = repository.search(query)
+                        if (currentQuery != query) return@launch
+                        updatePagination(response.search.pagination.orEmpty())
+                        _result.value = mapContent(response.search)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        android.util.Log.w(TAG, "Content search failed", error)
+                        if (currentQuery == query) _contentFailed.value = true
+                    } finally {
+                        if (currentQuery == query) _contentLoading.value = false
+                    }
                 }
             }
-            launch {
-                try {
-                    _liveResult.value = liveRepository.search(term)
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (error: Exception) {
-                    android.util.Log.w(TAG, "Live search failed", error)
-                    _liveResult.value = emptyList()
+            if (live) {
+                _liveLoading.value = true
+                _liveFailed.value = false
+                launch {
+                    try {
+                        val found = liveRepository.search(query)
+                        if (currentQuery == query) _liveResult.value = found
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        android.util.Log.w(TAG, "Live search failed", error)
+                        if (currentQuery == query) _liveFailed.value = true
+                    } finally {
+                        if (currentQuery == query) _liveLoading.value = false
+                    }
                 }
             }
         }
@@ -112,8 +148,10 @@ class SearchViewModel : ViewModel() {
 
     fun loadMore(type: String) {
         val query = currentQuery ?: return
-        if (hasMore[type] != true || !loadingTypes.add(type)) return
+        if (hasMore[type] != true || type in _pageLoading.value) return
         val page = nextPage[type] ?: 2
+        _pageLoading.value = _pageLoading.value + type
+        _pageFailed.value = _pageFailed.value - type
         viewModelScope.launch {
             try {
                 if (type == "live") {
@@ -123,36 +161,37 @@ class SearchViewModel : ViewModel() {
                     hasMore[type] = nextPageResult.hasMore
                     nextPage[type] = page + 1
                     _pagination.value = hasMore.toMap()
-                    return@launch
-                }
-                val response = repository.search(query, type, page).search
-                if (currentQuery != query) return@launch
-                updatePagination(response.pagination.orEmpty())
-                val incoming = mapContent(response)
-                val old = _result.value
-                val merged = (old + incoming).groupBy { it::class }.map { (_, sections) ->
-                    when (val first = sections.first()) {
-                        is SearchSection.Songs -> SearchSection.Songs(
-                            (sections.filterIsInstance<SearchSection.Songs>().flatMap { it.items }).distinctBy { it.id })
-                        is SearchSection.Artists -> SearchSection.Artists(
-                            sections.filterIsInstance<SearchSection.Artists>().flatMap { it.items }.distinctBy { it.id })
-                        is SearchSection.Albums -> SearchSection.Albums(
-                            sections.filterIsInstance<SearchSection.Albums>().flatMap { it.items }.distinctBy { it.id })
-                        is SearchSection.MusicVideos -> SearchSection.MusicVideos(
-                            sections.filterIsInstance<SearchSection.MusicVideos>().flatMap { it.items }.distinctBy { it.id })
-                        is SearchSection.Podcasts -> SearchSection.Podcasts(
-                            sections.filterIsInstance<SearchSection.Podcasts>().flatMap { it.items }.distinctBy { it.id })
-                        is SearchSection.Videos -> SearchSection.Videos(
-                            sections.filterIsInstance<SearchSection.Videos>().flatMap { it.items }.distinctBy { it.id })
+                } else {
+                    val response = repository.search(query, type, page).search
+                    if (currentQuery != query) return@launch
+                    updatePagination(response.pagination.orEmpty())
+                    val incoming = mapContent(response)
+                    val old = _result.value
+                    val merged = (old + incoming).groupBy { it::class }.map { (_, sections) ->
+                        when (val first = it.first()) {
+                            is SearchSection.Songs -> SearchSection.Songs(
+                                it.filterIsInstance<SearchSection.Songs>().flatMap { section -> section.items }.distinctBy { item -> item.id })
+                            is SearchSection.Artists -> SearchSection.Artists(
+                                it.filterIsInstance<SearchSection.Artists>().flatMap { section -> section.items }.distinctBy { item -> item.id })
+                            is SearchSection.Albums -> SearchSection.Albums(
+                                it.filterIsInstance<SearchSection.Albums>().flatMap { section -> section.items }.distinctBy { item -> item.id })
+                            is SearchSection.MusicVideos -> SearchSection.MusicVideos(
+                                it.filterIsInstance<SearchSection.MusicVideos>().flatMap { section -> section.items }.distinctBy { item -> item.id })
+                            is SearchSection.Podcasts -> SearchSection.Podcasts(
+                                it.filterIsInstance<SearchSection.Podcasts>().flatMap { section -> section.items }.distinctBy { item -> item.id })
+                            is SearchSection.Videos -> SearchSection.Videos(
+                                it.filterIsInstance<SearchSection.Videos>().flatMap { section -> section.items }.distinctBy { item -> item.id })
+                        }
                     }
+                    _result.value = merged
                 }
-                _result.value = merged
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                android.util.Log.w(TAG, "Search page failed: $type", error)
+                android.util.Log.w(TAG, "Search page failed: " + type, error)
+                if (currentQuery == query) _pageFailed.value = _pageFailed.value + type
             } finally {
-                if (currentQuery == query) loadingTypes.remove(type)
+                if (currentQuery == query) _pageLoading.value = _pageLoading.value - type
             }
         }
     }
