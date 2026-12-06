@@ -11693,14 +11693,14 @@ $stmt->execute();*/
         $page = isset($_REQUEST['page']) ? (int)$_REQUEST['page'] : 1;
         $page = max(1, min($page, 100000));
         $pageSizes = [
-            'artists' => 21,
-            'albums' => 21,
-            'songs' => 21,
-            'podcasts' => 21,
-            'videos' => 21,
-            'musicvideos' => 21,
-            'lives' => 21,
-            'playlists' => 21
+            'artists' => 20,
+            'albums' => 20,
+            'songs' => 20,
+            'podcasts' => 20,
+            'videos' => 20,
+            'musicvideos' => 20,
+            'lives' => 20,
+            'playlists' => 20
         ];
         $offset = ($page - 1) * 50;
 
