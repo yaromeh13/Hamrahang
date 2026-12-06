@@ -109,11 +109,14 @@ class CardAdapter(
             holder.cardImage.setImageResource(ir.hamrahang.core.R.drawable.ic_plus)
             holder.cardImage.imageTintList = android.content.res.ColorStateList.valueOf(0xFFFFFFFF.toInt())
             holder.cardImage.scaleType = ImageView.ScaleType.CENTER
-            holder.cardImage.background = placeholderDrawable
+            holder.cardImage.background = if (placeholderDrawable is LayerDrawable && placeholderDrawable.numberOfLayers > 0) {
+                placeholderDrawable.getDrawable(0)
+            } else placeholderDrawable
             holder.cardImage.clipToOutline = section.style == CardStyle.CIRCLE
         } else {
             holder.cardImage.imageTintList = null
             holder.cardImage.background = null
+            holder.cardImage.scaleType = ImageView.ScaleType.FIT_CENTER
             // Circle for cover, error, and empty state so the dark plate stays round.
             CardPlaceholders.loadArtwork(
                 holder.cardImage,
