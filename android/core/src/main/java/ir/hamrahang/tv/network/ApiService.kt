@@ -62,17 +62,25 @@ interface ApiService {
 
     @GET("video/top")
     suspend fun getTopVideos(
-        @Query("_qjs") qjs: String = "ep"
+        @Query("_qjs") qjs: String = "ep",
+        @Query("page") pageNumber: Int? = null,
+        @Query("per_page") perPage: Int? = null,
+        @Query("type") type: String? = null
     ): List<VideoDto>
 
     @GET("video/latest")
     suspend fun getLatestVideos(
-        @Query("_qjs") qjs: String = "ep"
+        @Query("_qjs") qjs: String = "ep",
+        @Query("page") pageNumber: Int? = null,
+        @Query("per_page") perPage: Int? = null,
+        @Query("type") type: String? = null
     ): List<VideoDto>
 
     @GET("artist/top")
     suspend fun getTopArtists(
-        @Query("_qjs") qjs: String = "ep"
+        @Query("_qjs") qjs: String = "ep",
+        @Query("page") pageNumber: Int? = null,
+        @Query("per_page") perPage: Int? = null
     ): List<ArtistDto>
 
     @GET("song/top")
@@ -84,13 +92,17 @@ interface ApiService {
 
     @GET("song/latest")
     suspend fun getLatestSongs(
-        @Query("_qjs") qjs: String = "ep"
+        @Query("_qjs") qjs: String = "ep",
+        @Query("page") pageNumber: Int? = null,
+        @Query("per_page") perPage: Int? = null
     ): List<SongDto>
 
     // Web API: /album/latest and /album/featured
     @GET("album/latest")
     suspend fun getLatestAlbums(
-        @Query("_qjs") qjs: String = "ep"
+        @Query("_qjs") qjs: String = "ep",
+        @Query("page") pageNumber: Int? = null,
+        @Query("per_page") perPage: Int? = null
     ): List<AlbumDto>
 
     @GET("album/featured")
