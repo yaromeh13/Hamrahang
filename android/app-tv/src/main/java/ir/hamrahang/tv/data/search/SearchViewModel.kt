@@ -168,19 +168,19 @@ class SearchViewModel : ViewModel() {
                     val incoming = mapContent(response)
                     val old = _result.value
                     val merged = (old + incoming).groupBy { it::class }.map { (_, sections) ->
-                        when (val first = it.first()) {
+                        when (val first = sections.first()) {
                             is SearchSection.Songs -> SearchSection.Songs(
-                                it.filterIsInstance<SearchSection.Songs>().flatMap { section -> section.items }.distinctBy { item -> item.id })
+                                sections.filterIsInstance<SearchSection.Songs>().flatMap { section -> section.items }.distinctBy { item -> item.id })
                             is SearchSection.Artists -> SearchSection.Artists(
-                                it.filterIsInstance<SearchSection.Artists>().flatMap { section -> section.items }.distinctBy { item -> item.id })
+                                sections.filterIsInstance<SearchSection.Artists>().flatMap { section -> section.items }.distinctBy { item -> item.id })
                             is SearchSection.Albums -> SearchSection.Albums(
-                                it.filterIsInstance<SearchSection.Albums>().flatMap { section -> section.items }.distinctBy { item -> item.id })
+                                sections.filterIsInstance<SearchSection.Albums>().flatMap { section -> section.items }.distinctBy { item -> item.id })
                             is SearchSection.MusicVideos -> SearchSection.MusicVideos(
-                                it.filterIsInstance<SearchSection.MusicVideos>().flatMap { section -> section.items }.distinctBy { item -> item.id })
+                                sections.filterIsInstance<SearchSection.MusicVideos>().flatMap { section -> section.items }.distinctBy { item -> item.id })
                             is SearchSection.Podcasts -> SearchSection.Podcasts(
-                                it.filterIsInstance<SearchSection.Podcasts>().flatMap { section -> section.items }.distinctBy { item -> item.id })
+                                sections.filterIsInstance<SearchSection.Podcasts>().flatMap { section -> section.items }.distinctBy { item -> item.id })
                             is SearchSection.Videos -> SearchSection.Videos(
-                                it.filterIsInstance<SearchSection.Videos>().flatMap { section -> section.items }.distinctBy { item -> item.id })
+                                sections.filterIsInstance<SearchSection.Videos>().flatMap { section -> section.items }.distinctBy { item -> item.id })
                         }
                     }
                     _result.value = merged
