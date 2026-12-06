@@ -166,4 +166,6 @@
     <string name="tv_remote_paired">%1$s is now paired</string>
     <string name="library_empty">No items in this category.</string>
     <string name="settings_search_auto_pagination">Search auto-pagination</string>
+    <string name="lyrics_settings_title">Lyrics settings</string>
+    <string name="lyrics_settings_apply">Apply</string>
 </resources>
