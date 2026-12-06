@@ -1,5 +1,6 @@
 package ir.hamrahang.tv.data.album
 
+import ir.hamrahang.tv.data.PageResult
 import ir.hamrahang.tv.data.local.AlbumEntityMapper
 import ir.hamrahang.tv.data.local.DatabaseProvider
 import ir.hamrahang.tv.data.local.DatabaseUpdater
@@ -40,6 +41,26 @@ class AlbumRepository {
             if (local != null) return AlbumEntityMapper.toDomain(local)
             throw error
         }
+    }
+
+    suspend fun getLatestAlbumsPage(
+        page: Int,
+        pageSize: Int = PageResult.PAGE_SIZE
+    ): PageResult<Album> {
+        require(page >= 1)
+        val response = try {
+            ApiClient.api.getLatestAlbums(pageNumber = page, perPage = pageSize)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            if (page != 1) throw error
+            val cached = getLatestAlbums()
+            return PageResult(cached.take(pageSize), cached.size > pageSize)
+        }
+        val hasMore = response.size > pageSize
+        val items = response.take(pageSize)
+        items.forEach { DatabaseUpdater.album.syncMini(it) }
+        return PageResult(getByIds(items.map { it.id }), hasMore)
     }
 
     suspend fun getLatestAlbums(): List<Album> =
