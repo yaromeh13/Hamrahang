@@ -11683,7 +11683,7 @@ $stmt->execute();*/
     //   page is 1-based and applies independently to every requested type.
     //   The initial All request returns page 1 for every type. More requests
     //   must send the selected tab's t and next page (e.g. t=podcast&page=2).
-    //   All content types use 21 results per page.
+    //   All content types return 20 results per page; one extra row is read only to calculate has_more.
     //   search.pagination.{type}.has_more indicates whether another page exists.
     //
     // Visibility:
