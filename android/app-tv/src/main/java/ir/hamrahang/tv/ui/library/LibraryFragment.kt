@@ -8,6 +8,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.leanback.widget.BaseGridView
 import androidx.leanback.widget.HorizontalGridView
 import androidx.leanback.widget.VerticalGridView
+import ir.hamrahang.tv.MainActivity
 import ir.hamrahang.tv.R
 import ir.hamrahang.tv.contract.Focusable
 import ir.hamrahang.tv.data.home.HomeRepository
@@ -93,7 +94,8 @@ class LibraryFragment : Fragment(R.layout.fragment_library), Focusable {
                 selectedGroup = LibraryGroup.values()[position]
                 renderSelectedGroup()
             },
-            onMoveDown = ::focusFirstCard
+            onMoveDown = ::focusFirstCard,
+            onMoveToMenu = { (activity as? MainActivity)?.onReturnToMenu(R.id.menuLibrary) }
         )
         tabs.adapter = tabsAdapter
 
