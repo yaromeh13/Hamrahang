@@ -1,7 +1,6 @@
 package ir.hamrahang.tv.ui
 
 import android.os.Bundle
-import android.graphics.Typeface
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
@@ -138,7 +137,11 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
             }
             tab.setOnKeyListener { _, keyCode, event ->
                 if (event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
-                    focusFirstResult()
+                    if (rows.adapter?.itemCount == 0 && searchRetry.visibility == View.VISIBLE) {
+                        searchRetry.requestFocus()
+                    } else {
+                        focusFirstResult()
+                    }
                     true
                 } else false
             }
@@ -190,6 +193,10 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
         SearchHistoryStore.add(requireContext(), query)
         activeQuery = query
         selectedTab = 0
+        fullData = emptyList()
+        liveData = emptyList()
+        categories = emptyList()
+        rows.adapter = null
         updateSearchMode()
         updateTabsVisibility()
         viewModel.search(query)
