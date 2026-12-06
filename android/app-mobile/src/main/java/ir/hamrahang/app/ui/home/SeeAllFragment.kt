@@ -227,10 +227,15 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
         bound.empty.setText(if (state.failed) R.string.search_failed else R.string.search_no_results)
         val selectedType = searchTypeForCategory(selectedCategoryId)
         val selectedPageFailed = selectedType != null && selectedType in state.pageFailed
+        val selectedPageLoading = selectedType != null && selectedType in state.loadingTypes
         bound.searchError.isVisible = !state.loading &&
-            ((state.failed && !empty) || selectedPageFailed)
+            ((state.failed && !empty) || selectedPageFailed || selectedPageLoading)
         bound.searchError.setText(
-            if (selectedPageFailed) R.string.search_page_failed else R.string.search_partial_failed
+            when {
+                selectedPageLoading -> R.string.search_loading_more
+                selectedPageFailed -> R.string.search_page_failed
+                else -> R.string.search_partial_failed
+            }
         )
         // Initial failures can be retried independently even when the other source has results.
         bound.retry.isVisible = !state.loading && state.failed
