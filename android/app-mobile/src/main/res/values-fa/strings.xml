@@ -166,6 +166,7 @@
     <string name="settings_clear_search">تاریخچه جست‌وجو</string>
     <string name="settings_clear_favorites">علاقه‌مندی‌ها</string>
     <string name="settings_clear_taxonomy">کش Genre، Mode و Language</string>
+    <string name="settings_clear_taxonomy_success">کش Genre، Mode و Language پاک شد؛ در صورت آفلاین بودن دوباره تلاش می‌شود.</string>
     <string name="settings_clear_success">داده‌های محلی پاک شدند؛ اطلاعات سرور حذف نشدند.</string>
     <string name="settings_clear_failed">پاک‌سازی داده‌های محلی انجام نشد.</string>
     <string name="settings_reset_title">بازنشانی تنظیمات؟</string>
