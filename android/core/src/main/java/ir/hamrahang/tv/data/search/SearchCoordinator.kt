@@ -95,7 +95,7 @@ class SearchCoordinator(
         if (snapshot.hasMore[type] != true || type in snapshot.pageLoading) return
         if (type !in PAGED_TYPES) return
 
-        val page = snapshot.nextPage[type] ?: 2
+        val page = snapshot.nextPage[type] ?: (SearchApiContract.FIRST_PAGE + 1)
         val token = generation
         mutableState.update {
             it.copy(
@@ -177,7 +177,7 @@ class SearchCoordinator(
         mutableState.update { it.copy(liveLoading = true, liveFailed = false) }
         liveJob = scope.launch {
             try {
-                val response = liveRepository.searchPage(query, 1)
+                val response = liveRepository.searchPage(query, SearchApiContract.FIRST_PAGE)
                 if (!isCurrent(query, token)) return@launch
                 mutableState.update { current ->
                     current.copy(
