@@ -1138,3 +1138,5 @@ This section records the remote-playback capability of the mobile app. It is the
 - Current endpoints: `?_qjs=gnr`, `?_qjs=mod`, and `?_qjs=lan`. Use the production API host and the existing Retrofit client.
 - Validate Room migration 39→40 and build both `:app-mobile` and `:app-tv` after shared-code changes; do not use destructive migration.
 
+
+- The explicit local cleanup action is `TaxonomyRepository.clearCacheAndRefresh()`: it clears only the three taxonomy rows and immediately refetches them. Mobile exposes it in the existing More → Clear options surface; TV exposes it as `clean_taxonomy` in Settings → General. It must not be combined with history, favorites, playlist, or content deletion.
