@@ -8,6 +8,7 @@ import android.widget.RadioGroup
 import android.widget.SeekBar
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
+import ir.hamrahang.tv.R
 import ir.hamrahang.tv.ui.TvDialogStyle
 
 object LyricsSettingsDialog {
