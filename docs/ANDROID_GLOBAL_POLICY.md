@@ -967,10 +967,10 @@ This section defines the mobile Search input, result screen, presentation, pagin
 
 ### 34.3 Search pagination
 
-- Use the Search API contract in section 5.1: the initial `all` request loads page 1 independently for each content type; the current server page size is 21. Track `page`, `has_more` and loading state independently by type. Category continuation requests use only that category's exact type key: `song`, `artist`, `musicvideo`, `podcast`, `video`, or `album`. Do not request another category's page or combine Podcast/Song or Music Video/Video data.
+- Use the Search API contract in section 5.1: the initial `all` request loads page 1 independently for each content type; every page returns 20 cards, with one additional database row used only to calculate `has_more`. Track `page`, `has_more` and loading state independently by type. Category continuation requests use only that category's exact type key: `song`, `artist`, `musicvideo`, `podcast`, `video`, or `album`. Do not request another category's page or combine Podcast/Song or Music Video/Video data.
 - Live TV and Radio share the `live` API type and `LiveRepository`, but remain separate UI categories filtered by `LiveItem.isVideo`. A Live continuation page appends unique Live IDs; keep TV and Radio presentation and playback queues separated.
 - Manual paging is the default. When a category has `has_more=true` and is not currently loading, append one final item using that category's normal list/card renderer, with the shared plus icon and localized `More` label. Selecting it requests only that category's next page. Append by stable ID, prevent duplicate concurrent requests for the same type, and preserve the category's scroll position.
-- The optional Search auto-pagination preference defaults OFF. When enabled, near-end scrolling requests the next page and the manual pagination item is hidden. Changing this preference must not alter All's preview-only behavior.
+- The mobile-wide auto-pagination preference defaults OFF and is shared by Search and Home See All. When enabled, near-end scrolling requests the next page and the manual pagination item is hidden; when disabled, the user requests the next page through the final More item. Changing this preference must not alter Search All's preview-only behavior.
 - When `has_more=false`, do not show a pagination item and do not issue another request. A failed page request must leave existing results intact and allow a retry through the normal category paging affordance.
 
 ### 34.4 Implementation ownership
@@ -979,7 +979,7 @@ This section defines the mobile Search input, result screen, presentation, pagin
 - Search category mapping and the exact tab order/content styles: `android/app-mobile/src/main/java/ir/hamrahang/app/ui/search/SearchSections.kt`.
 - Query, independent content/Live loading, per-type page state and ID-based merging: `android/app-mobile/src/main/java/ir/hamrahang/app/ui/search/SearchViewModel.kt`.
 - All preview, category tabs, list/grid rendering, pagination item and item actions: `android/app-mobile/src/main/java/ir/hamrahang/app/ui/home/SeeAllFragment.kt`.
-- Auto-pagination preference (default OFF): `android/app-mobile/src/main/java/ir/hamrahang/app/ui/SearchPaginationPreferences.kt`.
+- Shared mobile paging preference (default OFF; 20 cards per page): `android/app-mobile/src/main/java/ir/hamrahang/app/ui/SearchPaginationPreferences.kt` (`PaginationPreferences`).
 - Shared search DTOs, repositories and API contract remain in `:core`; do not add a second mobile-only search API or copy shared repository logic into `:app-mobile`.
 ## 35. Remote playback: Google Cast, Hamrahang TV, and phone-local streaming
 
@@ -1092,3 +1092,15 @@ This section records the remote-playback capability of the mobile app. It is the
 - DLNA has no pairing or authentication: any device on the network can control the same renderer. Do not describe it as private or secure. No new permissions or dependencies were added.
 - Not supported: queue on the TV, mute, subtitles, showing the phone queue in the TV's own menu (ContentDirectory), AirPlay (no supported sender API on Android).
 - Acceptance: a DLNA TV appears under "Other TVs (DLNA)"; an online item and a phone-local file play on it; pause, resume and seek work; the end of an item starts the next phone queue item; disconnecting resumes on the phone from the last position.
+
+
+## 36. Mobile-wide pagination
+
+- Pagination is one mobile-wide behavior, not a Search-only feature. Search and Home See All use the same persisted Auto/Manual preference, default OFF (Manual). The setting belongs to mobile Settings and must not be duplicated per screen or per repository.
+- The global page size is 20 visible content cards. APIs may read one extra row to calculate `has_more`, but that look-ahead row is never displayed as content and never advances the visible page count.
+- Manual mode displays one final synthetic More item only when another page exists and no request is active. Selecting it requests exactly the next page for the current section/type. Auto mode hides the synthetic item and requests the next page near the end of the list.
+- `has_more` is authoritative. Remove More and stop automatic requests when it is false. Do not infer more pages from a full page alone.
+- Keep pagination state independent for each source/section: current page, `has_more`, and loading guard. Merge by stable content ID, preserve source/API ordering, prevent duplicate concurrent requests, and keep existing content visible if a page request fails.
+- Search All remains a preview-only view (five cards per category) and is never paginated. Category tabs use the global 20-card page size.
+- Home See All uses the same contract for remote and local sources. API-backed sections request the next page from their own endpoint/action and retain their original ordering; local sections page their existing ordered data without issuing unrelated API requests. Recently played, favorites and followed Live sections must not be converted into remote feeds.
+- First Home rollout: Top Songs uses the Home page flow and the global preference. Extend the same source-aware contract to the remaining API-backed Home sections without copying pagination logic into each screen or changing local Library/favorites behavior.
