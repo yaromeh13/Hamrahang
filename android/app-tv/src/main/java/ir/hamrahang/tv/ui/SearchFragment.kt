@@ -220,7 +220,6 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
             val chip = LinearLayout(requireContext()).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setBackgroundResource(R.drawable.bg_search_input)
                 val margin = (6 * resources.displayMetrics.density).toInt()
                 val params = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -233,6 +232,9 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
                 text = term
                 setTextColor(android.graphics.Color.WHITE)
                 textSize = 15f
+                setBackgroundResource(R.drawable.tab_bg)
+                minHeight = (44 * resources.displayMetrics.density).toInt()
+                gravity = Gravity.CENTER
                 setPadding(16, 8, 8, 8)
                 isFocusable = true
                 isFocusableInTouchMode = true
@@ -251,7 +253,11 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
                 contentDescription = getString(R.string.search_history_remove, term)
                 setTextColor(android.graphics.Color.LTGRAY)
                 textSize = 20f
-                setPadding(10, 4, 14, 4)
+                setBackgroundResource(R.drawable.tab_bg)
+                minWidth = (44 * resources.displayMetrics.density).toInt()
+                minHeight = (44 * resources.displayMetrics.density).toInt()
+                gravity = Gravity.CENTER
+                setPadding(8, 4, 8, 4)
                 isFocusable = true
                 isFocusableInTouchMode = true
                 setOnClickListener {
