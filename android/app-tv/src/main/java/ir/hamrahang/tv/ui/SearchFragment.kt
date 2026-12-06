@@ -66,6 +66,7 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         val searchInput = view.findViewById<EditText>(R.id.searchInput)
+        val searchClear = view.findViewById<TextView>(R.id.searchClear)
         historyPanel = view.findViewById(R.id.searchHistoryPanel)
         historyItems = view.findViewById(R.id.searchHistoryItems)
         historyEmpty = view.findViewById(R.id.searchHistoryEmpty)
@@ -74,6 +75,35 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
         searchStatus = view.findViewById(R.id.searchStatus)
         searchRetry = view.findViewById(R.id.searchRetry)
         view.findViewById<View>(R.id.searchHistoryClear).setOnClickListener { confirmClearHistory() }
+        searchClear.setOnClickListener { resetSearch(searchInput) }
+        searchClear.setOnKeyListener { _, keyCode, event ->
+            if (event.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
+            when (keyCode) {
+                KeyEvent.KEYCODE_DPAD_UP -> { searchInput.requestFocus(); true }
+                KeyEvent.KEYCODE_DPAD_DOWN -> {
+                    val target = if (activeQuery == null) historyFirstFocusable
+                        else tabs.firstOrNull { it.visibility == View.VISIBLE }
+                    target?.requestFocus() == true
+                }
+                KeyEvent.KEYCODE_DPAD_CENTER -> searchClear.performClick()
+                KeyEvent.KEYCODE_DPAD_LEFT -> {
+                    if (searchInput.layoutDirection == View.LAYOUT_DIRECTION_RTL) {
+                        (activity as? MainActivity)?.onReturnToMenu()
+                        true
+                    } else {
+                        searchInput.requestFocus()
+                        true
+                    }
+                }
+                KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                    if (searchInput.layoutDirection == View.LAYOUT_DIRECTION_RTL) {
+                        searchInput.requestFocus()
+                        true
+                    } else false
+                }
+                else -> false
+            }
+        }
         searchRetry.setOnClickListener { viewModel.retryInitial() }
         searchRetry.setOnKeyListener { _, keyCode, event ->
             if (event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
@@ -132,7 +162,25 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
                     if (activeQuery == null) historyFirstFocusable?.requestFocus() == true
                     else { tabResult.requestFocus(); true }
                 }
-                KeyEvent.KEYCODE_DPAD_LEFT -> { (activity as? MainActivity)?.onReturnToMenu(); true }
+                KeyEvent.KEYCODE_DPAD_LEFT -> {
+                    if (searchClear.visibility == View.VISIBLE &&
+                        searchInput.layoutDirection == View.LAYOUT_DIRECTION_RTL
+                    ) {
+                        searchClear.requestFocus()
+                        true
+                    } else {
+                        (activity as? MainActivity)?.onReturnToMenu()
+                        true
+                    }
+                }
+                KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                    if (searchClear.visibility == View.VISIBLE &&
+                        searchInput.layoutDirection != View.LAYOUT_DIRECTION_RTL
+                    ) {
+                        searchClear.requestFocus()
+                        true
+                    } else false
+                }
                 else -> false
             }
         }
@@ -155,10 +203,12 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
         searchInput.addTextChangedListener(object : android.text.TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                searchClear.visibility = if (s.isNullOrEmpty()) View.GONE else View.VISIBLE
                 if (activeQuery == null) renderHistory()
             }
             override fun afterTextChanged(s: android.text.Editable?) = Unit
         })
+        searchClear.visibility = if (searchInput.text.isNullOrEmpty()) View.GONE else View.VISIBLE
         searchInput.setOnEditorActionListener { input, _, _ ->
             submitSearch(input.text?.toString().orEmpty())
             true
@@ -206,6 +256,29 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
         viewModel.search(query)
         renderHistory()
         refreshSearchFeedback()
+    }
+
+    private fun resetSearch(searchInput: EditText) {
+        viewModel.reset()
+        activeQuery = null
+        selectedTab = 0
+        renderedTab = -1
+        fullData = emptyList()
+        liveData = emptyList()
+        categories = emptyList()
+        allRowsAdapter = null
+        pendingFocusTab = null
+        pendingFocusPosition = null
+        rows.adapter = null
+        rows.scrollToPosition(0)
+        searchInput.setText("")
+        searchInput.setSelection(0)
+        updateSearchMode()
+        updateTabsVisibility()
+        renderHistory()
+        refreshSearchFeedback()
+        BackgroundManager.reset()
+        searchInput.requestFocus()
     }
 
     private fun updateSearchMode() {
