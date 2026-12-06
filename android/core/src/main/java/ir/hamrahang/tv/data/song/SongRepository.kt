@@ -101,7 +101,7 @@ class SongRepository {
 
         return try {
 
-            // The song endpoint is shared with podcasts; keep this repository song-only.
+            // Request only Songs; Podcasts use the same endpoint with t=podcast.
             val dto = ApiClient.api.getTopSongs(type = "song")
 
             dto.forEach { song ->
@@ -186,7 +186,7 @@ class SongRepository {
 
     suspend fun getLatestSongs(): List<Song> {
         return try {
-            // The song endpoint is shared with podcasts; keep this repository song-only.
+            // Request only Songs; Podcasts use the same endpoint with t=podcast.
             val dto = ApiClient.api.getLatestSongs(type = "song")
 
             dto.forEach { song ->
