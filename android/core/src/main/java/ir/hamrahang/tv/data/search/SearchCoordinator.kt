@@ -140,7 +140,7 @@ class SearchCoordinator(
                 }
                 if (pageJobs[type] === currentCoroutineContext()[Job]) pageJobs.remove(type)
             }
-        }
+        }.also { it.start() }
     }
 
     private fun requestContent(query: String, token: Int) {
