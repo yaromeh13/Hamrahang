@@ -17,4 +17,5 @@
     <string name="search_retry">Try again</string>
     <string name="search_partial_failed">Some results could not be loaded. Try again.</string>
     <string name="search_page_failed">Could not load more results. Select Retry to try again.</string>
+    <string name="search_loading_more">Loading more results…</string>
 </resources>
