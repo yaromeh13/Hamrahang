@@ -4826,6 +4826,7 @@ function modeRowHtml(d) {
       '</div>' +
       '<div class="pick-list" id="modePicks"></div>' +
       '<div class="hint" style="margin-top:6px">Choose one or more moods / modes. The list comes from the server and is cached for 30 days.</div>' +
+      '<button class="btn btn-ghost btn-sm" type="button" id="taxRefresh" style="margin-top:8px">Refresh Genre, Mode and Language lists</button>' +
     '</div>' +
   '</div>';
 }
@@ -6874,6 +6875,26 @@ function bindEditor() {
   });
   const mAdd = $('#modeAdd');
   if (mAdd) mAdd.addEventListener('click', commitMode);
+
+  const taxRefresh = $('#taxRefresh');
+  if (taxRefresh) taxRefresh.addEventListener('click', async () => {
+    taxRefresh.disabled = true;
+    const label = taxRefresh.textContent;
+    taxRefresh.textContent = 'Refreshing ...';
+    clearTaxonomyCache();
+    try {
+      await ensureTaxonomy(true);
+      taxRefresh.textContent = 'Lists refreshed';
+    } catch (e) {
+      taxRefresh.textContent = 'Refresh failed';
+    }
+    setTimeout(() => {
+      if (taxRefresh.isConnected) {
+        taxRefresh.disabled = false;
+        taxRefresh.textContent = label;
+      }
+    }, 1200);
+  });
 
   bindMediaEditor();
   bindSourcesEditor();
