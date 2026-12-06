@@ -19,7 +19,7 @@
     <string name="search_no_results">نتیجه‌ای پیدا نشد.</string>
     <string name="search_failed">جست‌وجو انجام نشد. دوباره تلاش کنید.</string>
     <string name="search_partial_failed">دریافت بخشی از نتایج ناموفق بود. دوباره تلاش کنید.</string>
-    <string name="search_page_failed">دریافت نتایج بیشتر انجام نشد. برای تلاش مجدد Retry را انتخاب کنید.</string>
+    <string name="search_page_failed">دریافت نتایج بیشتر انجام نشد. گزینه تلاش مجدد را انتخاب کنید.</string>
     <string name="search_retry">تلاش مجدد</string>
     <string name="live_search_hint">جستجو در پخش زنده</string>
     <string name="live_search_submit">جستجو</string>
