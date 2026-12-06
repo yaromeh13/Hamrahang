@@ -66,5 +66,13 @@ object TaxonomyRepository {
     }
 
     /** Deletes taxonomy only; never touches user-owned or offline content data. */
-    suspend fun clearCache() = dao().clear()
+    suspend fun clearCache() {
+        dao().clear()
+    }
+
+    /** Explicit user refresh: discard only taxonomy, then fetch all three now. */
+    suspend fun clearCacheAndRefresh() {
+        clearCache()
+        refreshIfExpired()
+    }
 }
