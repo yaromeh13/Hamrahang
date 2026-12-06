@@ -175,12 +175,10 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
         }
         viewLifecycleOwner.lifecycleScope.launch {
             combine(
-                viewModel.contentLoading, viewModel.liveLoading,
-                viewModel.contentFailed, viewModel.liveFailed,
-                viewModel.pageLoading, viewModel.pageFailed
-            ) { contentLoading, liveLoading, contentFailed, liveFailed, pageLoading, pageFailed ->
-                listOf(contentLoading, liveLoading, contentFailed, liveFailed) to (pageLoading to pageFailed)
-            }.collect {
+                combine(viewModel.contentLoading, viewModel.liveLoading) { content, live -> content || live },
+                combine(viewModel.contentFailed, viewModel.liveFailed) { content, live -> content || live },
+                combine(viewModel.pageLoading, viewModel.pageFailed) { loading, failed -> loading to failed }
+            ) { _, _, _ -> Unit }.collect {
                 refreshSearchFeedback()
                 renderSelectedTab()
             }
