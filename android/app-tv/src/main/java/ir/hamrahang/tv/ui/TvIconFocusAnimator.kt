@@ -12,8 +12,8 @@ import java.util.WeakHashMap
  */
 object TvIconFocusAnimator {
 
-    private const val NORMAL_PADDING_DP = 9f
-    private const val FOCUSED_PADDING_DP = 2f
+    private const val NORMAL_PADDING_DP = 6f
+    private const val FOCUSED_PADDING_DP = 1f
     private const val ANIMATION_DURATION_MS = 170L
 
     private val animators = WeakHashMap<ImageView, ValueAnimator>()
