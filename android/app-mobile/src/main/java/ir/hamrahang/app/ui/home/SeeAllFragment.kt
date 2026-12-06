@@ -127,7 +127,7 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
                     if (manager.findLastVisibleItemPosition() >= manager.itemCount - 4) {
                         searchTypeForCategory(selectedCategoryId)?.let(searchViewModel::loadMore)
                     }
-                } else if (section?.id in PAGED_HOME_SECTION_IDS &&
+                } else if (section?.id?.let(PAGED_HOME_SECTION_IDS::contains) == true &&
                     manager.findLastVisibleItemPosition() >= manager.itemCount - 4
                 ) {
                     loadHomeMore()
