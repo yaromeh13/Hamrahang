@@ -947,18 +947,40 @@ The fractional values intentionally allow part of the next card to remain visibl
 
 ## 34. Mobile search
 
-- The Search tab shows the input and, below it, the device's search history (newest first, at most 30, no duplicates). Typing only filters this history; no request is sent until the user submits from the keyboard or taps a history row.
-- Each history row has an X button that removes only that term, without confirmation. "Clear all" asks for confirmation. History is stored by `SearchHistoryStore` in `:core`.
-- Results open in `SeeAllFragment` with the query as the toolbar title and no search input. Back returns to Search with the typed text kept.
-- Tabs, in order: All, Tracks, Artists, Music videos, Podcasts, Videos, Albums, TV, Radio. Categories without results are hidden.
-- All shows at most 5 list rows per category, using `MediaListAdapter`; each category's See All selects its tab. The layout button is hidden on All. Playback from All queues the complete category.
-- The initial All request fetches page 1 (21 results) for each content type. Category tabs append results by ID, preserve scroll position, and stop when that type's `has_more` is false. By default, scrolling never requests a page: append a final card/row using the same category card/list presentation, with the shared Core plus icon and localized `More` label. Selecting it requests only that category's next page. The optional Search auto-pagination setting defaults OFF; when enabled, near-end scrolling requests the next page and the manual More item is hidden. All remains a first-page preview and never paginates. Do not fetch a page for another category or mix Podcast with Song / Music Video with Video.
-- Live TV and Radio share the `live` API type but remain split in presentation by `LiveItem.isVideo`; their next pages use the same Live repository and retain separate filtered queues.
-- Category tabs follow the section 33 list/grid rules; Tracks and Podcasts open as lists, others as grids. TV cards are wide and Radio cards square.
-- Tapping a result follows the same autoplay and detail rules as the rest of See All. A live channel's queue is the found channels of its own type (TV or Radio). Actual result rows retain their More action; the synthetic continuation row/card uses the More label and plus icon instead.
-- A submitted term is trimmed, saved to history (a repeated term moves to the top), and opens the results. Tapping a history row puts it in the input and submits it.
-- Content and live-channel requests run together and are shown as they arrive. Results are kept in `SearchViewModel`, so switching tabs, rotation and returning from a detail screen do not request again. Loading, no-result and failure with retry are shown on the results screen.
+This section defines the mobile Search input, result screen, presentation, paging and interaction contract. Search is mobile touch UI; do not copy Android TV's D-pad, tab-focus or grid rules into this module.
 
+### 34.1 Search entry and query lifecycle
+
+- The Search tab initially shows the search input and local search history (newest first, at most 30 unique terms). Typing filters the local history only; it does not send a request. Submit with the keyboard Search/Done action or select a history row.
+- Each history row has an X action that removes only that term without confirmation. Clear all requires confirmation. History is stored by the shared `SearchHistoryStore` in `:core`.
+- A submitted query is trimmed, added to history (a repeated term moves to the top), and opens `SeeAllFragment` with the query as the toolbar title and no search input. Back returns to Search with the typed text retained. Selecting a history row fills and submits that query.
+- The result tabs are ordered: All, Tracks, Artists, Music videos, Podcasts, Videos, Albums, TV, Radio. Hide categories that have no results. The All tab is the initial selection.
+- Content search and Live search run independently and concurrently. A failure in one request must not discard successful results from the other. Keep query state in `SearchViewModel` so tab changes, configuration changes and returning from a detail screen do not trigger duplicate initial searches. Show loading, empty/no-result and retry states as appropriate; ignore late page responses belonging to an older query.
+
+### 34.2 Result presentation
+
+- All is a compact preview: show at most 5 results from each available category as separate titled list rows, using `MediaListAdapter`. Tapping a category header selects that category's tab. Hide the layout-switch control on All. Do not add a continuation More card to All and do not paginate All.
+- In a category tab, Tracks and Podcasts default to list presentation. Artists use circular cards; Music videos and Videos use wide cards; Albums use square cards; Live TV uses wide cards and Radio uses square cards. Grid column counts and card sizing follow section 33's orientation-based See All metrics and the actual available parent width.
+- Category tabs expose the list/grid switch. It changes only the current category's presentation, keeps the first visible item in place, and must not change the result set, pagination state or playback queue. Preserve the selected presentation for each category while the current results screen remains active.
+- All and category tabs use the same result models and content identity. Do not merge Podcast into Tracks or Music Video into Videos. Artists and Albums open their detail screens; other content follows the existing audio/video auto-play and detail-navigation rules. A Live TV queue contains only matching TV channels; a Radio queue contains only matching Radio channels.
+- The regular More action on a media result remains the item's action sheet. The synthetic pagination item is a separate final card/row, labelled with the localized Core `More` string and rendered with the shared Core `ic_plus`; do not confuse it with the regular result More action.
+
+### 34.3 Search pagination
+
+- Use the Search API contract in section 5.1: the initial `all` request loads page 1 independently for each content type; the current server page size is 21. Track `page`, `has_more` and loading state independently by type. Category continuation requests use only that category's exact type key: `song`, `artist`, `musicvideo`, `podcast`, `video`, or `album`. Do not request another category's page or combine Podcast/Song or Music Video/Video data.
+- Live TV and Radio share the `live` API type and `LiveRepository`, but remain separate UI categories filtered by `LiveItem.isVideo`. A Live continuation page appends unique Live IDs; keep TV and Radio presentation and playback queues separated.
+- Manual paging is the default. When a category has `has_more=true` and is not currently loading, append one final item using that category's normal list/card renderer, with the shared plus icon and localized `More` label. Selecting it requests only that category's next page. Append by stable ID, prevent duplicate concurrent requests for the same type, and preserve the category's scroll position.
+- The optional Search auto-pagination preference defaults OFF. When enabled, near-end scrolling requests the next page and the manual pagination item is hidden. Changing this preference must not alter All's preview-only behavior.
+- When `has_more=false`, do not show a pagination item and do not issue another request. A failed page request must leave existing results intact and allow a retry through the normal category paging affordance.
+
+### 34.4 Implementation ownership
+
+- Search entry and local history UI: `android/app-mobile/src/main/java/ir/hamrahang/app/ui/search/SearchFragment.kt`.
+- Search category mapping and the exact tab order/content styles: `android/app-mobile/src/main/java/ir/hamrahang/app/ui/search/SearchSections.kt`.
+- Query, independent content/Live loading, per-type page state and ID-based merging: `android/app-mobile/src/main/java/ir/hamrahang/app/ui/search/SearchViewModel.kt`.
+- All preview, category tabs, list/grid rendering, pagination item and item actions: `android/app-mobile/src/main/java/ir/hamrahang/app/ui/home/SeeAllFragment.kt`.
+- Auto-pagination preference (default OFF): `android/app-mobile/src/main/java/ir/hamrahang/app/ui/SearchPaginationPreferences.kt`.
+- Shared search DTOs, repositories and API contract remain in `:core`; do not add a second mobile-only search API or copy shared repository logic into `:app-mobile`.
 ## 35. Remote playback: Google Cast, Hamrahang TV, and phone-local streaming
 
 This section records the remote-playback capability of the mobile app. It is the controller side; the TV receiver side is documented in section 8 of `docs/ANDROID_TV_GLOBAL_POLICY.md`. Status: implemented in source; tried only on the devices recorded in `docs/CAST_AND_REMOTE_PLAYBACK.md`, which also explains each system (Cast, Hamrahang TV, DLNA) and holds the table of tested devices with model, firmware and year. Add every newly tested device there.
