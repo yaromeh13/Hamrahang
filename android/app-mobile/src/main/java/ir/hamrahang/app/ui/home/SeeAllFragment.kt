@@ -127,7 +127,7 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
                     if (manager.findLastVisibleItemPosition() >= manager.itemCount - 4) {
                         searchTypeForCategory(selectedCategoryId)?.let(searchViewModel::loadMore)
                     }
-                } else if (section?.id == HOME_TOP_SONGS_SECTION_ID &&
+                } else if (section?.id in PAGED_HOME_SECTION_IDS &&
                     manager.findLastVisibleItemPosition() >= manager.itemCount - 4
                 ) {
                     loadHomeMore()
@@ -163,8 +163,8 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
                     } else {
                         val loaded = data.toUi(requireContext())
                             .firstOrNull { it.id == sectionId } ?: return@collect
-                        val next = if (sectionId == HOME_TOP_SONGS_SECTION_ID) {
-                            if (homePage == 1) homeHasMore = viewModel.topSongsHasMore.value
+                        val next = if (sectionId in PAGED_HOME_SECTION_IDS) {
+                            if (homePage == 1) homeHasMore = viewModel.hasMore(sectionId)
                             loaded.copy(
                                 cards = loaded.cards.take(PaginationPreferences.PAGE_SIZE) + homeAdditionalCards
                             )
@@ -330,7 +330,7 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
         if (!isAdded || section !== this.section || section.cards.isEmpty()) return
         val list = bound.grid
         val displaySection = if (
-            section.id == HOME_TOP_SONGS_SECTION_ID &&
+            section.id in PAGED_HOME_SECTION_IDS &&
             homeHasMore &&
             !homeLoading &&
             !PaginationPreferences.isAutoEnabled(requireContext()) &&
@@ -412,16 +412,16 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
         }
     }
 
-    /** Load the next API page for the first Home rollout (Top Songs). */
+    /** Load the next API page from the current Home section's own source. */
     private fun loadHomeMore() {
-        if (homeLoading || !homeHasMore || section?.id != HOME_TOP_SONGS_SECTION_ID) return
         val current = section ?: return
+        if (homeLoading || !homeHasMore || current.id !in PAGED_HOME_SECTION_IDS) return
         homeLoading = true
         bindContent(current)
         val requestedPage = homePage + 1
         viewLifecycleOwner.lifecycleScope.launch {
             try {
-                val result = viewModel.loadTopSongsPage(requestedPage)
+                val result = viewModel.loadHomePage(current.id, requestedPage)
                 val pageSection = HomeData(sections = listOf(result.first))
                     .toUi(requireContext())
                     .firstOrNull()
@@ -518,7 +518,15 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
         private const val ARG_SECTION_ID = "section_id"
         private const val ARG_QUERY = "search_query"
         private const val SEARCH_PREVIEW_LIMIT = 5
-        private const val HOME_TOP_SONGS_SECTION_ID = "home_song"
+        private val PAGED_HOME_SECTION_IDS = setOf(
+            "home_song",
+            "home_latest_songs",
+            "home_musicvideo",
+            "home_latest_musicvideos",
+            "home_artist",
+            "home_videos",
+            "home_latest_albums"
+        )
 
         fun newInstance(sectionId: String) = SeeAllFragment().apply {
             arguments = bundleOf(ARG_SECTION_ID to sectionId)
