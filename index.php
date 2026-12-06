@@ -647,7 +647,7 @@ if ($mode === 'query') {
     assert_csrf();
 
     $qjs = isset($_GET['qjs']) ? (string) $_GET['qjs'] : 'ep';
-    if (!in_array($qjs, array('ep', 'ual', 'uac', 'adm', 'lan', 'gnr', 'own'), true)) {
+    if (!in_array($qjs, array('ep', 'ual', 'uac', 'adm', 'lan', 'gnr', 'mod', 'own'), true)) {
         send_json(array('error' => 'bad_endpoint'), 400);
     }
 
@@ -1951,6 +1951,7 @@ const state = {
   artistHits: [],       // artist search hits shown under "add artist"
   langs     : [],       // taxonomy cache (localStorage ha_lan)  -> SN.lan
   gnrs      : [],       // taxonomy cache (localStorage ha_gnr)  -> SN.gnr
+  modes     : [],       // taxonomy cache (localStorage ha_mod)  -> SN.mod
   profile   : null      // localStorage ha_profile (same key as main app)
 };
 
@@ -2454,6 +2455,12 @@ function taxGenres() {
   const raw = (window.SN && Array.isArray(window.SN.gnr) && window.SN.gnr.length)
     ? window.SN.gnr
     : (state.gnrs || []);
+  return raw.map(x => Array.isArray(x) ? { id: x[0], slug: x[1], name: x[2] } : x);
+}
+function taxModes() {
+  const raw = (window.SN && Array.isArray(window.SN.mod) && window.SN.mod.length)
+    ? window.SN.mod
+    : (state.modes || []);
   return raw.map(x => Array.isArray(x) ? { id: x[0], slug: x[1], name: x[2] } : x);
 }
 
@@ -6320,6 +6327,8 @@ function genreSuggestions(query) {
  * ------------------------------------------------------------------------ */
 const TAX_KEY_LAN = 'ha_lan';
 const TAX_KEY_GNR = 'ha_gnr';
+const TAX_KEY_MOD = 'ha_mod';
+const TAX_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const TAX_KEY_PROFILE = 'ha_profile';
 
 function taxRead(key) {
@@ -6458,11 +6467,14 @@ function hydrateTaxonomy() {
 
   const lan = taxRead(TAX_KEY_LAN);
   const gnr = taxRead(TAX_KEY_GNR);
+  const mod = taxRead(TAX_KEY_MOD);
 
   state.langs = lan || [];
   state.gnrs  = gnr || [];
+  state.modes = mod || [];
   window.SN.lan = state.langs;
   window.SN.gnr = state.gnrs;
+  window.SN.mod = state.modes;
 
   // ha_profile – always materialise an empty-or-cached profile in SN
   LoadProfile();
@@ -6474,23 +6486,34 @@ function hydrateTaxonomy() {
  */
 async function ensureTaxonomy(force) {
   if (typeof window.SN !== 'object' || window.SN === null) window.SN = {};
-  const needLan = force || !(window.SN.lan && window.SN.lan.length);
-  const needGnr = force || !(window.SN.gnr && window.SN.gnr.length);
-  if (!needLan && !needGnr) return;
+  const needsRefresh = key => {
+    if (force) return true;
+    try {
+      const fetchedAt = Number(localStorage.getItem(key + '_fetched_at')) || 0;
+      return !fetchedAt || (Date.now() - fetchedAt >= TAX_TTL_MS);
+    } catch (e) { return true; }
+  };
+  const needLan = needsRefresh(TAX_KEY_LAN);
+  const needGnr = needsRefresh(TAX_KEY_GNR);
+  const needMod = needsRefresh(TAX_KEY_MOD);
+  if (!needLan && !needGnr && !needMod) return;
+
+  const save = (key, rows, stateKey, snKey) => {
+    if (!rows || !rows.length) return null;
+    taxWrite(key, rows);
+    try { localStorage.setItem(key + '_fetched_at', String(Date.now())); } catch (e) {}
+    state[stateKey] = rows;
+    if (window.SN) window.SN[snKey] = rows;
+    return rows;
+  };
 
   const jobs = [];
-
   jobs.push(needLan
     ? queryGet({ qjs: 'lan' }).then(r => {
         if (!r || r.error || !Array.isArray(r.lan)) return null;
         const rows = r.lan.filter(x => x && x.code)
           .map(x => [x.code, (x.data && x.data.des) || x.name || x.code]);
-        if (rows.length) {
-          taxWrite(TAX_KEY_LAN, rows);
-          state.langs = rows;
-          if (window.SN) window.SN.lan = rows;
-        }
-        return rows.length ? rows : null;
+        return save(TAX_KEY_LAN, rows, 'langs', 'lan');
       }).catch(() => null)
     : Promise.resolve(null));
 
@@ -6499,17 +6522,38 @@ async function ensureTaxonomy(force) {
         if (!r || r.error || !Array.isArray(r.gnr)) return null;
         const rows = r.gnr.filter(x => x && x.id)
           .map(x => [Number(x.id) || 0, x.slug || '', x.name || '']);
-        if (rows.length) {
-          taxWrite(TAX_KEY_GNR, rows);
-          state.gnrs = rows;
-          if (window.SN) window.SN.gnr = rows;
-        }
-        return rows.length ? rows : null;
+        return save(TAX_KEY_GNR, rows, 'gnrs', 'gnr');
+      }).catch(() => null)
+    : Promise.resolve(null));
+
+  jobs.push(needMod
+    ? queryGet({ qjs: 'mod' }).then(r => {
+        if (!r || r.error || !Array.isArray(r.mod)) return null;
+        const rows = r.mod.filter(x => x && x.id)
+          .map(x => [Number(x.id) || 0, x.slug || '', x.name || '']);
+        return save(TAX_KEY_MOD, rows, 'modes', 'mod');
       }).catch(() => null)
     : Promise.resolve(null));
 
   await Promise.all(jobs);
-  // when either failed we keep whatever is already in SN / state
+}
+
+/** Remove taxonomy data only; preserve profile and all user-owned local data. */
+function clearTaxonomyCache() {
+  [TAX_KEY_LAN, TAX_KEY_GNR, TAX_KEY_MOD].forEach(key => {
+    try {
+      localStorage.removeItem(key);
+      localStorage.removeItem(key + '_fetched_at');
+    } catch (e) {}
+  });
+  state.langs = [];
+  state.gnrs = [];
+  state.modes = [];
+  if (window.SN) {
+    window.SN.lan = [];
+    window.SN.gnr = [];
+    window.SN.mod = [];
+  }
 }
 
 function addGenre(g) {
