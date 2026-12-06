@@ -59,7 +59,7 @@ class VideoRepository {
         latestCache?.let { if (now - latestCacheAt < 30_000L) return it }
 
         val result = try {
-            val dto = ApiClient.api.getLatestVideos().map(::normalize)
+            val dto = ApiClient.api.getLatestVideos(type = "video").map(::normalize)
             sync(dto)
             getByIds(dto.filter { it.meta?.type != "musicvideo" }.mapNotNull { it.id })
         } catch (error: CancellationException) {
@@ -103,20 +103,28 @@ class VideoRepository {
      * release date DESC, act DESC, id DESC.
      */
     suspend fun getLatestRegularVideos(): List<Video> {
-        return dao.getAll()
-            .asSequence()
-            .filter { VideoEntityMapper.jsonToMeta(it.meta)?.type != "musicvideo" }
-            .sortedWith(
-                compareByDescending<ir.hamrahang.tv.data.local.entity.VideoEntity> {
-                    VideoEntityMapper.jsonToMeta(it.meta)?.rls.orEmpty()
-                }.thenByDescending {
-                    VideoEntityMapper.jsonToMeta(it.meta)?.act ?: 0
-                }.thenByDescending {
-                    it.id
-                }
-            )
-            .toList()
-            .map { toDomain(it) }
+        return try {
+            val items = ApiClient.api.getLatestVideos(type = "video").map(::normalize)
+            sync(items)
+            getByIds(items.mapNotNull { it.id })
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            dao.getAll()
+                .asSequence()
+                .filter { VideoEntityMapper.jsonToMeta(it.meta)?.type != "musicvideo" }
+                .sortedWith(
+                    compareByDescending<ir.hamrahang.tv.data.local.entity.VideoEntity> {
+                        VideoEntityMapper.jsonToMeta(it.meta)?.rls.orEmpty()
+                    }.thenByDescending {
+                        VideoEntityMapper.jsonToMeta(it.meta)?.act ?: 0
+                    }.thenByDescending {
+                        it.id
+                    }
+                )
+                .toList()
+                .map { toDomain(it) }
+        }
     }
 
     suspend fun getAll(): List<Video> = dao.getAll().map { toDomain(it) }
