@@ -27,7 +27,8 @@ object TvDialogStyle {
                 )
             }
             dialog.window?.setBackgroundDrawable(background)
-            dialog.findViewById<TextView>(androidx.appcompat.R.id.alertTitle)
+            (dialog.findViewById<TextView>(androidx.appcompat.R.id.alertTitle)
+                ?: dialog.findViewById(android.R.id.alertTitle))
                 ?.setTextColor(DialogAppearance.titleColor)
             dialog.findViewById<TextView>(android.R.id.message)
                 ?.setTextColor(DialogAppearance.messageColor)
