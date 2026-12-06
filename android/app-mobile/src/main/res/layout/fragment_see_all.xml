@@ -24,6 +24,19 @@
             android:background="?attr/colorSurface"
             android:visibility="gone" />
 
+        <TextView
+            android:id="@+id/searchError"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:paddingTop="6dp"
+            android:paddingBottom="6dp"
+            android:text="@string/search_partial_failed"
+            android:textColor="?attr/colorError"
+            android:visibility="gone" />
+
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/grid"
             android:layout_width="match_parent"
