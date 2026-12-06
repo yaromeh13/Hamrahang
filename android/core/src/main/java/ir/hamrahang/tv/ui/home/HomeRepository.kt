@@ -178,6 +178,18 @@ class HomeRepository(
 
     }
 
+    /** One source-aware page for the mobile Top Songs See All flow. */
+    suspend fun getTopSongsPage(page: Int): Pair<HomeFeedSection, Boolean> {
+        val result = songRepository.getTopSongsPage(page)
+        return HomeFeedSection.Songs(
+            title = "Top Songs",
+            items = result.items,
+            sessionId = "home_song",
+            sessionTitle = "Top Songs",
+            sessionSource = PlaybackSource.HOME
+        ) to result.hasMore
+    }
+
     /** Latest songs are fetched from /song/latest; preserve the API date/act ordering. */
     suspend fun buildLatestSongsRow(): HomeFeedSection? {
         return try {
