@@ -8,6 +8,11 @@ import ir.hamrahang.tv.playback.PlaybackManager
 import ir.hamrahang.tv.player.PlayerManager
 import ir.hamrahang.tv.player.PlayerNotifier
 import ir.hamrahang.tv.settings.SettingsManager
+import ir.hamrahang.tv.data.taxonomy.TaxonomyRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 class App : Application() {
 
@@ -15,6 +20,9 @@ class App : Application() {
         super.onCreate()
 
         DatabaseProvider.init(applicationContext)
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            runCatching { TaxonomyRepository.refreshIfExpired() }
+        }
         NetworkMonitor.init(this)
         SettingsManager.init(this)
 
