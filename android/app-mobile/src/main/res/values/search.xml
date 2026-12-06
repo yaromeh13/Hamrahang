@@ -10,8 +10,6 @@
     <string name="search_tab_tv">TV</string>
     <string name="search_tab_radio">Radio</string>
     <string name="search_history_title">Recent searches</string>
-    <string name="search_history_clear_all">Clear all</string>
-    <string name="search_history_clear_confirm">Remove all recent searches?</string>
     <string name="search_history_remove">Remove</string>
     <string name="search_history_empty">Your recent searches appear here</string>
     <string name="search_no_results">No results found</string>
