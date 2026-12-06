@@ -226,19 +226,20 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
             val chip = LinearLayout(requireContext()).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                val margin = (6 * resources.displayMetrics.density).toInt()
+                setBackgroundResource(R.drawable.tab_bg)
+                val margin = (8 * resources.displayMetrics.density).toInt()
                 val params = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
-                    (42 * resources.displayMetrics.density).toInt()
+                    (44 * resources.displayMetrics.density).toInt()
                 ).apply { marginEnd = margin }
                 layoutParams = params
                 isFocusable = false
+                isSelected = false
             }
             val label = TextView(requireContext()).apply {
                 text = term
                 setTextColor(android.graphics.Color.WHITE)
                 textSize = 15f
-                setBackgroundResource(R.drawable.tab_bg)
                 minHeight = (44 * resources.displayMetrics.density).toInt()
                 gravity = Gravity.CENTER
                 setPadding(16, 8, 8, 8)
@@ -247,6 +248,9 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
                 setOnClickListener {
                     view?.findViewById<EditText>(R.id.searchInput)?.setText(term)
                     submitSearch(term)
+                }
+                setOnFocusChangeListener { _, focused ->
+                    chip.isSelected = focused || remove.hasFocus()
                 }
                 setOnKeyListener { _, keyCode, event ->
                     if (event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_CENTER) {
@@ -259,7 +263,6 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
                 contentDescription = getString(R.string.search_history_remove, term)
                 setTextColor(android.graphics.Color.LTGRAY)
                 textSize = 20f
-                setBackgroundResource(R.drawable.tab_bg)
                 minWidth = (44 * resources.displayMetrics.density).toInt()
                 minHeight = (44 * resources.displayMetrics.density).toInt()
                 gravity = Gravity.CENTER
@@ -269,6 +272,9 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
                 setOnClickListener {
                     SearchHistoryStore.remove(requireContext(), term)
                     renderHistory()
+                }
+                setOnFocusChangeListener { _, focused ->
+                    chip.isSelected = focused || label.hasFocus()
                 }
             }
             chip.addView(label)
