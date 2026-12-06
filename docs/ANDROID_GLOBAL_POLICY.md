@@ -215,7 +215,7 @@ Room, shared repositories, API models, and domain-level data are owned by `:core
 - Android's Retrofit interface is `ApiService.kt`; its client and base URL are in `ApiClient.kt`.
 - Search uses the root endpoint with the explicit contract `?_qjs=ep&p=search&q1=<query>&t=<type>&page=<number>`; do not use the legacy `/search/{query}` path.
 - Valid search types are `all`, `artist`, `album`, `song`, `podcast`, `video`, `musicvideo`, `live`, and `playlist`. The initial `all` request returns page 1 for each category; a category continuation requests its own type and page.
-- Each category returns a separate array and a matching `search.pagination.<type>` object containing `page`, `per_page`, and `has_more`. The current server page size is 21. Podcast shares the Song host table and Music Video shares the Video host table, but their API arrays, Android DTOs and repositories remain separate.
+- Each category returns a separate array and a matching `search.pagination.<type>` object containing `page`, `per_page`, and `has_more`. The global server page size is 20 visible results; one look-ahead row is used only for `has_more`. Podcast shares the Song host table and Music Video shares the Video host table, but their API arrays, Android DTOs and repositories remain separate.
 - Existing routes include content, artist, album, song, video, live, playlist, owner, favorite, and account-related operations. Verify each route's HTTP method, query parameters, request body, authentication requirements, and response shape against the current server implementation before use.
 - Preserve existing query conventions such as `_qjs` where the current endpoint requires them.
 - Do not create a parallel API implementation in the mobile module.
