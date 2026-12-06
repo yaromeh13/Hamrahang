@@ -340,7 +340,7 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
             if (storedItems.isEmpty()) View.GONE else View.VISIBLE
     }
 
-    private fun createHistoryChip(term: String): View {
+    private fun createHistoryChip(term: String): LinearLayout {
         val density = resources.displayMetrics.density
         val chip = LinearLayout(requireContext()).apply {
             orientation = LinearLayout.HORIZONTAL
