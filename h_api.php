@@ -6334,6 +6334,11 @@ $stmt->execute();*/
                 }
                 $upd->close();
 
+                if (property_exists($JSD, 'modes') && is_array($JSD->modes)) {
+                    $modeIds = SyncItemModes(ContentTypeToInt('playlist'), $realId, $JSD->modes);
+                    if ($modeIds === false) throw new Exception('mode_relation_sync_failed');
+                }
+
                 $conn->commit();
                 echo json_encode([
                     'ok'      => true,
@@ -8479,6 +8484,11 @@ $lan = property_exists($JSD, 'lan') ? strtolower(trim((string)$JSD->lan)) : '';
                         }
                         $insI->close();
                     }
+                }
+                
+                if (isset($JSD->modes) && is_array($JSD->modes)) {
+                    $modeIds = SyncItemModes(ContentTypeToInt('playlist'), $realId, $JSD->modes);
+                    if ($modeIds === false) throw new Exception('mode_relation_sync_failed');
                 }
 
                 $conn->commit();
@@ -11989,6 +11999,9 @@ $lan = property_exists($JSD, 'lan') ? strtolower(trim((string)$JSD->lan)) : '';
         $row = $result->fetch_assoc();
         $pl  = PLAYLIST_CARD($row);
         if (!isset($pl["meta"])) $pl["meta"] = [];
+
+        $playlistModes = LoadItemModes(ContentTypeToInt('playlist'), (int)$row["id_playlist"]);
+        if ($playlistModes) $pl["modes"] = $playlistModes;
     
         $pl["songs"]  = [];
         $pl["videos"] = [];
