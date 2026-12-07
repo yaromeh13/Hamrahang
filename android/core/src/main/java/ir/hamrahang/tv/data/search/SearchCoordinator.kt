@@ -68,6 +68,7 @@ class SearchCoordinator(
     fun searchTaxonomy(type: String, id: Int) {
         require(type == "genre" || type == "mode") { "Unsupported taxonomy type: $type" }
         require(id > 0) { "Taxonomy ID must be positive" }
+        if (currentQuery == "" && currentTaxonomyType == type && currentTaxonomyId == id) return
         startSearch("", type, id)
     }
 
