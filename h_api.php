@@ -2635,6 +2635,173 @@ $stmt->execute();*/
             exit();
         }
         
+        // ==========================================
+        // get_discovery_affinity
+        // Returns the authenticated account's combined Favorite + History
+        // taxonomy affinity. History rank is newest-first across all types.
+        // ==========================================
+        if ($ACT == 'get_discovery_affinity') {
+            $genreParents = [];
+            $activeGenreIds = [];
+            $genreResult = $conn->query("SELECT id_genre, data, genre_act FROM genre");
+            if (!$genreResult) {
+                echo json_encode(['error' => 'discovery_profile_failed']);
+                exit();
+            }
+            while ($genreRow = $genreResult->fetch_assoc()) {
+                $genreId = (int)$genreRow['id_genre'];
+                if ((int)$genreRow['genre_act'] != 0) $activeGenreIds[$genreId] = true;
+                $decoded = json_decode((string)$genreRow['data'], true);
+                $parents = (is_array($decoded) && isset($decoded['gnr']['parent']) && is_array($decoded['gnr']['parent']))
+                    ? $decoded['gnr']['parent'] : [];
+                $genreParents[$genreId] = array_values(array_unique(array_filter(array_map('intval', $parents), function ($id) {
+                    return $id > 0;
+                })));
+            }
+
+            $activeModeIds = [];
+            $modeResult = $conn->query("SELECT id_mode FROM mode WHERE mode_act != 0");
+            if (!$modeResult) {
+                echo json_encode(['error' => 'discovery_profile_failed']);
+                exit();
+            }
+            while ($modeRow = $modeResult->fetch_assoc()) {
+                $activeModeIds[(int)$modeRow['id_mode']] = true;
+            }
+
+            $groupTags = function ($result, $tagColumn) {
+                $grouped = [];
+                if ($result) {
+                    while ($row = $result->fetch_assoc()) {
+                        $key = (int)$row['item_type'] . ':' . (int)$row['item_id'];
+                        $grouped[$key][] = (int)$row[$tagColumn];
+                    }
+                }
+                return $grouped;
+            };
+
+            // Favorites include every supported item type; Artist Genre is
+            // stored separately in artist2genre.
+            $favoriteGenreSql = "
+                SELECT f.item_type, f.item_id, rel.id_genre
+                FROM user_favorites f
+                JOIN item2genre rel
+                  ON rel.item_type = f.item_type AND rel.item_id = f.item_id
+                WHERE f.id_user = ? AND f.item_type != 5
+                UNION ALL
+                SELECT f.item_type, f.item_id, rel.id_genre
+                FROM user_favorites f
+                JOIN artist2genre rel ON rel.id_artist = f.item_id
+                WHERE f.id_user = ? AND f.item_type = 5
+            ";
+            $favoriteGenreStmt = $conn->prepare($favoriteGenreSql);
+            $favoriteModeStmt = $conn->prepare("
+                SELECT f.item_type, f.item_id, rel.id_mode
+                FROM user_favorites f
+                JOIN item2mode rel
+                  ON rel.item_type = f.item_type AND rel.item_id = f.item_id
+                WHERE f.id_user = ?
+            ");
+            $historyItemsStmt = $conn->prepare("
+                SELECT item_type, item_id, played_at
+                FROM user_history
+                WHERE id_user = ?
+                ORDER BY played_at DESC, item_type ASC, item_id ASC
+            ");
+            $historyGenreStmt = $conn->prepare("
+                SELECT h.item_type, h.item_id, rel.id_genre
+                FROM user_history h
+                JOIN item2genre rel
+                  ON rel.item_type = h.item_type AND rel.item_id = h.item_id
+                WHERE h.id_user = ? AND h.item_type IN (0, 1, 2, 3)
+            ");
+            $historyModeStmt = $conn->prepare("
+                SELECT h.item_type, h.item_id, rel.id_mode
+                FROM user_history h
+                JOIN item2mode rel
+                  ON rel.item_type = h.item_type AND rel.item_id = h.item_id
+                WHERE h.id_user = ? AND h.item_type IN (0, 1, 2, 3)
+            ");
+            if (!$favoriteGenreStmt || !$favoriteModeStmt || !$historyItemsStmt || !$historyGenreStmt || !$historyModeStmt) {
+                echo json_encode(['error' => 'discovery_profile_failed']);
+                exit();
+            }
+
+            $favoriteGenreStmt->bind_param('ii', $id_user, $id_user);
+            $favoriteModeStmt->bind_param('i', $id_user);
+            $historyItemsStmt->bind_param('i', $id_user);
+            $historyGenreStmt->bind_param('i', $id_user);
+            $historyModeStmt->bind_param('i', $id_user);
+
+            if (!$favoriteGenreStmt->execute() || !$favoriteModeStmt->execute()
+                || !$historyItemsStmt->execute() || !$historyGenreStmt->execute()
+                || !$historyModeStmt->execute()) {
+                echo json_encode(['error' => 'discovery_profile_failed']);
+                exit();
+            }
+
+            $favoriteGenres = $groupTags($favoriteGenreStmt->get_result(), 'id_genre');
+            $favoriteModes = $groupTags($favoriteModeStmt->get_result(), 'id_mode');
+            $historyItems = [];
+            $historyResult = $historyItemsStmt->get_result();
+            while ($historyRow = $historyResult->fetch_assoc()) $historyItems[] = $historyRow;
+            $historyGenres = $groupTags($historyGenreStmt->get_result(), 'id_genre');
+            $historyModes = $groupTags($historyModeStmt->get_result(), 'id_mode');
+
+            $genreAffinity = [];
+            $modeAffinity = [];
+            $applyGenre = function ($assignedIds, $weight) use (&$genreAffinity, $genreParents, $activeGenreIds) {
+                $strongest = [];
+                foreach (array_unique($assignedIds) as $assignedId) {
+                    $queue = [[$assignedId, 0]];
+                    $visited = [];
+                    while ($queue) {
+                        $entry = array_shift($queue);
+                        $currentId = (int)$entry[0];
+                        $distance = (int)$entry[1];
+                        if (isset($visited[$currentId])) continue;
+                        $visited[$currentId] = true;
+                        if (isset($activeGenreIds[$currentId])) {
+                            $relation = pow(0.5, $distance);
+                            if (!isset($strongest[$currentId]) || $relation > $strongest[$currentId]) {
+                                $strongest[$currentId] = $relation;
+                            }
+                        }
+                        foreach (($genreParents[$currentId] ?? []) as $parentId) {
+                            if (!isset($visited[$parentId])) $queue[] = [$parentId, $distance + 1];
+                        }
+                    }
+                }
+                foreach ($strongest as $taxonomyId => $relation) {
+                    $genreAffinity[$taxonomyId] = ($genreAffinity[$taxonomyId] ?? 0.0) + ($weight * $relation);
+                }
+            };
+            $applyMode = function ($assignedIds, $weight) use (&$modeAffinity, $activeModeIds) {
+                foreach (array_unique($assignedIds) as $modeId) {
+                    if (isset($activeModeIds[$modeId])) {
+                        $modeAffinity[$modeId] = ($modeAffinity[$modeId] ?? 0.0) + $weight;
+                    }
+                }
+            };
+
+            foreach ($favoriteGenres as $assignedIds) $applyGenre($assignedIds, 1.0);
+            foreach ($favoriteModes as $assignedIds) $applyMode($assignedIds, 1.0);
+
+            foreach ($historyItems as $rank => $historyRow) {
+                $key = (int)$historyRow['item_type'] . ':' . (int)$historyRow['item_id'];
+                $weight = 1.0 / log(2.0 + $rank, 2.0);
+                if (isset($historyGenres[$key])) $applyGenre($historyGenres[$key], $weight);
+                if (isset($historyModes[$key])) $applyMode($historyModes[$key], $weight);
+            }
+
+            echo json_encode([
+                'ok' => true,
+                'genre_affinity' => (object)$genreAffinity,
+                'mode_affinity' => (object)$modeAffinity
+            ], JSON_UNESCAPED_UNICODE);
+            exit();
+        }
+
         // get_playlists
         // ==========================================
         if ($ACT == 'get_playlists') {
