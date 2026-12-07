@@ -151,7 +151,7 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
             bound.toolbar.title = searchQuery
                 ?: requireArguments().getString(ARG_TAXONOMY_TITLE).orEmpty()
             if (taxonomyType != null && taxonomyId != null) {
-                searchViewModel.startTaxonomy(taxonomyType!!, taxonomyId!!)
+                searchViewModel.startTaxonomy(taxonomyType!!, taxonomyId!!, requireContext().applicationContext)
             } else {
                 searchViewModel.start(searchQuery.orEmpty())
             }
