@@ -52,6 +52,7 @@ class SearchCoordinator(
     private var currentTaxonomyId: Int? = null
     private var currentGenreBranchIds: Set<Int> = emptySet()
     private var currentGenreAffinity: Map<Int, Double> = emptyMap()
+    private var currentModeAffinity: Map<Int, Double> = emptyMap()
     private var currentAuthorization: String? = null
     private var generation = 0
     private var contentJob: Job? = null
@@ -62,7 +63,8 @@ class SearchCoordinator(
         query: String,
         genreOptions: List<TaxonomyOption> = emptyList(),
         genreAffinity: Map<Int, Double> = emptyMap(),
-        authorization: String? = null
+        authorization: String? = null,
+        modeAffinity: Map<Int, Double> = emptyMap()
     ) {
         val term = query.trim()
         if (term.isEmpty()) {
@@ -73,6 +75,7 @@ class SearchCoordinator(
 
         currentGenreBranchIds = genreOptions.mapTo(mutableSetOf(), TaxonomyOption::id)
         currentGenreAffinity = genreAffinity
+        currentModeAffinity = modeAffinity
         currentAuthorization = authorization
         startSearch(term, null, null)
     }
@@ -83,7 +86,8 @@ class SearchCoordinator(
         id: Int,
         genreOptions: List<TaxonomyOption> = emptyList(),
         genreAffinity: Map<Int, Double> = emptyMap(),
-        authorization: String? = null
+        authorization: String? = null,
+        modeAffinity: Map<Int, Double> = emptyMap()
     ) {
         require(type == "genre" || type == "mode") { "Unsupported taxonomy type: $type" }
         require(id > 0) { "Taxonomy ID must be positive" }
@@ -91,6 +95,7 @@ class SearchCoordinator(
             (TaxonomyRelations.descendantsOf(genreOptions, id).map(TaxonomyOption::id) + id).toSet()
         } else emptySet()
         currentGenreAffinity = if (type == "genre") genreAffinity else emptyMap()
+        currentModeAffinity = if (type == "mode") modeAffinity else emptyMap()
         currentAuthorization = authorization
         startSearch("", type, id)
     }
@@ -133,6 +138,7 @@ class SearchCoordinator(
         currentTaxonomyId = null
         currentGenreBranchIds = emptySet()
         currentGenreAffinity = emptyMap()
+        currentModeAffinity = emptyMap()
         currentAuthorization = null
         mutableState.value = SearchCoordinatorState()
     }
@@ -277,38 +283,38 @@ class SearchCoordinator(
     private fun rankSearchData(data: SearchDto): SearchDto = data.copy(
         artists = SearchResultRanker.rank(
             data.artists, currentQuery.orEmpty(), currentTaxonomyType,
-            currentGenreBranchIds, currentGenreAffinity, { it.meta?.gnr }, { it.name }
+            currentGenreBranchIds, currentGenreAffinity, { it.meta?.gnr }, { it.name }, currentModeAffinity, { it.meta?.mod }
         ),
         albums = SearchResultRanker.rank(
             data.albums, currentQuery.orEmpty(), currentTaxonomyType,
-            currentGenreBranchIds, currentGenreAffinity, { it.meta?.gnr }, { it.name }
+            currentGenreBranchIds, currentGenreAffinity, { it.meta?.gnr }, { it.name }, currentModeAffinity, { it.meta?.mod }
         ),
         songs = SearchResultRanker.rank(
             data.songs, currentQuery.orEmpty(), currentTaxonomyType,
-            currentGenreBranchIds, currentGenreAffinity, { it.meta?.gnr }, { it.name }
+            currentGenreBranchIds, currentGenreAffinity, { it.meta?.gnr }, { it.name }, currentModeAffinity, { it.meta?.mod }
         ),
         musicvideos = SearchResultRanker.rank(
             data.musicvideos, currentQuery.orEmpty(), currentTaxonomyType,
-            currentGenreBranchIds, currentGenreAffinity, { it.meta?.gnr }, { it.name }
+            currentGenreBranchIds, currentGenreAffinity, { it.meta?.gnr }, { it.name }, currentModeAffinity, { it.meta?.mod }
         ),
         podcasts = SearchResultRanker.rank(
             data.podcasts, currentQuery.orEmpty(), currentTaxonomyType,
-            currentGenreBranchIds, currentGenreAffinity, { it.meta?.gnr }, { it.name }
+            currentGenreBranchIds, currentGenreAffinity, { it.meta?.gnr }, { it.name }, currentModeAffinity, { it.meta?.mod }
         ),
         videos = SearchResultRanker.rank(
             data.videos, currentQuery.orEmpty(), currentTaxonomyType,
-            currentGenreBranchIds, currentGenreAffinity, { it.meta?.gnr }, { it.name }
+            currentGenreBranchIds, currentGenreAffinity, { it.meta?.gnr }, { it.name }, currentModeAffinity, { it.meta?.mod }
         ),
         lives = SearchResultRanker.rank(
             data.lives, currentQuery.orEmpty(), currentTaxonomyType,
-            currentGenreBranchIds, currentGenreAffinity, { it.meta?.gnr }, { it.name }
+            currentGenreBranchIds, currentGenreAffinity, { it.meta?.gnr }, { it.name }, currentModeAffinity, { it.meta?.mod }
         )
     )
 
     private fun rankLives(items: List<LiveItem>): List<LiveItem> =
         SearchResultRanker.rank(
             items, currentQuery.orEmpty(), currentTaxonomyType,
-            currentGenreBranchIds, currentGenreAffinity, { it.meta?.gnr }, { it.name }
+            currentGenreBranchIds, currentGenreAffinity, { it.meta?.gnr }, { it.name }, currentModeAffinity, { it.meta?.mod }
         ) ?: items
 
     private fun mergeSearchData(old: SearchDto?, page: SearchDto): SearchDto {
