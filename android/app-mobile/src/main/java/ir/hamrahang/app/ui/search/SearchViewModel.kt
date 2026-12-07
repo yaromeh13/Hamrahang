@@ -63,6 +63,12 @@ class SearchViewModel : ViewModel() {
     }
 
     /** Retries only the failed initial source(s), retaining successful results. */
+    /** Opens the existing See All result flow for a selected Genre or Mode. */
+    fun startTaxonomy(type: String, id: Int) {
+        query = null
+        coordinator.searchTaxonomy(type, id)
+    }
+
     fun retry() = coordinator.retryInitial()
 
     fun loadMore(type: String) = coordinator.loadMore(type)
