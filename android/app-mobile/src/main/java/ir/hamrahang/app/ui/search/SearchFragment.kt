@@ -119,10 +119,11 @@ open class SearchFragment : Fragment(R.layout.fragment_search) {
 
     private fun loadTaxonomy() {
         val owner = viewLifecycleOwner
+        val appContext = requireContext().applicationContext
         owner.lifecycleScope.launch {
             val language = resources.configuration.locale?.language ?: "en"
             val loaded = withContext(Dispatchers.IO) {
-                TaxonomyRepository.discovery(language, requireContext())
+                TaxonomyRepository.discovery(language, appContext)
             }
             taxonomyGenres = loaded.first
             taxonomyModes = loaded.second
