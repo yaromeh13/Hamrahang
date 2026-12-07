@@ -14,12 +14,16 @@ import androidx.leanback.widget.BaseGridView
 import androidx.leanback.widget.HorizontalGridView
 import androidx.leanback.widget.VerticalGridView
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import ir.hamrahang.tv.MainActivity
 import ir.hamrahang.tv.R
 import ir.hamrahang.tv.data.local.ContentType
 import ir.hamrahang.tv.data.local.SearchHistoryStore
 import ir.hamrahang.tv.data.live.LiveItem
 import ir.hamrahang.tv.data.search.SearchSection
+import ir.hamrahang.tv.data.taxonomy.TaxonomyOption
+import ir.hamrahang.tv.data.taxonomy.TaxonomyRepository
 import ir.hamrahang.tv.playback.PlaybackItem
 import ir.hamrahang.tv.playback.PlaybackSession
 import ir.hamrahang.tv.playback.PlaybackSource
@@ -30,6 +34,7 @@ import ir.hamrahang.tv.ui.library.TvLibraryCard
 import ir.hamrahang.tv.ui.library.TvLibraryGridAdapter
 import ir.hamrahang.tv.ui.rows.ContentRowsAdapter
 import ir.hamrahang.tv.ui.search.SearchRows
+import ir.hamrahang.tv.ui.search.TvTaxonomyDiscoveryView
 import ir.hamrahang.tv.ui.search.SearchViewModel
 import ir.hamrahang.tv.settings.SettingsManager
 import ir.hamrahang.tv.util.displayTitle
@@ -65,6 +70,9 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
     private lateinit var searchFeedback: View
     private lateinit var searchStatus: TextView
     private lateinit var searchRetry: TextView
+    private var taxonomyView: TvTaxonomyDiscoveryView? = null
+    private var taxonomyGenres: List<TaxonomyOption> = emptyList()
+    private var taxonomyModes: List<TaxonomyOption> = emptyList()
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -73,6 +81,10 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
         discoveryPanel = view.findViewById(R.id.searchDiscoveryPanel)
         historyItems = view.findViewById(R.id.searchHistoryItems)
         historyEmpty = view.findViewById(R.id.searchHistoryEmpty)
+        val taxonomyContainer = view.findViewById<android.widget.FrameLayout>(R.id.searchTaxonomyContainer)
+        taxonomyView = TvTaxonomyDiscoveryView(requireContext()) { type, option ->
+            submitTaxonomy(type, option)
+        }.also { taxonomyContainer.addView(it) }
         tabsScroll = view.findViewById(R.id.searchTabsScroll)
         searchFeedback = view.findViewById(R.id.searchFeedback)
         searchStatus = view.findViewById(R.id.searchStatus)
@@ -84,8 +96,9 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
             when (keyCode) {
                 KeyEvent.KEYCODE_DPAD_UP -> { searchInput.requestFocus(); true }
                 KeyEvent.KEYCODE_DPAD_DOWN -> {
-                    val target = if (activeQuery == null) historyFirstFocusable
-                        else tabs.firstOrNull { it.visibility == View.VISIBLE }
+                    val target = if (activeQuery == null) {
+                        historyFirstFocusable ?: taxonomyView?.firstFocusable
+                    } else tabs.firstOrNull { it.visibility == View.VISIBLE }
                     target?.requestFocus() == true
                 }
                 KeyEvent.KEYCODE_DPAD_CENTER -> searchClear.performClick()
@@ -162,8 +175,9 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
             if (event.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
             when (keyCode) {
                 KeyEvent.KEYCODE_DPAD_DOWN -> {
-                    if (activeQuery == null) historyFirstFocusable?.requestFocus() == true
-                    else { tabResult.requestFocus(); true }
+                    if (activeQuery == null) {
+                        (historyFirstFocusable ?: taxonomyView?.firstFocusable)?.requestFocus() == true
+                    } else { tabResult.requestFocus(); true }
                 }
                 KeyEvent.KEYCODE_DPAD_LEFT -> {
                     if (searchClear.visibility == View.VISIBLE &&
@@ -217,6 +231,7 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
             true
         }
         renderHistory()
+        loadTaxonomy()
         updateSearchMode()
 
         viewLifecycleOwner.lifecycleScope.launch {
@@ -244,6 +259,34 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
         }
     }
 
+    private fun loadTaxonomy() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val language = resources.configuration.locale?.language ?: "en"
+            val loaded = withContext(Dispatchers.IO) {
+                val genres = TaxonomyRepository.options(TaxonomyRepository.GENRE, language)
+                val modes = TaxonomyRepository.options(TaxonomyRepository.MODE, language)
+                genres to modes
+            }
+            taxonomyGenres = loaded.first
+            taxonomyModes = loaded.second
+            taxonomyView?.render(taxonomyGenres, taxonomyModes)
+        }
+    }
+
+    private fun submitTaxonomy(type: String, option: TaxonomyOption) {
+        val section = getString(if (type == "genre") ir.hamrahang.core.R.string.Genres else ir.hamrahang.core.R.string.Modes)
+        activeQuery = "$section: ${option.name}"
+        selectedTab = 0
+        fullData = emptyList()
+        liveData = emptyList()
+        categories = emptyList()
+        rows.adapter = null
+        view?.findViewById<EditText>(R.id.searchInput)?.setText(activeQuery)
+        updateSearchMode()
+        updateTabsVisibility()
+        viewModel.searchTaxonomy(type, option.id)
+        refreshSearchFeedback()
+    }
     private fun submitSearch(value: String) {
         val query = value.trim()
         if (query.isEmpty()) return
@@ -295,6 +338,7 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
         if (!isAdded || activeQuery != null) return
         val query = view?.findViewById<EditText>(R.id.searchInput)?.text?.toString()?.trim().orEmpty()
         val storedItems = SearchHistoryStore.list(requireContext())
+        taxonomyView?.visibility = if (query.isEmpty()) View.VISIBLE else View.GONE
 
         // Keep each history chip attached while the user types. Only synchronize the
         // cached views when the underlying stored history actually changes.
@@ -723,6 +767,9 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
         historyChips.clear()
         historyLabels.clear()
         historyOrder = emptyList()
+        taxonomyView = null
+        taxonomyGenres = emptyList()
+        taxonomyModes = emptyList()
         tabs = emptyList()
         categories = emptyList()
         pendingFocusTab = null
