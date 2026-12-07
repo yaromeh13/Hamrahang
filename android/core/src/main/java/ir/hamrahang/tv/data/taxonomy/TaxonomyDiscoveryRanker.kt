@@ -104,7 +104,7 @@ object TaxonomyDiscoveryRanker {
             var candidateIndex = ordered.indexOfFirst { it.id == candidate.id }
             while (candidateIndex > 0) {
                 val incumbent = ordered[candidateIndex - 1]
-                if (!materiallyOutranks(candidate, incumbent, signals, locale)) break
+                if (!materiallyOutranks(candidate, incumbent, signals)) break
                 ordered[candidateIndex] = incumbent
                 ordered[candidateIndex - 1] = candidate
                 candidateIndex--
@@ -116,8 +116,7 @@ object TaxonomyDiscoveryRanker {
     private fun materiallyOutranks(
         candidate: TaxonomyOption,
         incumbent: TaxonomyOption,
-        signals: TaxonomyDiscoverySignals,
-        locale: String
+        signals: TaxonomyDiscoverySignals
     ): Boolean {
         val candidateAffinity = signals.personalAffinity[candidate.id]
             ?.takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
