@@ -21,7 +21,8 @@ data class TaxonomyOption(
     val discoveryEnabled: Boolean = false,
     val discoveryPriority: Int = 0,
     /** Languages for which an explicit translated taxonomy label exists. */
-    val nameLanguages: Set<String> = emptySet()
+    val nameLanguages: Set<String> = emptySet(),
+    val globalPopularity: Long = 0L
 )
 
 /** Stable palette shared by Mobile and TV; color never depends on grid position. */
@@ -162,6 +163,11 @@ internal fun parseTaxonomyOptions(json: String?, language: String): List<Taxonom
                 ?.takeUnless { it.isJsonNull }
                 ?.let { runCatching { it.asBoolean }.getOrNull() }
                 ?: false
+            val globalPopularity = item.get("popularity")
+                ?.takeUnless { it.isJsonNull }
+                ?.let { runCatching { it.asLong }.getOrNull() }
+                ?.coerceAtLeast(0L) ?: 0L
+
             val discoveryPriority = discovery?.get("priority")
                 ?.takeUnless { it.isJsonNull }
                 ?.let { runCatching { it.asInt }.getOrNull() }
@@ -178,7 +184,8 @@ internal fun parseTaxonomyOptions(json: String?, language: String): List<Taxonom
                 discoveryEnabled = discoveryEnabled,
                 discoveryPriority = discoveryPriority,
                 nameLanguages = names?.keySet()?.map { it.trim().lowercase() }
-                    ?.filter(String::isNotEmpty)?.toSet().orEmpty()
+                    ?.filter(String::isNotEmpty)?.toSet().orEmpty(),
+                globalPopularity = globalPopularity
             )
         }
     }.getOrDefault(emptyList())
