@@ -13069,6 +13069,12 @@ $lan = property_exists($JSD, 'lan') ? strtolower(trim((string)$JSD->lan)) : '';
             if ($favoriteGenreStmt) $favoriteGenreStmt->close();
             if ($historyItemsStmt) $historyItemsStmt->close();
             if ($historyGenreStmt) $historyGenreStmt->close();
+
+            // Text search has no selected Genre tree: compare each result's
+            // direct Genre tags against every active Genre in the profile.
+            if ($q !== '' && $taxonomyType !== 'genre') {
+                $searchRankGenreIds = array_map('intval', array_keys($searchGenreAffinity));
+            }
         }
 
         // Mode affinity is direct-only: each Favorite contributes 1 and each
