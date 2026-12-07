@@ -28,6 +28,7 @@ import ir.hamrahang.tv.data.auth.AuthSessionStore
 
 /** TV-specific mapping and StateFlow adapter over the shared Core coordinator. */
 class SearchViewModel : ViewModel() {
+    private var requestGeneration = 0
     private val coordinator = SearchCoordinator(viewModelScope)
 
     private val _result = MutableStateFlow<List<SearchSection>>(emptyList())
@@ -66,9 +67,11 @@ class SearchViewModel : ViewModel() {
     }
 
     fun search(query: String, context: Context) {
+        val request = ++requestGeneration
         val appContext = context.applicationContext
         viewModelScope.launch {
             val token = if (AuthSessionStore.isLoggedIn(appContext)) AuthSessionStore.accessToken(appContext) else null
+            if (request != requestGeneration) return@launch
             if (!token.isNullOrBlank()) {
                 coordinator.search(query, authorization = "Bearer $token")
             } else {
@@ -76,15 +79,18 @@ class SearchViewModel : ViewModel() {
                 val profile = withContext(Dispatchers.IO) {
                     TaxonomyRepository.profileAffinity(appContext, language)
                 }
+                if (request != requestGeneration) return@launch
                 coordinator.search(query, profile.genreOptions, profile.genres)
             }
         }
     }
 
     fun searchTaxonomy(type: String, id: Int, context: Context) {
+        val request = ++requestGeneration
         val appContext = context.applicationContext
         viewModelScope.launch {
             val token = if (AuthSessionStore.isLoggedIn(appContext)) AuthSessionStore.accessToken(appContext) else null
+            if (request != requestGeneration) return@launch
             if (!token.isNullOrBlank()) {
                 coordinator.searchTaxonomy(type, id, authorization = "Bearer $token")
             } else {
@@ -92,12 +98,16 @@ class SearchViewModel : ViewModel() {
                 val profile = withContext(Dispatchers.IO) {
                     TaxonomyRepository.profileAffinity(appContext, language)
                 }
+                if (request != requestGeneration) return@launch
                 coordinator.searchTaxonomy(type, id, profile.genreOptions, profile.genres)
             }
         }
     }
 
-    fun reset() = coordinator.reset()
+    fun reset() {
+        requestGeneration++
+        coordinator.reset()
+    }
 
     fun retryInitial() = coordinator.retryInitial()
 
