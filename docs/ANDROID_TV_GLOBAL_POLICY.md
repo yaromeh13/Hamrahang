@@ -1443,3 +1443,9 @@ Acceptance:
 - The canonical reason and priority for Genre/Mode Discover cards, including global popularity, Locale tie-breaking, administrator pinning and combined Favorites + History personalization, are defined in [Web App Policy — Genre Discovery and Search Ranking](webapp_policy.md#genre-discovery-and-search-ranking).
 - TV uses the shared Core ranking output; it must not calculate a TV-specific recommendation score or maintain a TV-only Genre list.
 - Keep the existing 10-card limit per section, TV-owned rectangular cards, D-pad focus and scroll behavior. No family/subgenre browser is added. Selecting a Genre includes all recursive descendants in the same Search results flow.
+
+
+## Android TV — Canonical API content-type IDs
+
+- Follow the canonical numeric content-type contract in `docs/ANDROID_GLOBAL_POLICY.md`. TV uses the shared Core `ContentType.value` IDs exactly as defined by `h_api.php` and the database; it must not define a TV-specific mapping or rely on enum ordinals.
+- Room Favorite and History rows use those same server IDs. Changes to the mapping require a Room migration that preserves and remaps existing local records.
