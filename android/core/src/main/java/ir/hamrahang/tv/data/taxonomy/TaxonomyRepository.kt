@@ -15,6 +15,12 @@ import kotlinx.coroutines.coroutineScope
  * Shared server taxonomy cache for Genre, Mode and Language.
  * Each dataset has its own 30-day successful-fetch timestamp.
  */
+data class TaxonomyProfileAffinity(
+    val genreOptions: List<TaxonomyOption>,
+    val genres: Map<Int, Double>,
+    val modes: Map<Int, Double>
+)
+
 object TaxonomyRepository {
     const val GENRE = "genre"
     const val MODE = "mode"
@@ -46,39 +52,9 @@ object TaxonomyRepository {
     ): Pair<List<TaxonomyOption>, List<TaxonomyOption>> {
         val genres = options(GENRE, language)
         val modes = options(MODE, language)
-        val loggedIn = AuthSessionStore.isLoggedIn(context)
-        val profile = if (loggedIn) {
-            val token = AuthSessionStore.accessToken(context)
-            if (token.isNullOrBlank()) null else runCatching {
-                ApiClient.api.favoriteAccountAction(
-                    authorization = "Bearer $token",
-                    body = UacRequest(UacAction(a = "get_discovery_affinity"))
-                ).takeIf { it.error == null }
-            }.getOrNull()
-        } else null
-
-        fun scores(values: Map<String, Double>?): Map<Int, Double> =
-            values.orEmpty().mapNotNull { (key, value) ->
-                val id = key.toIntOrNull()?.takeIf { it > 0 } ?: return@mapNotNull null
-                if (!value.isFinite() || value < 0.0) return@mapNotNull null
-                id to value
-            }.toMap()
-
-        // Guests are personalized entirely on-device. Never upload local
-        // Favorite/History IDs or use the account endpoint for a guest profile.
-        val local = if (loggedIn) null else try {
-            TaxonomyLocalProfile.load(genres)
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            null
-        }
-        val genreSignals = TaxonomyDiscoverySignals(
-            personalAffinity = if (loggedIn) scores(profile?.genre_affinity) else local?.genres.orEmpty()
-        )
-        val modeSignals = TaxonomyDiscoverySignals(
-            personalAffinity = if (loggedIn) scores(profile?.mode_affinity) else local?.modes.orEmpty()
-        )
+        val profile = loadProfileAffinity(context, genres)
+        val genreSignals = TaxonomyDiscoverySignals(personalAffinity = profile.genres)
+        val modeSignals = TaxonomyDiscoverySignals(personalAffinity = profile.modes)
 
         val orderStore = context.getSharedPreferences("taxonomy_discovery_order", Context.MODE_PRIVATE)
         fun previousOrder(key: String): List<Int> = orderStore.getString(key, null)
@@ -117,6 +93,51 @@ object TaxonomyRepository {
         rememberOrder(genreKey, rankedGenres)
         rememberOrder(modeKey, rankedModes)
         return rankedGenres to rankedModes
+    }
+
+    /** Loads the active profile signals for Search result ranking as well as discovery cards. */
+    suspend fun profileAffinity(context: Context, language: String): TaxonomyProfileAffinity {
+        val genres = options(GENRE, language)
+        return loadProfileAffinity(context.applicationContext, genres)
+    }
+
+    private suspend fun loadProfileAffinity(
+        context: Context,
+        genres: List<TaxonomyOption>
+    ): TaxonomyProfileAffinity {
+        val loggedIn = AuthSessionStore.isLoggedIn(context)
+        val profile = if (loggedIn) {
+            val token = AuthSessionStore.accessToken(context)
+            if (token.isNullOrBlank()) null else runCatching {
+                ApiClient.api.favoriteAccountAction(
+                    authorization = "Bearer $token",
+                    body = UacRequest(UacAction(a = "get_discovery_affinity"))
+                ).takeIf { it.error == null }
+            }.getOrNull()
+        } else null
+
+        fun scores(values: Map<String, Double>?): Map<Int, Double> =
+            values.orEmpty().mapNotNull { (key, value) ->
+                val id = key.toIntOrNull()?.takeIf { it > 0 } ?: return@mapNotNull null
+                if (!value.isFinite() || value < 0.0) return@mapNotNull null
+                id to value
+            }.toMap()
+
+        // Guests are personalized entirely on-device. Never upload local
+        // Favorite/History IDs or use the account endpoint for a guest profile.
+        val local = if (loggedIn) null else try {
+            TaxonomyLocalProfile.load(genres)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
+
+        return TaxonomyProfileAffinity(
+            genreOptions = genres,
+            genres = if (loggedIn) scores(profile?.genre_affinity) else local?.genres.orEmpty(),
+            modes = if (loggedIn) scores(profile?.mode_affinity) else local?.modes.orEmpty()
+        )
     }
 
     suspend fun refreshIfExpired(now: Long = System.currentTimeMillis()) = coroutineScope {
