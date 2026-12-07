@@ -78,7 +78,7 @@ object SongEntityMapper {
             type = new.type ?: old?.type, act = new.act ?: old?.act,
             tmb = new.tmb ?: old?.tmb, art = new.art ?: old?.art,
             lrc = new.lrc ?: old?.lrc, des = new.des ?: old?.des,
-            gnr = new.gnr ?: old?.gnr, lan = new.lan ?: old?.lan,
+            gnr = new.gnr ?: old?.gnr, mod = new.mod ?: old?.mod, lan = new.lan ?: old?.lan,
             rls = new.rls ?: old?.rls, lik = new.lik ?: old?.lik,
             ncp = new.ncp ?: old?.ncp, dur = new.dur ?: old?.dur,
             tmv = new.tmv ?: old?.tmv, cvr = new.cvr ?: old?.cvr,
