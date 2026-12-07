@@ -593,6 +593,17 @@ if ($mode === 'save') {
         send_json(array('error' => 'upstream_unreachable'));
     }
 
+    // Taxonomy CRUD uses the same authenticated admin gateway but has its own payload.
+    // The upstream API enforces act 9+; this gateway mirrors that restriction.
+    if (in_array($action, array('get_taxonomies', 'save_taxonomy', 'delete_taxonomy'), true)) {
+        $adm = admin_session();
+        if ($adm === null || (int)$adm['act'] < 9) {
+            send_json(array('error' => 'forbidden', 'detail' => 'full_administrator_required'), 403);
+        }
+        $answer = remote_json('adm', array(), json_encode($payload));
+        send_json(is_array($answer) ? $answer : array('error' => 'upstream_unreachable'));
+    }
+
     // create / update catalog items require type + id + name (name optional only for user table)
     if (!isset($payload['type']) || !isset($payload['id'])) {
         send_json(array('error' => 'bad_payload', 'detail' => 'type and id required'), 400);
@@ -805,6 +816,22 @@ h1{font-size:clamp(21px,2.4vw,28px);line-height:1.25;margin:0 0 6px;letter-spaci
 h2{font-size:16px;margin:0 0 10px}
 .sub{color:var(--muted);font-size:14px;margin:0 0 22px;max-width:70ch}
 .section{margin-bottom:30px}
+.taxonomy-toolbar{display:grid;grid-template-columns:minmax(150px,.7fr) minmax(180px,1.3fr) auto;gap:14px;align-items:end;margin-bottom:16px}
+.taxonomy-actions,.taxonomy-form-actions{display:flex;gap:9px;flex-wrap:wrap}
+.taxonomy-layout{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(300px,.9fr);gap:16px;align-items:start}
+.taxonomy-list-panel,.taxonomy-editor-panel{min-width:0}
+.taxonomy-form{display:flex;flex-direction:column;gap:14px}
+.taxonomy-form-actions{padding-top:4px}
+.taxonomy-entry{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);margin-bottom:9px}
+.taxonomy-entry-main{min-width:0}
+.taxonomy-entry-name{font-weight:700;overflow-wrap:anywhere}
+.taxonomy-entry-meta{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:4px;color:var(--muted);font-size:12px}
+.taxonomy-entry-actions{display:flex;gap:7px;flex:none}
+.taxonomy-status{font-size:10px;font-weight:800;border-radius:99px;padding:3px 8px;background:#1db95426;color:#5ee08f}
+.taxonomy-status.is-off{background:#ff5c7a1f;color:#ff9db1}
+.taxonomy-empty{padding:22px;text-align:center;color:var(--muted)}
+@media(max-width:980px){.taxonomy-layout{grid-template-columns:1fr}}
+@media(max-width:640px){.taxonomy-toolbar{grid-template-columns:1fr}.taxonomy-actions .btn{flex:1}.taxonomy-entry{align-items:flex-start;flex-direction:column}.taxonomy-entry-actions{width:100%}.taxonomy-entry-actions .btn{flex:1}}
 
 /* ==========================================================================
    Primitives
@@ -1497,6 +1524,10 @@ h2{font-size:16px;margin:0 0 10px}
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M14.5 5.5l4 4"/></svg>
         <span>Edit</span>
       </button>
+      <button class="nav-item" type="button" data-view-btn="taxonomy" data-act9-only hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/><circle cx="8" cy="5" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="10" cy="19" r="1.5"/></svg>
+        <span>Taxonomy</span>
+      </button>
       <!-- Opens the standalone browser / storage diagnostic page (ckbr.html) -->
       <a class="nav-item" href="ckbr.html" target="_blank" rel="noopener noreferrer" title="Browser and storage diagnostic">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 20h8"/><path d="M12 18v2"/><path d="M9 10l2 2 4-4"/></svg>
@@ -1892,6 +1923,84 @@ h2{font-size:16px;margin:0 0 10px}
 
         </div><!-- /editWorkspace -->
       </section>
+
+      <!-- ========================== TAXONOMY =========================== -->
+      <section class="view" id="view-taxonomy" data-view="taxonomy">
+        <div class="ws-head">
+          <div>
+            <h1>Taxonomy Management</h1>
+            <p class="sub" style="margin-bottom:0">Create and maintain Genre and Mood / Mode records. Existing assignments are preserved when an entry is deactivated.</p>
+          </div>
+          <div class="ws-user">
+            <span><b class="js-user-name">admin</b><br><em>full administrator</em></span>
+            <button class="btn btn-ghost btn-sm js-logout" type="button">Sign out</button>
+          </div>
+        </div>
+
+        <div class="taxonomy-toolbar panel">
+          <div class="field">
+            <label for="taxonomyKind">Taxonomy</label>
+            <select class="select" id="taxonomyKind">
+              <option value="genre">Genre</option>
+              <option value="mode">Mood / Mode</option>
+            </select>
+          </div>
+          <div class="field taxonomy-filter">
+            <label for="taxonomyFilter">Filter</label>
+            <input class="input" id="taxonomyFilter" type="search" placeholder="Search by name or slug..." autocomplete="off">
+          </div>
+          <div class="taxonomy-actions">
+            <button class="btn btn-ghost" id="taxonomyReload" type="button">Reload</button>
+            <button class="btn btn-primary" id="taxonomyNew" type="button">+ New entry</button>
+          </div>
+        </div>
+
+        <p class="status" id="taxonomyStatus" role="status" aria-live="polite" hidden></p>
+
+        <div class="taxonomy-layout">
+          <section class="panel taxonomy-list-panel" aria-label="Taxonomy entries">
+            <div class="results-head" style="margin-top:0">
+              <h2 id="taxonomyListTitle">Genres</h2>
+              <span class="pill" id="taxonomyCount">0</span>
+            </div>
+            <div id="taxonomyList"><div class="empty">Loading taxonomy records...</div></div>
+          </section>
+
+          <section class="panel taxonomy-editor-panel" aria-label="Taxonomy editor">
+            <h2 id="taxonomyFormTitle">New Genre</h2>
+            <form id="taxonomyForm" class="taxonomy-form" autocomplete="off" novalidate>
+              <input type="hidden" id="taxonomyId" value="0">
+              <div class="field">
+                <label for="taxonomyName">Global name</label>
+                <input class="input" id="taxonomyName" maxlength="100" required placeholder="e.g. Pop">
+              </div>
+              <div class="field">
+                <label for="taxonomySlug">Slug</label>
+                <input class="input" id="taxonomySlug" maxlength="64" required pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="e.g. pop">
+                <span class="hint">Lowercase English letters, numbers and single hyphens only. Slug is used by public API routes.</span>
+              </div>
+              <div class="field">
+                <label for="taxonomyNames">Translated names (JSON object)</label>
+                <textarea class="textarea" id="taxonomyNames" rows="7" spellcheck="false" placeholder='{"en":"Pop","fa":"پاپ"}'></textarea>
+                <span class="hint">Enter locale codes as keys. These are stored in data.names.</span>
+              </div>
+              <div class="field">
+                <label for="taxonomyAct">Status</label>
+                <select class="select" id="taxonomyAct">
+                  <option value="1">Active — available for assignment</option>
+                  <option value="0">Inactive — hidden from assignment lists</option>
+                </select>
+              </div>
+              <div class="taxonomy-form-actions">
+                <button class="btn btn-primary" id="taxonomySave" type="submit">Save entry</button>
+                <button class="btn btn-ghost" id="taxonomyCancel" type="button">Clear</button>
+                <button class="btn btn-ghost" id="taxonomyDelete" type="button" hidden>Delete unused entry</button>
+              </div>
+              <p class="hint">Deleting is allowed only when the entry has no content or artist assignments. Otherwise, deactivate it to preserve existing relations.</p>
+            </form>
+          </section>
+        </div>
+      </section>
     </main>
 
     <!-- ======================= Mobile menu (bottom) ==================== -->
@@ -1907,6 +2016,10 @@ h2{font-size:16px;margin:0 0 10px}
       <button class="tab" type="button" data-view-btn="edit">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M14.5 5.5l4 4"/></svg>
         Edit
+      </button>
+      <button class="tab" type="button" data-view-btn="taxonomy" data-act9-only hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/><circle cx="8" cy="5" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="10" cy="19" r="1.5"/></svg>
+        Taxonomy
       </button>
     </nav>
 
@@ -1952,6 +2065,7 @@ const state = {
   langs     : [],       // taxonomy cache (localStorage ha_lan)  -> SN.lan
   gnrs      : [],       // taxonomy cache (localStorage ha_gnr)  -> SN.gnr
   modes     : [],       // taxonomy cache (localStorage ha_mod)  -> SN.mod
+  taxonomy  : { kind: 'genre', items: [], selectedId: 0, busy: false },
   profile   : null      // localStorage ha_profile (same key as main app)
 };
 
@@ -1991,6 +2105,13 @@ function esc(value) {
 
 function errorText(data) {
   if (!data) return ERRORS.network;
+  const TAX_ERRORS = {
+    taxonomy_in_use: 'This entry is still assigned to content. Deactivate it instead of deleting it.',
+    slug_taken: 'That slug is already used by another entry.',
+    invalid_slug: 'Use lowercase English letters, numbers and single hyphens for the slug.',
+    invalid_name: 'A global name is required (maximum 100 characters).'
+  };
+  if (data.error && TAX_ERRORS[data.error]) return TAX_ERRORS[data.error] + (data.usage ? ' Assignments: ' + data.usage : '');
   let base = '';
   if (data.error && ERRORS[data.error]) base = ERRORS[data.error];
   else if (data.error) base = 'Error: ' + data.error;
@@ -2147,12 +2268,16 @@ async function logout() {
 /* --------------------------------------------------------------------------
  *  Router (hash based, single page)
  * ------------------------------------------------------------------------ */
-const VIEWS = ['home', 'faq', 'edit'];
+const VIEWS = ['home', 'faq', 'edit', 'taxonomy'];
 
 function route() {
   const raw   = (window.location.hash || '').replace(/^#\/?/, '');
   const name  = raw.split('/')[0];
-  const view  = VIEWS.indexOf(name) === -1 ? 'home' : name;
+  let view  = VIEWS.indexOf(name) === -1 ? 'home' : name;
+  if (view === 'taxonomy' && !isAct9()) {
+    view = 'edit';
+    window.location.hash = '#/edit';
+  }
 
   $$('.view').forEach(section => {
     section.classList.toggle('is-active', section.id === 'view-' + view);
@@ -2167,6 +2292,7 @@ function route() {
   });
 
   if (view === 'home') checkServer();
+  if (view === 'taxonomy' && isAct9() && !state.taxonomy.items.length) loadTaxonomies();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -8249,6 +8375,7 @@ function bind() {
   });
 
   $('#loginForm').addEventListener('submit', submitLogin);
+  bindTaxonomyUi();
   bindHostUpdateUi();
   $('#searchForm').addEventListener('submit', runSearch);
   $('#addNewBtn').addEventListener('click', toggleAddPanel);
