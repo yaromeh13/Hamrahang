@@ -87,7 +87,8 @@ internal object TaxonomyLocalProfile {
 
             // One item contributes only its strongest relation to each target.
             val perItemGenre = mutableMapOf<Int, Double>()
-            directGenres.distinct().forEach { genreId ->
+            val activeGenreIds = genres.asSequence().map(TaxonomyOption::id).toSet()
+            directGenres.distinct().filter(activeGenreIds::contains).forEach { genreId ->
                 val best = mutableMapOf(genreId to 1.0)
                 var frontier = listOf(genreId to 1.0)
                 while (frontier.isNotEmpty()) {
