@@ -12427,6 +12427,8 @@ $lan = property_exists($JSD, 'lan') ? strtolower(trim((string)$JSD->lan)) : '';
     // -------------------------------------------------------------------------
     // Request:
     //   _qjs=ep&p=search&q1={query}&t={type}&page={number}
+    //   Optional taxonomy filter: tax=genre|mode&tax_id={positive database ID}.
+    //   Both taxonomy parameters are required together; q1 may be empty only with this filter.
     //
     // Types:
     //   all (default), artist, album, song, podcast, video, musicvideo, live, playlist
