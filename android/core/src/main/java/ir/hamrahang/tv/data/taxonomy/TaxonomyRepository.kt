@@ -21,6 +21,19 @@ object TaxonomyRepository {
 
     suspend fun cached(key: String): String? = dao().get(key)?.data
 
+    /** Reads cached server options immediately; expired datasets refresh without blocking callers. */
+    suspend fun options(key: String, language: String): List<TaxonomyOption> {
+        require(key == GENRE || key == MODE) { "Only Genre and Mode have selectable options" }
+        val cached = cached(key)
+        val current = parseTaxonomyOptions(cached, language)
+        if (current.isNotEmpty()) {
+            refreshOne(key, System.currentTimeMillis())
+            return current
+        }
+        refreshOne(key, System.currentTimeMillis())
+        return parseTaxonomyOptions(cached(key), language)
+    }
+
     suspend fun refreshIfExpired(now: Long = System.currentTimeMillis()) = coroutineScope {
         listOf(
             async { refreshOne(GENRE, now) },
