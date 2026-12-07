@@ -451,7 +451,8 @@
     /**
      * Replace an item's Mode relations. Mode uses item2mode for every content
      * type, including Artist (type 5); unlike Genre, Artist Genre stays in
-     * artist2genre. Only active Mode rows may be assigned.
+     * artist2genre. New Mode assignments must be active; existing inactive
+     * assignments are retained until an editor explicitly removes them.
      *
      * @return int[]|false Valid saved Mode ids, or false on SQL failure.
      */
