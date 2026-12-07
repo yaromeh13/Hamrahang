@@ -7,13 +7,12 @@
     android:paddingStart="10dp"
     android:paddingTop="12dp">
 
-    <TextView
+    <include
         android:id="@+id/categoryTitle"
+        layout="@layout/view_search_section_title"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_weight="1"
-        android:textAppearance="?attr/textAppearanceTitleMedium"
-        android:textStyle="bold" />
+        android:layout_weight="1" />
 
     <Button
         android:id="@+id/categorySeeAll"
