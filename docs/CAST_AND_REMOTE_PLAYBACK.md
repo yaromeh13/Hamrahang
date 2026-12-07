@@ -122,6 +122,7 @@ A standard way for many non-Android TVs and receivers to play a URL. The phone f
 - No authentication or pairing: any device on the network can control the same renderer or browse the advertised queue.
 - Phone-local file URLs are not bound to an IP address; only the random token protects them.
 - Compatibility differs between models: formats, MIME types, DLNA profile flags and seek support vary. A device that plays a file from a USB drive may still refuse the same file over DLNA.
+- **Artwork / cover on the TV is not shown** over DLNA Play-on on tested devices (TCL C755 and Samsung UA46D5500), for both phone-local and online items. The phone still sends `upnp:albumArtURI` in DIDL-Lite (HTTPS CDN or a LAN URL from `LocalMediaServer` when the file is local). Many MediaRenderers ignore album art on `SetAVTransportURI` even when the same TV shows art for USB or a PC share. Not treated as a phone-side send bug until a renderer is found that displays the URI we already attach.
 - Subtitles and AirPlay are not supported.
 
 ### Samsung UA46D5500: phone-local files (fixed after a code change)
@@ -149,8 +150,8 @@ Official references:
 
 | Device | Model | Software / firmware | Year | Result | Notes |
 |---|---|---|---|---|---|
-| TCL TV | C755 (Android TV) | Android 14 | 2023 | Works | **Phone-local and online** items both play over DLNA. Retested after `DlnaMediaServer` was disabled; phone, TV and modem on the same LAN with internet on all three. |
-| Samsung TV | UA46D5500 | Samsung Smart TV / Internet@TV (legacy pre-Tizen platform); firmware T-MST5DAAC-1014.2 | 2011 | Works for local only | **Phone-local works** (DLNA headers required). **Online URLs did not play** in a retest on the same LAN with internet available to phone, TV and modem — the renderer appears not to accept or fetch the remote stream URL. |
+| TCL TV | C755 (Android TV) | Android 14 | 2023 | Works | **Phone-local and online** play over DLNA (same LAN + internet). **Cover/artwork not shown** on the TV for either local or online (DIDL `albumArtURI` is sent). |
+| Samsung TV | UA46D5500 | Samsung Smart TV / Internet@TV (legacy pre-Tizen platform); firmware T-MST5DAAC-1014.2 | 2011 | Works for local only | **Phone-local works** (DLNA headers required). **Online URLs did not play** on the same LAN with internet. **Cover/artwork not shown** on the TV. |
 | Iclass Satellite receiver | i45_HW_VFD_N256_DDR256 (hardware OUI 0x3, HW 0x50) | Halo_V1.0.7.0_0x1_1338, Linux kernel 2.6.35.7 built 7 Apr 2016 | not recorded (firmware kernel build: April 2016) | Plays phone-local files over DLNA | Tested with local files only |
 | LG Blu-ray player | BP440 | Not recorded | Not confirmed (LG manual revision dated 2014) | Phone-local files play; seeking unavailable (detection disables Seek for the session) | Tested: phone-local playback works; neither phone remote nor server can seek; every newly sent file starts from the beginning |
 
