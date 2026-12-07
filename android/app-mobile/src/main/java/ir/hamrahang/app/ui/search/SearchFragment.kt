@@ -50,7 +50,13 @@ open class SearchFragment : Fragment(R.layout.fragment_search) {
                 (requireContext().getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)
                     ?.hideSoftInputFromWindow(input.windowToken, 0)
             }
-            (activity as? MainActivity)?.openTaxonomyResults(type, option.id, option.name)
+            val sectionTitle = getString(
+                if (type == "genre") ir.hamrahang.core.R.string.Genres
+                else ir.hamrahang.core.R.string.Modes
+            )
+            (activity as? MainActivity)?.openTaxonomyResults(
+                type, option.id, "$sectionTitle: ${option.name}"
+            )
         }.also { taxonomyContainer.addView(it) }
         adapter = HistoryAdapter(
             onSelect = { query ->
