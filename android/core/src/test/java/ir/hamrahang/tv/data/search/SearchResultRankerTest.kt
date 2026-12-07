@@ -15,7 +15,8 @@ class SearchResultRankerTest {
         query: String = "",
         taxonomyType: String? = "genre",
         branch: Set<Int> = emptySet(),
-        affinity: Map<Int, Double>
+        affinity: Map<Int, Double>,
+        modeAffinity: Map<Int, Double> = emptyMap()
     ) = SearchResultRanker.rank(
         items = items,
         query = query,
@@ -23,7 +24,8 @@ class SearchResultRankerTest {
         genreBranchIds = branch,
         genreAffinity = affinity,
         tags = Result::genres,
-        name = Result::name
+        name = Result::name,
+        modeAffinity = modeAffinity
     )
 
     @Test
@@ -69,16 +71,18 @@ class SearchResultRankerTest {
     }
 
     @Test
-    fun modeBrowseDoesNotApplyGenreHierarchyOrAffinityOrdering() {
-        val first = Result("First", listOf(1))
-        val second = Result("Second", listOf(2))
+    fun modeBrowseUsesExactModeAffinityAndIgnoresGenreScores() {
+        val first = Result("First", listOf(1, 2))
+        val second = Result("Second", listOf(3))
 
         val ranked = rank(
             items = listOf(first, second),
             taxonomyType = "mode",
-            affinity = mapOf(1 to 0.0, 2 to 10.0)
+            affinity = mapOf(1 to 100.0, 2 to 100.0, 3 to 0.0),
+            modeAffinity = mapOf(1 to 0.5, 2 to 0.5, 3 to 2.0)
         )
 
-        assertEquals(listOf(first, second), ranked)
+        // Mode tags are direct IDs: no hierarchy and no sum of multiple tags.
+        assertEquals(listOf(second, first), ranked)
     }
 }
