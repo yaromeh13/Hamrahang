@@ -52,6 +52,10 @@ object LiveEntityMapper {
             return old.copy(
                 position = position,
                 updatedAt = updatedAt,
+                // Mini cards still carry authoritative taxonomy arrays. Merge
+                // them into the full cached metadata without dropping artwork
+                // or other fields that the mini response omits.
+                meta = mergeMeta(old.meta, fresh.meta),
                 mediaType = dto.mediaType?.takeIf { it.isNotBlank() }?.let {
                     if (it.equals("video", true)) "video" else "audio"
                 } ?: old.mediaType
@@ -72,6 +76,31 @@ object LiveEntityMapper {
                 if (it.equals("video", true)) "video" else "audio"
             } ?: old.mediaType
         )
+    }
+
+    private fun mergeMeta(oldJson: String, freshJson: String): String {
+        val oldMeta = runCatching { gson.fromJson(oldJson, MediaMeta::class.java) }.getOrNull()
+        val freshMeta = runCatching { gson.fromJson(freshJson, MediaMeta::class.java) }.getOrNull()
+            ?: return oldJson
+        return gson.toJson(freshMeta.copy(
+            type = freshMeta.type ?: oldMeta?.type,
+            act = freshMeta.act ?: oldMeta?.act,
+            tmb = freshMeta.tmb ?: oldMeta?.tmb,
+            art = freshMeta.art ?: oldMeta?.art,
+            lrc = freshMeta.lrc ?: oldMeta?.lrc,
+            des = freshMeta.des ?: oldMeta?.des,
+            gnr = freshMeta.gnr ?: oldMeta?.gnr,
+            mod = freshMeta.mod ?: oldMeta?.mod,
+            genres = freshMeta.genres ?: oldMeta?.genres,
+            lan = freshMeta.lan ?: oldMeta?.lan,
+            rls = freshMeta.rls ?: oldMeta?.rls,
+            lik = freshMeta.lik ?: oldMeta?.lik,
+            ncp = freshMeta.ncp ?: oldMeta?.ncp,
+            dur = freshMeta.dur ?: oldMeta?.dur,
+            tmv = freshMeta.tmv ?: oldMeta?.tmv,
+            cvr = freshMeta.cvr ?: oldMeta?.cvr,
+            gal = freshMeta.gal ?: oldMeta?.gal
+        ))
     }
 
     fun toDomain(entity: LiveEntity): LiveItem {
