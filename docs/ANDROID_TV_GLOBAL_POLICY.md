@@ -95,7 +95,8 @@ If the change modifies `:core` or another shared component, follow the cross-mod
 3. [Code Reference Index](#3-code-reference-index)
    - [Shared TV presentation components](#36-shared-tv-presentation-components)
 4. [Live — Audio & Video Behavior](#4-live--audio--video-behavior)
-5. [Future Policy Sections](#5-future-policy-sections)
+5. [Android TV Home Channel — Promoted and Latest Content](#android-tv-home-channel--promoted-and-latest-content)
+6. [Future Policy Sections](#5-future-policy-sections)
 
 ---
 
@@ -1499,3 +1500,49 @@ Acceptance:
 
 - Follow the canonical numeric content-type contract in `docs/ANDROID_GLOBAL_POLICY.md`. TV uses the shared Core `ContentType.value` IDs exactly as defined by `h_api.php` and the database; it must not define a TV-specific mapping or rely on enum ordinals.
 - Room Favorite and History rows use those same server IDs. The approved 40→41 migration deletes only legacy Favorite and History rows rather than remapping values whose old meaning may be incompatible; authenticated account data is then pulled again from the API. Future mapping changes require a reviewed, explicit migration that preserves compatible data or documents a narrowly scoped rebuild and recovery path.
+
+
+## Android TV Home Channel — Promoted and Latest Content
+
+### Product behavior
+
+The Android TV Home Channel is the app-published Preview Programs row shown on the Android TV / Google TV system Home screen. It is not an Android notification.
+
+The published program order is composed of two consecutive groups:
+
+1. **Promoted** — publish eligible entries from the Promoted feed first, preserving the exact order returned by that feed. Never sort or otherwise reorder this group by release date, title, content type, or popularity.
+2. **Latest music content** — after all Promoted entries, publish the latest Music Videos and Songs together in one date-sorted group:
+   - Include Music Videos from the latest Music Videos source.
+   - Include Songs from the latest Songs source.
+   - Sort the combined group by release date, newest first, rather than sorting each content type into a separate subsection.
+   - Items with a missing release date follow items with a valid date. Preserve a deterministic source order when release dates are equal.
+
+Additional rules:
+
+- Do not publish ordinary Videos in this Home Channel list. A Video-shaped Promoted feed item is eligible only when the feed explicitly identifies it as a Music Video; ordinary Video entries are excluded.
+- Podcast or Album entries are not part of the latest-content group. They may appear only if they are explicitly supplied as eligible Promoted entries by the Promoted feed.
+- An item already present in Promoted must not appear a second time in the latest-content group. Deduplicate by the canonical content type and item ID; do not collapse distinct content types that happen to share a numeric ID.
+- Keep the Promoted group ahead of every latest item even when a latest item's release date is newer than any Promoted item.
+- If both groups are empty, retain the existing fallback program that opens the Hamrahang app.
+- Preserve the existing Preview Program presentation, poster aspect ratios, item intents, channel identity, and D-pad/remote activation behavior. This policy changes feed composition and ordering, not the Home Channel interaction model.
+
+### Implementation ownership
+
+- Feed composition and final program ordering: `android/app-tv/src/main/java/ir/hamrahang/tv/channel/HomeChannelPublisher.kt`.
+- Shared Promoted feed retrieval: Core `HomeFeedRepository.getPromotedFeed()`.
+- Latest Music Video retrieval: `MusicVideoRepository.getLatestMusicVideos()`.
+- Latest Song retrieval: `SongRepository.getLatestSongs()`.
+- Program selection/launch routing: `HomeChannelActivity.kt` and `HomeChannel.kt`.
+- Channel publication remains owned by `HomeChannelPublisher`; do not create a second channel publisher or move TV-provider presentation code into Core.
+
+### Acceptance criteria
+
+1. Every eligible Promoted entry appears before every latest Song or Music Video.
+2. Promoted entries retain the exact order returned by the Promoted feed; release dates do not reorder them.
+3. Latest Songs and Music Videos are merged into one group and sorted newest-first by release date.
+4. Ordinary Videos never appear in the channel, including when returned by a general Video source.
+5. A Music Video explicitly identified in the Promoted feed remains eligible; a regular Video does not.
+6. Promoted items are not duplicated in the latest group.
+7. Podcast and Album do not enter the latest group; they appear only when explicitly supplied as eligible Promoted entries.
+8. An empty feed still produces the existing app-opening fallback program.
+
