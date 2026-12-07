@@ -95,12 +95,14 @@ internal object TaxonomyLocalProfile {
                     val next = mutableListOf<Pair<Int, Double>>()
                     frontier.forEach { (childId, childWeight) ->
                         val parentWeight = childWeight * 0.5
-                        genres.firstOrNull { it.id == childId }?.parentIds.orEmpty().forEach { parentId ->
-                            if (parentWeight > (best[parentId] ?: 0.0)) {
-                                best[parentId] = parentWeight
-                                next += parentId to parentWeight
+                        genres.firstOrNull { it.id == childId }?.parentIds.orEmpty()
+                            .filter(activeGenreIds::contains)
+                            .forEach { parentId ->
+                                if (parentWeight > (best[parentId] ?: 0.0)) {
+                                    best[parentId] = parentWeight
+                                    next += parentId to parentWeight
+                                }
                             }
-                        }
                     }
                     frontier = next
                 }
