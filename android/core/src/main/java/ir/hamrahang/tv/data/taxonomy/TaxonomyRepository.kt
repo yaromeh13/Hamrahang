@@ -88,8 +88,8 @@ object TaxonomyRepository {
             .orEmpty()
         fun rememberOrder(key: String, ordered: List<TaxonomyOption>) {
             val ids = ordered.asSequence()
-                .filterNot(TaxonomyOption::discoveryEnabled)
                 .take(TaxonomyDiscoveryRanker.SECTION_LIMIT)
+                .filterNot(TaxonomyOption::discoveryEnabled)
                 .joinToString(",") { it.id.toString() }
             orderStore.edit().putString(key, ids).apply()
         }
