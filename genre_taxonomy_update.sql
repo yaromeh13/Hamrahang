@@ -25,7 +25,7 @@ CREATE TEMPORARY TABLE _hh_genre_taxonomy_update (
   slug VARCHAR(64) NOT NULL,
   lan_json LONGTEXT NOT NULL,
   parent_json LONGTEXT NOT NULL
-) ENGINE=MEMORY;
+) ENGINE=InnoDB;
 
 INSERT INTO _hh_genre_taxonomy_update (id_genre, slug, lan_json, parent_json) VALUES
   (1, 'pop', '[]', '[]'),
