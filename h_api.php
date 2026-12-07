@@ -3994,17 +3994,47 @@ $stmt->execute();*/
             }
             if ($act !== 0 && $act !== 1) $act = 1;
 
+            $nameLength = preg_match_all('/./us', $name, $nameChars);
+            if ($nameLength === false || $nameLength > 100) {
+                echo json_encode(['error' => 'invalid_name']);
+                exit();
+            }
+
+            // Preserve any future taxonomy metadata keys; the editor owns only data.names.
+            $data = [];
+            if ($realId > 0) {
+                $read = $conn->prepare("SELECT data FROM {$table} WHERE {$idCol} = ? LIMIT 1");
+                if ($read) {
+                    $read->bind_param('i', $realId);
+                    $read->execute();
+                    $oldRow = $read->get_result()->fetch_assoc();
+                    $read->close();
+                    if ($oldRow && !empty($oldRow['data'])) {
+                        $oldData = json_decode((string)$oldRow['data'], true);
+                        if (is_array($oldData)) $data = $oldData;
+                    }
+                }
+            }
+
             $names = [];
             if (isset($JSD->names) && is_object($JSD->names)) {
                 foreach ((array)$JSD->names as $code => $value) {
                     $code = strtolower(trim((string)$code));
+                    if (!is_scalar($value)) continue;
                     $value = trim((string)$value);
+                    $valueLength = preg_match_all('/./us', $value, $valueChars);
+                    if ($valueLength === false || $valueLength > 100) {
+                        echo json_encode(['error' => 'invalid_translation', 'detail' => 'Each translated name must be 100 characters or fewer.']);
+                        exit();
+                    }
                     if ($code !== '' && preg_match('/^[a-z]{2,8}(?:-[a-z0-9]{2,8})?$/', $code) && $value !== '') {
-                        $names[$code] = mb_substr($value, 0, 100, 'UTF-8');
+                        $names[$code] = $value;
                     }
                 }
             }
-            $dataJson = $names ? json_encode(['names' => $names], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : null;
+            if ($names) $data['names'] = $names;
+            else unset($data['names']);
+            $dataJson = $data ? json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : null;
 
             if ($realId > 0) {
                 $st = $conn->prepare("UPDATE {$table} SET slug = ?, name = ?, data = ?, {$actCol} = ? WHERE {$idCol} = ?");
