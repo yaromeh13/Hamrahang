@@ -52,6 +52,8 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
     private var layoutButtonView: AppCompatImageButton? = null
     private val searchViewModel: SearchViewModel by viewModels()
     private var searchQuery: String? = null
+    private var taxonomyType: String? = null
+    private var taxonomyId: Int? = null
     private var categories: List<SearchCategory> = emptyList()
     /** Null is the All tab of search results. */
     private var selectedCategoryId: String? = null
@@ -66,6 +68,8 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
         val bound = FragmentSeeAllBinding.bind(view)
         binding = bound
         searchQuery = requireArguments().getString(ARG_QUERY)
+        taxonomyType = requireArguments().getString(ARG_TAXONOMY_TYPE)
+        taxonomyId = requireArguments().getInt(ARG_TAXONOMY_ID).takeIf { it > 0 }
         val sectionId = requireArguments().getString(ARG_SECTION_ID).orEmpty()
         tabKeys = emptyList()
         isLiveFavorites = sectionId == LibraryCategory.CHANNELS.sectionId ||
@@ -131,7 +135,7 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
             override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
                 if (dy <= 0 || !PaginationPreferences.isAutoEnabled(requireContext())) return
                 val manager = recyclerView.layoutManager as? LinearLayoutManager ?: return
-                if (searchQuery != null && selectedCategoryId != null) {
+                if ((searchQuery != null || taxonomyType != null) && selectedCategoryId != null) {
                     if (manager.findLastVisibleItemPosition() >= manager.itemCount - 4) {
                         searchTypeForCategory(selectedCategoryId)?.let(searchViewModel::loadMore)
                     }
@@ -143,9 +147,14 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
             }
         })
 
-        searchQuery?.let { query ->
-            bound.toolbar.title = query
-            searchViewModel.start(query)
+        if (searchQuery != null || taxonomyType != null) {
+            bound.toolbar.title = searchQuery
+                ?: requireArguments().getString(ARG_TAXONOMY_TITLE).orEmpty()
+            if (taxonomyType != null && taxonomyId != null) {
+                searchViewModel.startTaxonomy(taxonomyType!!, taxonomyId!!)
+            } else {
+                searchViewModel.start(searchQuery.orEmpty())
+            }
             viewLifecycleOwner.lifecycleScope.launch {
                 viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                     searchViewModel.state.collect { renderSearch(it) }
@@ -195,7 +204,7 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
         // A new tab starts at its top instead of inheriting the previous scroll position.
         bound.grid.adapter = null
         bound.grid.layoutManager = null
-        if (searchQuery != null) {
+        if (searchQuery != null || taxonomyType != null) {
             selectedCategoryId = tabKeys.getOrNull(position)
             showSelectedCategory()
         } else {
@@ -544,6 +553,9 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
     companion object {
         private const val ARG_SECTION_ID = "section_id"
         private const val ARG_QUERY = "search_query"
+        private const val ARG_TAXONOMY_TYPE = "taxonomy_type"
+        private const val ARG_TAXONOMY_ID = "taxonomy_id"
+        private const val ARG_TAXONOMY_TITLE = "taxonomy_title"
         private const val SEARCH_PREVIEW_LIMIT = 5
         private val PAGED_HOME_SECTION_IDS = setOf(
             "home_song",
@@ -561,6 +573,14 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
 
         fun newSearch(query: String) = SeeAllFragment().apply {
             arguments = bundleOf(ARG_QUERY to query)
+        }
+
+        fun newTaxonomy(type: String, id: Int, title: String) = SeeAllFragment().apply {
+            arguments = bundleOf(
+                ARG_TAXONOMY_TYPE to type,
+                ARG_TAXONOMY_ID to id,
+                ARG_TAXONOMY_TITLE to title
+            )
         }
     }
 }
