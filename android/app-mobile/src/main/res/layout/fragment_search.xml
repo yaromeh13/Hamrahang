@@ -30,11 +30,6 @@
             android:layout_height="wrap_content"
             android:orientation="vertical">
 
-            <FrameLayout
-                android:id="@+id/searchTaxonomyContainer"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content" />
-
             <LinearLayout
                 android:id="@+id/searchHistoryHeader"
                 android:layout_width="match_parent"
@@ -74,6 +69,12 @@
                 android:layout_marginTop="32dp"
                 android:gravity="center"
                 android:text="@string/search_history_empty" />
+
+            <FrameLayout
+                android:id="@+id/searchTaxonomyContainer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+
         </LinearLayout>
     </ScrollView>
 </LinearLayout>
