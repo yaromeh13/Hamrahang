@@ -3876,6 +3876,172 @@ $stmt->execute();*/
     
         $ACT = isset($JSD->a) ? (string)$JSD->a : '';
 
+        // Taxonomy management is intentionally restricted to full administrators.
+        if (in_array($ACT, ['get_taxonomies', 'save_taxonomy', 'delete_taxonomy'], true)) {
+            if ((int)$rowAct['act'] < 9) {
+                echo json_encode(['error' => 'forbidden', 'detail' => 'full_administrator_required']);
+                exit();
+            }
+
+            $kind = isset($JSD->kind) ? strtolower(trim((string)$JSD->kind)) : '';
+            if (!in_array($kind, ['genre', 'mode'], true)) {
+                echo json_encode(['error' => 'invalid_taxonomy']);
+                exit();
+            }
+
+            $table = ($kind === 'genre') ? 'genre' : 'mode';
+            $idCol = ($kind === 'genre') ? 'id_genre' : 'id_mode';
+            $actCol = ($kind === 'genre') ? 'genre_act' : 'mode_act';
+
+            if ($ACT === 'get_taxonomies') {
+                $items = [];
+                $result = $conn->query(
+                    "SELECT {$idCol} AS id, slug, name, data, {$actCol} AS act
+                     FROM {$table} ORDER BY name ASC, {$idCol} ASC"
+                );
+                if (!$result) {
+                    echo json_encode(['error' => 'db_error', 'detail' => $conn->error]);
+                    exit();
+                }
+                while ($row = $result->fetch_assoc()) {
+                    $decoded = [];
+                    if (!empty($row['data'])) {
+                        $parsed = json_decode((string)$row['data'], true);
+                        if (is_array($parsed)) $decoded = $parsed;
+                    }
+                    $items[] = [
+                        'id' => (int)$row['id'],
+                        'slug' => (string)$row['slug'],
+                        'name' => (string)$row['name'],
+                        'names' => (isset($decoded['names']) && is_array($decoded['names'])) ? $decoded['names'] : [],
+                        'act' => (int)$row['act']
+                    ];
+                }
+                echo json_encode(['ok' => true, 'kind' => $kind, 'items' => $items], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                exit();
+            }
+
+            $realId = isset($JSD->id) ? (int)$JSD->id : 0;
+            if ($ACT === 'delete_taxonomy') {
+                if ($realId <= 0) {
+                    echo json_encode(['error' => 'invalid_id']);
+                    exit();
+                }
+                $check = $conn->prepare("SELECT {$idCol} FROM {$table} WHERE {$idCol} = ? LIMIT 1");
+                if (!$check) {
+                    echo json_encode(['error' => 'db_error', 'detail' => $conn->error]);
+                    exit();
+                }
+                $check->bind_param('i', $realId);
+                $check->execute();
+                $exists = $check->get_result()->num_rows > 0;
+                $check->close();
+                if (!$exists) {
+                    echo json_encode(['error' => 'not_found']);
+                    exit();
+                }
+
+                $usage = 0;
+                if ($kind === 'genre') {
+                    foreach (['item2genre', 'artist2genre'] as $relationTable) {
+                        $st = $conn->prepare("SELECT COUNT(*) AS c FROM {$relationTable} WHERE id_genre = ?");
+                        if (!$st) {
+                            echo json_encode(['error' => 'db_error', 'detail' => $conn->error]);
+                            exit();
+                        }
+                        $st->bind_param('i', $realId);
+                        $st->execute();
+                        $usage += (int)($st->get_result()->fetch_assoc()['c'] ?? 0);
+                        $st->close();
+                    }
+                } else {
+                    $st = $conn->prepare('SELECT COUNT(*) AS c FROM item2mode WHERE id_mode = ?');
+                    if (!$st) {
+                        echo json_encode(['error' => 'db_error', 'detail' => $conn->error]);
+                        exit();
+                    }
+                    $st->bind_param('i', $realId);
+                    $st->execute();
+                    $usage = (int)($st->get_result()->fetch_assoc()['c'] ?? 0);
+                    $st->close();
+                }
+                if ($usage > 0) {
+                    echo json_encode(['error' => 'taxonomy_in_use', 'usage' => $usage, 'detail' => 'Deactivate this entry instead of deleting it.']);
+                    exit();
+                }
+                $del = $conn->prepare("DELETE FROM {$table} WHERE {$idCol} = ?");
+                if (!$del) {
+                    echo json_encode(['error' => 'db_error', 'detail' => $conn->error]);
+                    exit();
+                }
+                $del->bind_param('i', $realId);
+                $ok = $del->execute();
+                $del->close();
+                echo json_encode($ok ? ['ok' => true, 'deleted' => true, 'id' => $realId] : ['error' => 'delete_failed']);
+                exit();
+            }
+
+            $slug = isset($JSD->slug) ? strtolower(trim((string)$JSD->slug)) : '';
+            $name = isset($JSD->name) ? trim((string)$JSD->name) : '';
+            $act = isset($JSD->act) ? (int)$JSD->act : 1;
+            if ($name === '' || strlen($name) > 100) {
+                echo json_encode(['error' => 'invalid_name']);
+                exit();
+            }
+            if (!preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $slug) || strlen($slug) > 64) {
+                echo json_encode(['error' => 'invalid_slug']);
+                exit();
+            }
+            if ($act !== 0 && $act !== 1) $act = 1;
+
+            $names = [];
+            if (isset($JSD->names) && is_object($JSD->names)) {
+                foreach ((array)$JSD->names as $code => $value) {
+                    $code = strtolower(trim((string)$code));
+                    $value = trim((string)$value);
+                    if ($code !== '' && preg_match('/^[a-z]{2,8}(?:-[a-z0-9]{2,8})?$/', $code) && $value !== '') {
+                        $names[$code] = mb_substr($value, 0, 100, 'UTF-8');
+                    }
+                }
+            }
+            $dataJson = $names ? json_encode(['names' => $names], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : null;
+
+            if ($realId > 0) {
+                $st = $conn->prepare("UPDATE {$table} SET slug = ?, name = ?, data = ?, {$actCol} = ? WHERE {$idCol} = ?");
+                if (!$st) {
+                    echo json_encode(['error' => 'db_error', 'detail' => $conn->error]);
+                    exit();
+                }
+                $st->bind_param('sssii', $slug, $name, $dataJson, $act, $realId);
+                $ok = $st->execute();
+                $errno = $st->errno;
+                $st->close();
+                if (!$ok) {
+                    echo json_encode(['error' => ($errno === 1062 ? 'slug_taken' : 'save_failed')]);
+                    exit();
+                }
+                echo json_encode(['ok' => true, 'saved' => true, 'created' => false, 'kind' => $kind, 'id' => $realId]);
+                exit();
+            }
+
+            $st = $conn->prepare("INSERT INTO {$table} (slug, name, data, {$actCol}) VALUES (?, ?, ?, ?)");
+            if (!$st) {
+                echo json_encode(['error' => 'db_error', 'detail' => $conn->error]);
+                exit();
+            }
+            $st->bind_param('sssi', $slug, $name, $dataJson, $act);
+            $ok = $st->execute();
+            $errno = $st->errno;
+            $newId = (int)$st->insert_id;
+            $st->close();
+            if (!$ok) {
+                echo json_encode(['error' => ($errno === 1062 ? 'slug_taken' : 'save_failed')]);
+                exit();
+            }
+            echo json_encode(['ok' => true, 'saved' => true, 'created' => true, 'kind' => $kind, 'id' => $newId]);
+            exit();
+        }
+
         if ($ACT === 'get_user') {
             $pubId = isset($JSD->id) ? (int)$JSD->id : 0;
             $realId = PublicIdToReal($pubId, $IDHM);
