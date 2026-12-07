@@ -99,7 +99,13 @@ object TaxonomyRepository {
 
     /** Loads the active profile signals for Search result ranking as well as discovery cards. */
     suspend fun profileAffinity(context: Context, language: String): TaxonomyProfileAffinity {
-        val genres = options(GENRE, language)
+        val genres = try {
+            options(GENRE, language)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            emptyList()
+        }
         return loadProfileAffinity(context.applicationContext, genres)
     }
 
