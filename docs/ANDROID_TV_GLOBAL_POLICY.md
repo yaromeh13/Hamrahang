@@ -1417,3 +1417,6 @@ Acceptance:
 
 
 - Settings → General includes `clean_taxonomy`, which calls `TaxonomyRepository.clearCacheAndRefresh()`. It clears only Genre, Mode and Language metadata, then refreshes them immediately; it must not clear user or offline media data.
+
+- The idle Search discovery area (history, Genre and Mode cards) is vertically scrollable as one region below the fixed search input. Keep all taxonomy cards reachable by D-pad/remote even when their rows extend beyond the visible viewport; do not place the full discovery content in a non-scrollable header.
+- Pressing Back while Search has an active text or taxonomy query resets Search to its idle discovery state before the Activity's double-Back exit behavior can run. Clearing the search input to an empty value performs the same full reset, preserving stored search history and issuing no new request.
