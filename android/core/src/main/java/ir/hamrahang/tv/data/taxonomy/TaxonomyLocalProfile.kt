@@ -11,7 +11,6 @@ import ir.hamrahang.tv.data.local.MusicVideoEntityMapper
 import ir.hamrahang.tv.data.local.PodcastEntityMapper
 import ir.hamrahang.tv.data.local.SongEntityMapper
 import ir.hamrahang.tv.data.local.VideoEntityMapper
-import ir.hamrahang.tv.data.live.LiveEntityMapper
 
 /**
  * Builds a guest-only profile from Room. No local IDs or private profile data
@@ -25,7 +24,7 @@ internal data class TaxonomyLocalAffinity(
 internal object TaxonomyLocalProfile {
     private val gson = Gson()
 
-    suspend fun load(genres: List<TaxonomyOption>): TaxonomyDiscoverySignals {
+    suspend fun load(genres: List<TaxonomyOption>): TaxonomyLocalAffinity {
         val database = DatabaseProvider.database()
         val favorites = database.favoriteDao().getAllFavorites(userId = 0)
             .distinctBy { it.type to it.mediaId }
