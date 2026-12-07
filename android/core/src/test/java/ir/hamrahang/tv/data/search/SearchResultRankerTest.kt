@@ -49,20 +49,21 @@ class SearchResultRankerTest {
     @Test
     fun genreBrowseUsesMaximumAffinityOnlyWithinSelectedTree() {
         val multiTagged = Result("A", listOf(11, 12))
-        val sameScore = Result("B", listOf(11))
-        val lowerScore = Result("C", listOf(12))
-        val outsideBranch = Result("D", listOf(20))
-        val untagged = Result("E", emptyList())
+        val sameScore = Result("B", listOf(14))
+        val strongerSingleTag = Result("C", listOf(13))
+        val lowerScore = Result("D", listOf(12))
+        val outsideBranch = Result("E", listOf(20))
+        val untagged = Result("F", emptyList())
 
         val ranked = rank(
-            items = listOf(multiTagged, sameScore, lowerScore, outsideBranch, untagged),
-            branch = setOf(10, 11, 12),
-            affinity = mapOf(11 to 2.0, 12 to 1.0, 20 to 100.0)
+            items = listOf(multiTagged, sameScore, strongerSingleTag, lowerScore, outsideBranch, untagged),
+            branch = setOf(10, 11, 12, 13, 14),
+            affinity = mapOf(11 to 1.5, 12 to 1.0, 13 to 2.0, 14 to 1.5, 20 to 100.0)
         )
 
-        // A receives max(2, 1), not 2 + 1; D's unrelated tag is ignored.
+        // A receives max(1.5, 1), not 1.5 + 1; E's unrelated tag is ignored.
         assertEquals(
-            listOf(multiTagged, sameScore, lowerScore, outsideBranch, untagged),
+            listOf(strongerSingleTag, multiTagged, sameScore, lowerScore, outsideBranch, untagged),
             ranked
         )
     }
