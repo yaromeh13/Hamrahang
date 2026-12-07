@@ -13181,7 +13181,7 @@ $lan = property_exists($JSD, 'lan') ? strtolower(trim((string)$JSD->lan)) : '';
                     }
                 }
 
-                if (($taxonomyType === 'genre' || $q !== '') && !empty($searchGenreAffinity)) {
+                if (($taxonomyType === 'genre' || ($q !== '' && $taxonomyType !== 'mode')) && !empty($searchGenreAffinity)) {
                     $relationIds = array_values(array_intersect(
                         array_map('intval', $searchRankGenreIds),
                         array_map('intval', array_keys($searchGenreAffinity))
