@@ -47,7 +47,8 @@ internal fun parseTaxonomyOptions(json: String?, language: String): List<Taxonom
             val id = item.get("id")?.takeUnless { it.isJsonNull }?.asInt ?: return@mapNotNull null
             val slug = item.get("slug")?.takeUnless { it.isJsonNull }?.asString.orEmpty()
             val fallback = item.get("name")?.takeUnless { it.isJsonNull }?.asString.orEmpty()
-            val names = item.getAsJsonObject("data")?.getAsJsonObject("names")
+            val data = item.get("data")?.takeIf { it.isJsonObject }?.asJsonObject
+            val names = data?.get("names")?.takeIf { it.isJsonObject }?.asJsonObject
             val localized = names?.get(language)?.takeUnless { it.isJsonNull }?.asString
                 ?: names?.get("en")?.takeUnless { it.isJsonNull }?.asString
             val name = localized?.takeIf { it.isNotBlank() } ?: fallback
