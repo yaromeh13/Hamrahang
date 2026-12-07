@@ -109,7 +109,7 @@ A standard way for many non-Android TVs and receivers to play a URL. The phone f
 - **Mute:** when the renderer answers `GetMute` at connect, the "Play on" list shows a Mute / Unmute row (`SetMute`, master channel). `supportsMute` stays false when the service is missing.
 - Extra DLNA headers from the phone's file server (`transferMode.dlna.org`, `contentFeatures.dlna.org`) and DLNA flags in the metadata, to help picky TVs.
 - Named DLNA profiles (`DlnaProfile`) for common types: MP3, AAC_ISO (AAC/M4A), FLAC, LPCM (WAV), and a conservative AVC_MP4 baseline for progressive MP4; other MIME types keep generic flags only.
-- Online items and phone-local files (served by `LocalMediaServer`).
+- Online items (the renderer fetches the stream URL itself; success is device-dependent) and phone-local files (served by `LocalMediaServer` on the LAN).
 - Title, artist and artwork are sent as DIDL-Lite metadata.
 - **Previous from the TV:** when the renderer’s `TrackURI` changes to a URL the phone already played earlier in the session, the phone queue follows backward (`syncRemoteIndex`). This covers TVs that actually step to the previous URI; many renderers only restart the current item on Previous.
 - **Queue visible on the TV (ContentDirectory) — code present, currently disabled; needs help:** `DlnaMediaServer` can advertise a minimal MediaServer (friendly name "Hamrahang Queue") with a `queue` container listing the current phone queue for the TV’s own DLNA/media browser (browse-only; not a full library DMS and not a Hamrahang-style queue UI on the TV). **`DlnaMediaServer.ENABLED` is false** so nothing is advertised until someone fixes discovery/lifecycle.
@@ -149,12 +149,12 @@ Official references:
 
 | Device | Model | Software / firmware | Year | Result | Notes |
 |---|---|---|---|---|---|
-| TCL TV | C755 (Android TV) | Android 14 | 2023 | Works | local file files only |
-| Samsung TV | UA46D5500 | Samsung Smart TV / Internet@TV (legacy pre-Tizen platform); firmware T-MST5DAAC-1014.2 | 2011 | Works (DLNA headers required) | Tested with local file files only |
+| TCL TV | C755 (Android TV) | Android 14 | 2023 | Works | **Phone-local and online** items both play over DLNA. Retested after `DlnaMediaServer` was disabled; phone, TV and modem on the same LAN with internet on all three. |
+| Samsung TV | UA46D5500 | Samsung Smart TV / Internet@TV (legacy pre-Tizen platform); firmware T-MST5DAAC-1014.2 | 2011 | Works for local only | **Phone-local works** (DLNA headers required). **Online URLs did not play** in a retest on the same LAN with internet available to phone, TV and modem — the renderer appears not to accept or fetch the remote stream URL. |
 | Iclass Satellite receiver | i45_HW_VFD_N256_DDR256 (hardware OUI 0x3, HW 0x50) | Halo_V1.0.7.0_0x1_1338, Linux kernel 2.6.35.7 built 7 Apr 2016 | not recorded (firmware kernel build: April 2016) | Plays phone-local files over DLNA | Tested with local files only |
 | LG Blu-ray player | BP440 | Not recorded | Not confirmed (LG manual revision dated 2014) | Phone-local files play; seeking unavailable (detection disables Seek for the session) | Tested: phone-local playback works; neither phone remote nor server can seek; every newly sent file starts from the beginning |
 
-Regression checks after seek detection, wider end-of-item handling, expanded `DlnaProfile` names, and mute (`GetMute` / `SetMute`): seek detection, end-of-item advance, and mute were confirmed successful on the tester's device set (see chat / internal notes). Update this table when a specific model’s seek/mute outcome is recorded in more detail.
+Regression checks after seek detection, wider end-of-item handling, expanded `DlnaProfile` names, and mute (`GetMute` / `SetMute`): seek detection, end-of-item advance, and mute were confirmed successful on the tester's device set. **Online vs local (same LAN + internet):** TCL C755 plays both online and phone-local over DLNA; Samsung UA46D5500 plays phone-local only (online failed despite network internet). Online playback always depends on the renderer fetching the media URL itself; the phone does not proxy online streams. Update this table when a specific model’s seek/mute/online outcome is recorded in more detail.
 
 ## 5. Adding a device to a table
 
