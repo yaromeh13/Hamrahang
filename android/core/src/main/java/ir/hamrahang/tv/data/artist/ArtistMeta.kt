@@ -6,6 +6,7 @@ data class ArtistMeta(
     val gal: List<String>? = null,
     val des: String? = null,
     val gnr: List<Int>? = null,
+    val mod: List<Int>? = null,
 
     val nat: String? = null,
     val cc: String? = null,
