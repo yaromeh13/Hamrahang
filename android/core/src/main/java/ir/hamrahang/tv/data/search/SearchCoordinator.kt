@@ -308,7 +308,7 @@ class SearchCoordinator(
             .sortedWith(
                 compareBy<IndexedValue<T>> { entry ->
                     if (!textSearch) 0 else {
-                        val title = name(entry.value).orEmpty().trim()
+                        val title = name(entry.value).orEmpty()
                         when {
                             title.equals(query, ignoreCase = true) -> 0
                             title.startsWith(query, ignoreCase = true) -> 1
