@@ -195,9 +195,11 @@ private class HistoryAdapter(
         notifyDataSetChanged()
     }
 
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) = Holder(
-        LayoutInflater.from(parent.context).inflate(R.layout.item_search_history, parent, false)
-    )
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
+        val itemView = LayoutInflater.from(parent.context)
+            .inflate(R.layout.item_search_history, parent, false)
+        return Holder(itemView)
+    }
 
     override fun getItemCount(): Int = items.size
 
