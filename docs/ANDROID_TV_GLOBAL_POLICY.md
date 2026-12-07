@@ -1430,3 +1430,9 @@ Acceptance:
 - `TvSectionHeader` is the single source of truth for the standard TV section-header appearance: vertically centered horizontal content, optional 34dp icon, white bold 20sp title, 16dp logical-start inset and 10dp bottom padding. The icon is optional; when present, the title follows it with the standard spacing.
 - `item_row.xml` embeds this component for `ContentRowsAdapter`, so Home and Live retain their existing shared row-header behavior. Search idle Genre/Mode headings must use the same component rather than defining a parallel TextView style. Search may control section-to-section spacing, but must not override the shared typography, icon sizing or internal padding.
 - New TV screens and section-based layouts must reuse this component instead of copying its child Views or styling. Keep TV-specific card styling separate from the shared heading.
+
+## Android TV — Shared Genre relationship data
+
+- Follow section 37.3 of `docs/ANDROID_GLOBAL_POLICY.md` for the shared Core Genre graph and language metadata contract.
+- TV must use `TaxonomyRelations` from Core for parent/child and family queries. Do not add a TV-owned Genre hierarchy or hardcoded ID mapping.
+- This Core data change does not alter the current idle Search discovery layout, its 10-card limit per section, D-pad behavior, focus handling or result navigation. Any future family-navigation UI must be specified separately and retain TV-specific focus and scrolling rules.
