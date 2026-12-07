@@ -490,6 +490,7 @@ Still to document only after reading the code, not from memory: every `gjs`/`gja
 - Each dataset has a 30-day TTL. Hydrate any existing cache synchronously at boot; use cached values immediately even when expired, then refresh expired datasets independently in the background.
 - Update a dataset and its timestamp only after a successful, non-empty response. Network errors, malformed responses and empty lists retain the old cache and timestamp.
 - The API actions are `?_qjs=lan`, `?_qjs=gnr` and `?_qjs=mod`; all requests use the existing `hamrahang.ir` API bridge.
+- The public Search endpoint also accepts optional `tax=genre|mode` and positive `tax_id` parameters together with `?_qjs=ep&p=search`. An empty `q1` is permitted only with a valid taxonomy filter. Filters use database IDs and the `item2genre`, `artist2genre` and `item2mode` relations; never filter by display-name text.
 - `clearTaxonomyCache()` removes only these three datasets and their timestamps. It must not clear `ha_profile`, user history, favorites, playlists or other local data. The existing app Clear Cache action must invoke it when taxonomy data is in scope.
 - Content-language preference is distinct from the interface locale. Its future search behavior is ranking preference, not exclusion of other languages; do not invent a request parameter before the API contract exists.
 
