@@ -52,6 +52,39 @@ internal object TaxonomyLocalProfile {
         val modeScores = mutableMapOf<Int, Double>()
         val activeGenreIds = genres.asSequence().map(TaxonomyOption::id).toSet()
 
+        suspend fun playlistTags(mediaId: Long): Pair<List<Int>, List<Int>> {
+            val playlist = database.playlistDao().getAnyByRemoteId(mediaId.toString())
+                ?: database.playlistDao().getPlaylist("remote_${mediaId}")
+                ?: return emptyList<Int>() to emptyList()
+
+            val genreTags = linkedSetOf<Int>()
+            val modeTags = linkedSetOf<Int>()
+            database.playlistDao().getItems(playlist.localId).forEach { row ->
+                val key = row.itemId
+                val tags = when (row.itemType) {
+                    "song" -> database.songDao().get(key)
+                        ?.let { runCatching { SongEntityMapper.jsonToMeta(it.meta) }.getOrNull() }
+                        .asTaxonomyTags()
+                    "podcast" -> database.podcastDao().get(key)
+                        ?.let { runCatching { PodcastEntityMapper.jsonToMeta(it.meta) }.getOrNull() }
+                        .asTaxonomyTags()
+                    "musicvideo" -> database.musicVideoDao().get(key)
+                        ?.let { runCatching { VideoEntityMapper.jsonToMeta(it.meta) }.getOrNull() }
+                        .asTaxonomyTags()
+                    "video" -> database.videoDao().get(key)
+                        ?.let { runCatching { VideoEntityMapper.jsonToMeta(it.meta) }.getOrNull() }
+                        .asTaxonomyTags()
+                    "live" -> database.liveDao().get(key)?.let {
+                        runCatching { gson.fromJson(it.meta, MediaMeta::class.java) }.getOrNull()
+                    }.asTaxonomyTags()
+                    else -> emptyList<Int>() to emptyList()
+                }
+                genreTags.addAll(tags.first)
+                modeTags.addAll(tags.second)
+            }
+            return genreTags.toList() to modeTags.toList()
+        }
+
         suspend fun apply(type: Int, mediaId: Long, weight: Double) {
             if (mediaId <= 0L || weight <= 0.0) return
             val key = mediaId.toString()
@@ -83,6 +116,7 @@ internal object TaxonomyLocalProfile {
                     }
                     meta.asTaxonomyTags()
                 }
+                ContentType.PLAYLIST.value -> playlistTags(mediaId)
                 else -> emptyList<Int>() to emptyList()
             }
 
