@@ -71,7 +71,7 @@
         android:layout_height="0dp"
         android:layout_weight="1"
         android:fillViewport="false"
-        android:scrollbars="vertical">
+        android:scrollbars="none">
 
         <FrameLayout
             android:id="@+id/searchTaxonomyContainer"
