@@ -4015,7 +4015,7 @@ $stmt->execute();*/
                 exit();
             }
 
-            // Preserve any future taxonomy metadata keys; the editor owns only data.names.
+            // Preserve future taxonomy metadata keys; this editor updates names, Genre lan/parent metadata and Discover priority only.
             $data = [];
             if ($realId > 0) {
                 $read = $conn->prepare("SELECT data FROM {$table} WHERE {$idCol} = ? LIMIT 1");
