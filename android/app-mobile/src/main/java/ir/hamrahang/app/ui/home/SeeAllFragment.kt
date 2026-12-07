@@ -153,7 +153,7 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
             if (taxonomyType != null && taxonomyId != null) {
                 searchViewModel.startTaxonomy(taxonomyType!!, taxonomyId!!, requireContext().applicationContext)
             } else {
-                searchViewModel.start(searchQuery.orEmpty())
+                searchViewModel.start(searchQuery.orEmpty(), requireContext().applicationContext)
             }
             viewLifecycleOwner.lifecycleScope.launch {
                 viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
