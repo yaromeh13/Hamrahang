@@ -12547,7 +12547,7 @@ $lan = property_exists($JSD, 'lan') ? strtolower(trim((string)$JSD->lan)) : '';
 
         // Taxonomy filtering is always ID-based. Genre uses item2genre for
         // media records and artist2genre for artists; Mode uses item2mode.
-        $taxonomyRelation = function ($itemType, $idColumn, $tableName) use ($taxonomyType, $taxonomyId) {
+        $taxonomyRelation = function ($itemType, $idColumn, $tableName) use ($taxonomyType, $taxonomyId, $hasTaxonomyFilter) {
             if (!$hasTaxonomyFilter) return '1=1';
             if ($taxonomyType === 'genre' && (int)$itemType === 5) {
                 return 'EXISTS (SELECT 1 FROM artist2genre tax_rel'
