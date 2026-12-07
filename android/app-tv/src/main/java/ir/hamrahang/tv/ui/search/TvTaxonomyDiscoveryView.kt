@@ -40,7 +40,7 @@ class TvTaxonomyDiscoveryView(
             gravity = Gravity.CENTER_VERTICAL
             setPadding((2 * density).toInt(), (10 * density).toInt(), 0, (6 * density).toInt())
             isFocusable = false
-        }, LayoutParams(LayoutParams.MATCH_PARENT, (36 * density).toInt()))
+        }, LayoutParams(LayoutParams.MATCH_PARENT, (32 * density).toInt()))
 
         val grid = GridLayout(context).apply {
             columnCount = 5
@@ -88,7 +88,7 @@ class TvTaxonomyDiscoveryView(
                 GridLayout.spec(GridLayout.UNDEFINED, 1f)
             ).apply {
                 width = 0
-                height = (78 * density).toInt()
+                height = (70 * density).toInt()
                 setMargins((4 * density).toInt(), (4 * density).toInt(), (4 * density).toInt(), (4 * density).toInt())
             }
             grid.addView(card, params)
