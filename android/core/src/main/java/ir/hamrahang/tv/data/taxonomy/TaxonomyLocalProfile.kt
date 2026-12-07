@@ -12,12 +12,16 @@ import ir.hamrahang.tv.data.local.PodcastEntityMapper
 import ir.hamrahang.tv.data.local.SongEntityMapper
 import ir.hamrahang.tv.data.local.VideoEntityMapper
 import ir.hamrahang.tv.data.live.LiveEntityMapper
-import kotlin.math.pow
 
 /**
  * Builds a guest-only profile from Room. No local IDs or private profile data
  * leave the device. Missing item cache entries simply contribute no signal.
  */
+internal data class TaxonomyLocalAffinity(
+    val genres: Map<Int, Double>,
+    val modes: Map<Int, Double>
+)
+
 internal object TaxonomyLocalProfile {
     private val gson = Gson()
 
@@ -116,23 +120,11 @@ internal object TaxonomyLocalProfile {
             apply(row.type, row.mediaId, weight)
         }
 
-        return TaxonomyDiscoverySignals(
-            personalAffinity = genreScores,
-            globalPopularity = modeScores
-        ).let { signals ->
-            signals.copy(
-                // Mode's local profile is personal affinity, not global popularity.
-                globalPopularity = emptyMap(),
-                localeMatch = emptyMap()
-            ).also {
-                localModeAffinity = modeScores
-            }
-        }
+        return TaxonomyLocalAffinity(
+            genres = genreScores,
+            modes = modeScores
+        )
     }
-
-    // Kept private to this process; read immediately by TaxonomyRepository.
-    var localModeAffinity: Map<Int, Double> = emptyMap()
-        private set
 
     private fun MediaMeta?.asTaxonomyTags(): Pair<List<Int>, List<Int>> =
         (this?.gnr.orEmpty() to this?.mod.orEmpty())
