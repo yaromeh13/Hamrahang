@@ -42,7 +42,7 @@ object TaxonomyDiscoveryRanker {
                 compareByDescending<TaxonomyOption> {
                     signals.personalAffinity[it.id]?.takeIf(Double::isFinite) ?: 0.0
                 }.thenByDescending {
-                    signals.globalPopularity[it.id]?.takeIf(Double::isFinite) ?: 0.0
+                    signals.globalPopularity[it.id]?.takeIf(Double::isFinite) ?: it.globalPopularity.toDouble()
                 }.thenByDescending {
                     signals.localeMatch[it.id] ?: hasLocaleName(it, interfaceLocale)
                 }.thenBy(TaxonomyOption::id)
