@@ -82,7 +82,14 @@ object DlnaLink : RemoteTarget {
         private set
     @Volatile private var pendingVolume = -1
 
+    /** Last known mute state, or null when unknown / unsupported. */
+    @Volatile var muted: Boolean? = null
+        private set
+
     val supportsVolume: Boolean get() = device?.renderingUrl != null
+    /** True when the renderer answered GetMute during connect. */
+    @Volatile var supportsMute: Boolean = false
+        private set
 
     override val isConnected: Boolean get() = ready
 
@@ -95,6 +102,7 @@ object DlnaLink : RemoteTarget {
                 soap(target, "GetTransportInfo", "<InstanceID>0</InstanceID>")
             }.isSuccess
             val initialVolume = if (reachable) readVolume(target) else null
+            val initialMute = if (reachable) readMute(target) else null
             main.post {
                 if (!reachable) {
                     onDone("connect")
@@ -118,6 +126,8 @@ object DlnaLink : RemoteTarget {
                 seekVerifyRemaining = 0
                 volume = initialVolume
                 pendingVolume = -1
+                muted = initialMute
+                supportsMute = initialMute != null
                 executor?.shutdownNow()
                 val scheduler = Executors.newSingleThreadScheduledExecutor()
                 executor = scheduler
@@ -258,6 +268,42 @@ object DlnaLink : RemoteTarget {
         return runCatching {
             val response = soapAt(url, type, "GetVolume", "<InstanceID>0</InstanceID><Channel>Master</Channel>")
             tag(response, "CurrentVolume")?.toIntOrNull()?.coerceIn(0, 100)
+        }.getOrNull()
+    }
+
+    /**
+     * Mutes or unmutes the TV when RenderingControl supports GetMute/SetMute.
+     * Rapid calls are ordered on the control thread; [muted] is updated optimistically.
+     */
+    fun setMuted(mute: Boolean) {
+        val target = device ?: return
+        val url = target.renderingUrl ?: return
+        val type = target.renderingType ?: return
+        if (!supportsMute) return
+        muted = mute
+        run {
+            try {
+                soapAt(
+                    url, type, "SetMute",
+                    "<InstanceID>0</InstanceID><Channel>Master</Channel><DesiredMute>${if (mute) 1 else 0}</DesiredMute>"
+                )
+            } catch (e: Exception) {
+                Log.d(TAG, "SetMute failed: ${e.message}")
+                // Leave supportsMute true; some devices reject only certain transitions.
+            }
+        }
+    }
+
+    private fun readMute(target: DlnaDevice): Boolean? {
+        val url = target.renderingUrl ?: return null
+        val type = target.renderingType ?: return null
+        return runCatching {
+            val response = soapAt(url, type, "GetMute", "<InstanceID>0</InstanceID><Channel>Master</Channel>")
+            when (tag(response, "CurrentMute")?.trim()) {
+                "1", "true", "True" -> true
+                "0", "false", "False" -> false
+                else -> null
+            }
         }.getOrNull()
     }
 

@@ -123,6 +123,18 @@ object RemotePicker {
                         })
                     })
                 }
+                if (RemotePlaybackRouter.isActive(DlnaLink) && DlnaLink.supportsMute) {
+                    val isMuted = DlnaLink.muted == true
+                    list.addView(row(
+                        activity.getString(
+                            if (isMuted) R.string.remote_unmute else R.string.remote_mute
+                        ),
+                        null
+                    ) {
+                        DlnaLink.setMuted(!isMuted)
+                        render()
+                    })
+                }
             }
 
             list.addView(header(activity.getString(R.string.remote_section_tv)))
