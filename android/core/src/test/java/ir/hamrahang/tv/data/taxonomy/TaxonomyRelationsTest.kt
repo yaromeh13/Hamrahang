@@ -62,6 +62,28 @@ class TaxonomyRelationsTest {
     }
 
     @Test
+    fun playlistTagsAreUnionedAndDeduplicatedAcrossCachedItems() {
+        val merged = mergePlaylistTaxonomyTags(
+            listOf(
+                listOf(1, 2) to listOf(10),
+                listOf(2, 3) to listOf(10, 11),
+                emptyList<Int>() to listOf(12)
+            )
+        )
+
+        assertEquals(listOf(1, 2, 3), merged.first)
+        assertEquals(listOf(10, 11, 12), merged.second)
+    }
+
+    @Test
+    fun emptyOrUnavailablePlaylistItemsProduceNoTaxonomyTags() {
+        assertEquals(
+            emptyList<Int>() to emptyList<Int>(),
+            mergePlaylistTaxonomyTags(emptyList())
+        )
+    }
+
+    @Test
     fun ignoresUnknownParentIds() {
         val options = listOf(option(1, parents = listOf(999)))
 
