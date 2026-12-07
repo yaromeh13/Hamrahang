@@ -361,24 +361,15 @@ object DatabaseProvider {
     }
 
     /**
-     * Version 41 aligns stored numeric content types with the canonical API IDs.
-     * Previous Room IDs used MUSICVIDEO=1/PODCAST=2 and ARTIST=4/ALBUM=5.
+     * Version 41 adopts the canonical h_api.php content-type IDs.
+     * Legacy local Favorite/History rows are discarded instead of remapped:
+     * the authenticated account data is authoritative and is pulled again
+     * from the server by the account synchronization flow.
      */
     private val MIGRATION_40_41 = object : Migration(40, 41) {
         override fun migrate(database: SupportSQLiteDatabase) {
-            listOf("favorites", "playback_history").forEach { table ->
-                database.execSQL("""
-                    UPDATE $table
-                    SET type = CASE type
-                        WHEN 1 THEN 2
-                        WHEN 2 THEN 1
-                        WHEN 4 THEN 5
-                        WHEN 5 THEN 4
-                        ELSE type
-                    END
-                    WHERE type IN (1, 2, 4, 5)
-                """.trimIndent())
-            }
+            database.execSQL("DELETE FROM favorites")
+            database.execSQL("DELETE FROM playback_history")
         }
     }
 
