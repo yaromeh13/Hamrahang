@@ -1,5 +1,6 @@
 package ir.hamrahang.tv.ui.search
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ir.hamrahang.tv.data.album.AlbumDto
@@ -20,6 +21,9 @@ import ir.hamrahang.tv.domain.video.Video
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import ir.hamrahang.tv.data.taxonomy.TaxonomyRepository
 
 /** TV-specific mapping and StateFlow adapter over the shared Core coordinator. */
 class SearchViewModel : ViewModel() {
@@ -62,7 +66,16 @@ class SearchViewModel : ViewModel() {
 
     fun search(query: String) = coordinator.search(query)
 
-    fun searchTaxonomy(type: String, id: Int) = coordinator.searchTaxonomy(type, id)
+    fun searchTaxonomy(type: String, id: Int, context: Context) {
+        val appContext = context.applicationContext
+        viewModelScope.launch {
+            val language = appContext.resources.configuration.locale?.language ?: "en"
+            val profile = withContext(Dispatchers.IO) {
+                TaxonomyRepository.profileAffinity(appContext, language)
+            }
+            coordinator.searchTaxonomy(type, id, profile.genreOptions, profile.genres)
+        }
+    }
 
     fun reset() = coordinator.reset()
 
