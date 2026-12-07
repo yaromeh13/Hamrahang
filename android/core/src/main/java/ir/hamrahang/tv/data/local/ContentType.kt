@@ -1,14 +1,18 @@
 package ir.hamrahang.tv.data.local
 
+/**
+ * Numeric values are the canonical h_api.php / database item_type contract.
+ * Keep these IDs aligned with the backend; Room stores the same IDs.
+ */
 enum class ContentType(
     val value: Int
 ) {
     SONG(0),
-    MUSICVIDEO(1),
-    PODCAST(2),
+    PODCAST(1),
+    MUSICVIDEO(2),
     VIDEO(3),
-    ARTIST(4),
-    ALBUM(5),
+    ALBUM(4),
+    ARTIST(5),
     PLAYLIST(6),
     LIVE(7);
 
