@@ -12947,7 +12947,7 @@ $lan = property_exists($JSD, 'lan') ? strtolower(trim((string)$JSD->lan)) : '';
         // affinity among its matching Genre assignments.
         $searchGenreAffinity = [];
         $searchRankGenreIds = $taxonomyGenreIds;
-        $needsGenrePersonalization = ($q !== '') || ($hasTaxonomyFilter && $taxonomyType === 'genre');
+        $needsGenrePersonalization = (($q !== '') && $taxonomyType !== 'mode') || ($hasTaxonomyFilter && $taxonomyType === 'genre');
         if ($needsGenrePersonalization && $callerId > 0) {
             $searchGenreParents = [];
             $searchActiveGenres = [];
