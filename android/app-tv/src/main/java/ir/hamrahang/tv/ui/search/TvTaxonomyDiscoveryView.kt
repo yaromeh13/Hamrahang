@@ -67,7 +67,7 @@ class TvTaxonomyDiscoveryView(
                 contentDescription = option.name
                 setOnFocusChangeListener { focusedView, focused ->
                     (focusedView.background as? GradientDrawable)?.setStroke(
-                        (if (focused) 3 else 0) * density.toInt(),
+                        if (focused) (3 * density).toInt() else 0,
                         0xFFFFFFFF.toInt()
                     )
                     focusedView.animate().scaleX(if (focused) 1.035f else 1f)
