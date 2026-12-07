@@ -29,7 +29,7 @@ object AlbumEntityMapper {
             type = newMeta.type ?: oldMeta?.type, act = newMeta.act ?: oldMeta?.act,
             tmb = newMeta.tmb ?: oldMeta?.tmb, art = newMeta.art ?: oldMeta?.art,
             lrc = newMeta.lrc ?: oldMeta?.lrc, des = newMeta.des ?: oldMeta?.des,
-            gnr = newMeta.gnr ?: oldMeta?.gnr, lan = newMeta.lan ?: oldMeta?.lan,
+            gnr = newMeta.gnr ?: oldMeta?.gnr, mod = newMeta.mod ?: oldMeta?.mod, lan = newMeta.lan ?: oldMeta?.lan,
             rls = newMeta.rls ?: oldMeta?.rls, lik = newMeta.lik ?: oldMeta?.lik,
             ncp = newMeta.ncp ?: oldMeta?.ncp, dur = newMeta.dur ?: oldMeta?.dur,
             tmv = newMeta.tmv ?: oldMeta?.tmv, cvr = newMeta.cvr ?: oldMeta?.cvr,
