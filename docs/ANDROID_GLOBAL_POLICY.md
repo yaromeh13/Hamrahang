@@ -1139,7 +1139,7 @@ This section records the remote-playback capability of the mobile app. It is the
 - App UI locale (`fa` / `en`) and content-language preference are separate settings. Content language is a future query-ranking preference, not a strict filter: same-language content should rank earlier while other languages remain eligible. Do not send an invented API parameter until the backend contract is implemented.
 - Current endpoints: `?_qjs=gnr`, `?_qjs=mod`, and `?_qjs=lan`. Use the production API host and the existing Retrofit client.
 - Search supports optional ID-based taxonomy parameters `tax=genre|mode` and `tax_id=<positive ID>` alongside the existing `?_qjs=ep&p=search` contract. They must be supplied together. An empty `q1` is valid only when a valid taxonomy filter is present. Filtering is performed against `item2genre`, `artist2genre`, or `item2mode`; do not implement client-side title matching as a substitute.
-- Search discovery displays up to 10 active server-owned Genre cards followed by up to 10 active Mode cards. The Core palette assigns colors deterministically from the stable slug/ID, independent of server order. Mobile renders 2 columns in portrait and 5 columns in landscape; each section therefore occupies five rows or two rows respectively. Cards use Mobile-owned rectangular styling.
+- Search discovery displays up to 10 Genre cards followed by up to 10 Mode cards. The reason for inclusion, administrator priority, global baseline, Locale tie-breaker and account-History personalization are defined only in [Web App Policy — Genre Discovery and Search Ranking](webapp_policy.md#genre-discovery-and-search-ranking). Android must consume the server-owned taxonomy metadata and shared Core ranking implementation; do not hardcode a client list or independently redefine ranking. The Core palette assigns colors deterministically from the stable slug/ID, independent of server order. Mobile renders 2 columns in portrait and 5 columns in landscape; each section therefore occupies five rows or two rows respectively. Cards use Mobile-owned rectangular styling.
 - Validate Room migration 39→40 and build both `:app-mobile` and `:app-tv` after shared-code changes; do not use destructive migration.
 
 
@@ -1167,5 +1167,14 @@ This section records the remote-playback capability of the mobile app. It is the
 - Parent IDs are direct semantic containment links, not similarity, popularity, recommendation weights or ranking. Multiple direct parents are supported. Unknown parent IDs are ignored when resolving objects; cycles must not cause infinite traversal.
 - `TaxonomyRelations.forLanguage` applies only explicit Genre language scope: an empty `languageCodes` list remains eligible for all languages. This helper is not a content-language preference/ranking implementation and must not be used to hide otherwise eligible media.
 - Keep the original API JSON in the existing taxonomy cache. This model extension requires no Room schema change, migration, new endpoint or API parameter.
-- Search discovery continues to show the existing top-level Genre/Mode options until a separately approved UI scenario consumes family navigation. Do not silently change card counts, ordering, Search routes or result filters as part of this Core contract.
+- Genre Discover cards may include specific child Genres when the shared ranking policy selects them; do not add a family browser, subgenre page or child-card navigation. Selecting any Genre searches that Genre and all recursive descendants on the Backend, while preserving the selected root as the visible filter. Ranking and the reason a Genre appears must follow [Web App Policy — Genre Discovery and Search Ranking](webapp_policy.md#genre-discovery-and-search-ranking).
 - After shared Core changes, build both `:app-mobile` and `:app-tv`; preserve their separate presentation and navigation policies.
+
+
+### 37.4 Shared Genre discovery and ranking contract
+
+- The canonical algorithm, account-History signal, global baseline, app-Locale tie-breaker, administrator pinning and Genre result-ranking behavior are defined in [Web App Policy — Genre Discovery and Search Ranking](webapp_policy.md#genre-discovery-and-search-ranking). This policy is the source of truth; Android policies must reference it rather than duplicate its formula.
+- Mobile and TV share ranking implementation in Core. Keep UI rendering app-specific, but do not implement separate ranking rules in either app.
+- The account's existing History is the personalization source. Do not add open-event tracking, playback-duration telemetry or a separate Android-only preference profile.
+- Genre selection includes recursive descendants in one Search result flow. No family/subgenre navigation UI is permitted. Mode remains flat.
+- The current Search card layout, D-pad behavior, focus handling and per-section 10-card limit remain app-specific and must be preserved.
