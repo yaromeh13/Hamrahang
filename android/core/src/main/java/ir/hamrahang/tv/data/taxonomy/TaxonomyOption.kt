@@ -17,7 +17,9 @@ data class TaxonomyOption(
     val name: String,
     val color: Int,
     val languageCodes: List<String> = emptyList(),
-    val parentIds: List<Int> = emptyList()
+    val parentIds: List<Int> = emptyList(),
+    val discoveryEnabled: Boolean = false,
+    val discoveryPriority: Int = 0
 )
 
 /** Stable palette shared by Mobile and TV; color never depends on grid position. */
@@ -151,13 +153,28 @@ internal fun parseTaxonomyOptions(json: String?, language: String): List<Taxonom
                 ?.distinct()
                 .orEmpty()
 
+            val discovery = data?.get("discovery")
+                ?.takeIf { it.isJsonObject }
+                ?.asJsonObject
+            val discoveryEnabled = discovery?.get("enabled")
+                ?.takeUnless { it.isJsonNull }
+                ?.let { runCatching { it.asBoolean }.getOrNull() }
+                ?: false
+            val discoveryPriority = discovery?.get("priority")
+                ?.takeUnless { it.isJsonNull }
+                ?.let { runCatching { it.asInt }.getOrNull() }
+                ?.takeIf { it in 1..999 }
+                ?: 0
+
             TaxonomyOption(
                 id = id,
                 slug = slug,
                 name = name,
                 color = TaxonomyPalette.color("$arrayKey:$id"),
                 languageCodes = languageCodes,
-                parentIds = if (arrayKey == "gnr") parentIds else emptyList()
+                parentIds = if (arrayKey == "gnr") parentIds else emptyList(),
+                discoveryEnabled = discoveryEnabled,
+                discoveryPriority = discoveryPriority
             )
         }
     }.getOrDefault(emptyList())
