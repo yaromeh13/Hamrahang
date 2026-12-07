@@ -17,6 +17,7 @@ data class MediaMeta(
     val lrc: JsonElement? = null,
     val des: String? = null,
     val gnr: List<Int>? = null,
+    val mod: List<Int>? = null,
     val genres: List<GenreInfo>? = null,
     val lan: String? = null,
     val rls: String? = null,
