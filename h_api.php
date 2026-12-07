@@ -12807,8 +12807,12 @@ $lan = property_exists($JSD, 'lan') ? strtolower(trim((string)$JSD->lan)) : '';
     //   Artist visibility retains its existing logged-in / public rules.
     //
     // Ranking:
-    //   Exact title matches first, then title-prefix matches, then other matches;
-    //   release date DESC remains the secondary ordering where it was used.
+    //   Text searches keep exact-title, title-prefix and other-match relevance groups;
+    //   account Genre affinity orders items only within the same relevance group,
+    //   before the existing release-date DESC tie-breaker.
+    //   Genre-only browse uses account Genre affinity first, then release date DESC.
+    //   Guest profile signals are never sent to or read by this endpoint; Android
+    //   applies its private local profile to the results it has loaded.
     // =========================================================================
     if ($Page == "search" && $QJS == 'ep') {
 
@@ -13087,7 +13091,7 @@ $lan = property_exists($JSD, 'lan') ? strtolower(trim((string)$JSD->lan)) : '';
                         $caseParts = [];
                         foreach ($relationIds as $genreId) {
                             $score = (float)$searchGenreAffinity[$genreId];
-                            $caseParts[] = "WHEN $genreId THEN " . sprintf('%.15F', $score);
+                            $caseParts[] = "WHEN $genreId THEN " . number_format($score, 15, '.', '');
                         }
                         $caseSql = 'CASE tax_rank.id_genre ' . implode(' ', $caseParts) . ' ELSE 0 END';
                         if ((int)$itemType === 5) {
