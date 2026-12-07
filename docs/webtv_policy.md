@@ -433,3 +433,10 @@ The following inventories should be expanded as the implementation is reviewed o
 - Detailed request/endpoint inventory and response schemas.
 - Complete player state, queue, and playback transition behavior.
 - Browser/device-specific CSS enhancement support and fallback matrix.
+
+### 6.10 Shared Genre discovery ranking
+
+- The canonical reason and priority for Genre/Mode Discover cards, global popularity baseline, app-Locale tie-breaker, administrator priority and account-History personalization are defined in [Web App Policy — Genre Discovery and Search Ranking](webapp_policy.md#genre-discovery-and-search-ranking). Do not duplicate or redefine that algorithm in the Web TV client.
+- Web TV must consume the same server-owned taxonomy metadata and ranking order as the other clients. Preserve the 10-card limit per section and the existing remote/focus behavior.
+- Selecting a Genre searches the selected Genre and all recursive descendants in one result flow. Do not add a family browser, subgenre page or intermediate navigation.
+- Mode remains flat. Keep all implementation ES5-compatible and retain legacy-browser fallbacks.
