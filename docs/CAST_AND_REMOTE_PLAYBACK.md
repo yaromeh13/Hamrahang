@@ -95,6 +95,14 @@ Phone: `android/app-mobile/.../remote/` (`TvLink.kt`, `TvDiscovery.kt`, `LocalMe
 ### What it is
 A standard way for many non-Android TVs and receivers to play a URL. The phone finds renderers with SSDP, sends the URL with the UPnP `AVTransport` service (`SetAVTransportURI`, `Play`, `Pause`, `Stop`, `Seek`) and polls `GetTransportInfo` and `GetPositionInfo` every second. Plain HTTP is sent through a small raw-socket client so cleartext traffic does not have to be enabled for the whole app.
 
+### Why DLNA matters: give older devices a new purpose
+
+DLNA is not only a fallback for devices that lack modern casting features; it is a practical way to keep capable older hardware useful. If a TV or media player cannot run Google Cast and cannot install the Hamrahang TV app, it may still be able to receive media from the Android phone through DLNA. The receiver does not need Android, Google Play services, a Hamrahang account, or a modern app platform. It only needs to expose a compatible DLNA / UPnP **MediaRenderer** on the same home network, and to support the media format being sent.
+
+This can be particularly useful with older network-enabled DVD and Blu-ray players. For example, the **LG BP440** is an older Blu-ray player with wired Ethernet and DLNA (DMP/DMR) support. Even though models like this may no longer be in production and can seem obsolete beside today's smart TVs and streaming boxes, they can still play supported files shared by a phone over the local network. In the tested BP440 setup, phone-local playback works, although seeking is unavailable and each newly sent file starts from the beginning; see the device-specific test notes below.
+
+A wired Ethernet port is a convenient way to connect older equipment that has no Wi-Fi, but Ethernet is not mandatory if the receiver has working Wi-Fi. The essential requirement is network connectivity: connect the phone and receiver to the same home LAN (and provide internet access too when you want the receiver to fetch an online stream). Before replacing or discarding an older player, check its specifications or menus for **DLNA**, **UPnP AV**, **MediaRenderer**, or **SmartShare** support. A compatible old player can still serve as a useful bridge between your phone and a TV or audio system.
+
 ### Requirements
 - A renderer that advertises a `MediaRenderer` with an `AVTransport` service on the same Wi-Fi/LAN.
 - DLNA enabled on the TV or receiver (some devices turn it off by default).
