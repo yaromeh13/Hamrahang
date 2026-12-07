@@ -27,11 +27,21 @@ class LiveRepository {
     suspend fun search(query: String, page: Int = SearchApiContract.FIRST_PAGE): List<LiveItem> =
         searchPage(query, page).items
 
-    suspend fun searchPage(query: String, page: Int = SearchApiContract.FIRST_PAGE): LiveSearchPage {
+    suspend fun searchPage(
+        query: String,
+        page: Int = SearchApiContract.FIRST_PAGE,
+        taxonomyType: String? = null,
+        taxonomyId: Int? = null
+    ): LiveSearchPage {
         val term = query.trim()
-        if (term.isEmpty()) return LiveSearchPage(emptyList(), false)
+        if (term.isEmpty() && taxonomyId == null) return LiveSearchPage(emptyList(), false)
 
-        val response = ApiClient.api.searchLives(query = term, pageNumber = page)
+        val response = ApiClient.api.searchLives(
+            query = term,
+            pageNumber = page,
+            taxonomyType = taxonomyType,
+            taxonomyId = taxonomyId
+        )
         val cards = response.search.lives.orEmpty()
         val now = System.currentTimeMillis()
 
