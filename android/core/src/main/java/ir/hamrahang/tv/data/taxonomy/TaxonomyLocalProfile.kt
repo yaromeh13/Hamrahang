@@ -90,16 +90,17 @@ internal object TaxonomyLocalProfile {
             val perItemGenre = mutableMapOf<Int, Double>()
             directGenres.distinct().filter(activeGenreIds::contains).forEach { genreId ->
                 val best = mutableMapOf(genreId to 1.0)
+                val bestPathWeight = mutableMapOf(genreId to 1.0)
                 var frontier = listOf(genreId to 1.0)
                 while (frontier.isNotEmpty()) {
                     val next = mutableListOf<Pair<Int, Double>>()
                     frontier.forEach { (childId, childWeight) ->
                         val parentWeight = childWeight * 0.5
                         genres.firstOrNull { it.id == childId }?.parentIds.orEmpty()
-                            .filter(activeGenreIds::contains)
                             .forEach { parentId ->
-                                if (parentWeight > (best[parentId] ?: 0.0)) {
-                                    best[parentId] = parentWeight
+                                if (parentWeight > (bestPathWeight[parentId] ?: 0.0)) {
+                                    bestPathWeight[parentId] = parentWeight
+                                    if (parentId in activeGenreIds) best[parentId] = parentWeight
                                     next += parentId to parentWeight
                                 }
                             }
