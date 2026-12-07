@@ -10373,7 +10373,10 @@ $lan = property_exists($JSD, 'lan') ? strtolower(trim((string)$JSD->lan)) : '';
                     return (int)$g["id"];
                 }, $genres);
             }
-            if ($modes) $A["modes"] = $modes;
+            if ($modes) {
+                $A["modes"] = $modes;
+                $A["meta"]["mod"] = array_map(function ($m) { return (int)$m["id"]; }, $modes);
+            }
         }
     
         // ---- Albums ----
@@ -10620,8 +10623,14 @@ $lan = property_exists($JSD, 'lan') ? strtolower(trim((string)$JSD->lan)) : '';
         $genres  = LoadItemGenres($typeInt, (int)$row_album['id_album']);
         $modes   = LoadItemModes($typeInt, (int)$row_album['id_album']);
         $langs   = LoadItemLanguages($typeInt, (int)$row_album['id_album']);
-        if ($genres) $album['genres'] = $genres;
-        if ($modes)  $album['modes'] = $modes;
+        if ($genres) {
+            $album['genres'] = $genres;
+            $meta['gnr'] = array_map(function ($g) { return (int)$g['id']; }, $genres);
+        }
+        if ($modes) {
+            $album['modes'] = $modes;
+            $meta['mod'] = array_map(function ($m) { return (int)$m['id']; }, $modes);
+        }
         if ($langs)  $album['languages'] = $langs;
 
         if (!empty($meta)) $album['meta'] = $meta;
@@ -10759,8 +10768,14 @@ $lan = property_exists($JSD, 'lan') ? strtolower(trim((string)$JSD->lan)) : '';
         $genres  = LoadItemGenres($typeInt, (int)$row_album['id_album']);
         $modes   = LoadItemModes($typeInt, (int)$row_album['id_album']);
         $langs   = LoadItemLanguages($typeInt, (int)$row_album['id_album']);
-        if ($genres) $album_obj['album']['genres'] = $genres;
-        if ($modes)  $album_obj['album']['modes'] = $modes;
+        if ($genres) {
+            $album_obj['album']['genres'] = $genres;
+            $meta['gnr'] = array_map(function ($g) { return (int)$g['id']; }, $genres);
+        }
+        if ($modes) {
+            $album_obj['album']['modes'] = $modes;
+            $meta['mod'] = array_map(function ($m) { return (int)$m['id']; }, $modes);
+        }
         if ($langs)  $album_obj['album']['languages'] = $langs;
 
         if (!empty($meta)) {
@@ -11570,9 +11585,11 @@ $lan = property_exists($JSD, 'lan') ? strtolower(trim((string)$JSD->lan)) : '';
 
         if ($genres) {
             $song_obj['song']['genres'] = $genres;
+            $meta['gnr'] = array_map(function ($g) { return (int)$g['id']; }, $genres);
         }
         if ($modes) {
             $song_obj['song']['modes'] = $modes;
+            $meta['mod'] = array_map(function ($m) { return (int)$m['id']; }, $modes);
         }
         if ($langs) {
             $song_obj['song']['languages'] = $langs;
@@ -11673,8 +11690,14 @@ $lan = property_exists($JSD, 'lan') ? strtolower(trim((string)$JSD->lan)) : '';
         $modes  = LoadItemModes($typeInt, (int)$row_song['id_song']);
         $langs  = LoadItemLanguages($typeInt, (int)$row_song['id_song']);
 
-        if ($genres) $song['genres'] = $genres;
-        if ($modes)  $song['modes'] = $modes;
+        if ($genres) {
+            $song['genres'] = $genres;
+            $meta['gnr'] = array_map(function ($g) { return (int)$g['id']; }, $genres);
+        }
+        if ($modes) {
+            $song['modes'] = $modes;
+            $meta['mod'] = array_map(function ($m) { return (int)$m['id']; }, $modes);
+        }
         if ($langs)  $song['languages'] = $langs;
 
         if (!empty($meta)) $song["meta"] = $meta;
@@ -11879,8 +11902,14 @@ $lan = property_exists($JSD, 'lan') ? strtolower(trim((string)$JSD->lan)) : '';
         $genres  = LoadItemGenres($typeInt, (int)$row_video['id_video']);
         $modes   = LoadItemModes($typeInt, (int)$row_video['id_video']);
         $langs   = LoadItemLanguages($typeInt, (int)$row_video['id_video']);
-        if ($genres) $video['genres'] = $genres;
-        if ($modes)  $video['modes'] = $modes;
+        if ($genres) {
+            $video['genres'] = $genres;
+            $meta['gnr'] = array_map(function ($g) { return (int)$g['id']; }, $genres);
+        }
+        if ($modes) {
+            $video['modes'] = $modes;
+            $meta['mod'] = array_map(function ($m) { return (int)$m['id']; }, $modes);
+        }
         if ($langs)  $video['languages'] = $langs;
 
         if (!empty($meta)) $video['meta'] = $meta;
@@ -12027,8 +12056,14 @@ $lan = property_exists($JSD, 'lan') ? strtolower(trim((string)$JSD->lan)) : '';
         $genres = LoadItemGenres($typeInt, (int)$row_video['id_video']);
         $modes  = LoadItemModes($typeInt, (int)$row_video['id_video']);
         $langs  = LoadItemLanguages($typeInt, (int)$row_video['id_video']);
-        if ($genres) $video_obj['video']['genres'] = $genres;
-        if ($modes)  $video_obj['video']['modes'] = $modes;
+        if ($genres) {
+            $video_obj['video']['genres'] = $genres;
+            $video_obj['video']['meta']['gnr'] = array_map(function ($g) { return (int)$g['id']; }, $genres);
+        }
+        if ($modes) {
+            $video_obj['video']['modes'] = $modes;
+            $video_obj['video']['meta']['mod'] = array_map(function ($m) { return (int)$m['id']; }, $modes);
+        }
         if ($langs)  $video_obj['video']['languages'] = $langs;
 
         $lyrics = LoadItemLyrics($typeInt, (int)$row_video['id_video']);
@@ -12251,9 +12286,13 @@ $lan = property_exists($JSD, 'lan') ? strtolower(trim((string)$JSD->lan)) : '';
             $modes = LoadItemModes($typeLive, (int)$row_live['id_live']);
             if ($genres) {
                 $live['genres'] = $genres;
+                if (!isset($live['meta']) || !is_array($live['meta'])) $live['meta'] = [];
+                $live['meta']['gnr'] = array_map(function ($g) { return (int)$g['id']; }, $genres);
             }
             if ($modes) {
                 $live['modes'] = $modes;
+                if (!isset($live['meta']) || !is_array($live['meta'])) $live['meta'] = [];
+                $live['meta']['mod'] = array_map(function ($m) { return (int)$m['id']; }, $modes);
             }
             $langs = LoadItemLanguages($typeLive, (int)$row_live['id_live']);
             if ($langs) {
