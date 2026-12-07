@@ -36,10 +36,9 @@ object TaxonomyRepository {
     }
 
     /**
-     * Loads both taxonomy sections and applies the same account profile to the
-     * Core ranker. Signed-out devices currently use the global baseline; guest
-     * Room affinity is added separately once all local item-type taxonomy
-     * relations (including Mode) are available in the local cache.
+     * Loads both taxonomy sections and applies the active profile to the Core
+     * ranker. Signed-in accounts use the authenticated server aggregate;
+     * signed-out users use their private Room Favorites and History locally.
      */
     suspend fun discovery(
         language: String,
