@@ -126,6 +126,10 @@ class MainActivity : BaseActivity(),
 
                     val fm = supportFragmentManager
 
+                    // Search results are an in-screen state, not an Activity exit.
+                    val current = fm.findFragmentById(R.id.contentContainer)
+                    if ((current as? SearchFragment)?.handleBackPressed() == true) return
+
                     // اگر BackStack داریم
                     if (fm.backStackEntryCount > 0) {
                         UiNavigator.onBack()
