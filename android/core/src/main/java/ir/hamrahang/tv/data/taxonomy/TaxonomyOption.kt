@@ -19,7 +19,9 @@ data class TaxonomyOption(
     val languageCodes: List<String> = emptyList(),
     val parentIds: List<Int> = emptyList(),
     val discoveryEnabled: Boolean = false,
-    val discoveryPriority: Int = 0
+    val discoveryPriority: Int = 0,
+    /** Languages for which an explicit translated taxonomy label exists. */
+    val nameLanguages: Set<String> = emptySet()
 )
 
 /** Stable palette shared by Mobile and TV; color never depends on grid position. */
@@ -174,7 +176,9 @@ internal fun parseTaxonomyOptions(json: String?, language: String): List<Taxonom
                 languageCodes = languageCodes,
                 parentIds = if (arrayKey == "gnr") parentIds else emptyList(),
                 discoveryEnabled = discoveryEnabled,
-                discoveryPriority = discoveryPriority
+                discoveryPriority = discoveryPriority,
+                nameLanguages = names?.keySet()?.map { it.trim().lowercase() }
+                    ?.filter(String::isNotEmpty)?.toSet().orEmpty()
             )
         }
     }.getOrDefault(emptyList())
