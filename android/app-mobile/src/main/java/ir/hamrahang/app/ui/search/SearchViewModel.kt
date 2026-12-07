@@ -13,6 +13,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import ir.hamrahang.tv.data.taxonomy.TaxonomyRepository
+import ir.hamrahang.tv.data.auth.AuthSessionStore
 
 data class SearchState(
     val data: SearchDto? = null,
@@ -59,11 +60,23 @@ class SearchViewModel : ViewModel() {
     }
 
     /** Holds one submitted query across tab changes and view recreation. */
-    fun start(value: String) {
+    fun start(value: String, context: Context) {
         val term = value.trim()
         if (term.isEmpty() || query == term) return
         query = term
-        coordinator.search(term)
+        val appContext = context.applicationContext
+        viewModelScope.launch {
+            if (AuthSessionStore.isLoggedIn(appContext)) {
+                // The authenticated Search API ranks against the same account profile.
+                coordinator.search(term)
+            } else {
+                val language = appContext.resources.configuration.locale?.language ?: "en"
+                val profile = withContext(Dispatchers.IO) {
+                    TaxonomyRepository.profileAffinity(appContext, language)
+                }
+                coordinator.search(term, profile.genreOptions, profile.genres)
+            }
+        }
     }
 
     /** Retries only the failed initial source(s), retaining successful results. */
@@ -72,11 +85,15 @@ class SearchViewModel : ViewModel() {
         query = null
         val appContext = context.applicationContext
         viewModelScope.launch {
-            val language = appContext.resources.configuration.locale?.language ?: "en"
-            val profile = withContext(Dispatchers.IO) {
-                TaxonomyRepository.profileAffinity(appContext, language)
+            if (AuthSessionStore.isLoggedIn(appContext)) {
+                coordinator.searchTaxonomy(type, id)
+            } else {
+                val language = appContext.resources.configuration.locale?.language ?: "en"
+                val profile = withContext(Dispatchers.IO) {
+                    TaxonomyRepository.profileAffinity(appContext, language)
+                }
+                coordinator.searchTaxonomy(type, id, profile.genreOptions, profile.genres)
             }
-            coordinator.searchTaxonomy(type, id, profile.genreOptions, profile.genres)
         }
     }
 
