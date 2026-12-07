@@ -987,6 +987,7 @@ This section defines the mobile Search input, result screen, presentation, pagin
 - Genre/Mode option identity, localized labels and stable color assignment are shared Core data; Mobile owns only its rectangular card layout and responsive 2-column portrait / 5-column landscape grid.
 - Search category mapping and the exact tab order/content styles: `android/app-mobile/src/main/java/ir/hamrahang/app/ui/search/SearchSections.kt`.
 - Shared query lifecycle, independent Content/Live requests and failures, per-type paging, stale-response protection and ID-based page merging: Core `android/core/src/main/java/ir/hamrahang/tv/data/search/SearchCoordinator.kt`.
+- Shared guest result ranking by Genre affinity, with text relevance grouping and stable API-order ties: Core `android/core/src/main/java/ir/hamrahang/tv/data/search/SearchResultRanker.kt`; the authenticated equivalent is applied before pagination in `h_api.php`.
 - Mobile ViewModel state adaptation only: `android/app-mobile/src/main/java/ir/hamrahang/app/ui/search/SearchViewModel.kt`; it must not duplicate request orchestration, pagination or merge logic.
 - All preview, category tabs, list/grid rendering, pagination item and item actions: `android/app-mobile/src/main/java/ir/hamrahang/app/ui/home/SeeAllFragment.kt`.
 - Shared mobile paging preference (default OFF; 20 cards per page): `android/app-mobile/src/main/java/ir/hamrahang/app/ui/SearchPaginationPreferences.kt` (`PaginationPreferences`).
