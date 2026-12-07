@@ -36,7 +36,7 @@ object VideoEntityMapper {
             type = n.type ?: oldMeta?.type ?: "video",
             tmb = n.tmb ?: oldMeta?.tmb, art = n.art ?: oldMeta?.art,
             lrc = n.lrc ?: oldMeta?.lrc, des = n.des ?: oldMeta?.des,
-            gnr = n.gnr ?: oldMeta?.gnr, lan = n.lan ?: oldMeta?.lan,
+            gnr = n.gnr ?: oldMeta?.gnr, mod = n.mod ?: oldMeta?.mod, lan = n.lan ?: oldMeta?.lan,
             rls = n.rls ?: oldMeta?.rls, lik = n.lik ?: oldMeta?.lik,
             ncp = n.ncp ?: oldMeta?.ncp, dur = n.dur ?: oldMeta?.dur,
             tmv = n.tmv ?: oldMeta?.tmv, cvr = n.cvr ?: oldMeta?.cvr,
