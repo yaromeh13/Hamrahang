@@ -68,11 +68,12 @@ class SearchViewModel : ViewModel() {
         val request = ++requestGeneration
         val appContext = context.applicationContext
         viewModelScope.launch {
-            val token = if (AuthSessionStore.isLoggedIn(appContext)) AuthSessionStore.accessToken(appContext) else null
+            val loggedIn = AuthSessionStore.isLoggedIn(appContext)
+            val token = if (loggedIn) AuthSessionStore.accessToken(appContext) else null
             if (request != requestGeneration) return@launch
-            if (!token.isNullOrBlank()) {
-                // The authenticated Search API ranks against the same account profile.
-                coordinator.search(term, authorization = "Bearer $token")
+            if (loggedIn) {
+                // A missing/unreadable account token must never switch to guest Room data.
+                coordinator.search(term, authorization = token?.takeIf { it.isNotBlank() }?.let { "Bearer $it" })
             } else {
                 val language = appContext.resources.configuration.locale?.language ?: "en"
                 val profile = withContext(Dispatchers.IO) {
@@ -91,10 +92,15 @@ class SearchViewModel : ViewModel() {
         val request = ++requestGeneration
         val appContext = context.applicationContext
         viewModelScope.launch {
-            val token = if (AuthSessionStore.isLoggedIn(appContext)) AuthSessionStore.accessToken(appContext) else null
+            val loggedIn = AuthSessionStore.isLoggedIn(appContext)
+            val token = if (loggedIn) AuthSessionStore.accessToken(appContext) else null
             if (request != requestGeneration) return@launch
-            if (!token.isNullOrBlank()) {
-                coordinator.searchTaxonomy(type, id, authorization = "Bearer $token")
+            if (loggedIn) {
+                // Preserve account identity even when its access token is unavailable.
+                coordinator.searchTaxonomy(
+                    type, id,
+                    authorization = token?.takeIf { it.isNotBlank() }?.let { "Bearer $it" }
+                )
             } else {
                 val language = appContext.resources.configuration.locale?.language ?: "en"
                 val profile = withContext(Dispatchers.IO) {
