@@ -121,7 +121,11 @@
                 android:visibility="gone" />
             </LinearLayout>
 
-            <!-- Future mood, genre and discovery filters belong in this idle-state panel. -->
+            <FrameLayout
+                android:id="@+id/searchTaxonomyContainer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp" />
         </LinearLayout>
 
         <HorizontalScrollView
