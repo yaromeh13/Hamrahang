@@ -79,8 +79,40 @@ object TaxonomyRepository {
         val modeSignals = TaxonomyDiscoverySignals(
             personalAffinity = if (loggedIn) scores(profile?.mode_affinity) else local?.modes.orEmpty()
         )
-        return TaxonomyDiscoveryRanker.rank(genres, language, genreSignals) to
-            TaxonomyDiscoveryRanker.rank(modes, language, modeSignals)
+
+        val orderStore = context.getSharedPreferences("taxonomy_discovery_order", Context.MODE_PRIVATE)
+        fun previousOrder(key: String): List<Int> = orderStore.getString(key, null)
+            ?.split(",")
+            ?.mapNotNull(String::toIntOrNull)
+            ?.filter { it > 0 }
+            .orEmpty()
+        fun rememberOrder(key: String, ordered: List<TaxonomyOption>) {
+            val ids = ordered.asSequence()
+                .filterNot(TaxonomyOption::discoveryEnabled)
+                .take(TaxonomyDiscoveryRanker.SECTION_LIMIT)
+                .joinToString(",") { it.id.toString() }
+            orderStore.edit().putString(key, ids).apply()
+        }
+
+        val localeKey = language.trim().lowercase().replace('_', '-').ifBlank { "default" }
+        val genreKey = "genre:$localeKey"
+        val modeKey = "mode:$localeKey"
+        val rankedGenres = TaxonomyDiscoveryRanker.rank(
+            genres,
+            language,
+            genreSignals,
+            previousOrder(genreKey),
+            diversifyGenreBranches = true
+        )
+        val rankedModes = TaxonomyDiscoveryRanker.rank(
+            modes,
+            language,
+            modeSignals,
+            previousOrder(modeKey)
+        )
+        rememberOrder(genreKey, rankedGenres)
+        rememberOrder(modeKey, rankedModes)
+        return rankedGenres to rankedModes
     }
 
     suspend fun refreshIfExpired(now: Long = System.currentTimeMillis()) = coroutineScope {
