@@ -1422,3 +1422,11 @@ Acceptance:
 - Genre and Mode section headings in the TV discovery view must have enough vertical space for their full text line and vertical padding; do not constrain a 17sp heading to a 32dp fixed row. Keep the heading fully visible without clipping across supported display densities.
 - Pressing Back while Search has an active text or taxonomy query resets Search to its idle discovery state before the Activity's double-Back exit behavior can run. Clearing the search input to an empty value performs the same full reset, preserving stored search history and issuing no new request.
 - In the default Search state, keep the Search History section fixed directly below the search input. Only the Genre/Mode taxonomy card area scrolls vertically; history chips/title must not move with taxonomy scrolling. Search result tabs remain fixed as before.
+
+
+## Android TV — Shared section header component
+
+- All standard section headings across Home, Live, Search and other TV screens must use the reusable `TvSectionHeader` component in `android/app-tv/src/main/java/ir/hamrahang/tv/ui/rows/TvSectionHeader.kt`.
+- `TvSectionHeader` is the single source of truth for the standard TV section-header appearance: vertically centered horizontal content, optional 34dp icon, white bold 20sp title, 16dp logical-start inset and 10dp bottom padding. The icon is optional; when present, the title follows it with the standard spacing.
+- `item_row.xml` embeds this component for `ContentRowsAdapter`, so Home and Live retain their existing shared row-header behavior. Search idle Genre/Mode headings must use the same component rather than defining a parallel TextView style. Search may control section-to-section spacing, but must not override the shared typography, icon sizing or internal padding.
+- New TV screens and section-based layouts must reuse this component instead of copying its child Views or styling. Keep TV-specific card styling separate from the shared heading.
