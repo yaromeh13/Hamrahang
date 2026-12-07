@@ -641,13 +641,14 @@ This registry documents the **current mobile implementation**. It is an implemen
 
 ### 20.4 Post-login merge and synchronization
 
-- After successful login, pull server favorites and playback history and merge them into the local guest profile (`userId = 0`). Do not replace local collections with server collections or delete local-only entries.
-- If local favorites, playback history, or eligible pending playlist data exist, offer an explicit synchronization choice. Declining leaves local data unchanged.
+- After successful login, unconditionally request the authenticated account's server Favorites and History, regardless of whether local Room collections are empty. Merge the returned account data into the local profile (`userId = 0`) before evaluating whether local guest data needs an upload/sync prompt. Empty local tables must never be treated as proof that the account has no saved data.
+- The one-time Room 40→41 migration is an explicit exception to normal local-data preservation: it deletes only legacy `favorites` and `playback_history` rows because their numeric content-type IDs may be incompatible with the canonical API IDs. After authentication, server Favorites and History must be pulled again and repopulated locally. Do not extend this deletion to playlists, follows/bookmarks outside those tables, cached content, search history, or any other local data.
+- Only after the unconditional server pull/merge, if eligible guest-local Favorites, History, or pending playlist data remain to be uploaded, offer the explicit add-only synchronization choice. Declining preserves those local-only entries; it does not undo or suppress the server-to-local pull.
 - On acceptance, use `AccountSyncRepository.syncLocalData()` and the existing contracts:
   1. Favorites: pull server favorites, merge into Room, push the merged set with `sync_favorites`, then merge the response.
   2. Playback history: merge server history and send local history with `sync_history`.
   3. Playlists: use the existing `PlaylistRepository` synchronization path for eligible account-owned/pending data.
-- Server `sync_favorites` is add-only (`INSERT IGNORE` in `h_api.php)); it adds missing records and does not delete remote records missing locally. Never clear either side before syncing.
+- Server `sync_favorites` is add-only (`INSERT IGNORE` in `h_api.php`); it adds missing records and does not delete remote records missing locally. Never clear either side during ordinary synchronization. The 40→41 migration cleanup is a one-time local schema-compatibility exception, not part of the sync algorithm.
 - A failed/partial pull or sync preserves local data and allows retry. Network failure is not logout and is not a reason to reset local data.
 
 ### 20.5 Logout and session lifecycle
@@ -1184,5 +1185,5 @@ This section records the remote-playback capability of the mobile app. It is the
 
 - The backend contract in `h_api.php` and the database schema is authoritative for every Android client. Shared Core `ContentType.value` must match the server numeric IDs exactly: `SONG=0`, `PODCAST=1`, `MUSICVIDEO=2`, `VIDEO=3`, `ALBUM=4`, `ARTIST=5`, `PLAYLIST=6`, `LIVE=7`.
 - Mobile and TV must not maintain separate numeric mappings, use enum ordinals, or translate to client-specific IDs when reading/writing Favorites, History, Genre/Mode relations, playlists or any other API-backed content relation.
-- Room stores these same canonical IDs. Any correction to existing IDs requires an explicit Room migration that remaps already persisted Favorites and History before the new mapping is used.
+- Room stores these same canonical IDs. The approved 40→41 migration intentionally deletes only legacy `favorites` and `playback_history` rows rather than remapping potentially misinterpreted values; after login, account-owned data must be pulled from the API again. This is a one-time, documented exception. Future migrations must inspect the old schema/data and explicitly preserve or safely rebuild affected records; never silently reinterpret stored IDs.
 - String API keys (for example `song`, `podcast`, `musicvideo`) remain the preferred representation for string-based API contracts; numeric IDs are used only where the backend contract requires `item_type` / numeric content type.
