@@ -1,11 +1,12 @@
 package ir.hamrahang.tv.data.search
 
 /**
- * Stable per-result Genre affinity ordering shared by Mobile and TV.
+ * Stable per-result taxonomy affinity ordering shared by Mobile and TV.
  *
- * Text relevance is the primary key for text searches. For Genre-only browse,
- * affinity is primary and the API's existing date order is retained for ties.
- * The score is the maximum matching Genre affinity, never a sum over tags.
+ * Text relevance is the primary key for text searches. Genre browsing uses the
+ * strongest matching affinity within the selected Genre tree; Mode browsing
+ * uses exact Mode assignments only. API order is retained for equal scores.
+ * Multiple tags never inflate a result because the strongest match is used.
  */
 internal object SearchResultRanker {
     fun <T> rank(
