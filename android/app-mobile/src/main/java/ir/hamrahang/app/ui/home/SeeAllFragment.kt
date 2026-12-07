@@ -483,7 +483,7 @@ class SeeAllFragment : Fragment(R.layout.fragment_see_all) {
     private fun onItemClick(clicked: HomeSection, index: Int) {
         val selectedCard = clicked.cards.getOrNull(index)
         if (selectedCard?.isLoadMore == true) {
-            if (searchQuery != null) {
+            if (searchQuery != null || taxonomyType != null) {
                 searchTypeForCategory(clicked.id)?.let(searchViewModel::loadMore)
             } else {
                 loadHomeMore()
