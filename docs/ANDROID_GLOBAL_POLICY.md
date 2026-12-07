@@ -982,13 +982,15 @@ This section defines the mobile Search input, result screen, presentation, pagin
 
 ### 34.4 Implementation ownership
 
-- Search entry and local history UI: `android/app-mobile/src/main/java/ir/hamrahang/app/ui/search/SearchFragment.kt`.
+- Search entry, local history and Genre/Mode discovery UI: `android/app-mobile/src/main/java/ir/hamrahang/app/ui/search/SearchFragment.kt` and `TaxonomyDiscoveryView.kt`.
+- Genre/Mode option identity, localized labels and stable color assignment are shared Core data; Mobile owns only its rectangular card layout and responsive 2-column portrait / 5-column landscape grid.
 - Search category mapping and the exact tab order/content styles: `android/app-mobile/src/main/java/ir/hamrahang/app/ui/search/SearchSections.kt`.
 - Shared query lifecycle, independent Content/Live requests and failures, per-type paging, stale-response protection and ID-based page merging: Core `android/core/src/main/java/ir/hamrahang/tv/data/search/SearchCoordinator.kt`.
 - Mobile ViewModel state adaptation only: `android/app-mobile/src/main/java/ir/hamrahang/app/ui/search/SearchViewModel.kt`; it must not duplicate request orchestration, pagination or merge logic.
 - All preview, category tabs, list/grid rendering, pagination item and item actions: `android/app-mobile/src/main/java/ir/hamrahang/app/ui/home/SeeAllFragment.kt`.
 - Shared mobile paging preference (default OFF; 20 cards per page): `android/app-mobile/src/main/java/ir/hamrahang/app/ui/SearchPaginationPreferences.kt` (`PaginationPreferences`).
 - Shared search DTOs, repositories and API contract remain in `:core`; do not add a second mobile-only search API or copy shared repository logic into `:app-mobile`.
+- Selecting a Genre or Mode opens this same See All screen using the existing search result tabs, pagination, list/grid controls and item actions. Pass the taxonomy kind and numeric ID; never search by the display label.
 ## 35. Remote playback: Google Cast, Hamrahang TV, and phone-local streaming
 
 This section records the remote-playback capability of the mobile app. It is the controller side; the TV receiver side is documented in section 8 of `docs/ANDROID_TV_GLOBAL_POLICY.md`. Status: implemented in source; tried only on the devices recorded in `docs/CAST_AND_REMOTE_PLAYBACK.md`, which also explains each system (Cast, Hamrahang TV, DLNA) and holds the table of tested devices with model, firmware and year. Add every newly tested device there.
@@ -1136,6 +1138,8 @@ This section records the remote-playback capability of the mobile app. It is the
 - `TaxonomyRepository.clearCache()` deletes only these three taxonomy entries. It must never clear Room content, playlists, favorites, playback history, search history, or account data. Any app-level Clear Cache action must call this method in addition to its own explicitly requested cache scope.
 - App UI locale (`fa` / `en`) and content-language preference are separate settings. Content language is a future query-ranking preference, not a strict filter: same-language content should rank earlier while other languages remain eligible. Do not send an invented API parameter until the backend contract is implemented.
 - Current endpoints: `?_qjs=gnr`, `?_qjs=mod`, and `?_qjs=lan`. Use the production API host and the existing Retrofit client.
+- Search supports optional ID-based taxonomy parameters `tax=genre|mode` and `tax_id=<positive ID>` alongside the existing `?_qjs=ep&p=search` contract. They must be supplied together. An empty `q1` is valid only when a valid taxonomy filter is present. Filtering is performed against `item2genre`, `artist2genre`, or `item2mode`; do not implement client-side title matching as a substitute.
+- Search discovery displays up to 10 active server-owned Genre cards followed by up to 10 active Mode cards. The Core palette assigns colors deterministically from the stable slug/ID, independent of server order. Mobile renders 2 columns in portrait and 5 columns in landscape; each section therefore occupies five rows or two rows respectively. Cards use Mobile-owned rectangular styling.
 - Validate Room migration 39→40 and build both `:app-mobile` and `:app-tv` after shared-code changes; do not use destructive migration.
 
 
