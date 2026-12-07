@@ -56,23 +56,23 @@ internal object TaxonomyLocalProfile {
             val key = mediaId.toString()
             val (directGenres, directModes) = when (type) {
                 ContentType.SONG.value ->
-                    database.songDao().get(key)?.let { SongEntityMapper.jsonToMeta(it.meta) }
+                    database.songDao().get(key)?.let { runCatching { SongEntityMapper.jsonToMeta(it.meta) }.getOrNull() }
                         .asTaxonomyTags()
                 ContentType.PODCAST.value ->
-                    database.podcastDao().get(key)?.let { PodcastEntityMapper.jsonToMeta(it.meta) }
+                    database.podcastDao().get(key)?.let { runCatching { PodcastEntityMapper.jsonToMeta(it.meta) }.getOrNull() }
                         .asTaxonomyTags()
                 ContentType.MUSICVIDEO.value ->
                     database.musicVideoDao().get(key)?.let { VideoEntityMapper.jsonToMeta(it.meta) }
                         .asTaxonomyTags()
                 ContentType.VIDEO.value ->
-                    database.videoDao().get(key)?.let { VideoEntityMapper.jsonToMeta(it.meta) }
+                    database.videoDao().get(key)?.let { runCatching { VideoEntityMapper.jsonToMeta(it.meta) }.getOrNull() }
                         .asTaxonomyTags()
                 ContentType.ALBUM.value ->
-                    database.albumDao().get(key)?.let { AlbumEntityMapper.jsonToMeta(it.meta) }
+                    database.albumDao().get(key)?.let { runCatching { AlbumEntityMapper.jsonToMeta(it.meta) }.getOrNull() }
                         .asTaxonomyTags()
                 ContentType.ARTIST.value -> {
                     val meta: ArtistMeta? = database.artistDao().get(key)?.let {
-                        ArtistEntityMapper.jsonToMeta(it.meta)
+                        runCatching { ArtistEntityMapper.jsonToMeta(it.meta) }.getOrNull()
                     }
                     (meta?.gnr.orEmpty() to meta?.mod.orEmpty())
                 }
