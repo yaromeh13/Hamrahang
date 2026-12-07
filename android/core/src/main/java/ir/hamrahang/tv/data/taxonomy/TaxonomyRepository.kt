@@ -47,7 +47,8 @@ object TaxonomyRepository {
     ): Pair<List<TaxonomyOption>, List<TaxonomyOption>> {
         val genres = options(GENRE, language)
         val modes = options(MODE, language)
-        val profile = if (AuthSessionStore.isLoggedIn(context)) {
+        val loggedIn = AuthSessionStore.isLoggedIn(context)
+        val profile = if (loggedIn) {
             val token = AuthSessionStore.accessToken(context)
             if (token.isNullOrBlank()) null else runCatching {
                 ApiClient.api.favoriteAccountAction(
@@ -64,11 +65,14 @@ object TaxonomyRepository {
                 id to value
             }.toMap()
 
+        // Guests are personalized entirely on-device. Never upload local
+        // Favorite/History IDs or use the account endpoint for a guest profile.
+        val local = if (loggedIn) null else TaxonomyLocalProfile.load(genres)
         val genreSignals = TaxonomyDiscoverySignals(
-            personalAffinity = scores(profile?.genre_affinity)
+            personalAffinity = if (loggedIn) scores(profile?.genre_affinity) else local?.genres.orEmpty()
         )
         val modeSignals = TaxonomyDiscoverySignals(
-            personalAffinity = scores(profile?.mode_affinity)
+            personalAffinity = if (loggedIn) scores(profile?.mode_affinity) else local?.modes.orEmpty()
         )
         return TaxonomyDiscoveryRanker.rank(genres, language, genreSignals) to
             TaxonomyDiscoveryRanker.rank(modes, language, modeSignals)
