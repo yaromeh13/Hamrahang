@@ -4018,15 +4018,25 @@ $stmt->execute();*/
             $data = [];
             if ($realId > 0) {
                 $read = $conn->prepare("SELECT data FROM {$table} WHERE {$idCol} = ? LIMIT 1");
-                if ($read) {
-                    $read->bind_param('i', $realId);
-                    $read->execute();
-                    $oldRow = $read->get_result()->fetch_assoc();
+                if (!$read) {
+                    echo json_encode(['error' => 'db_error', 'detail' => $conn->error]);
+                    exit();
+                }
+                $read->bind_param('i', $realId);
+                if (!$read->execute()) {
                     $read->close();
-                    if ($oldRow && !empty($oldRow['data'])) {
-                        $oldData = json_decode((string)$oldRow['data'], true);
-                        if (is_array($oldData)) $data = $oldData;
-                    }
+                    echo json_encode(['error' => 'db_error']);
+                    exit();
+                }
+                $oldRow = $read->get_result()->fetch_assoc();
+                $read->close();
+                if (!$oldRow) {
+                    echo json_encode(['error' => 'not_found']);
+                    exit();
+                }
+                if (!empty($oldRow['data'])) {
+                    $oldData = json_decode((string)$oldRow['data'], true);
+                    if (is_array($oldData)) $data = $oldData;
                 }
             }
 
