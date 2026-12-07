@@ -1173,8 +1173,8 @@ This section records the remote-playback capability of the mobile app. It is the
 
 ### 37.4 Shared Genre discovery and ranking contract
 
-- The canonical algorithm, account-History signal, global baseline, app-Locale tie-breaker, administrator pinning and Genre result-ranking behavior are defined in [Web App Policy — Genre Discovery and Search Ranking](webapp_policy.md#genre-discovery-and-search-ranking). This policy is the source of truth; Android policies must reference it rather than duplicate its formula.
+- The canonical algorithm, combined Favorites + History affinity, global baseline, app-Locale tie-breaker, administrator pinning and Genre/Mode result-ranking behavior are defined in [Web App Policy — Genre Discovery and Search Ranking](webapp_policy.md#genre-discovery-and-search-ranking). This policy is the source of truth; Android policies must reference it rather than duplicate its formula.
 - Mobile and TV share ranking implementation in Core. Keep UI rendering app-specific, but do not implement separate ranking rules in either app.
-- The account's existing History is the personalization source. Do not add open-event tracking, playback-duration telemetry or a separate Android-only preference profile.
+- Personalization uses the active profile's existing Favorites and History. For signed-in accounts, preserve the existing account sync; for guests, use the existing local Room profile. Do not add open-event tracking, playback-duration telemetry or a separate Android-only preference profile.
 - Genre selection includes recursive descendants in one Search result flow. No family/subgenre navigation UI is permitted. Mode remains flat.
 - The current Search card layout, D-pad behavior, focus handling and per-section 10-card limit remain app-specific and must be preserved.
