@@ -3,6 +3,7 @@ package ir.hamrahang.app.ui.search
 import android.content.Context
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
+import android.view.LayoutInflater
 import android.view.View
 import android.widget.GridLayout
 import android.widget.LinearLayout
@@ -28,14 +29,12 @@ class TaxonomyDiscoveryView(
 
     private fun addSection(titleRes: Int, type: String, items: List<TaxonomyOption>, columns: Int) {
         if (items.isEmpty()) return
-        addView(TextView(context).apply {
-            text = context.getString(titleRes)
-            setTextColor(0xFFFFFFFF.toInt())
-            textSize = 17f
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding((4 * density).toInt(), (12 * density).toInt(), 0, (6 * density).toInt())
-        }, LayoutParams(LayoutParams.MATCH_PARENT, (38 * density).toInt()))
+        // Reuse the exact title typography used by category headers in Search's All tab.
+        val header = LayoutInflater.from(context)
+            .inflate(ir.hamrahang.app.R.layout.view_search_section_title, this, false) as TextView
+        header.text = context.getString(titleRes)
+        header.setPadding((10 * density).toInt(), (12 * density).toInt(), 0, (6 * density).toInt())
+        addView(header, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
 
         val grid = GridLayout(context).apply {
             columnCount = columns
