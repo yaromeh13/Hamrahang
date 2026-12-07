@@ -12766,7 +12766,7 @@ $lan = property_exists($JSD, 'lan') ? strtolower(trim((string)$JSD->lan)) : '';
     // -------------------------------------------------------------------------
     // Request:
     //   _qjs=ep&p=search&q1={query}&t={type}&page={number}
-    //   Optional taxonomy filter: tax=genre|mode&tax_id={positive database ID}.
+    //   Optional taxonomy filter: tax=genre|mode&tax_id={positive database ID}; Genre may add tax_scope=tree.
     //   Both taxonomy parameters are required together; q1 may be empty only with this filter.
     //
     // Types:
@@ -12819,10 +12819,53 @@ $lan = property_exists($JSD, 'lan') ? strtolower(trim((string)$JSD->lan)) : '';
         $q = trim((string)$Q1);
         $taxonomyType = isset($_REQUEST['tax']) ? strtolower(trim((string)$_REQUEST['tax'])) : '';
         $taxonomyId = isset($_REQUEST['tax_id']) ? (int)$_REQUEST['tax_id'] : 0;
+        $taxonomyScope = isset($_REQUEST['tax_scope']) ? strtolower(trim((string)$_REQUEST['tax_scope'])) : '';
         $hasTaxonomyFilter = ($taxonomyType !== '' || $taxonomyId > 0);
         if ($hasTaxonomyFilter && (!in_array($taxonomyType, ['genre', 'mode'], true) || $taxonomyId <= 0)) {
             echo json_encode(['error' => 'invalid_taxonomy_filter'], JSON_UNESCAPED_UNICODE);
             exit();
+        }
+        if ($taxonomyScope !== '' && ($taxonomyScope !== 'tree' || $taxonomyType !== 'genre' || !$hasTaxonomyFilter)) {
+            echo json_encode(['error' => 'invalid_taxonomy_scope'], JSON_UNESCAPED_UNICODE);
+            exit();
+        }
+
+        // Resolve the selected Genre and every recursive active descendant once.
+        // Legacy requests without tax_scope keep the previous direct-ID behavior.
+        $taxonomyGenreIds = [$taxonomyId];
+        if ($hasTaxonomyFilter && $taxonomyType === 'genre' && $taxonomyScope === 'tree') {
+            $parentsByGenre = [];
+            $genreResult = $conn->query("SELECT id_genre, data FROM genre WHERE genre_act != 0");
+            if ($genreResult) {
+                while ($genreRow = $genreResult->fetch_assoc()) {
+                    $genreId = (int)$genreRow['id_genre'];
+                    $genreData = json_decode((string)($genreRow['data'] ?? ''), true);
+                    $parents = $genreData['gnr']['parent'] ?? [];
+                    if (!is_array($parents)) $parents = [];
+                    $parentsByGenre[$genreId] = array_values(array_unique(array_filter(
+                        array_map('intval', $parents),
+                        function ($parentId) { return $parentId > 0; }
+                    )));
+                }
+            }
+
+            $visited = [$taxonomyId => true];
+            $frontier = [$taxonomyId];
+            while (!empty($frontier)) {
+                $next = [];
+                foreach ($parentsByGenre as $candidateId => $parentIds) {
+                    if (isset($visited[$candidateId])) continue;
+                    foreach ($parentIds as $parentId) {
+                        if (in_array($parentId, $frontier, true)) {
+                            $visited[$candidateId] = true;
+                            $next[] = $candidateId;
+                            break;
+                        }
+                    }
+                }
+                $frontier = $next;
+            }
+            $taxonomyGenreIds = array_map('intval', array_keys($visited));
         }
         $page = isset($_REQUEST['page']) ? (int)$_REQUEST['page'] : 1;
         $page = max(1, min($page, 100000));
@@ -12886,21 +12929,24 @@ $lan = property_exists($JSD, 'lan') ? strtolower(trim((string)$JSD->lan)) : '';
         $likeFull = '%' . $like . '%';
         $likeStart = $like . '%';
 
-        // Taxonomy filtering is always ID-based. Genre uses item2genre for
+        // Taxonomy filtering is always ID-based. Genre tree scope expands the selected ID recursively. Genre uses item2genre for
         // media records and artist2genre for artists; Mode uses item2mode.
-        $taxonomyRelation = function ($itemType, $idColumn, $tableName) use ($taxonomyType, $taxonomyId, $hasTaxonomyFilter) {
+        $taxonomyRelation = function ($itemType, $idColumn, $tableName) use ($taxonomyType, $taxonomyId, $taxonomyGenreIds, $hasTaxonomyFilter) {
             if (!$hasTaxonomyFilter) return '1=1';
+            $relationIds = ($taxonomyType === 'genre')
+                ? implode(',', array_map('intval', $taxonomyGenreIds))
+                : (string)(int)$taxonomyId;
             if ($taxonomyType === 'genre' && (int)$itemType === 5) {
                 return 'EXISTS (SELECT 1 FROM artist2genre tax_rel'
                     . ' WHERE tax_rel.id_artist = ' . $tableName . '.' . $idColumn
-                    . ' AND tax_rel.id_genre = ' . (int)$taxonomyId . ')';
+                    . ' AND tax_rel.id_genre IN (' . $relationIds . '))';
             }
             $relationTable = ($taxonomyType === 'genre') ? 'item2genre' : 'item2mode';
             $relationColumn = ($taxonomyType === 'genre') ? 'id_genre' : 'id_mode';
             return 'EXISTS (SELECT 1 FROM ' . $relationTable . ' tax_rel'
                 . ' WHERE tax_rel.item_type = ' . (int)$itemType
                 . ' AND tax_rel.item_id = ' . $tableName . '.' . $idColumn
-                . ' AND tax_rel.' . $relationColumn . ' = ' . (int)$taxonomyId . ')';
+                . ' AND tax_rel.' . $relationColumn . ' IN (' . $relationIds . '))';
         };
         $artistTaxSql = $taxonomyRelation(5, 'id_artist', 'artist');
         $albumTaxSql = $taxonomyRelation(4, 'id_album', 'album');
