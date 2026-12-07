@@ -52,6 +52,7 @@ class SearchCoordinator(
     private var currentTaxonomyId: Int? = null
     private var currentGenreBranchIds: Set<Int> = emptySet()
     private var currentGenreAffinity: Map<Int, Double> = emptyMap()
+    private var currentAuthorization: String? = null
     private var generation = 0
     private var contentJob: Job? = null
     private var liveJob: Job? = null
@@ -60,7 +61,8 @@ class SearchCoordinator(
     fun search(
         query: String,
         genreOptions: List<TaxonomyOption> = emptyList(),
-        genreAffinity: Map<Int, Double> = emptyMap()
+        genreAffinity: Map<Int, Double> = emptyMap(),
+        authorization: String? = null
     ) {
         val term = query.trim()
         if (term.isEmpty()) {
@@ -71,6 +73,7 @@ class SearchCoordinator(
 
         currentGenreBranchIds = genreOptions.mapTo(mutableSetOf(), TaxonomyOption::id)
         currentGenreAffinity = genreAffinity
+        currentAuthorization = authorization
         startSearch(term, null, null)
     }
 
@@ -79,7 +82,8 @@ class SearchCoordinator(
         type: String,
         id: Int,
         genreOptions: List<TaxonomyOption> = emptyList(),
-        genreAffinity: Map<Int, Double> = emptyMap()
+        genreAffinity: Map<Int, Double> = emptyMap(),
+        authorization: String? = null
     ) {
         require(type == "genre" || type == "mode") { "Unsupported taxonomy type: $type" }
         require(id > 0) { "Taxonomy ID must be positive" }
@@ -88,6 +92,7 @@ class SearchCoordinator(
             (TaxonomyRelations.descendantsOf(genreOptions, id).map(TaxonomyOption::id) + id).toSet()
         } else emptySet()
         currentGenreAffinity = if (type == "genre") genreAffinity else emptyMap()
+        currentAuthorization = authorization
         startSearch("", type, id)
     }
 
@@ -129,6 +134,7 @@ class SearchCoordinator(
         currentTaxonomyId = null
         currentGenreBranchIds = emptySet()
         currentGenreAffinity = emptyMap()
+        currentAuthorization = null
         mutableState.value = SearchCoordinatorState()
     }
 
@@ -151,7 +157,7 @@ class SearchCoordinator(
             try {
                 if (type == LIVE_TYPE) {
                     val response = liveRepository.searchPage(
-                        term, page, currentTaxonomyType, currentTaxonomyId
+                        term, page, currentTaxonomyType, currentTaxonomyId, currentAuthorization
                     )
                     if (!isCurrent(term, token)) return@launch
                     mutableState.update { current ->
@@ -163,7 +169,7 @@ class SearchCoordinator(
                     }
                 } else {
                     val response = searchRepository.search(
-                        term, type, page, currentTaxonomyType, currentTaxonomyId
+                        term, type, page, currentTaxonomyType, currentTaxonomyId, currentAuthorization
                     ).search
                     if (!isCurrent(term, token)) return@launch
                     val pagination = response.pagination?.get(type)
@@ -200,7 +206,8 @@ class SearchCoordinator(
                 val response = searchRepository.search(
                     query = query,
                     taxonomyType = currentTaxonomyType,
-                    taxonomyId = currentTaxonomyId
+                    taxonomyId = currentTaxonomyId,
+                    authorization = currentAuthorization
                 ).search
                 if (!isCurrent(query, token)) return@launch
                 mutableState.update { current ->
@@ -231,7 +238,7 @@ class SearchCoordinator(
         liveJob = scope.launch {
             try {
                 val response = liveRepository.searchPage(
-                    query, SearchApiContract.FIRST_PAGE, currentTaxonomyType, currentTaxonomyId
+                    query, SearchApiContract.FIRST_PAGE, currentTaxonomyType, currentTaxonomyId, currentAuthorization
                 )
                 if (!isCurrent(query, token)) return@launch
                 mutableState.update { current ->
