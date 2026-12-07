@@ -1144,3 +1144,10 @@ This section records the remote-playback capability of the mobile app. It is the
 
 
 - The explicit local cleanup action is `TaxonomyRepository.clearCacheAndRefresh()`: it clears only the three taxonomy rows and immediately refetches them. Mobile exposes it in the existing More → Clear options surface; TV exposes it as `clean_taxonomy` in Settings → General. It must not be combined with history, favorites, playlist, or content deletion.
+
+
+### 37.1 Mobile Search discovery while typing
+
+- The mobile Search screen remains the Genre/Mode discovery surface while the user types. Typing must not hide, collapse, or replace either taxonomy section; the sections remain visible until the user submits a text query or selects a taxonomy option and navigates to its results screen.
+- Typing filters only the locally stored search-history terms and the related history presentation (header, list, and empty-history hint). It does not execute a search request or change the current Search destination.
+- Pressing Back may dismiss the keyboard while retaining the typed text in the Search input. This existing behavior must remain intact; it must not be coupled to hiding or restoring taxonomy sections.
