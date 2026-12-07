@@ -52,6 +52,7 @@ object TaxonomyRepository {
     ): Pair<List<TaxonomyOption>, List<TaxonomyOption>> {
         val genres = options(GENRE, language)
         val modes = options(MODE, language)
+        val loggedIn = AuthSessionStore.isLoggedIn(context)
         val profile = loadProfileAffinity(context, genres)
         val genreSignals = TaxonomyDiscoverySignals(personalAffinity = profile.genres)
         val modeSignals = TaxonomyDiscoverySignals(personalAffinity = profile.modes)
