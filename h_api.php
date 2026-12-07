@@ -10292,10 +10292,13 @@ $lan = property_exists($JSD, 'lan') ? strtolower(trim((string)$JSD->lan)) : '';
         if (!empty($artist_data->ins)) $meta['ins'] = $artist_data->ins;
         if (!empty($artist_data->tlg)) $meta['tlg'] = $artist_data->tlg;
 
-        // legacy comma-list until artist2genre is fully used
-        if (!empty($artist_data->gnr)) {
-            $meta['gnr'] = array_map('intval', explode(',', (string)$artist_data->gnr));
-        }
+        // Canonical taxonomy IDs for local profile caching.
+        $artistGenres = LoadArtistGenres((int)$row_artist['id_artist']);
+        $artistModes = LoadItemModes(ContentTypeToInt('artist'), (int)$row_artist['id_artist']);
+        $meta['gnr'] = array_map(function ($g) { return (int)$g['id']; }, $artistGenres);
+        $meta['mod'] = array_map(function ($m) { return (int)$m['id']; }, $artistModes);
+        if ($artistGenres) $artist['genres'] = $artistGenres;
+        if ($artistModes) $artist['modes'] = $artistModes;
 
         if (!empty($meta)) {
             $artist['meta'] = $meta;
