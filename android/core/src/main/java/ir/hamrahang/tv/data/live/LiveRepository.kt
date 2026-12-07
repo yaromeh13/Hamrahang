@@ -31,7 +31,8 @@ class LiveRepository {
         query: String,
         page: Int = SearchApiContract.FIRST_PAGE,
         taxonomyType: String? = null,
-        taxonomyId: Int? = null
+        taxonomyId: Int? = null,
+        authorization: String? = null
     ): LiveSearchPage {
         val term = query.trim()
         if (term.isEmpty() && taxonomyId == null) return LiveSearchPage(emptyList(), false)
@@ -41,7 +42,8 @@ class LiveRepository {
             pageNumber = page,
             taxonomyType = taxonomyType,
             taxonomyId = taxonomyId,
-            taxonomyScope = if (taxonomyType == "genre") "tree" else null
+            taxonomyScope = if (taxonomyType == "genre") "tree" else null,
+            authorization = authorization
         )
         val cards = response.search.lives.orEmpty()
         val now = System.currentTimeMillis()
