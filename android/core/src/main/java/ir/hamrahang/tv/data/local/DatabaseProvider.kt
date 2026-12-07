@@ -360,6 +360,28 @@ object DatabaseProvider {
         }
     }
 
+    /**
+     * Version 41 aligns stored numeric content types with the canonical API IDs.
+     * Previous Room IDs used MUSICVIDEO=1/PODCAST=2 and ARTIST=4/ALBUM=5.
+     */
+    private val MIGRATION_40_41 = object : Migration(40, 41) {
+        override fun migrate(database: SupportSQLiteDatabase) {
+            listOf("favorites", "playback_history").forEach { table ->
+                database.execSQL("""
+                    UPDATE $table
+                    SET type = CASE type
+                        WHEN 1 THEN 2
+                        WHEN 2 THEN 1
+                        WHEN 4 THEN 5
+                        WHEN 5 THEN 4
+                        ELSE type
+                    END
+                    WHERE type IN (1, 2, 4, 5)
+                """.trimIndent())
+            }
+        }
+    }
+
     fun init(context: Context) {
         db = Room.databaseBuilder(
             context.applicationContext,
@@ -378,7 +400,8 @@ object DatabaseProvider {
                 MIGRATION_36_37,
                 MIGRATION_37_38,
                 MIGRATION_38_39,
-                MIGRATION_39_40
+                MIGRATION_39_40,
+                MIGRATION_40_41
             )
             // Never erase a user's offline library to recover from an unknown schema.
             // Missing migration paths now fail visibly instead of silently deleting data.
