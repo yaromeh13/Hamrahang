@@ -281,9 +281,7 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
         viewLifecycleOwner.lifecycleScope.launch {
             val language = resources.configuration.locale?.language ?: "en"
             val loaded = withContext(Dispatchers.IO) {
-                val genres = TaxonomyRepository.options(TaxonomyRepository.GENRE, language)
-                val modes = TaxonomyRepository.options(TaxonomyRepository.MODE, language)
-                genres to modes
+                TaxonomyRepository.discovery(language, requireContext())
             }
             taxonomyGenres = loaded.first
             taxonomyModes = loaded.second
