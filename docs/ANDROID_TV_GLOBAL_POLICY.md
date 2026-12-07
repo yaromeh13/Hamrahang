@@ -1435,4 +1435,11 @@ Acceptance:
 
 - Follow section 37.3 of `docs/ANDROID_GLOBAL_POLICY.md` for the shared Core Genre graph and language metadata contract.
 - TV must use `TaxonomyRelations` from Core for parent/child and family queries. Do not add a TV-owned Genre hierarchy or hardcoded ID mapping.
-- This Core data change does not alter the current idle Search discovery layout, its 10-card limit per section, D-pad behavior, focus handling or result navigation. Any future family-navigation UI must be specified separately and retain TV-specific focus and scrolling rules.
+- Genre/Mode card inclusion, administrator priority, global baseline, Locale tie-breaker and account-History personalization follow [Web App Policy — Genre Discovery and Search Ranking](webapp_policy.md#genre-discovery-and-search-ranking), with shared Android ranking owned by Core. Preserve the current TV card layout, 10-card limit per section, D-pad behavior, focus handling and scrolling. A selected Genre searches its recursive descendants in one result flow; do not introduce family or subgenre navigation UI.
+
+
+## Android TV — Shared Genre discovery ranking
+
+- The canonical reason and priority for Genre/Mode Discover cards, including global popularity, Locale tie-breaking, administrator pinning and account-History personalization, are defined in [Web App Policy — Genre Discovery and Search Ranking](webapp_policy.md#genre-discovery-and-search-ranking).
+- TV uses the shared Core ranking output; it must not calculate a TV-specific recommendation score or maintain a TV-only Genre list.
+- Keep the existing 10-card limit per section, TV-owned rectangular cards, D-pad focus and scroll behavior. No family/subgenre browser is added. Selecting a Genre includes all recursive descendants in the same Search results flow.
