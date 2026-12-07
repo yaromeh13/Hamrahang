@@ -39,6 +39,7 @@ class SearchViewModel : ViewModel() {
     val state: StateFlow<SearchState> = mutableState.asStateFlow()
 
     private var query: String? = null
+    private var requestGeneration = 0
 
     init {
         viewModelScope.launch {
@@ -64,9 +65,11 @@ class SearchViewModel : ViewModel() {
         val term = value.trim()
         if (term.isEmpty() || query == term) return
         query = term
+        val request = ++requestGeneration
         val appContext = context.applicationContext
         viewModelScope.launch {
             val token = if (AuthSessionStore.isLoggedIn(appContext)) AuthSessionStore.accessToken(appContext) else null
+            if (request != requestGeneration) return@launch
             if (!token.isNullOrBlank()) {
                 // The authenticated Search API ranks against the same account profile.
                 coordinator.search(term, authorization = "Bearer $token")
@@ -75,6 +78,7 @@ class SearchViewModel : ViewModel() {
                 val profile = withContext(Dispatchers.IO) {
                     TaxonomyRepository.profileAffinity(appContext, language)
                 }
+                if (request != requestGeneration) return@launch
                 coordinator.search(term, profile.genreOptions, profile.genres)
             }
         }
@@ -84,9 +88,11 @@ class SearchViewModel : ViewModel() {
     /** Opens the existing See All result flow for a selected Genre or Mode. */
     fun startTaxonomy(type: String, id: Int, context: Context) {
         query = null
+        val request = ++requestGeneration
         val appContext = context.applicationContext
         viewModelScope.launch {
             val token = if (AuthSessionStore.isLoggedIn(appContext)) AuthSessionStore.accessToken(appContext) else null
+            if (request != requestGeneration) return@launch
             if (!token.isNullOrBlank()) {
                 coordinator.searchTaxonomy(type, id, authorization = "Bearer $token")
             } else {
@@ -94,6 +100,7 @@ class SearchViewModel : ViewModel() {
                 val profile = withContext(Dispatchers.IO) {
                     TaxonomyRepository.profileAffinity(appContext, language)
                 }
+                if (request != requestGeneration) return@launch
                 coordinator.searchTaxonomy(type, id, profile.genreOptions, profile.genres)
             }
         }
@@ -104,6 +111,7 @@ class SearchViewModel : ViewModel() {
     fun loadMore(type: String) = coordinator.loadMore(type)
 
     fun reset() {
+        requestGeneration++
         query = null
         coordinator.reset()
     }
