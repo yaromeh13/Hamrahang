@@ -525,26 +525,44 @@ This section is the canonical product and data contract for Genre discovery rank
 - Full administrators (act 9+) manage this flag and priority in the CDN Admin SPA index.php → Taxonomy. The same editor owns translated names, Genre language scope and Genre parent IDs. Saving any one of these fields must merge only the fields owned by the editor and preserve all other keys in data.
 - Priority is an explicit administrator override, not a popularity score. It must not be inferred from slug, display name, database insertion order or a client-side hardcoded list.
 
-### Automatic ranking for a new account / no History
+### Automatic ranking and user personalization
 
-After manually pinned entries, automatic Genre candidates are ranked in this order:
+After manually pinned entries, automatic Genre and Mode candidates use the following shared personalization model.
 
-1. **General global popularity:** choose Genres with broad, worldwide relevance to the platform. This is a general platform-wide signal, not a rolling 30/90-day window or a fixed calendar interval. Do not make the baseline depend on an arbitrary number of recent days.
-2. **App interface Locale:** use the active app UI locale as a secondary ranking signal. It is not the user's content-language preference and must not exclude other Genres or media.
-3. **Genre diversity:** avoid filling the 10 slots with near-duplicates when similarly ranked alternatives provide broader coverage.
+#### Sources of user interest
 
-The automatic Mode section follows the same admin-priority-first and global-candidate principle, but Mode remains a flat taxonomy and has no Genre parent/child inheritance.
+- Personalization uses **both the user's active Favorites and existing playback History**. History alone is not a complete interest profile.
+- For authenticated users, use the account's existing `user_favorites` and `user_history` data. For signed-out users, use the active local profile already maintained by the client (`ha_profile` in Web App and the existing local Room profile on Android). Do not create a parallel preference store.
+- Existing account synchronization remains authoritative for signed-in cross-client continuity. Local guest data remains device-local until the existing sign-in synchronization flow merges it; never mix data belonging to different accounts.
+- Favorites are explicit, persistent positive signals: an item contributes while it remains favorited, without an artificial time decay. Removing it removes that contribution.
+- History is an implicit consumption signal. Use the existing retained History only; do not introduce open-event telemetry, play-duration tracking, consumption-duration events, pause, buffering, playback-progress or a new interaction-history system.
 
-### Account History and personalized Genre ranking
+#### Mapping saved and played items to taxonomy
 
-- The authenticated account's existing History is the sole personalization input and source of truth. Use the existing account History flow and item metadata; do not introduce a separate open-event telemetry stream, play-duration tracking, consumption-duration events, or a new interaction-history system for Genre ranking.
-- Derive a user's Genre affinity only from the Genre assignments of items present in that account's retained History. Sort History newest-first and let r(i) be an item's zero-based position in that order. Its recency weight is w(i) = 1 / log2(2 + r(i)); do not add play-duration, pause, buffering, playback-progress or open-event weights.
-- For a target Genre g and a History item's assigned Genre set G(i), define relation(g, x) = 1 when g=x, λ^d when g is an ancestor of x at graph distance d, and 0 otherwise. Use λ = 0.5 as the initial fixed attenuation factor; siblings and unrelated Genres always contribute 0. The item's contribution is w(i) × max(relation(g, x)) over x in G(i), preventing multi-genre items from being counted repeatedly. Affinity(g,u) is the sum of those contributions across the account's History.
-- The affinity profile is account-scoped so the same user's recommendations are consistent across signed-in clients. It is derived from History; do not create a second independently editable user preference profile that can drift from History.
-- Directly consumed Genres receive the strongest affinity. Affinity may propagate upward from a child Genre to its declared parents with attenuation. It must never propagate sideways to sibling Genres. data.gnr.parent is semantic containment, not similarity or recommendation equivalence.
-- For a new account with no History, rank automatic candidates lexicographically by (general global popularity, app interface Locale match, diversity, stable taxonomy ID). For an account with History, rank them by (Affinity, general global popularity, app interface Locale match, diversity, stable taxonomy ID). Administrator-pinned entries always precede these automatic candidates. This is an explicit priority order, not a weighted sum with arbitrary coefficients.
-- The personalized Genre Discover list can replace automatic global candidates with specific child Genres that match the account History (for example, Persian Pop). Keep the 10-card limit. Use a stability threshold / hysteresis so a small History change does not constantly reorder the visible cards.
-- Genre personalization affects discovery ordering and result ranking; it does not hide other active Genres or media. Empty data.lan means no explicit Genre language scope. Locale is a ranking signal, not a strict content filter.
+- Derive Genre affinity from the Genre assignments of every supported favorited or historically played item. Use `item2genre` for media entities and `artist2genre` for Artists. Include other supported favorite types when they have valid taxonomy relations; do not silently restrict Favorites to playable types.
+- Derive Mode affinity from the corresponding `item2mode` assignments. Mode remains flat and has no parent/child inheritance.
+- For a target Genre `g` and an item's assigned Genre set `G(i)`, define `relation(g, x) = 1` when `g=x`, `λ^d` when `g` is an ancestor of `x` at graph distance `d`, and `0` otherwise. Use `λ = 0.5` as the initial fixed attenuation factor. Siblings and unrelated Genres always contribute 0.
+- For a target Mode, relation is 1 only for an exact assigned Mode and 0 otherwise.
+- Each item contributes only its strongest applicable relation across its assigned taxonomy terms (`max(relation)`), never the sum. This prevents multi-tag items from gaining artificial weight.
+
+#### Combined Favorites + History affinity
+
+- Each distinct active Favorite item contributes `1 × max(relation)` to its target taxonomy affinity. Favorites have no recency decay; they remain signals until removed.
+- Sort the user's retained History newest-first. Let `r(i)` be an item's zero-based position in that order. Its History weight is `w(i) = 1 / log2(2 + r(i))`. Each History item contributes `w(i) × max(relation)`.
+- The combined affinity is the sum of the Favorite contribution and History contribution for that taxonomy candidate. If the same item is both favorited and present in History, both contributions count: saving an item explicitly and consuming it are distinct positive signals.
+- Do not multiply by playback duration, play count, pause, buffering, progress or open events. The existing History's latest timestamp/rank is the only recency input.
+- The resulting profile is scoped to the active account (or the signed-out local profile). Derive it from these existing sources; do not create a second independently editable affinity profile that can drift from Favorites or History.
+
+#### Automatic candidate order
+
+- If the active profile has neither Favorites nor History, use cold-start ordering: (general global popularity, app interface Locale match, diversity, stable taxonomy ID).
+- If either source contains usable data, order automatic Genre and Mode candidates lexicographically by (combined Favorites + History affinity, general global popularity, app interface Locale match, diversity, stable taxonomy ID). Candidates with no personal affinity remain eligible and fall back to the global signals.
+- General global popularity means broad platform-wide relevance, not a rolling 30/90-day window or a fixed calendar interval. Do not make the baseline depend on an arbitrary number of recent days.
+- App interface Locale is a secondary ranking signal, not the user's content-language preference and not a filter.
+- Genre diversity avoids filling the 10 slots with near-duplicates when similarly ranked alternatives provide broader coverage. Apply only after affinity, global popularity and Locale have been compared.
+- Manual administrator pins always precede automatic candidates and retain their existing priority ordering. The automatic ranking fills the remaining slots up to 10 independently for Genre and Mode. Do not treat administrator priority as a popularity or personalization score.
+- A personalized Genre Discover list may surface specific child Genres that match Favorites or History (for example, Persian Pop). Keep the 10-card limit. Use a stability threshold / hysteresis so small profile changes do not constantly reorder visible cards.
+- Personalization changes ordering, not eligibility: it must not hide other active Genres, Modes or matching media. Empty `data.lan` means no explicit Genre language scope.
 
 ### Genre Search scope and result ranking
 
