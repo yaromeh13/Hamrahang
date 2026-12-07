@@ -22,8 +22,8 @@ object TaxonomyDiscoveryRanker {
      *
      * Automatic candidates use the canonical lexicographic order:
      * personal affinity, all-time popularity, interface locale, stable ID.
-     * Genre automatic candidates are then diversified to at most three cards
-     * per top-level Genre branch. Previous automatic ordering is retained
+     * The final Genre section is limited to three cards per top-level branch,
+     * including manual pins. Previous automatic ordering is retained
      * unless a candidate's first differing numeric signal is at least 10%
      * stronger than the item it would pass.
      *
@@ -49,7 +49,7 @@ object TaxonomyDiscoveryRanker {
             .filterNot(TaxonomyOption::discoveryEnabled)
             .sortedWith(automaticComparator(interfaceLocale, signals))
 
-        val stable = applyHysteresis(automatic, previousOrder, signals, interfaceLocale)
+        val stable = applyHysteresis(automatic, previousOrder, signals)
         val ordered = pinned + stable
         return if (diversifyGenreBranches) {
             applyGenreBranchLimit(ordered, unique)
@@ -87,8 +87,7 @@ object TaxonomyDiscoveryRanker {
     private fun applyHysteresis(
         baseline: List<TaxonomyOption>,
         previousOrder: List<Int>,
-        signals: TaxonomyDiscoverySignals,
-        locale: String
+        signals: TaxonomyDiscoverySignals
     ): List<TaxonomyOption> {
         if (baseline.isEmpty() || previousOrder.isEmpty()) return baseline
         val byId = baseline.associateBy(TaxonomyOption::id)
