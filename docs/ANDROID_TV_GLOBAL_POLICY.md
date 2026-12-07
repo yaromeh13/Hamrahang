@@ -1443,6 +1443,7 @@ Acceptance:
 
 - The canonical reason and priority for Genre/Mode Discover cards, including global popularity, Locale tie-breaking, administrator pinning and combined Favorites + History personalization, are defined in [Web App Policy — Genre Discovery and Search Ranking](webapp_policy.md#genre-discovery-and-search-ranking).
 - TV uses the shared Core ranking output; it must not calculate a TV-specific recommendation score or maintain a TV-only Genre list.
+- Search loads both ordered sections through `TaxonomyRepository.discovery()`; authenticated affinity and global popularity are resolved in Core/Backend. Signed-out local profile ranking follows the Android Global Policy and must not be replaced by TV-specific logic.
 - Keep the existing 10-card limit per section, TV-owned rectangular cards, D-pad focus and scroll behavior. No family/subgenre browser is added. Selecting a Genre includes all recursive descendants in the same Search results flow.
 
 
