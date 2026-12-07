@@ -1151,3 +1151,10 @@ This section records the remote-playback capability of the mobile app. It is the
 - The mobile Search screen remains the Genre/Mode discovery surface while the user types. Typing must not hide, collapse, or replace either taxonomy section; the sections remain visible until the user submits a text query or selects a taxonomy option and navigates to its results screen.
 - Typing filters only the locally stored search-history terms and the related history presentation (header, list, and empty-history hint). It does not execute a search request or change the current Search destination.
 - Pressing Back may dismiss the keyboard while retaining the typed text in the Search input. This existing behavior must remain intact; it must not be coupled to hiding or restoring taxonomy sections.
+
+
+### 37.2 Shared mobile Search section-title presentation
+
+- Search discovery section titles (Genre and Mode) must use the same typography component as the category headers shown in the Search results All tab. The shared view is `android/app-mobile/src/main/res/layout/view_search_section_title.xml`; both `item_search_category.xml` and `TaxonomyDiscoveryView` must consume it rather than defining separate title typography.
+- Keep the title text appearance theme-driven through `?attr/textAppearanceTitleMedium` and bold, so both surfaces remain visually consistent when the app theme changes. Do not hardcode a separate text size or color for taxonomy section titles.
+- This shared title component applies to Search's All-tab category headers and the Search discovery Genre/Mode headers. It does not redefine the distinct Home feed section-header style.
