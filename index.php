@@ -2368,10 +2368,10 @@ function namesAltFromItem(item) {
   return '';
 }
 
-function toRows(table, items) {
+function toRows(table, items, forcedType) {
   if (!Array.isArray(items)) return [];
   return items.map(item => ({
-    type  : inferType(table, item),
+    type  : forcedType || inferType(table, item),
     media_type: table === 'live' && String(item.media_type || '').toLowerCase() === 'video' ? 'video' : (table === 'live' ? 'audio' : ''),
     table : table,
     id    : Number(item.id) || 0,
@@ -2414,8 +2414,10 @@ async function searchByText(query, type) {
   const rows = [].concat(
     toRows('artist',   box.artists),
     toRows('album',    box.albums),
-    toRows('song',     box.songs),
-    toRows('video',    box.videos),
+    toRows('song',     box.songs,       'song'),
+    toRows('song',     box.podcasts,    'podcast'),
+    toRows('video',    box.videos,      'video'),
+    toRows('video',    box.musicvideos, 'musicvideo'),
     toRows('live',     box.lives),
     toRows('playlist', box.playlists)
   );
