@@ -41,6 +41,8 @@
     <string name="Live_tv">تلویزیون زنده</string>
     <string name="More">بیشتر</string>
     <string name="dialog_cancel">لغو</string>
+    <string name="Genres">ژانرها</string>
+    <string name="Modes">مودها</string>
     <string name="search_history_clear_all">پاک کردن همه</string>
     <string name="search_history_clear_confirm">همهٔ جستجوهای اخیر پاک شود؟</string>
 </resources>
