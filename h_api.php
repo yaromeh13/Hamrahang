@@ -10370,13 +10370,11 @@ $lan = property_exists($JSD, 'lan') ? strtolower(trim((string)$JSD->lan)) : '';
         if (function_exists('LoadArtistGenres')) {
             $genres = LoadArtistGenres((int)$row_artist["id_artist"]);
             $modes = LoadItemModes(ContentTypeToInt('artist'), (int)$row_artist["id_artist"]);
-            if ($genres) {
-                $A["genres"] = $genres;
-                $A["meta"]["gnr"] = array_map(function ($g) {
-                    return (int)$g["id"];
-                }, $genres);
-            }
+            $A["meta"]["gnr"] = array_map(function ($g) {
+                return (int)$g["id"];
+            }, $genres);
             $A["meta"]["mod"] = array_map(function ($m) { return (int)$m["id"]; }, $modes);
+            if ($genres) $A["genres"] = $genres;
             if ($modes) $A["modes"] = $modes;
         }
     
