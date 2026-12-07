@@ -2,6 +2,21 @@
 
 An open-source music and media streaming platform that runs across the web, smart TVs, and Android devices. Discover and stream online music and video, play media stored on your device, or send playback to a compatible TV or media receiver.
 
+
+## Project Philosophy
+
+**Old devices are not dead. Give them a new purpose.**
+
+Hamrahang is built around the idea that useful hardware should not become disposable just because newer platforms have arrived. The project aims to keep older devices useful by adapting the software to their real capabilities—not by assuming every device can run a modern app or browser.
+
+This principle has two important expressions:
+
+- **Web TV:** The interface is deliberately engineered to run on older Smart TV browsers and low-powered hardware. Compatibility, simple rendering, modest resource use, and dependable remote-control navigation take priority over adopting modern JavaScript or CSS features. Modern browsers may receive enhancements, but those enhancements must not become requirements for the core experience.
+- **DLNA / UPnP:** Existing network-capable televisions, Blu-ray/DVD players, satellite receivers, and audio equipment can continue serving a purpose as media renderers, without requiring a new streaming box or a modern app on the receiving device.
+
+The goal is not to make every old device behave like the newest one. It is to respect what each device can do and make the best practical use of it. New features and architectural decisions should preserve this principle wherever the target platform requires it.
+
+
 ## Features
 
 - 🎵 **Online music and media streaming**: discover, search, and play available music, podcasts, videos, music videos, and live streams.
