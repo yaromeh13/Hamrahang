@@ -12942,7 +12942,9 @@ $lan = property_exists($JSD, 'lan') ? strtolower(trim((string)$JSD->lan)) : '';
         // are never sent to this endpoint. Each result uses the strongest
         // affinity among its matching Genre assignments.
         $searchGenreAffinity = [];
-        if ($hasTaxonomyFilter && $taxonomyType === 'genre' && $callerId > 0) {
+        $searchRankGenreIds = $taxonomyGenreIds;
+        $needsGenrePersonalization = ($q !== '') || ($hasTaxonomyFilter && $taxonomyType === 'genre');
+        if ($needsGenrePersonalization && $callerId > 0) {
             $searchGenreParents = [];
             $searchActiveGenres = [];
             $searchGenreResult = $conn->query("SELECT id_genre, data, genre_act FROM genre");
@@ -12958,6 +12960,10 @@ $lan = property_exists($JSD, 'lan') ? strtolower(trim((string)$JSD->lan)) : '';
                         function ($parentId) { return $parentId > 0; }
                     )));
                 }
+            }
+
+            if (!$hasTaxonomyFilter || $taxonomyType !== 'genre') {
+                $searchRankGenreIds = array_map('intval', array_keys($searchActiveGenres));
             }
 
             $favoriteGenreStmt = $conn->prepare("
@@ -13062,7 +13068,7 @@ $lan = property_exists($JSD, 'lan') ? strtolower(trim((string)$JSD->lan)) : '';
         }
 
         $buildSearchOrderBy = function ($nameColumn, $itemType, $tableName, $idColumn, $dateColumn = null)
-            use ($q, $like, $likeStart, $hasTaxonomyFilter, $taxonomyType, $taxonomyGenreIds, $searchGenreAffinity) {
+            use ($q, $like, $likeStart, $taxonomyType, $searchRankGenreIds, $searchGenreAffinity) {
                 $parts = [];
                 if ($q !== '') {
                     $parts[] = "CASE
@@ -13072,9 +13078,9 @@ $lan = property_exists($JSD, 'lan') ? strtolower(trim((string)$JSD->lan)) : '';
                     END";
                 }
 
-                if ($hasTaxonomyFilter && $taxonomyType === 'genre' && !empty($searchGenreAffinity)) {
+                if (($taxonomyType === 'genre' || $q !== '') && !empty($searchGenreAffinity)) {
                     $relationIds = array_values(array_intersect(
-                        array_map('intval', $taxonomyGenreIds),
+                        array_map('intval', $searchRankGenreIds),
                         array_map('intval', array_keys($searchGenreAffinity))
                     ));
                     if (!empty($relationIds)) {
