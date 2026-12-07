@@ -2,6 +2,8 @@ package ir.hamrahang.tv.data.search
 
 import ir.hamrahang.tv.data.live.LiveItem
 import ir.hamrahang.tv.data.live.LiveRepository
+import ir.hamrahang.tv.data.taxonomy.TaxonomyOption
+import ir.hamrahang.tv.data.taxonomy.TaxonomyRelations
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.CoroutineScope
@@ -48,6 +50,8 @@ class SearchCoordinator(
     private var currentQuery: String? = null
     private var currentTaxonomyType: String? = null
     private var currentTaxonomyId: Int? = null
+    private var currentGenreBranchIds: Set<Int> = emptySet()
+    private var currentGenreAffinity: Map<Int, Double> = emptyMap()
     private var generation = 0
     private var contentJob: Job? = null
     private var liveJob: Job? = null
@@ -61,14 +65,25 @@ class SearchCoordinator(
         }
         if (currentQuery == term) return
 
+        currentGenreBranchIds = emptySet()
+        currentGenreAffinity = emptyMap()
         startSearch(term, null, null)
     }
 
     /** Search all content assigned to one server-owned Genre or Mode ID. */
-    fun searchTaxonomy(type: String, id: Int) {
+    fun searchTaxonomy(
+        type: String,
+        id: Int,
+        genreOptions: List<TaxonomyOption> = emptyList(),
+        genreAffinity: Map<Int, Double> = emptyMap()
+    ) {
         require(type == "genre" || type == "mode") { "Unsupported taxonomy type: $type" }
         require(id > 0) { "Taxonomy ID must be positive" }
         if (currentQuery == "" && currentTaxonomyType == type && currentTaxonomyId == id) return
+        currentGenreBranchIds = if (type == "genre") {
+            (TaxonomyRelations.descendantsOf(genreOptions, id).map(TaxonomyOption::id) + id).toSet()
+        } else emptySet()
+        currentGenreAffinity = if (type == "genre") genreAffinity else emptyMap()
         startSearch("", type, id)
     }
 
@@ -108,6 +123,8 @@ class SearchCoordinator(
         currentQuery = null
         currentTaxonomyType = null
         currentTaxonomyId = null
+        currentGenreBranchIds = emptySet()
+        currentGenreAffinity = emptyMap()
         mutableState.value = SearchCoordinatorState()
     }
 
@@ -135,7 +152,7 @@ class SearchCoordinator(
                     if (!isCurrent(term, token)) return@launch
                     mutableState.update { current ->
                         current.copy(
-                            lives = appendUnique(current.lives, response.items) { it.id },
+                            lives = rankLives(appendUnique(current.lives, response.items) { it.id }),
                             hasMore = current.hasMore + (type to response.hasMore),
                             nextPage = current.nextPage + (type to (page + 1))
                         )
@@ -185,7 +202,7 @@ class SearchCoordinator(
                 mutableState.update { current ->
                     val pagination = response.pagination.orEmpty()
                     current.copy(
-                        content = response,
+                        content = rankSearchData(response),
                         hasMore = current.hasMore + pagination.mapValues { it.value.has_more },
                         nextPage = current.nextPage + pagination.mapValues { it.value.page + 1 }
                     )
@@ -215,7 +232,7 @@ class SearchCoordinator(
                 if (!isCurrent(query, token)) return@launch
                 mutableState.update { current ->
                     current.copy(
-                        lives = response.items,
+                        lives = rankLives(response.items),
                         hasMore = current.hasMore + (LIVE_TYPE to response.hasMore),
                         nextPage = current.nextPage + (LIVE_TYPE to (SearchApiContract.FIRST_PAGE + 1))
                     )
@@ -246,9 +263,48 @@ class SearchCoordinator(
         pageJobs.clear()
     }
 
+    /** Personalize only Genre-tree browsing; text-query relevance remains server-ranked. */
+    private fun rankSearchData(data: SearchDto): SearchDto {
+        if (currentTaxonomyType != "genre" || currentGenreAffinity.isEmpty() || currentGenreBranchIds.isEmpty()) {
+            return data
+        }
+        return data.copy(
+            artists = rankByGenre(data.artists) { it.meta?.gnr },
+            albums = rankByGenre(data.albums) { it.meta?.gnr },
+            songs = rankByGenre(data.songs) { it.meta?.gnr },
+            musicvideos = rankByGenre(data.musicvideos) { it.meta?.gnr },
+            podcasts = rankByGenre(data.podcasts) { it.meta?.gnr },
+            videos = rankByGenre(data.videos) { it.meta?.gnr },
+            lives = rankByGenre(data.lives) { it.meta?.gnr }
+        )
+    }
+
+    private fun rankLives(items: List<LiveItem>): List<LiveItem> {
+        if (currentTaxonomyType != "genre" || currentGenreAffinity.isEmpty() || currentGenreBranchIds.isEmpty()) {
+            return items
+        }
+        return rankByGenre(items) { it.meta?.gnr }
+    }
+
+    private fun <T> rankByGenre(items: List<T>?, tags: (T) -> List<Int>?): List<T>? {
+        if (items == null || items.size < 2) return items
+        return items.withIndex()
+            .sortedWith(
+                compareByDescending<IndexedValue<T>> { entry ->
+                    tags(entry.value).orEmpty()
+                        .asSequence()
+                        .filter(currentGenreBranchIds::contains)
+                        .mapNotNull(currentGenreAffinity::get)
+                        .filter { it.isFinite() && it >= 0.0 }
+                        .maxOrNull() ?: 0.0
+                }.thenBy { it.index }
+            )
+            .map { it.value }
+    }
+
     private fun mergeSearchData(old: SearchDto?, page: SearchDto): SearchDto {
         val current = old ?: SearchDto()
-        return current.copy(
+        return rankSearchData(current.copy(
             artists = appendUnique(current.artists, page.artists) { it.id },
             albums = appendUnique(current.albums, page.albums) { it.id },
             songs = appendUnique(current.songs, page.songs) { it.id },
@@ -260,7 +316,7 @@ class SearchCoordinator(
                 it.get("id")?.takeUnless { value -> value.isJsonNull }?.asString
             },
             pagination = current.pagination.orEmpty() + page.pagination.orEmpty()
-        )
+        ))
     }
 
     private fun <T> appendUnique(
