@@ -136,13 +136,12 @@ open class SearchFragment : Fragment(R.layout.fragment_search) {
         val columns = if (resources.configuration.orientation ==
             android.content.res.Configuration.ORIENTATION_LANDSCAPE) 5 else 2
         taxonomyView?.render(taxonomyGenres, taxonomyModes, columns)
-        taxonomyView?.isVisible = searchInput?.text.isNullOrEmpty()
     }
 
     private fun renderHistory() {
         val context = context ?: return
         val typed = searchInput?.text?.toString()?.trim().orEmpty()
-        taxonomyView?.isVisible = typed.isEmpty()
+        // Typing filters history only; taxonomy remains visible until a query is submitted.
         val items = SearchHistoryStore.list(context)
             .filter { it.contains(typed, ignoreCase = true) }
         adapter?.submit(items)
