@@ -702,6 +702,35 @@
     if ($QJS == 'gnr') {
         header('Content-Type: application/json; charset=utf-8');
         $list = [];
+        // Aggregate existing all-time play counters through the canonical
+        // Genre relations. No per-user data or new telemetry is introduced.
+        $popularityByGenre = [];
+        $popSql = "
+            SELECT id_taxonomy, SUM(plays) AS popularity
+            FROM (
+                SELECT rel.id_genre AS id_taxonomy, COALESCE(s.song_ply, 0) AS plays
+                FROM item2genre rel
+                JOIN song s ON s.id_song = rel.item_id
+                WHERE rel.item_type IN (0, 1) AND s.song_act != 0
+                UNION ALL
+                SELECT rel.id_genre AS id_taxonomy, COALESCE(v.video_ply, 0) AS plays
+                FROM item2genre rel
+                JOIN video v ON v.id_video = rel.item_id
+                WHERE rel.item_type IN (2, 3) AND v.video_act != 0
+                UNION ALL
+                SELECT rel.id_genre AS id_taxonomy, COALESCE(l.live_ply, 0) AS plays
+                FROM item2genre rel
+                JOIN live l ON l.id_live = rel.item_id
+                WHERE rel.item_type = 7 AND l.live_act != 0
+            ) popularity_rows
+            GROUP BY id_taxonomy
+        ";
+        $popResult = $conn->query($popSql);
+        if ($popResult) {
+            while ($popRow = $popResult->fetch_assoc()) {
+                $popularityByGenre[(int)$popRow['id_taxonomy']] = (int)$popRow['popularity'];
+            }
+        }
         $sql = "
             SELECT id_genre, slug, name, data
             FROM genre
@@ -711,10 +740,12 @@
         $result = $conn->query($sql);
         if ($result) {
             while ($row = $result->fetch_assoc()) {
+                $genreId = (int)$row['id_genre'];
                 $item = [
-                    'id'   => (int)$row['id_genre'],
+                    'id'   => $genreId,
                     'slug' => $row['slug'],
                     'name' => $row['name'],
+                    'popularity' => $popularityByGenre[$genreId] ?? 0,
                 ];
                 if ($row['data'] !== null && $row['data'] !== '') {
                     $decoded = json_decode($row['data'], true);
@@ -737,6 +768,34 @@
     if ($QJS === 'mod') {
         header('Content-Type: application/json; charset=utf-8');
         $list = [];
+        // Mode popularity uses the same platform-wide play counters as Genre.
+        $popularityByMode = [];
+        $popSql = "
+            SELECT id_taxonomy, SUM(plays) AS popularity
+            FROM (
+                SELECT rel.id_mode AS id_taxonomy, COALESCE(s.song_ply, 0) AS plays
+                FROM item2mode rel
+                JOIN song s ON s.id_song = rel.item_id
+                WHERE rel.item_type IN (0, 1) AND s.song_act != 0
+                UNION ALL
+                SELECT rel.id_mode AS id_taxonomy, COALESCE(v.video_ply, 0) AS plays
+                FROM item2mode rel
+                JOIN video v ON v.id_video = rel.item_id
+                WHERE rel.item_type IN (2, 3) AND v.video_act != 0
+                UNION ALL
+                SELECT rel.id_mode AS id_taxonomy, COALESCE(l.live_ply, 0) AS plays
+                FROM item2mode rel
+                JOIN live l ON l.id_live = rel.item_id
+                WHERE rel.item_type = 7 AND l.live_act != 0
+            ) popularity_rows
+            GROUP BY id_taxonomy
+        ";
+        $popResult = $conn->query($popSql);
+        if ($popResult) {
+            while ($popRow = $popResult->fetch_assoc()) {
+                $popularityByMode[(int)$popRow['id_taxonomy']] = (int)$popRow['popularity'];
+            }
+        }
         $sql = "
             SELECT id_mode, slug, name, data
             FROM mode
@@ -746,10 +805,12 @@
         $result = $conn->query($sql);
         if ($result) {
             while ($row = $result->fetch_assoc()) {
+                $modeId = (int)$row['id_mode'];
                 $item = [
-                    'id'   => (int)$row['id_mode'],
+                    'id'   => $modeId,
                     'slug' => $row['slug'],
                     'name' => $row['name'],
+                    'popularity' => $popularityByMode[$modeId] ?? 0,
                 ];
                 if ($row['data'] !== null && $row['data'] !== '') {
                     $decoded = json_decode($row['data'], true);
