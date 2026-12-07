@@ -24,6 +24,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import ir.hamrahang.tv.data.taxonomy.TaxonomyRepository
+import ir.hamrahang.tv.data.auth.AuthSessionStore
 
 /** TV-specific mapping and StateFlow adapter over the shared Core coordinator. */
 class SearchViewModel : ViewModel() {
@@ -64,16 +65,33 @@ class SearchViewModel : ViewModel() {
         }
     }
 
-    fun search(query: String) = coordinator.search(query)
+    fun search(query: String, context: Context) {
+        val appContext = context.applicationContext
+        viewModelScope.launch {
+            if (AuthSessionStore.isLoggedIn(appContext)) {
+                coordinator.search(query)
+            } else {
+                val language = appContext.resources.configuration.locale?.language ?: "en"
+                val profile = withContext(Dispatchers.IO) {
+                    TaxonomyRepository.profileAffinity(appContext, language)
+                }
+                coordinator.search(query, profile.genreOptions, profile.genres)
+            }
+        }
+    }
 
     fun searchTaxonomy(type: String, id: Int, context: Context) {
         val appContext = context.applicationContext
         viewModelScope.launch {
-            val language = appContext.resources.configuration.locale?.language ?: "en"
-            val profile = withContext(Dispatchers.IO) {
-                TaxonomyRepository.profileAffinity(appContext, language)
+            if (AuthSessionStore.isLoggedIn(appContext)) {
+                coordinator.searchTaxonomy(type, id)
+            } else {
+                val language = appContext.resources.configuration.locale?.language ?: "en"
+                val profile = withContext(Dispatchers.IO) {
+                    TaxonomyRepository.profileAffinity(appContext, language)
+                }
+                coordinator.searchTaxonomy(type, id, profile.genreOptions, profile.genres)
             }
-            coordinator.searchTaxonomy(type, id, profile.genreOptions, profile.genres)
         }
     }
 
