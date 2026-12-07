@@ -13071,8 +13071,87 @@ $lan = property_exists($JSD, 'lan') ? strtolower(trim((string)$JSD->lan)) : '';
             if ($historyGenreStmt) $historyGenreStmt->close();
         }
 
+        // Mode affinity is direct-only: each Favorite contributes 1 and each
+        // History item contributes the same newest-first logarithmic weight.
+        // It is used only when browsing a selected Mode; text relevance remains first.
+        $searchModeAffinity = [];
+        $searchRankModeIds = ($hasTaxonomyFilter && $taxonomyType === 'mode') ? [(int)$taxonomyId] : [];
+        $needsModePersonalization = ($hasTaxonomyFilter && $taxonomyType === 'mode');
+        if ($needsModePersonalization && $callerId > 0) {
+            $favoriteModeStmt = $conn->prepare("
+                SELECT f.item_type, f.item_id, rel.id_mode
+                FROM user_favorites f
+                JOIN item2mode rel
+                  ON rel.item_type = f.item_type AND rel.item_id = f.item_id
+                JOIN mode m ON m.id_mode = rel.id_mode AND m.mode_act != 0
+                WHERE f.id_user = ?
+            ");
+            $historyModeStmt = $conn->prepare("
+                SELECT h.item_type, h.item_id, rel.id_mode
+                FROM user_history h
+                JOIN item2mode rel
+                  ON rel.item_type = h.item_type AND rel.item_id = h.item_id
+                JOIN mode m ON m.id_mode = rel.id_mode AND m.mode_act != 0
+                WHERE h.id_user = ? AND h.item_type IN (0, 1, 2, 3)
+            ");
+            $modeHistoryOrderStmt = $conn->prepare("
+                SELECT item_type, item_id
+                FROM user_history
+                WHERE id_user = ?
+                ORDER BY played_at DESC, item_type ASC, item_id ASC
+            ");
+
+            if ($favoriteModeStmt && $historyModeStmt && $modeHistoryOrderStmt) {
+                $favoriteModeStmt->bind_param('i', $callerId);
+                $historyModeStmt->bind_param('i', $callerId);
+                $modeHistoryOrderStmt->bind_param('i', $callerId);
+                $modeQueriesOk = $favoriteModeStmt->execute()
+                    && $historyModeStmt->execute()
+                    && $modeHistoryOrderStmt->execute();
+
+                if ($modeQueriesOk) {
+                    $groupModeTags = function ($result) {
+                        $grouped = [];
+                        if ($result) {
+                            while ($row = $result->fetch_assoc()) {
+                                $key = (int)$row['item_type'] . ':' . (int)$row['item_id'];
+                                $grouped[$key][] = (int)$row['id_mode'];
+                            }
+                        }
+                        return $grouped;
+                    };
+                    $favoriteModeTags = $groupModeTags($favoriteModeStmt->get_result());
+                    $historyModeTags = $groupModeTags($historyModeStmt->get_result());
+
+                    foreach ($favoriteModeTags as $assignedIds) {
+                        foreach (array_unique($assignedIds) as $modeId) {
+                            $searchModeAffinity[$modeId] = ($searchModeAffinity[$modeId] ?? 0.0) + 1.0;
+                        }
+                    }
+
+                    $historyRows = [];
+                    $historyResult = $modeHistoryOrderStmt->get_result();
+                    while ($historyResult && ($historyRow = $historyResult->fetch_assoc())) {
+                        $historyRows[] = $historyRow;
+                    }
+                    foreach ($historyRows as $rank => $historyRow) {
+                        $key = (int)$historyRow['item_type'] . ':' . (int)$historyRow['item_id'];
+                        if (!isset($historyModeTags[$key])) continue;
+                        $weight = 1.0 / log(2.0 + $rank, 2.0);
+                        foreach (array_unique($historyModeTags[$key]) as $modeId) {
+                            $searchModeAffinity[$modeId] = ($searchModeAffinity[$modeId] ?? 0.0) + $weight;
+                        }
+                    }
+                }
+            }
+
+            if ($favoriteModeStmt) $favoriteModeStmt->close();
+            if ($historyModeStmt) $historyModeStmt->close();
+            if ($modeHistoryOrderStmt) $modeHistoryOrderStmt->close();
+        }
+
         $buildSearchOrderBy = function ($nameColumn, $itemType, $tableName, $idColumn, $dateColumn = null)
-            use ($q, $like, $likeStart, $taxonomyType, $searchRankGenreIds, $searchGenreAffinity) {
+            use ($q, $like, $likeStart, $taxonomyType, $searchRankGenreIds, $searchGenreAffinity, $searchRankModeIds, $searchModeAffinity) {
                 $parts = [];
                 if ($q !== '') {
                     $parts[] = "CASE
@@ -13080,6 +13159,26 @@ $lan = property_exists($JSD, 'lan') ? strtolower(trim((string)$JSD->lan)) : '';
                         WHEN LOWER($nameColumn) LIKE LOWER('$likeStart') THEN 2
                         ELSE 3
                     END";
+                }
+
+                if ($taxonomyType === 'mode' && !empty($searchModeAffinity)) {
+                    $relationIds = array_values(array_intersect(
+                        array_map('intval', $searchRankModeIds),
+                        array_map('intval', array_keys($searchModeAffinity))
+                    ));
+                    if (!empty($relationIds)) {
+                        $caseParts = [];
+                        foreach ($relationIds as $modeId) {
+                            $score = (float)$searchModeAffinity[$modeId];
+                            $caseParts[] = "WHEN $modeId THEN " . number_format($score, 15, '.', '');
+                        }
+                        $caseSql = 'CASE tax_rank.id_mode ' . implode(' ', $caseParts) . ' ELSE 0 END';
+                        $parts[] = "(SELECT COALESCE(MAX($caseSql), 0)
+                            FROM item2mode tax_rank
+                            WHERE tax_rank.item_type = " . (int)$itemType . "
+                              AND tax_rank.item_id = $tableName.$idColumn
+                              AND tax_rank.id_mode IN (" . implode(',', $relationIds) . ")) DESC";
+                    }
                 }
 
                 if (($taxonomyType === 'genre' || $q !== '') && !empty($searchGenreAffinity)) {
