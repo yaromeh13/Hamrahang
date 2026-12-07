@@ -1,5 +1,9 @@
 package ir.hamrahang.tv.data.taxonomy
 
+import android.content.Context
+import ir.hamrahang.tv.data.auth.AuthSessionStore
+import ir.hamrahang.tv.data.favorite.UacAction
+import ir.hamrahang.tv.data.favorite.UacRequest
 import ir.hamrahang.tv.data.local.DatabaseProvider
 import ir.hamrahang.tv.data.local.entity.TaxonomyCacheEntity
 import ir.hamrahang.tv.network.ApiClient
@@ -29,6 +33,45 @@ object TaxonomyRepository {
         if (current.isNotEmpty()) return TaxonomyDiscoveryRanker.rank(current, language)
         refreshOne(key, System.currentTimeMillis())
         return TaxonomyDiscoveryRanker.rank(parseTaxonomyOptions(cached(key), language), language)
+    }
+
+    /**
+     * Loads both taxonomy sections and applies the same account profile to the
+     * Core ranker. Signed-out devices currently use the global baseline; guest
+     * Room affinity is added separately once all local item-type taxonomy
+     * relations (including Mode) are available in the local cache.
+     */
+    suspend fun discovery(
+        language: String,
+        context: Context
+    ): Pair<List<TaxonomyOption>, List<TaxonomyOption>> {
+        val genres = options(GENRE, language)
+        val modes = options(MODE, language)
+        val profile = if (AuthSessionStore.isLoggedIn(context)) {
+            val token = AuthSessionStore.accessToken(context)
+            if (token.isNullOrBlank()) null else runCatching {
+                ApiClient.api.favoriteAccountAction(
+                    authorization = "Bearer $token",
+                    body = UacRequest(UacAction(a = "get_discovery_affinity"))
+                ).takeIf { it.error == null }
+            }.getOrNull()
+        } else null
+
+        fun scores(values: Map<String, Double>?): Map<Int, Double> =
+            values.orEmpty().mapNotNull { (key, value) ->
+                val id = key.toIntOrNull()?.takeIf { it > 0 } ?: return@mapNotNull null
+                if (!value.isFinite() || value < 0.0) return@mapNotNull null
+                id to value
+            }.toMap()
+
+        val genreSignals = TaxonomyDiscoverySignals(
+            personalAffinity = scores(profile?.genre_affinity)
+        )
+        val modeSignals = TaxonomyDiscoverySignals(
+            personalAffinity = scores(profile?.mode_affinity)
+        )
+        return TaxonomyDiscoveryRanker.rank(genres, language, genreSignals) to
+            TaxonomyDiscoveryRanker.rank(modes, language, modeSignals)
     }
 
     suspend fun refreshIfExpired(now: Long = System.currentTimeMillis()) = coroutineScope {
