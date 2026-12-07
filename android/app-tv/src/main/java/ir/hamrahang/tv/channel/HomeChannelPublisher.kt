@@ -18,9 +18,10 @@ import androidx.tvprovider.media.tv.PreviewProgram
 import androidx.tvprovider.media.tv.TvContractCompat
 import ir.hamrahang.tv.R
 import ir.hamrahang.tv.data.local.ContentType
+import ir.hamrahang.tv.data.home.HomeFeedContent
+import ir.hamrahang.tv.data.home.HomeFeedRepository
 import ir.hamrahang.tv.data.musicvideo.MusicVideoRepository
 import ir.hamrahang.tv.data.song.SongRepository
-import ir.hamrahang.tv.data.video.VideoRepository
 import ir.hamrahang.tv.domain.artist.Artist
 import ir.hamrahang.tv.utils.AppState
 import kotlinx.coroutines.CoroutineScope
@@ -165,46 +166,100 @@ object HomeChannelPublisher {
             .getLong(KEY_CHANNEL_ID, -1L)
         if (channelId <= 0L) return emptyList()
 
+
         val tiles = ArrayList<Tile>()
+        val promotedEntries = runCatching {
+            HomeFeedRepository().getPromotedFeed()
+        }.getOrDefault(emptyList())
+
+        // Promoted cards keep the exact order supplied by the promoted feed.
+        promotedEntries.forEach { entry ->
+            val tile = when (val item = entry.content) {
+                is HomeFeedContent.SongItem -> Tile(
+                    id = item.value.id,
+                    type = ContentType.SONG,
+                    title = item.value.title,
+                    subtitle = credits(item.value.artists),
+                    poster = item.value.thumb,
+                    wide = false,
+                    releaseDate = item.value.meta?.rls.orEmpty()
+                )
+                is HomeFeedContent.PodcastItem -> Tile(
+                    id = item.value.id,
+                    type = ContentType.PODCAST,
+                    title = item.value.title,
+                    subtitle = credits(item.value.artists),
+                    poster = item.value.thumb,
+                    wide = false,
+                    releaseDate = item.value.meta?.rls.orEmpty()
+                )
+                is HomeFeedContent.MusicVideoItem -> Tile(
+                    id = item.value.id,
+                    type = ContentType.MUSICVIDEO,
+                    title = item.value.title,
+                    subtitle = credits(item.value.artists),
+                    poster = item.value.thumb,
+                    wide = true,
+                    releaseDate = item.value.meta?.rls.orEmpty()
+                )
+                is HomeFeedContent.VideoItem -> {
+                    if (entry.type == "musicvideo") {
+                        Tile(
+                            id = item.value.id,
+                            type = ContentType.MUSICVIDEO,
+                            title = item.value.title,
+                            subtitle = credits(item.value.artists),
+                            poster = item.value.thumb,
+                            wide = true,
+                            releaseDate = item.value.meta?.rls.orEmpty()
+                        )
+                    } else null
+                }
+                is HomeFeedContent.AlbumItem -> Tile(
+                    id = item.value.id,
+                    type = ContentType.ALBUM,
+                    title = item.value.title,
+                    subtitle = "",
+                    poster = item.value.thumb,
+                    wide = true,
+                    releaseDate = item.value.meta?.rls.orEmpty()
+                )
+                null -> null
+            }
+            if (tile != null) tiles += tile
+        }
+
+        // Latest songs and music videos share one date-sorted section after Promoted.
+        val latestTiles = ArrayList<Tile>()
         runCatching { MusicVideoRepository().getLatestMusicVideos() }
             .getOrDefault(emptyList())
             .take(8)
             .forEach { video ->
-                tiles += Tile(
+                latestTiles += Tile(
                     id = video.id,
-                    type = video.contentType,
+                    type = ContentType.MUSICVIDEO,
                     title = video.title,
                     subtitle = credits(video.artists),
                     poster = video.thumb,
-                    wide = true
+                    wide = true,
+                    releaseDate = video.meta?.rls.orEmpty()
                 )
             }
-        runCatching { VideoRepository().getLatestVideos() }
+        runCatching { SongRepository().getLatestSongs() }
             .getOrDefault(emptyList())
-            .take(6)
-            .forEach { video ->
-                tiles += Tile(
-                    id = video.id,
-                    type = ContentType.VIDEO,
-                    title = video.title,
-                    subtitle = credits(video.artists),
-                    poster = video.thumb,
-                    wide = true
-                )
-            }
-        runCatching { SongRepository().getTopSongs() }
-            .getOrDefault(emptyList())
-            .take(6)
+            .take(8)
             .forEach { song ->
-                tiles += Tile(
+                latestTiles += Tile(
                     id = song.id,
                     type = ContentType.SONG,
                     title = song.title,
                     subtitle = credits(song.artists),
                     poster = song.thumb,
-                    wide = false
+                    wide = false,
+                    releaseDate = song.meta?.rls.orEmpty()
                 )
             }
+        tiles.addAll(latestTiles.sortedByDescending { it.releaseDate })
 
         if (tiles.isEmpty()) {
             tiles += Tile(
@@ -272,6 +327,7 @@ object HomeChannelPublisher {
         val title: String,
         val subtitle: String,
         val poster: String,
-        val wide: Boolean
+        val wide: Boolean,
+        val releaseDate: String = ""
     )
 }
