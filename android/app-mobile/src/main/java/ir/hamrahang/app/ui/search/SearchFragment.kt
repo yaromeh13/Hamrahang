@@ -99,7 +99,7 @@ open class SearchFragment : Fragment(R.layout.fragment_search) {
 
     override fun onHiddenChanged(hidden: Boolean) {
         super.onHiddenChanged(hidden)
-        if (!hidden) {
+        if (!hidden && view != null) {
             renderHistory()
             loadTaxonomy()
         }
