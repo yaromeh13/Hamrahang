@@ -467,12 +467,25 @@
             if ($id > 0) $ids[] = $id;
         }
         $ids = array_values(array_unique($ids));
+
+        // Keep already-assigned inactive Modes when an item is edited. New
+        // assignments still require an active Mode from the taxonomy list.
+        $existing = [];
+        $read = $conn->prepare('SELECT id_mode FROM item2mode WHERE item_type = ? AND item_id = ?');
+        if (!$read) return false;
+        $read->bind_param('ii', $itemType, $realId);
+        if (!$read->execute()) { $read->close(); return false; }
+        $existingResult = $read->get_result();
+        while ($row = $existingResult->fetch_assoc()) $existing[] = (int)$row['id_mode'];
+        $read->close();
+
         $valid = [];
         if ($ids) {
             $in = implode(',', array_map('intval', $ids));
             $result = $conn->query("SELECT id_mode FROM mode WHERE mode_act != 0 AND id_mode IN ($in)");
             if (!$result) return false;
             while ($row = $result->fetch_assoc()) $valid[] = (int)$row['id_mode'];
+            $valid = array_values(array_unique(array_merge($valid, array_intersect($ids, $existing))));
         }
 
         $del = $conn->prepare('DELETE FROM item2mode WHERE item_type = ? AND item_id = ?');
@@ -9155,9 +9168,9 @@ $lan = property_exists($JSD, 'lan') ? strtolower(trim((string)$JSD->lan)) : '';
         if ($realId <= 0) return $out;
     
         $sql = "
-            SELECT g.id_genre, g.slug, g.name
+            SELECT g.id_genre, g.slug, g.name, g.genre_act AS act
             FROM item2genre ig
-            JOIN genre g ON g.id_genre = ig.id_genre AND g.genre_act != 0
+            JOIN genre g ON g.id_genre = ig.id_genre
             WHERE ig.item_type = $itemType AND ig.item_id = $realId
             ORDER BY g.name
         ";
@@ -9185,9 +9198,9 @@ $lan = property_exists($JSD, 'lan') ? strtolower(trim((string)$JSD->lan)) : '';
         if ($realId <= 0) return $out;
 
         $sql = "
-            SELECT m.id_mode, m.slug, m.name, m.data
+            SELECT m.id_mode, m.slug, m.name, m.data, m.mode_act AS act
             FROM item2mode im
-            JOIN mode m ON m.id_mode = im.id_mode AND m.mode_act != 0
+            JOIN mode m ON m.id_mode = im.id_mode
             WHERE im.item_type = $itemType AND im.item_id = $realId
             ORDER BY m.name
         ";
@@ -9198,6 +9211,7 @@ $lan = property_exists($JSD, 'lan') ? strtolower(trim((string)$JSD->lan)) : '';
                 'id' => (int)$row['id_mode'],
                 'slug' => $row['slug'],
                 'name' => $row['name'],
+                'active' => ((int)$row['act'] !== 0),
             ];
             $data = json_decode($row['data'] ?? '', true);
             if (!empty($data['names']) && is_array($data['names'])) {
@@ -9237,9 +9251,9 @@ $lan = property_exists($JSD, 'lan') ? strtolower(trim((string)$JSD->lan)) : '';
         if ($realArtistId <= 0) return $out;
     
         $sql = "
-            SELECT g.id_genre, g.slug, g.name, g.data
+            SELECT g.id_genre, g.slug, g.name, g.data, g.genre_act AS act
             FROM artist2genre ag
-            JOIN genre g ON g.id_genre = ag.id_genre AND g.genre_act != 0
+            JOIN genre g ON g.id_genre = ag.id_genre
             WHERE ag.id_artist = $realArtistId
             ORDER BY g.name
         ";
@@ -9251,6 +9265,7 @@ $lan = property_exists($JSD, 'lan') ? strtolower(trim((string)$JSD->lan)) : '';
                 'id'   => (int)$row['id_genre'],
                 'slug' => $row['slug'],
                 'name' => $row['name'],
+                'active' => ((int)$row['act'] !== 0),
             ];
             $data = json_decode($row['data'] ?? '', true);
             if (!empty($data['names']) && is_array($data['names'])) {
