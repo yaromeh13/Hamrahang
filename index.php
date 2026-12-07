@@ -8425,9 +8425,9 @@ async function loadTaxonomies() {
   }
 }
 
-async function refreshTaxonomyAppCache() {
+async function refreshTaxonomyBrowserCache() {
   clearTaxonomyCache();
-  await ensureTaxonomy(true);
+  return await ensureTaxonomy(true);
 }
 
 async function saveTaxonomyEntry(event) {
@@ -8469,10 +8469,11 @@ async function saveTaxonomyEntry(event) {
     });
     if (!answer || !answer.ok || !answer.saved) throw new Error(errorText(answer));
     state.taxonomy.selectedId = Number(answer.id) || 0;
-    await refreshTaxonomyAppCache();
+    const cacheOk = await refreshTaxonomyBrowserCache();
     await loadTaxonomies();
     if (state.taxonomy.selectedId) editTaxonomyEntry(state.taxonomy.selectedId);
-    taxonomyStatus((answer.created ? 'Created ' : 'Saved ') + taxonomyLabel(kind) + ' successfully. App taxonomy caches were refreshed.', 'ok');
+    taxonomyStatus((answer.created ? 'Created ' : 'Saved ') + taxonomyLabel(kind) +
+      ' successfully. ' + (cacheOk ? 'CDN admin cache refreshed.' : 'Saved, but the CDN admin cache refresh was partial; use Reload after the API is available.'), cacheOk ? 'ok' : 'warn');
   } catch (error) {
     taxonomyStatus(error.message || 'Could not save this entry.', 'error');
   } finally {
@@ -8490,9 +8491,9 @@ async function deleteTaxonomyEntry(id) {
     const answer = await request('save', null, { a: 'delete_taxonomy', kind: state.taxonomy.kind, id: Number(id) });
     if (!answer || !answer.ok || !answer.deleted) throw new Error(errorText(answer));
     if (Number(state.taxonomy.selectedId) === Number(id)) clearTaxonomyForm();
-    await refreshTaxonomyAppCache();
+    const cacheOk = await refreshTaxonomyBrowserCache();
     await loadTaxonomies();
-    taxonomyStatus('Entry deleted. App taxonomy caches were refreshed.', 'ok');
+    taxonomyStatus('Entry deleted. ' + (cacheOk ? 'CDN admin cache refreshed.' : 'The CDN admin cache refresh was partial; use Reload after the API is available.'), cacheOk ? 'ok' : 'warn');
   } catch (error) {
     taxonomyStatus(error.message || 'Could not delete this entry.', 'error');
   }
