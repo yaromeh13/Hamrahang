@@ -548,6 +548,7 @@ After manually pinned entries, automatic Genre and Mode candidates use the follo
 #### Combined Favorites + History affinity
 
 - Each distinct active Favorite item contributes `1 × max(relation)` to its target taxonomy affinity. Favorites have no recency decay; they remain signals until removed.
+- Android authenticated discovery obtains the same account-scoped combined scores from the existing `_qjs=uac` bridge using the `get_discovery_affinity` action. The action reads `user_favorites`, `user_history`, `item2genre`, `artist2genre` and `item2mode`; it does not create a second profile table. Signed-out local Room personalization remains a separate client-side source and must not be inferred from account data.
 - Sort the user's retained History newest-first. Let `r(i)` be an item's zero-based position in that order. Its History weight is `w(i) = 1 / log2(2 + r(i))`. Each History item contributes `w(i) × max(relation)`.
 - The combined affinity is the sum of the Favorite contribution and History contribution for that taxonomy candidate. If the same item is both favorited and present in History, both contributions count: saving an item explicitly and consuming it are distinct positive signals.
 - Do not multiply by playback duration, play count, pause, buffering, progress or open events. The existing History's latest timestamp/rank is the only recency input.
