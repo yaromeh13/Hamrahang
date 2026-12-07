@@ -3,6 +3,8 @@ package ir.hamrahang.tv.data.search
 /**
  * Canonical contract shared by both Android apps for the PHP Search endpoint.
  * The server returns 20 visible cards and reads one additional row only to set has_more.
+ * Authenticated requests forward the stored Bearer token so Backend can apply account Genre affinity.
+ * Guest affinity stays on-device and is applied by SearchCoordinator to loaded results only.
  */
 object SearchApiContract {
     const val ENDPOINT_PATH = "/"
