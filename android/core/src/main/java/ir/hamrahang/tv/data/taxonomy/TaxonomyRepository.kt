@@ -11,16 +11,17 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 
-/**
- * Shared server taxonomy cache for Genre, Mode and Language.
- * Each dataset has its own 30-day successful-fetch timestamp.
- */
+/** Combined active-profile affinity and the Genre graph needed to rank Search results. */
 data class TaxonomyProfileAffinity(
     val genreOptions: List<TaxonomyOption>,
     val genres: Map<Int, Double>,
     val modes: Map<Int, Double>
 )
 
+/**
+ * Shared server taxonomy cache for Genre, Mode and Language.
+ * Each dataset has its own 30-day successful-fetch timestamp.
+ */
 object TaxonomyRepository {
     const val GENRE = "genre"
     const val MODE = "mode"
