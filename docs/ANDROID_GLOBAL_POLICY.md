@@ -1158,3 +1158,14 @@ This section records the remote-playback capability of the mobile app. It is the
 - Search discovery section titles (Genre and Mode) must use the same typography component as the category headers shown in the Search results All tab. The shared view is `android/app-mobile/src/main/res/layout/view_search_section_title.xml`; both `item_search_category.xml` and `TaxonomyDiscoveryView` must consume it rather than defining separate title typography.
 - Keep the title text appearance theme-driven through `?attr/textAppearanceTitleMedium` and bold, so both surfaces remain visually consistent when the app theme changes. Do not hardcode a separate text size or color for taxonomy section titles.
 - This shared title component applies to Search's All-tab category headers and the Search discovery Genre/Mode headers. It does not redefine the distinct Home feed section-header style.
+
+### 37.3 Shared Genre relationship metadata in Core
+
+- The Core `TaxonomyOption` model is the sole Android representation of server-owned Genre/Mode options. It exposes `languageCodes` from `data.lan` and direct `parentIds` from `data.gnr.parent`; absent or empty arrays remain empty and must not be replaced with client-authored mappings.
+- Only Genre uses `data.gnr.parent`. Mode remains a separate flat taxonomy unless the server later defines an explicit Mode relationship contract.
+- `TaxonomyRelations` in `:core` is the shared source for direct parents, direct children, ancestors, descendants, complete family membership and explicit language-scope lookup. Mobile and TV must call these helpers instead of rebuilding graph traversal or maintaining local parent/child tables.
+- Parent IDs are direct semantic containment links, not similarity, popularity, recommendation weights or ranking. Multiple direct parents are supported. Unknown parent IDs are ignored when resolving objects; cycles must not cause infinite traversal.
+- `TaxonomyRelations.forLanguage` applies only explicit Genre language scope: an empty `languageCodes` list remains eligible for all languages. This helper is not a content-language preference/ranking implementation and must not be used to hide otherwise eligible media.
+- Keep the original API JSON in the existing taxonomy cache. This model extension requires no Room schema change, migration, new endpoint or API parameter.
+- Search discovery continues to show the existing top-level Genre/Mode options until a separately approved UI scenario consumes family navigation. Do not silently change card counts, ordering, Search routes or result filters as part of this Core contract.
+- After shared Core changes, build both `:app-mobile` and `:app-tv`; preserve their separate presentation and navigation policies.
