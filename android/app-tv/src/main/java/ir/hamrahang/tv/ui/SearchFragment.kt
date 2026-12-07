@@ -222,7 +222,11 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
                 searchClear.visibility = if (s.isNullOrEmpty()) View.GONE else View.VISIBLE
-                if (activeQuery == null) renderHistory()
+                if (s.isNullOrEmpty() && activeQuery != null) {
+                    resetSearch(searchInput)
+                } else if (activeQuery == null) {
+                    renderHistory()
+                }
             }
             override fun afterTextChanged(s: android.text.Editable?) = Unit
         })
@@ -263,6 +267,14 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
     override fun onHiddenChanged(hidden: Boolean) {
         super.onHiddenChanged(hidden)
         if (!hidden && isAdded && view != null) loadTaxonomy()
+    }
+
+    /** Returns Search results to the idle discovery screen before the Activity exits. */
+    fun handleBackPressed(): Boolean {
+        if (activeQuery == null) return false
+        val input = view?.findViewById<EditText>(R.id.searchInput) ?: return false
+        resetSearch(input)
+        return true
     }
 
     private fun loadTaxonomy() {
