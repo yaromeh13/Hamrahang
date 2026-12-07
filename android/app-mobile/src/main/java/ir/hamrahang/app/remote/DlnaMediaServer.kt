@@ -32,6 +32,19 @@ object DlnaMediaServer {
     private const val SSDP_ADDR = "239.255.255.250"
     private const val SERVER_HEADER = "Android/Hamrahang UPnP/1.0 Hamrahang/1"
 
+    /**
+     * Master switch for the queue ContentDirectory MediaServer.
+     *
+     * Currently **false**: kept in tree for future work, but not started from [DlnaLink].
+     * On tested TVs (TCL Android TV, Samsung), the advertised "Hamrahang Queue" server was not
+     * visible in Source / Media Share while a DLNA Play-on session was active; leaving the TV
+     * player UI to open that browser often drops the session, so the server stops with it.
+     * A durable PC-style share needs a different lifecycle and more reliable SSDP/DMS behavior.
+     * Set to true only when that discovery path is fixed. See docs/ANDROID_GLOBAL_POLICY.md §35.10
+     * and docs/CAST_AND_REMOTE_PLAYBACK.md (DLNA ContentDirectory — needs help).
+     */
+    const val ENABLED: Boolean = false
+
     private lateinit var app: Context
     private var http: ServerSocket? = null
     private var ssdp: DatagramSocket? = null
@@ -49,6 +62,10 @@ object DlnaMediaServer {
 
     @Synchronized
     fun start(hostHint: String?) {
+        if (!ENABLED) {
+            Log.i(TAG, "start skipped: ContentDirectory MediaServer disabled (ENABLED=false)")
+            return
+        }
         if (running) {
             localHost = hostHint ?: localHost
             bumpIfQueueChanged()
@@ -113,6 +130,7 @@ object DlnaMediaServer {
 
     /** Call when the phone queue may have changed so TVs that poll SystemUpdateID refresh. */
     fun bumpIfQueueChanged() {
+        if (!ENABLED || !running) return
         val keys = PlaybackManager.queueSnapshot().joinToString("|") { QueueCodec.key(it) }
         if (keys != lastQueueFingerprint) {
             lastQueueFingerprint = keys
