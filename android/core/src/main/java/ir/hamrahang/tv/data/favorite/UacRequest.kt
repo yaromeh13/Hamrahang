@@ -30,6 +30,8 @@ data class UacResponse(
     val error: String? = null,
     val favorites: Map<String, List<String>>? = null,
     val history: List<HistorySyncItem>? = null,
+    val genre_affinity: Map<String, Double>? = null,
+    val mode_affinity: Map<String, Double>? = null,
     val type: String? = null,
     val id: String? = null,
     val favorited: Boolean? = null,
