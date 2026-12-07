@@ -68,7 +68,8 @@ class SearchViewModel : ViewModel() {
         viewModelScope.launch {
             if (AuthSessionStore.isLoggedIn(appContext)) {
                 // The authenticated Search API ranks against the same account profile.
-                coordinator.search(term)
+                val authorization = AuthSessionStore.accessToken(appContext)?.let { "Bearer $it" }
+                coordinator.search(term, authorization = authorization)
             } else {
                 val language = appContext.resources.configuration.locale?.language ?: "en"
                 val profile = withContext(Dispatchers.IO) {
@@ -86,7 +87,8 @@ class SearchViewModel : ViewModel() {
         val appContext = context.applicationContext
         viewModelScope.launch {
             if (AuthSessionStore.isLoggedIn(appContext)) {
-                coordinator.searchTaxonomy(type, id)
+                val authorization = AuthSessionStore.accessToken(appContext)?.let { "Bearer $it" }
+                coordinator.searchTaxonomy(type, id, authorization = authorization)
             } else {
                 val language = appContext.resources.configuration.locale?.language ?: "en"
                 val profile = withContext(Dispatchers.IO) {
