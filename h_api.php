@@ -3998,7 +3998,7 @@ $stmt->execute();*/
             $slug = isset($JSD->slug) ? strtolower(trim((string)$JSD->slug)) : '';
             $name = isset($JSD->name) ? trim((string)$JSD->name) : '';
             $act = isset($JSD->act) ? (int)$JSD->act : 1;
-            if ($name === '' || strlen($name) > 100) {
+            if ($name === '') {
                 echo json_encode(['error' => 'invalid_name']);
                 exit();
             }
