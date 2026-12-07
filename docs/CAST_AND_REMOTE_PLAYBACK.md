@@ -97,11 +97,65 @@ A standard way for many non-Android TVs and receivers to play a URL. The phone f
 
 ### Why DLNA matters: give older devices a new purpose
 
-DLNA is not only a fallback for devices that lack modern casting features; it is a practical way to keep capable older hardware useful. If a TV or media player cannot run Google Cast and cannot install the Hamrahang TV app, it may still be able to receive media from the Android phone through DLNA. The receiver does not need Android, Google Play services, a Hamrahang account, or a modern app platform. It only needs to expose a compatible DLNA / UPnP **MediaRenderer** on the same home network, and to support the media format being sent.
+**Old devices are not dead. Give them a new purpose.**
 
-This can be particularly useful with older network-enabled DVD and Blu-ray players. For example, the **LG BP440** is an older Blu-ray player with wired Ethernet and DLNA (DMP/DMR) support. Even though models like this may no longer be in production and can seem obsolete beside today's smart TVs and streaming boxes, they can still play supported files shared by a phone over the local network. In the tested BP440 setup, phone-local playback works, although seeking is unavailable and each newly sent file starts from the beginning; see the device-specific test notes below.
+DLNA is more than a compatibility fallback. It is a way to get useful life out of network-capable equipment that may be too old to run modern apps. A television, DVD/Blu-ray player, satellite receiver, or audio component does not need Android, Google Play services, a Hamrahang account, or an app store to receive media. It needs to expose a compatible DLNA / UPnP **MediaRenderer**, be reachable on the same local network as the phone, and support the media format being sent.
 
-A wired Ethernet port is a convenient way to connect older equipment that has no Wi-Fi, but Ethernet is not mandatory if the receiver has working Wi-Fi. The essential requirement is network connectivity: connect the phone and receiver to the same home LAN (and provide internet access too when you want the receiver to fetch an online stream). Before replacing or discarding an older player, check its specifications or menus for **DLNA**, **UPnP AV**, **MediaRenderer**, or **SmartShare** support. A compatible old player can still serve as a useful bridge between your phone and a TV or audio system.
+That means the receiving device can be old, have a very simple interface, and never have had a Hamrahang app. The Android phone supplies the media and acts as the remote control; the receiver does the actual playback. In many setups the old player is already connected to the television or amplifier, so DLNA can reuse the whole chain rather than requiring a new streaming box.
+
+#### Real-life scenarios
+
+**1. Play phone media on a television using an older DVD or Blu-ray player**
+
+Imagine a television that has no Google Cast, no modern app platform, or no way to install Hamrahang TV. It may still be connected to a network-enabled DVD or Blu-ray player. If that player supports DLNA MediaRenderer, the phone can send a supported song or video to the player, and the player outputs the picture or sound through its existing HDMI or audio connection to the TV or sound system.
+
+The **LG BP440** is a concrete example. It is an older Blu-ray player with wired Ethernet and DLNA (DMP/DMR) support. In the Hamrahang test, it plays phone-local files over DLNA. There are important limitations: seeking was unavailable, and every newly sent file starts from the beginning. This is still useful playback, but it is not equivalent to a modern full-featured streaming box. See the device-specific test notes below.
+
+**2. Listen through speakers you already own**
+
+A compatible network audio receiver or media player connected to an amplifier or speaker system can play supported music selected in Hamrahang on the phone. This can be a practical way to hear music through larger or better speakers instead of the phone's small speaker, while keeping the phone as the controller.
+
+This is not the same as Bluetooth audio output. With Bluetooth, the phone normally sends its live audio output to a paired speaker. With DLNA, Hamrahang sends a media resource (such as a file URL) and playback instructions to the network receiver; the receiver fetches and plays that media itself. Therefore DLNA does **not** automatically transmit every sound made by the phone, such as notification sounds, audio from unrelated apps, or arbitrary system audio. The receiver must also support the media type and URL it is asked to play.
+
+**3. Reuse compatible equipment in a car**
+
+Some car multimedia systems, aftermarket head units, or network-connected media receivers may support DLNA. If such a receiver can join the same local network as the phone and exposes a compatible MediaRenderer, it may be possible to send supported music from Hamrahang to the car's audio system. This is a device-specific possibility, not a promise that ordinary car stereos or Android Auto systems support DLNA. A typical Bluetooth-only car stereo is not a DLNA renderer.
+
+For a car setup, the phone and receiver need a shared network connection. Depending on the equipment, that might be the car's Wi-Fi network or a phone hotspot that the receiver can join. Check the receiver's actual DLNA / UPnP support and network options first. Set up playback before driving and use the controls safely; the feature is not a reason to interact with the phone while driving.
+
+**4. Share a video without mirroring the phone screen**
+
+When a compatible DLNA player is connected to a television, Hamrahang can send a supported video for the player to fetch and play on the TV. This is media playback, not screen mirroring: the TV does not show the phone's home screen, app interface, games, camera view, or arbitrary content from other apps. Only the selected media item is sent.
+
+#### What you need
+
+- A phone running the Hamrahang Android app with DLNA / Play on support.
+- A receiver that exposes a compatible DLNA / UPnP **MediaRenderer** and its `AVTransport` service. A device that only acts as a DLNA MediaServer / DMP may be able to browse media but is not necessarily a target the phone can control as a renderer.
+- The phone and receiver connected to the same local network. Wi-Fi and wired Ethernet can work together on the same LAN; they do not both have to use Wi-Fi.
+- DLNA / media sharing enabled in the receiver's settings, if the device has an enable/disable option.
+- A media format and URL the receiver can play. A file playing from USB does not guarantee that the same file will play over DLNA.
+
+Ethernet is useful for older equipment that has no Wi-Fi, but it is not mandatory when the receiver has working Wi-Fi. For online media, the receiver—not the phone—fetches the stream URL, so the receiver also needs internet access and must be able to reach that URL. For phone-local files, the phone serves the file over the local network; the phone must remain powered, connected, and running the playback service while the receiver reads it.
+
+#### How to try it
+
+1. Look in the receiver's manual, network menu, or product specifications for **DLNA**, **UPnP AV**, **MediaRenderer**, or **SmartShare**. The word “DLNA” alone is not enough to prove that a device supports the renderer/control role required here.
+2. Connect the phone and receiver to the same home network. If the receiver uses Ethernet and the phone uses Wi-Fi, make sure both connections belong to the same LAN and device isolation is not blocking discovery.
+3. Enable media sharing / DLNA on the receiver if required, then open Hamrahang on the Android phone.
+4. Open **Play on**, wait for the renderer to appear, and select it. If it does not appear, check network discovery, router guest-network/client-isolation settings, and the receiver's DLNA settings.
+5. Start with a common supported audio or video format. Test play, pause, seek, next-item behavior, and volume separately; support for one control does not guarantee support for the others.
+
+Before replacing or discarding an older player, check its specifications and menus. A device that still works as a DLNA renderer may be all you need to connect your phone's media to an existing television, amplifier, or speaker system. However, DLNA support, supported formats, discovery behavior, and remote controls vary widely by model and firmware; the tested-device table below records actual Hamrahang results rather than assumptions.
+
+#### What DLNA does not do
+
+- It does not mirror the phone display or cast arbitrary app/system audio.
+- It does not make a non-networked device network-capable; the receiver needs Wi-Fi or Ethernet and DLNA renderer support.
+- It does not guarantee that every DLNA-branded device can be controlled by Hamrahang. MediaServer/Digital Media Player (DMP) browsing support is not the same role as a controllable MediaRenderer (DMR).
+- It does not guarantee modern queue controls, seeking, artwork, subtitles, or support for every codec. These depend on the receiver.
+- It does not mean that every car head unit, Bluetooth stereo, DVD player, or smart TV supports DLNA rendering.
+
+The aim is not to claim that every old device can do everything a new one can. It is to help people recognize when equipment they already own still has a useful capability—and to make those real possibilities, along with their limits, easy to understand.
 
 ### Requirements
 - A renderer that advertises a `MediaRenderer` with an `AVTransport` service on the same Wi-Fi/LAN.
