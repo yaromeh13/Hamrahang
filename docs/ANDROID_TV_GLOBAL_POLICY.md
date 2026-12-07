@@ -1010,14 +1010,15 @@ The native Android TV Profile screen supports two login methods:
 
 ### 5.2.4 Post-login merge and sync
 
-- After password login or QR pairing, merge server favorites and history into local Room data without deleting local-only records.
+- After password login or QR pairing, unconditionally pull the authenticated account's server Favorites and History and merge them into Room, even when local Favorites/History tables are empty. For QR pairing, refresh the session first when required to obtain the authenticated token, then perform this pull. Empty local tables must never suppress server-to-local recovery.
+- The one-time Room 40→41 migration intentionally deletes only legacy `favorites` and `playback_history` rows because their old numeric content-type values may conflict with the canonical API contract. The post-authentication pull must repopulate account data. This migration exception does not change the normal rule that login, logout, reconnect, API failure, and sync failure preserve local data.
 - QR confirmation returns basic account fields; refresh the session to obtain full profile information and perform the existing server-data pull.
-- If local favorites, history, or eligible pending playlist data exist, offer the existing sync confirmation. Declining leaves local data unchanged.
+- After the unconditional server pull/merge, offer the existing add-only sync confirmation only when eligible guest-local Favorites, History, or pending playlist data remain to upload. Declining preserves those local-only entries and never blocks the server pull.
 - On acceptance, use `AccountSyncRepository.syncLocalData()`:
   - Favorites: pull, merge into Room, push merged set through add-only `sync_favorites`, and merge response.
   - History: merge server history and send local history through `sync_history`.
   - Playlists: use the existing account-owned playlist synchronization path.
-- Backend `sync_favorites` uses add-only `INSERT IGNORE`; it does not delete server favorites absent from the TV. Never implement a destructive mirror.
+- Backend `sync_favorites` uses add-only `INSERT IGNORE`; it does not delete server favorites absent from the TV. Never implement a destructive mirror as part of ordinary sync. The narrowly scoped 40→41 local cleanup is a one-time migration exception, not a server-sync operation.
 - Manual profile sync and reconnect/background sync must reuse the same repositories and preserve player, queue, focus, and current screen.
 
 ### 5.2.5 Logout and offline recovery
@@ -1448,4 +1449,4 @@ Acceptance:
 ## Android TV — Canonical API content-type IDs
 
 - Follow the canonical numeric content-type contract in `docs/ANDROID_GLOBAL_POLICY.md`. TV uses the shared Core `ContentType.value` IDs exactly as defined by `h_api.php` and the database; it must not define a TV-specific mapping or rely on enum ordinals.
-- Room Favorite and History rows use those same server IDs. Changes to the mapping require a Room migration that preserves and remaps existing local records.
+- Room Favorite and History rows use those same server IDs. The approved 40→41 migration deletes only legacy Favorite and History rows rather than remapping values whose old meaning may be incompatible; authenticated account data is then pulled again from the API. Future mapping changes require a reviewed, explicit migration that preserves compatible data or documents a narrowly scoped rebuild and recovery path.
