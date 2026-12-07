@@ -52,7 +52,7 @@ internal fun parseTaxonomyOptions(json: String?, language: String): List<Taxonom
                 ?: names?.get("en")?.takeUnless { it.isJsonNull }?.asString
             val name = localized?.takeIf { it.isNotBlank() } ?: fallback
             if (name.isBlank()) return@mapNotNull null
-            TaxonomyOption(id, slug, name, TaxonomyPalette.color(slug.ifBlank { "$arrayKey:$id" }))
+            TaxonomyOption(id, slug, name, TaxonomyPalette.color("$arrayKey:$id"))
         }
     }.getOrDefault(emptyList())
 }
