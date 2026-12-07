@@ -1,7 +1,6 @@
 package ir.hamrahang.tv.data.taxonomy
 
 import android.graphics.Color
-import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 
 /** UI-neutral option parsed from the server-owned Genre / Mode response. */
