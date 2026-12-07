@@ -12476,6 +12476,13 @@ $lan = property_exists($JSD, 'lan') ? strtolower(trim((string)$JSD->lan)) : '';
 
         $searchAll = ($T === '' || $T === 'all');
         $q = trim((string)$Q1);
+        $taxonomyType = isset($_REQUEST['tax']) ? strtolower(trim((string)$_REQUEST['tax'])) : '';
+        $taxonomyId = isset($_REQUEST['tax_id']) ? (int)$_REQUEST['tax_id'] : 0;
+        $hasTaxonomyFilter = ($taxonomyType !== '' || $taxonomyId > 0);
+        if ($hasTaxonomyFilter && (!in_array($taxonomyType, ['genre', 'mode'], true) || $taxonomyId <= 0)) {
+            echo json_encode(['error' => 'invalid_taxonomy_filter'], JSON_UNESCAPED_UNICODE);
+            exit();
+        }
         $page = isset($_REQUEST['page']) ? (int)$_REQUEST['page'] : 1;
         $page = max(1, min($page, 100000));
         $pageSizes = [
@@ -12503,7 +12510,7 @@ $lan = property_exists($JSD, 'lan') ? strtolower(trim((string)$JSD->lan)) : '';
             ]
         ];
 
-        if ($q === '') {
+        if ($q === '' && !$hasTaxonomyFilter) {
             echo json_encode($search_obj, JSON_UNESCAPED_UNICODE);
             exit();
         }
@@ -12537,6 +12544,31 @@ $lan = property_exists($JSD, 'lan') ? strtolower(trim((string)$JSD->lan)) : '';
         $like = $conn->real_escape_string($q);
         $likeFull = '%' . $like . '%';
         $likeStart = $like . '%';
+
+        // Taxonomy filtering is always ID-based. Genre uses item2genre for
+        // media records and artist2genre for artists; Mode uses item2mode.
+        $taxonomyRelation = function ($itemType, $idColumn, $tableName) use ($taxonomyType, $taxonomyId) {
+            if (!$hasTaxonomyFilter) return '1=1';
+            if ($taxonomyType === 'genre' && (int)$itemType === 5) {
+                return 'EXISTS (SELECT 1 FROM artist2genre tax_rel'
+                    . ' WHERE tax_rel.id_artist = ' . $tableName . '.' . $idColumn
+                    . ' AND tax_rel.id_genre = ' . (int)$taxonomyId . ')';
+            }
+            $relationTable = ($taxonomyType === 'genre') ? 'item2genre' : 'item2mode';
+            $relationColumn = ($taxonomyType === 'genre') ? 'id_genre' : 'id_mode';
+            return 'EXISTS (SELECT 1 FROM ' . $relationTable . ' tax_rel'
+                . ' WHERE tax_rel.item_type = ' . (int)$itemType
+                . ' AND tax_rel.item_id = ' . $tableName . '.' . $idColumn
+                . ' AND tax_rel.' . $relationColumn . ' = ' . (int)$taxonomyId . ')';
+        };
+        $artistTaxSql = $taxonomyRelation(5, 'id_artist', 'artist');
+        $albumTaxSql = $taxonomyRelation(4, 'id_album', 'album');
+        $songTaxSql = $taxonomyRelation(0, 'id_song', 'song');
+        $podcastTaxSql = $taxonomyRelation(1, 'id_song', 'song');
+        $musicVideoTaxSql = $taxonomyRelation(2, 'id_video', 'video');
+        $videoTaxSql = $taxonomyRelation(3, 'id_video', 'video');
+        $liveTaxSql = $taxonomyRelation(7, 'id_live', 'live');
+        $playlistTaxSql = $taxonomyRelation(6, 'id_playlist', 'playlist');
 
         // Fetch one independently paginated type. The extra row is used only
         // to calculate has_more and is never included in the returned cards.
@@ -12578,6 +12610,7 @@ $lan = property_exists($JSD, 'lan') ? strtolower(trim((string)$JSD->lan)) : '';
                 SELECT * FROM artist
                 WHERE (artist_name LIKE '$likeFull' OR artist_data LIKE '$likeFull')
                   AND $artistActSql
+                  AND $artistTaxSql
                 ORDER BY
                     CASE
                         WHEN LOWER(artist_name) = LOWER('$like') THEN 1
@@ -12595,6 +12628,7 @@ $lan = property_exists($JSD, 'lan') ? strtolower(trim((string)$JSD->lan)) : '';
                 SELECT * FROM album
                 WHERE (album_name LIKE '$likeFull' OR album_data LIKE '$likeFull')
                   AND $albumActSql
+                  AND $albumTaxSql
                 ORDER BY
                     CASE
                         WHEN LOWER(album_name) = LOWER('$like') THEN 1
@@ -12616,6 +12650,7 @@ $lan = property_exists($JSD, 'lan') ? strtolower(trim((string)$JSD->lan)) : '';
                     OR song_data LIKE '$likeFull'
                 )
                   AND $songActSql
+                  AND $songTaxSql
                   AND COALESCE(
                       CASE WHEN JSON_VALID(song_data)
                            THEN JSON_UNQUOTE(JSON_EXTRACT(song_data, '$.typ'))
@@ -12643,6 +12678,7 @@ $lan = property_exists($JSD, 'lan') ? strtolower(trim((string)$JSD->lan)) : '';
                     OR song_data LIKE '$likeFull'
                 )
                   AND $songActSql
+                  AND $podcastTaxSql
                   AND CASE WHEN JSON_VALID(song_data)
                            THEN JSON_UNQUOTE(JSON_EXTRACT(song_data, '$.typ'))
                            ELSE '' END = '2'
@@ -12667,6 +12703,7 @@ $lan = property_exists($JSD, 'lan') ? strtolower(trim((string)$JSD->lan)) : '';
                     OR video_data LIKE '$likeFull'
                 )
                   AND $videoActSql
+                  AND $videoTaxSql
                   AND CASE WHEN JSON_VALID(video_data)
                            THEN JSON_UNQUOTE(JSON_EXTRACT(video_data, '$.typ'))
                            ELSE '0' END = '2'
@@ -12691,6 +12728,7 @@ $lan = property_exists($JSD, 'lan') ? strtolower(trim((string)$JSD->lan)) : '';
                     OR video_data LIKE '$likeFull'
                 )
                   AND $videoActSql
+                  AND $musicVideoTaxSql
                   AND COALESCE(
                       CASE WHEN JSON_VALID(video_data)
                            THEN JSON_UNQUOTE(JSON_EXTRACT(video_data, '$.typ'))
@@ -12718,6 +12756,7 @@ $lan = property_exists($JSD, 'lan') ? strtolower(trim((string)$JSD->lan)) : '';
                     OR live_data LIKE '$likeFull'
                 )
                   AND $liveActSql
+                  AND $liveTaxSql
                 ORDER BY
                     CASE
                         WHEN LOWER(live_name) = LOWER('$like') THEN 1
@@ -12736,6 +12775,7 @@ $lan = property_exists($JSD, 'lan') ? strtolower(trim((string)$JSD->lan)) : '';
                 SELECT * FROM playlist
                 WHERE playlist_name LIKE '$likeFull'
                   AND $playlistActSql
+                  AND $playlistTaxSql
                 ORDER BY
                     CASE
                         WHEN LOWER(playlist_name) = LOWER('$like') THEN 1
