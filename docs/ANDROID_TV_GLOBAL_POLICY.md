@@ -1365,6 +1365,7 @@ This section defines the Android TV Search screen, result rows/grids, remote nav
 - Main screen implementation: `android/app-tv/src/main/java/ir/hamrahang/tv/ui/SearchFragment.kt`.
 - All preview row limits and row composition: `android/app-tv/src/main/java/ir/hamrahang/tv/data/search/SearchRow.kt`.
 - Shared query lifecycle, independent Content/Live requests and failures, per-type pagination, stale-response protection and ID-based page merging: Core `android/core/src/main/java/ir/hamrahang/tv/data/search/SearchCoordinator.kt`.
+- Guest result affinity ordering is implemented by Core `android/core/src/main/java/ir/hamrahang/tv/data/search/SearchResultRanker.kt`; authenticated ranking is applied by the Backend before pagination.
 - TV-specific ViewModel state adaptation and DTO-to-TV-domain mapping only: `android/app-tv/src/main/java/ir/hamrahang/tv/data/search/SearchViewModel.kt`; it must not duplicate request orchestration, pagination or merge logic.
 - Search's All row and category Grid component ownership is documented centrally in [Section 3.6](#36-shared-tv-presentation-components); the Search screen implementation remains `android/app-tv/src/main/java/ir/hamrahang/tv/ui/SearchFragment.kt`.
 - Shared repositories, DTOs and API contract remain in `:core`. Do not duplicate them in `:app-tv`.
