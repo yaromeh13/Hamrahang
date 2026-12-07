@@ -259,7 +259,12 @@ object HomeChannelPublisher {
                     releaseDate = song.meta?.rls.orEmpty()
                 )
             }
-        tiles.addAll(latestTiles.sortedByDescending { it.releaseDate })
+        val promotedKeys = tiles.map { "${it.type?.apiKey}:${it.id}" }.toSet()
+        tiles.addAll(
+            latestTiles
+                .filterNot { "${it.type?.apiKey}:${it.id}" in promotedKeys }
+                .sortedByDescending { it.releaseDate }
+        )
 
         if (tiles.isEmpty()) {
             tiles += Tile(
