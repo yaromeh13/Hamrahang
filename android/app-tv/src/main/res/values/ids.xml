@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- IDs for child views created programmatically by TvSectionHeader. -->
+    <item name="rowIcon" type="id" />
+    <item name="rowTitle" type="id" />
+</resources>
