@@ -26,10 +26,7 @@ object TaxonomyRepository {
         require(key == GENRE || key == MODE) { "Only Genre and Mode have selectable options" }
         val cached = cached(key)
         val current = parseTaxonomyOptions(cached, language)
-        if (current.isNotEmpty()) {
-            refreshOne(key, System.currentTimeMillis())
-            return current
-        }
+        if (current.isNotEmpty()) return current
         refreshOne(key, System.currentTimeMillis())
         return parseTaxonomyOptions(cached(key), language)
     }
