@@ -8,7 +8,7 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "app.hamrahang.ir"
+        applicationId = "ir.hamrahang.app"
         minSdk = 23
         targetSdk = 36
         versionCode = 1
