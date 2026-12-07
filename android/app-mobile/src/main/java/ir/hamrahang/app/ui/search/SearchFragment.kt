@@ -4,7 +4,6 @@ import android.content.Context
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
-import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
@@ -15,10 +14,16 @@ import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import ir.hamrahang.app.MainActivity
 import ir.hamrahang.app.R
 import ir.hamrahang.app.ui.AppDialogStyle
 import ir.hamrahang.tv.data.local.SearchHistoryStore
+import ir.hamrahang.tv.data.taxonomy.TaxonomyOption
+import ir.hamrahang.tv.data.taxonomy.TaxonomyRepository
 
 /** Search input and history. Results open in See All after the user submits. */
 open class SearchFragment : Fragment(R.layout.fragment_search) {
@@ -28,6 +33,9 @@ open class SearchFragment : Fragment(R.layout.fragment_search) {
     private var historyList: RecyclerView? = null
     private var hint: TextView? = null
     private var adapter: HistoryAdapter? = null
+    private var taxonomyView: TaxonomyDiscoveryView? = null
+    private var taxonomyGenres: List<TaxonomyOption> = emptyList()
+    private var taxonomyModes: List<TaxonomyOption> = emptyList()
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -35,6 +43,10 @@ open class SearchFragment : Fragment(R.layout.fragment_search) {
         historyHeader = view.findViewById(R.id.searchHistoryHeader)
         historyList = view.findViewById(R.id.searchHistory)
         hint = view.findViewById(R.id.searchHint)
+        val taxonomyContainer = view.findViewById<android.widget.FrameLayout>(R.id.searchTaxonomyContainer)
+        taxonomyView = TaxonomyDiscoveryView(requireContext()) { type, option ->
+            (activity as? MainActivity)?.openTaxonomyResults(type, option.id, option.name)
+        }.also { taxonomyContainer.addView(it) }
         adapter = HistoryAdapter(
             onSelect = { query ->
                 searchInput?.setText(query)
@@ -61,6 +73,12 @@ open class SearchFragment : Fragment(R.layout.fragment_search) {
         // Typing only filters the local history; nothing is sent until the user submits.
         searchInput?.doAfterTextChanged { renderHistory() }
         renderHistory()
+        loadTaxonomy()
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        renderTaxonomy()
     }
 
     override fun onResume() {
@@ -84,9 +102,32 @@ open class SearchFragment : Fragment(R.layout.fragment_search) {
         (activity as? MainActivity)?.openSearchResults(query)
     }
 
+    private fun loadTaxonomy() {
+        val owner = viewLifecycleOwner
+        owner.lifecycleScope.launch {
+            val language = resources.configuration.locale?.language ?: "en"
+            val loaded = withContext(Dispatchers.IO) {
+                val genres = TaxonomyRepository.options(TaxonomyRepository.GENRE, language)
+                val modes = TaxonomyRepository.options(TaxonomyRepository.MODE, language)
+                genres to modes
+            }
+            taxonomyGenres = loaded.first
+            taxonomyModes = loaded.second
+            renderTaxonomy()
+        }
+    }
+
+    private fun renderTaxonomy() {
+        val columns = if (resources.configuration.orientation ==
+            android.content.res.Configuration.ORIENTATION_LANDSCAPE) 5 else 2
+        taxonomyView?.render(taxonomyGenres, taxonomyModes, columns)
+        taxonomyView?.isVisible = searchInput?.text.isNullOrEmpty()
+    }
+
     private fun renderHistory() {
         val context = context ?: return
         val typed = searchInput?.text?.toString()?.trim().orEmpty()
+        taxonomyView?.isVisible = typed.isEmpty()
         val items = SearchHistoryStore.list(context)
             .filter { it.contains(typed, ignoreCase = true) }
         adapter?.submit(items)
@@ -115,6 +156,9 @@ open class SearchFragment : Fragment(R.layout.fragment_search) {
         historyList = null
         hint = null
         adapter = null
+        taxonomyView = null
+        taxonomyGenres = emptyList()
+        taxonomyModes = emptyList()
         super.onDestroyView()
     }
 }
