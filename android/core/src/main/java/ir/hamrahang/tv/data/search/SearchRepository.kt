@@ -16,17 +16,27 @@ class SearchRepository(
     suspend fun search(
         query: String,
         type: String = SearchApiContract.DEFAULT_TYPE,
-        page: Int = SearchApiContract.FIRST_PAGE
+        page: Int = SearchApiContract.FIRST_PAGE,
+        taxonomyType: String? = null,
+        taxonomyId: Int? = null
     ): SearchResponseDto {
         val term = query.trim()
         require(type in SearchApiContract.TYPES) { "Unsupported search type: $type" }
         require(page >= SearchApiContract.FIRST_PAGE) { "Search page must be 1 or greater" }
-        if (term.isEmpty()) return SearchResponseDto(SearchDto())
+        require(taxonomyType == null || taxonomyType == "genre" || taxonomyType == "mode") {
+            "Unsupported taxonomy filter: $taxonomyType"
+        }
+        require((taxonomyType == null) == (taxonomyId == null) && (taxonomyId == null || taxonomyId > 0)) {
+            "Taxonomy type and positive ID must be provided together"
+        }
+        if (term.isEmpty() && taxonomyId == null) return SearchResponseDto(SearchDto())
 
         val response = ApiClient.api.search(
             query = term,
             type = type,
-            pageNumber = page
+            pageNumber = page,
+            taxonomyType = taxonomyType,
+            taxonomyId = taxonomyId
         )
 
         // Each page contains only the requested category, except the initial All page.
