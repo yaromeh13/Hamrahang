@@ -2445,11 +2445,13 @@ async function resolveTables(tables, id) {
 
 async function searchById(query, type) {
   const tables = (type === 'all') ? ALL_TABLES : [TYPE_TABLE[type]];
-  let rows = await resolveTables(tables, query);
+  const matchesType = rows => filterByType(rows, type);
+  let rows = matchesType(await resolveTables(tables, query));
 
-  // the id may be the raw database id instead of the public one
+  // The id may be the raw database id instead of the public one.
+  // Retry with the offset when the first lookup has no item of the requested type.
   if (rows.length === 0 && state.idOffset) {
-    rows = await resolveTables(tables, Number(query) + state.idOffset);
+    rows = matchesType(await resolveTables(tables, Number(query) + state.idOffset));
   }
   return rows;
 }
@@ -6395,7 +6397,7 @@ async function artistSuggestions(query) {
   if (data && !data.error && data.search) {
     const box = data.search;
     (box.artists || []).forEach(push);
-    ['albums', 'songs', 'videos', 'playlists'].forEach(key => {
+    ['albums', 'songs', 'podcasts', 'videos', 'musicvideos', 'playlists'].forEach(key => {
       (box[key] || []).forEach(item => (item.artists || []).forEach(push));
     });
   }
@@ -6440,12 +6442,13 @@ async function albumSuggestions(query) {
 async function videoSuggestions(query) {
   const seen = {};
   const out  = [];
-  const push = v => {
+  const push = (v, forcedType) => {
     const id = Number(v && v.id) || 0;
     if (!id || seen[id]) return;
     seen[id] = true;
+    const type = forcedType || ((v.meta && v.meta.type === 'video') ? 'video' : 'musicvideo');
     out.push({
-      type  : 'video',
+      type  : type,
       table : 'video',
       id    : id,
       name  : (v && v.name) || '(untitled)',
@@ -6467,7 +6470,8 @@ async function videoSuggestions(query) {
 
   const data = await queryGet({ qjs: 'ep', p: 'search', q1: query });
   if (data && !data.error && data.search) {
-    (data.search.videos || []).forEach(push);
+    (data.search.videos || []).forEach(v => push(v, 'video'));
+    (data.search.musicvideos || []).forEach(v => push(v, 'musicvideo'));
   }
   return out;
 }
@@ -7086,12 +7090,12 @@ let trackSearchTimer = null;
 async function songTrackSuggestions(query) {
   const seen = {};
   const out = [];
-  const push = s => {
+  const push = (s, forcedType) => {
     const id = Number(s && s.id) || 0;
     if (!id || seen[id]) return;
     seen[id] = true;
-    const type = (s.meta && s.meta.type === 'podcast') ? 'podcast'
-      : (s.type === 'podcast' ? 'podcast' : 'song');
+    const type = forcedType || ((s.meta && s.meta.type === 'podcast') ? 'podcast'
+      : (s.type === 'podcast' ? 'podcast' : 'song'));
     out.push({
       id: id,
       name: (s && s.name) || '(untitled)',
@@ -7111,7 +7115,8 @@ async function songTrackSuggestions(query) {
   }
   const data = await queryGet({ qjs: 'ep', p: 'search', q1: query });
   if (data && !data.error && data.search) {
-    (data.search.songs || []).forEach(push);
+    (data.search.songs || []).forEach(s => push(s, 'song'));
+    (data.search.podcasts || []).forEach(s => push(s, 'podcast'));
   }
   return out;
 }
