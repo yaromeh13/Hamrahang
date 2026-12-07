@@ -13,22 +13,13 @@ data class TaxonomyOption(
 
 /** Stable palette shared by Mobile and TV; color never depends on grid position. */
 object TaxonomyPalette {
-    private val colors = intArrayOf(
-        Color.rgb(156, 92, 157), Color.rgb(185, 78, 78),
-        Color.rgb(183, 123, 54), Color.rgb(57, 125, 168),
-        Color.rgb(99, 124, 157), Color.rgb(130, 112, 168),
-        Color.rgb(98, 102, 109), Color.rgb(65, 107, 145),
-        Color.rgb(140, 128, 81), Color.rgb(155, 102, 80),
-        Color.rgb(71, 139, 131), Color.rgb(184, 94, 66),
-        Color.rgb(83, 121, 168), Color.rgb(157, 87, 145),
-        Color.rgb(85, 93, 145), Color.rgb(180, 93, 118),
-        Color.rgb(100, 125, 155), Color.rgb(177, 138, 54),
-        Color.rgb(84, 139, 104), Color.rgb(146, 113, 77)
-    )
-
+    /** Stable per-ID hue keeps cards visually distinct without relying on grid order. */
     fun color(key: String): Int {
-        val hash = key.lowercase().fold(0) { acc, char -> acc * 31 + char.code }
-        return colors[(hash and Int.MAX_VALUE) % colors.size]
+        val hash = key.lowercase().hashCode()
+        val hue = Math.floorMod(hash, 360).toFloat()
+        val saturation = 0.58f + Math.floorMod(hash ushr 8, 3) * 0.05f
+        val value = 0.70f + Math.floorMod(hash ushr 16, 2) * 0.06f
+        return Color.HSVToColor(floatArrayOf(hue, saturation, value))
     }
 }
 
