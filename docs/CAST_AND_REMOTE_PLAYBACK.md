@@ -102,10 +102,13 @@ A standard way for many non-Android TVs and receivers to play a URL. The phone f
 
 ### Features
 - Play, pause, seek from the phone; the end of an item is detected from the renderer state and the next phone queue item is sent.
+- **Seek support detection:** after each `Seek`, the next polls check whether the playhead moved toward the target. If it does not (or the SOAP call fails), `supportsSeek` becomes false for the rest of the session and further seeks are skipped. This matches devices such as the LG BP440 that accept the action but ignore it.
+- **End-of-item detection:** a wider near-end window (8 s), an empty `TrackURI`, and `STOPPED` / `NO_MEDIA_PRESENT` after the position had already advanced when duration is unknown, all count as finished. A Stop pressed on the TV mid-item is still shown as paused on the phone (no skip).
 - Next-item preload (`SetNextAVTransportURI`) for phone-local files when shuffle is off: no gap between items, the TV's own Next button works, and the phone queue follows. If the TV does not accept it, the app falls back to sending each item at its end.
-- Volume slider in the "Play on" list when the TV supports `RenderingControl`.
-- Stop pressed on the TV mid-item is shown as paused on the phone (no skip).
+- Volume slider in the "Play on" list when the TV supports `RenderingControl` (`SetVolume` / `GetVolume`, master channel, 0–100).
+- **Mute:** when the renderer answers `GetMute` at connect, the "Play on" list shows a Mute / Unmute row (`SetMute`, master channel). `supportsMute` stays false when the service is missing.
 - Extra DLNA headers from the phone's file server (`transferMode.dlna.org`, `contentFeatures.dlna.org`) and DLNA flags in the metadata, to help picky TVs.
+- Named DLNA profiles (`DlnaProfile`) for common types: MP3, AAC_ISO (AAC/M4A), FLAC, LPCM (WAV), and a conservative AVC_MP4 baseline for progressive MP4; other MIME types keep generic flags only.
 - Online items and phone-local files (served by `LocalMediaServer`).
 - Title, artist and artwork are sent as DIDL-Lite metadata.
 
@@ -114,7 +117,7 @@ A standard way for many non-Android TVs and receivers to play a URL. The phone f
 - No authentication or pairing: any device on the network can control the same renderer.
 - Phone-local file URLs are not bound to an IP address; only the random token protects them.
 - Compatibility differs between models: formats, MIME types, DLNA profile flags and seek support vary. A device that plays a file from a USB drive may still refuse the same file over DLNA.
-- Mute, subtitles, showing the phone queue in the TV menu, and AirPlay are not supported.
+- Subtitles, showing the phone queue in the TV menu (ContentDirectory), and AirPlay are not supported.
 
 ### Samsung UA46D5500: phone-local files (fixed after a code change)
 The first test of the 2011 Samsung answered "format not supported" for a phone-local file that plays from a USB drive. After the phone's file server started sending the DLNA headers (`transferMode.dlna.org`, `contentFeatures.dlna.org`) and the DLNA flags in the metadata (and a profile name for MP3), the same kind of test succeeded. The exact file format was not recorded. Which part of the change fixed it was not isolated; if another older TV refuses a file, check these headers and the profile name (`DlnaProfile`) first.
@@ -124,7 +127,7 @@ The first test of the 2011 Samsung answered "format not supported" for a phone-l
 LG's official product specifications identify the BP440 as a networked 3D Blu-ray player with wired Ethernet, SmartShare/DLNA (DMP/DMR), USB playback and broad media-format decoding support. The LG manual describes it as a DLNA-certified player for media supplied by a compatible media server. These are manufacturer capabilities; the control limitations below are observations from the Hamrahang test and take precedence for this device.
 
 - **Phone-local files:** Works. The phone can serve a local file and the BP440 can play it over DLNA.
-- **Seek:** Not supported in the tested setup, neither from the phone remote controls nor through server-side seeking/position control.
+- **Seek:** Not supported in the tested setup, neither from the phone remote controls nor through server-side seeking/position control. After the app's seek-support detection, further Seek commands are skipped for that session (`supportsSeek = false`).
 - **Restart behavior:** Every newly sent file starts from the beginning. Do not expect playback to resume at a previous position.
 - **Firmware / software:** Not recorded during the test.
 - **Year:** Not confirmed. LG's BP440 manual revision is dated 2014; this is a document date, not a verified manufacturing year.
@@ -135,7 +138,7 @@ Official references:
 - [LG BP440 owner's manual (PDF)](https://gscs-b2c.lge.com/open/downloadFile?fileId=KROWM000598608.pdf) (DLNA-certified playback and media compatibility notes).
 
 ### Code
-`android/app-mobile/src/main/java/ir/hamrahang/app/remote/` (`DlnaDiscovery.kt`, `DlnaLink.kt`, `LanHttp.kt`, `LocalMediaServer.kt`) and `.../cast/RemotePicker.kt`.
+`android/app-mobile/src/main/java/ir/hamrahang/app/remote/` (`DlnaDiscovery.kt`, `DlnaLink.kt`, `DlnaProfile.kt`, `LanHttp.kt`, `LocalMediaServer.kt`) and `.../cast/RemotePicker.kt`.
 
 ### Tested devices (DLNA)
 
@@ -144,7 +147,9 @@ Official references:
 | TCL TV | C755 (Android TV) | Android 14 | 2023 | Works | local file files only |
 | Samsung TV | UA46D5500 | Samsung Smart TV / Internet@TV (legacy pre-Tizen platform); firmware T-MST5DAAC-1014.2 | 2011 | Works (DLNA headers required) | Tested with local file files only |
 | Iclass Satellite receiver | i45_HW_VFD_N256_DDR256 (hardware OUI 0x3, HW 0x50) | Halo_V1.0.7.0_0x1_1338, Linux kernel 2.6.35.7 built 7 Apr 2016 | not recorded (firmware kernel build: April 2016) | Plays phone-local files over DLNA | Tested with local files only |
-| LG Blu-ray player | BP440 | Not recorded | Not confirmed (LG manual revision dated 2014) | Phone-local files play; seeking unavailable | Tested: phone-local playback works; neither phone remote nor server can seek; every newly sent file starts from the beginning |
+| LG Blu-ray player | BP440 | Not recorded | Not confirmed (LG manual revision dated 2014) | Phone-local files play; seeking unavailable (detection disables Seek for the session) | Tested: phone-local playback works; neither phone remote nor server can seek; every newly sent file starts from the beginning |
+
+Regression checks after seek detection, wider end-of-item handling, expanded `DlnaProfile` names, and mute (`GetMute` / `SetMute`): seek detection, end-of-item advance, and mute were confirmed successful on the tester's device set (see chat / internal notes). Update this table when a specific model’s seek/mute outcome is recorded in more detail.
 
 ## 5. Adding a device to a table
 
