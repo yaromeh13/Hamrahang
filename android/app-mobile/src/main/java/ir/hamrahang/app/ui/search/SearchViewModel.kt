@@ -1,5 +1,6 @@
 package ir.hamrahang.app.ui.search
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ir.hamrahang.tv.data.live.LiveItem
@@ -9,6 +10,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import ir.hamrahang.tv.data.taxonomy.TaxonomyRepository
 
 data class SearchState(
     val data: SearchDto? = null,
@@ -64,9 +68,16 @@ class SearchViewModel : ViewModel() {
 
     /** Retries only the failed initial source(s), retaining successful results. */
     /** Opens the existing See All result flow for a selected Genre or Mode. */
-    fun startTaxonomy(type: String, id: Int) {
+    fun startTaxonomy(type: String, id: Int, context: Context) {
         query = null
-        coordinator.searchTaxonomy(type, id)
+        val appContext = context.applicationContext
+        viewModelScope.launch {
+            val language = appContext.resources.configuration.locale?.language ?: "en"
+            val profile = withContext(Dispatchers.IO) {
+                TaxonomyRepository.profileAffinity(appContext, language)
+            }
+            coordinator.searchTaxonomy(type, id, profile.genreOptions, profile.genres)
+        }
     }
 
     fun retry() = coordinator.retryInitial()
