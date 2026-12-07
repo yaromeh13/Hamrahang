@@ -57,8 +57,7 @@ internal object TaxonomyLocalProfile {
                 ?: database.playlistDao().getPlaylist("remote_${mediaId}")
                 ?: return emptyList<Int>() to emptyList()
 
-            val genreTags = linkedSetOf<Int>()
-            val modeTags = linkedSetOf<Int>()
+            val itemTags = mutableListOf<Pair<List<Int>, List<Int>>>()
             database.playlistDao().getItems(playlist.localId).forEach { row ->
                 val key = row.itemId
                 val tags = when (row.itemType) {
@@ -79,10 +78,9 @@ internal object TaxonomyLocalProfile {
                     }.asTaxonomyTags()
                     else -> emptyList<Int>() to emptyList()
                 }
-                genreTags.addAll(tags.first)
-                modeTags.addAll(tags.second)
+                itemTags += tags
             }
-            return genreTags.toList() to modeTags.toList()
+            return mergePlaylistTaxonomyTags(itemTags)
         }
 
         suspend fun apply(type: Int, mediaId: Long, weight: Double) {
@@ -165,4 +163,18 @@ internal object TaxonomyLocalProfile {
 
     private fun MediaMeta?.asTaxonomyTags(): Pair<List<Int>, List<Int>> =
         (this?.gnr.orEmpty() to this?.mod.orEmpty())
+}
+
+
+/** Merge a playlist's cached item tags without multiplying its Favorite signal. */
+internal fun mergePlaylistTaxonomyTags(
+    items: Iterable<Pair<List<Int>, List<Int>>>
+): Pair<List<Int>, List<Int>> {
+    val genres = linkedSetOf<Int>()
+    val modes = linkedSetOf<Int>()
+    items.forEach { (itemGenres, itemModes) ->
+        genres.addAll(itemGenres)
+        modes.addAll(itemModes)
+    }
+    return genres.toList() to modes.toList()
 }
