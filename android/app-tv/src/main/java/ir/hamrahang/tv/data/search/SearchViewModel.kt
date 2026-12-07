@@ -62,6 +62,8 @@ class SearchViewModel : ViewModel() {
 
     fun search(query: String) = coordinator.search(query)
 
+    fun searchTaxonomy(type: String, id: Int) = coordinator.searchTaxonomy(type, id)
+
     fun reset() = coordinator.reset()
 
     fun retryInitial() = coordinator.retryInitial()
