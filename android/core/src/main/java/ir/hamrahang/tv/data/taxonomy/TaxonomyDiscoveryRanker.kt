@@ -50,10 +50,10 @@ object TaxonomyDiscoveryRanker {
             .sortedWith(automaticComparator(interfaceLocale, signals))
 
         val stable = applyHysteresis(automatic, previousOrder, signals, interfaceLocale)
-        val diversified = if (diversifyGenreBranches) {
-            applyGenreBranchLimit(stable, unique)
-        } else stable
-        return pinned + diversified
+        val ordered = pinned + stable
+        return if (diversifyGenreBranches) {
+            applyGenreBranchLimit(ordered, unique)
+        } else ordered
     }
 
     fun visible(
@@ -150,29 +150,28 @@ object TaxonomyDiscoveryRanker {
         if (options.isEmpty()) return options
         val byId = allOptions.associateBy(TaxonomyOption::id)
 
-        fun rootBranch(option: TaxonomyOption): Int {
-            var current = option.id
-            val visited = mutableSetOf(current)
-            while (true) {
-                val parents = byId[current]?.parentIds.orEmpty()
-                    .filter { it in byId && it !in visited }
-                    .sorted()
-                val parent = parents.firstOrNull() ?: return current
-                visited += parent
-                current = parent
+        fun rootBranches(option: TaxonomyOption): Set<Int> {
+            val roots = mutableSetOf<Int>()
+            val visited = mutableSetOf<Int>()
+            fun visit(id: Int) {
+                if (!visited.add(id)) return
+                val parents = byId[id]?.parentIds.orEmpty().filter(byId::containsKey)
+                if (parents.isEmpty()) {
+                    roots += id
+                } else {
+                    parents.forEach(::visit)
+                }
             }
+            visit(option.id)
+            return roots.ifEmpty { setOf(option.id) }
         }
 
         val counts = mutableMapOf<Int, Int>()
         return options.filter { option ->
-            val branch = rootBranch(option)
-            val count = counts[branch] ?: 0
-            if (count >= GENRE_BRANCH_LIMIT) {
-                false
-            } else {
-                counts[branch] = count + 1
-                true
-            }
+            val branches = rootBranches(option)
+            val allowed = branches.all { (counts[it] ?: 0) < GENRE_BRANCH_LIMIT }
+            if (allowed) branches.forEach { branch -> counts[branch] = (counts[branch] ?: 0) + 1 }
+            allowed
         }
     }
 
