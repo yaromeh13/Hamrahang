@@ -663,6 +663,19 @@ class MainActivity : AppCompatActivity() {
             .commit()
     }
 
+    /** Opens the existing See All result UI with a server-owned taxonomy ID filter. */
+    fun openTaxonomyResults(type: String, id: Int, title: String) {
+        if (type != "genre" && type != "mode" || id <= 0) return
+        if (supportFragmentManager.backStackEntryCount > 0) return
+        val current = supportFragmentManager.fragments.firstOrNull { it.isVisible } ?: return
+        supportFragmentManager.beginTransaction()
+            .setReorderingAllowed(true)
+            .hide(current)
+            .add(R.id.fragmentContainer, SeeAllFragment.newTaxonomy(type, id, title))
+            .addToBackStack(null)
+            .commit()
+    }
+
     fun openAlbum(albumId: String) {
         openCollectionDetail(CollectionDetailFragment.newAlbum(albumId), "album_$albumId")
     }
