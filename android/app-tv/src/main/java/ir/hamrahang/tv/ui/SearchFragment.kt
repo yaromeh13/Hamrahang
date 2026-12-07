@@ -318,7 +318,7 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
         rows.adapter = null
         updateSearchMode()
         updateTabsVisibility()
-        viewModel.search(query)
+        viewModel.search(query, requireContext().applicationContext)
         renderHistory()
         refreshSearchFeedback()
     }
