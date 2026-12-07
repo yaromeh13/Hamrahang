@@ -53,7 +53,7 @@ object TaxonomyRepository {
     ): Pair<List<TaxonomyOption>, List<TaxonomyOption>> {
         val genres = options(GENRE, language)
         val modes = options(MODE, language)
-        val loggedIn = AuthSessionStore.isLoggedIn(context) && !AuthSessionStore.accessToken(context).isNullOrBlank()
+        val loggedIn = AuthSessionStore.isLoggedIn(context)
         val profile = loadProfileAffinity(context, genres)
         val genreSignals = TaxonomyDiscoverySignals(personalAffinity = profile.genres)
         val modeSignals = TaxonomyDiscoverySignals(personalAffinity = profile.modes)
@@ -113,9 +113,12 @@ object TaxonomyRepository {
         context: Context,
         genres: List<TaxonomyOption>
     ): TaxonomyProfileAffinity {
-        val token = if (AuthSessionStore.isLoggedIn(context)) AuthSessionStore.accessToken(context) else null
-        val loggedIn = !token.isNullOrBlank()
-        val profile = if (loggedIn) {
+        // Session identity, not token availability, determines the active profile.
+        // If an account session exists but its access token is unavailable, do not
+        // fall back to the device's guest profile or mix data across profiles.
+        val loggedIn = AuthSessionStore.isLoggedIn(context)
+        val token = if (loggedIn) AuthSessionStore.accessToken(context) else null
+        val profile = if (loggedIn && !token.isNullOrBlank()) {
             runCatching {
                 ApiClient.api.favoriteAccountAction(
                     authorization = "Bearer $token",
