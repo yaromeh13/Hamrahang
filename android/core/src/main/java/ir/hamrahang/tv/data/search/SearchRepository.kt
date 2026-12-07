@@ -36,7 +36,8 @@ class SearchRepository(
             type = type,
             pageNumber = page,
             taxonomyType = taxonomyType,
-            taxonomyId = taxonomyId
+            taxonomyId = taxonomyId,
+            taxonomyScope = if (taxonomyType == "genre") "tree" else null
         )
 
         // Each page contains only the requested category, except the initial All page.
