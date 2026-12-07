@@ -119,6 +119,21 @@ A standard way for many non-Android TVs and receivers to play a URL. The phone f
 ### Samsung UA46D5500: phone-local files (fixed after a code change)
 The first test of the 2011 Samsung answered "format not supported" for a phone-local file that plays from a USB drive. After the phone's file server started sending the DLNA headers (`transferMode.dlna.org`, `contentFeatures.dlna.org`) and the DLNA flags in the metadata (and a profile name for MP3), the same kind of test succeeded. The exact file format was not recorded. Which part of the change fixed it was not isolated; if another older TV refuses a file, check these headers and the profile name (`DlnaProfile`) first.
 
+### LG BP440: phone-local file playback (tested behavior)
+
+LG's official product specifications identify the BP440 as a networked 3D Blu-ray player with wired Ethernet, SmartShare/DLNA (DMP/DMR), USB playback and broad media-format decoding support. The LG manual describes it as a DLNA-certified player for media supplied by a compatible media server. These are manufacturer capabilities; the control limitations below are observations from the Hamrahang test and take precedence for this device.
+
+- **Phone-local files:** Works. The phone can serve a local file and the BP440 can play it over DLNA.
+- **Seek:** Not supported in the tested setup, neither from the phone remote controls nor through server-side seeking/position control.
+- **Restart behavior:** Every newly sent file starts from the beginning. Do not expect playback to resume at a previous position.
+- **Firmware / software:** Not recorded during the test.
+- **Year:** Not confirmed. LG's BP440 manual revision is dated 2014; this is a document date, not a verified manufacturing year.
+
+Official references:
+- [LG Germany — BP440 specifications](https://www.lg.com/de/tvs-und-soundbars/smart-tvs/bp440/) (DLNA, Ethernet, supported media formats and dimensions).
+- [LG Hong Kong — BP440 specifications](https://www.lg.com/hk_en/video/blu-ray-dvd-players/bp440/) (explicit DLNA DMP/DMR and USB playback).
+- [LG BP440 owner's manual (PDF)](https://gscs-b2c.lge.com/open/downloadFile?fileId=KROWM000598608.pdf) (DLNA-certified playback and media compatibility notes).
+
 ### Code
 `android/app-mobile/src/main/java/ir/hamrahang/app/remote/` (`DlnaDiscovery.kt`, `DlnaLink.kt`, `LanHttp.kt`, `LocalMediaServer.kt`) and `.../cast/RemotePicker.kt`.
 
@@ -129,6 +144,7 @@ The first test of the 2011 Samsung answered "format not supported" for a phone-l
 | TCL TV | C755 (Android TV) | Android 14 | 2023 | Works | local file files only |
 | Samsung TV | UA46D5500 | Samsung Smart TV / Internet@TV (legacy pre-Tizen platform); firmware T-MST5DAAC-1014.2 | 2011 | Works (DLNA headers required) | Tested with local file files only |
 | Iclass Satellite receiver | i45_HW_VFD_N256_DDR256 (hardware OUI 0x3, HW 0x50) | Halo_V1.0.7.0_0x1_1338, Linux kernel 2.6.35.7 built 7 Apr 2016 | not recorded (firmware kernel build: April 2016) | Plays phone-local files over DLNA | Tested with local files only |
+| LG Blu-ray player | BP440 | Not recorded | Not confirmed (LG manual revision dated 2014) | Phone-local files play; seeking unavailable | Tested: phone-local playback works; neither phone remote nor server can seek; every newly sent file starts from the beginning |
 
 ## 5. Adding a device to a table
 
