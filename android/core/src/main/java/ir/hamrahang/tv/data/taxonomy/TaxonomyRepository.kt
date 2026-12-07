@@ -24,8 +24,8 @@ object TaxonomyRepository {
     /** Returns cached server options immediately; startup owns background expiry refresh. */
     suspend fun options(key: String, language: String): List<TaxonomyOption> {
         require(key == GENRE || key == MODE) { "Only Genre and Mode have selectable options" }
-        val cached = cached(key)
-        val current = parseTaxonomyOptions(cached, language)
+        val cachedJson = cached(key)
+        val current = parseTaxonomyOptions(cachedJson, language)
         if (current.isNotEmpty()) return current
         refreshOne(key, System.currentTimeMillis())
         return parseTaxonomyOptions(cached(key), language)
