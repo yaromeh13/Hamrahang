@@ -1985,6 +1985,26 @@ h2{font-size:16px;margin:0 0 10px}
                 <textarea class="textarea" id="taxonomyNames" rows="7" spellcheck="false" placeholder='{"en":"Pop","fa":"پاپ"}'></textarea>
                 <span class="hint">Enter locale codes as keys. These are stored in data.names.</span>
               </div>
+              <div id="taxonomyGenreMetadata">
+                <div class="field">
+                  <label for="taxonomyLanguages">Genre language codes (data.lan)</label>
+                  <input class="input" id="taxonomyLanguages" type="text" placeholder="fa, en">
+                  <span class="hint">Comma-separated codes from the Language table. Leave empty when the Genre has no language restriction.</span>
+                </div>
+                <div class="field">
+                  <label for="taxonomyParents">Parent Genre IDs (data.gnr.parent)</label>
+                  <input class="input" id="taxonomyParents" type="text" placeholder="1, 33">
+                  <span class="hint">Comma-separated direct parent IDs. Multiple parents are supported; unknown IDs and hierarchy cycles are rejected by the API.</span>
+                </div>
+              </div>
+              <div class="field">
+                <label><input id="taxonomyDiscoveryEnabled" type="checkbox"> Include in Discover priority</label>
+                <span class="hint">When enabled, this Genre or Mode is pinned ahead of the automatic global recommendations. Lower priority numbers appear first; remaining slots are filled automatically, up to 10 per section.</span>
+              </div>
+              <div class="field">
+                <label for="taxonomyDiscoveryPriority">Discover priority (1–999)</label>
+                <input class="input" id="taxonomyDiscoveryPriority" type="number" min="1" max="999" value="100">
+              </div>
               <div class="field">
                 <label for="taxonomyAct">Status</label>
                 <select class="select" id="taxonomyAct">
@@ -8336,6 +8356,8 @@ function renderTaxonomyList() {
   const title = document.getElementById('taxonomyListTitle');
   if (!box) return;
   const kind = state.taxonomy.kind;
+  const genreMetadata = document.getElementById('taxonomyGenreMetadata');
+  if (genreMetadata) genreMetadata.hidden = kind !== 'genre';
   const query = (document.getElementById('taxonomyFilter') || {}).value || '';
   const q = query.trim().toLowerCase();
   const rows = (state.taxonomy.items || []).filter(function (item) {
@@ -8352,6 +8374,10 @@ function renderTaxonomyList() {
   box.innerHTML = rows.map(function (item) {
     const active = Number(item.act) !== 0;
     const namesCount = item.names && typeof item.names === 'object' ? Object.keys(item.names).length : 0;
+    const discovery = item.data && item.data.discovery && typeof item.data.discovery === 'object' ? item.data.discovery : {};
+    const discoveryLabel = discovery.enabled === true
+      ? 'DISCOVER #' + (Number(discovery.priority) || '—')
+      : 'AUTO';
     return '<div class="taxonomy-entry">' +
       '<div class="taxonomy-entry-main">' +
         '<div class="taxonomy-entry-name">' + esc(item.name) + '</div>' +
@@ -8359,6 +8385,7 @@ function renderTaxonomyList() {
           '<code>' + esc(item.slug) + '</code>' +
           '<span>#' + esc(item.id) + '</span>' +
           '<span>' + namesCount + ' translations</span>' +
+          '<span>' + esc(discoveryLabel) + '</span>' +
           '<span class="taxonomy-status' + (active ? '' : ' is-off') + '">' + (active ? 'ACTIVE' : 'INACTIVE') + '</span>' +
         '</div>' +
       '</div>' +
@@ -8377,6 +8404,11 @@ function clearTaxonomyForm() {
   document.getElementById('taxonomyName').value = '';
   document.getElementById('taxonomySlug').value = '';
   document.getElementById('taxonomyNames').value = '';
+  document.getElementById('taxonomyLanguages').value = '';
+  document.getElementById('taxonomyParents').value = '';
+  document.getElementById('taxonomyDiscoveryEnabled').checked = false;
+  document.getElementById('taxonomyDiscoveryPriority').value = '100';
+  document.getElementById('taxonomyDiscoveryPriority').disabled = false;
   document.getElementById('taxonomyAct').value = '1';
   document.getElementById('taxonomyFormTitle').textContent = 'New ' + taxonomyLabel(kind);
   document.getElementById('taxonomySave').textContent = 'Create entry';
@@ -8393,7 +8425,17 @@ function editTaxonomyEntry(id) {
   document.getElementById('taxonomyName').value = item.name || '';
   document.getElementById('taxonomySlug').value = item.slug || '';
   document.getElementById('taxonomyNames').value = JSON.stringify(item.names || {}, null, 2);
+  const data = item.data && typeof item.data === 'object' ? item.data : {};
+  const genreData = data.gnr && typeof data.gnr === 'object' ? data.gnr : {};
+  document.getElementById('taxonomyLanguages').value = Array.isArray(data.lan) ? data.lan.join(', ') : '';
+  document.getElementById('taxonomyParents').value = Array.isArray(genreData.parent) ? genreData.parent.join(', ') : '';
+  const discovery = data.discovery && typeof data.discovery === 'object' ? data.discovery : {};
+  document.getElementById('taxonomyDiscoveryEnabled').checked = discovery.enabled === true;
+  document.getElementById('taxonomyDiscoveryPriority').value = String(Number(discovery.priority) > 0 ? Number(discovery.priority) : 100);
+  document.getElementById('taxonomyDiscoveryPriority').disabled = discovery.enabled !== true;
   document.getElementById('taxonomyAct').value = Number(item.act) === 0 ? '0' : '1';
+  const genreMetadata = document.getElementById('taxonomyGenreMetadata');
+  if (genreMetadata) genreMetadata.hidden = state.taxonomy.kind !== 'genre';
   document.getElementById('taxonomyFormTitle').textContent = 'Edit ' + taxonomyLabel(state.taxonomy.kind) + ' #' + item.id;
   document.getElementById('taxonomySave').textContent = 'Save changes';
   document.getElementById('taxonomyDelete').hidden = false;
@@ -8466,13 +8508,49 @@ async function saveTaxonomyEntry(event) {
     document.getElementById('taxonomySlug').focus();
     return;
   }
+  const parseCsv = function (raw, integerOnly) {
+    const parts = String(raw || '').split(',').map(function (value) { return value.trim(); }).filter(Boolean);
+    if (integerOnly) {
+      const values = parts.map(function (value) {
+        if (!/^[1-9][0-9]*$/.test(value)) throw new Error('Parent Genre IDs must be positive integers separated by commas.');
+        return Number(value);
+      });
+      return Array.from(new Set(values));
+    }
+    const values = parts.map(function (value) {
+      const code = value.toLowerCase();
+      if (!/^[a-z]{2,8}(?:-[a-z0-9]{2,8})?$/.test(code)) throw new Error('Language codes must be valid locale codes separated by commas.');
+      return code;
+    });
+    return Array.from(new Set(values));
+  };
+  let languages = [];
+  let parents = [];
+  try {
+    if (kind === 'genre') {
+      languages = parseCsv(document.getElementById('taxonomyLanguages').value, false);
+      parents = parseCsv(document.getElementById('taxonomyParents').value, true);
+    }
+  } catch (error) {
+    taxonomyStatus(error.message, 'error');
+    return;
+  }
+  const discoveryEnabled = document.getElementById('taxonomyDiscoveryEnabled').checked;
+  const discoveryPriority = Number(document.getElementById('taxonomyDiscoveryPriority').value) || 0;
+  if (discoveryEnabled && (discoveryPriority < 1 || discoveryPriority > 999 || Math.floor(discoveryPriority) !== discoveryPriority)) {
+    taxonomyStatus('Discover priority must be a whole number from 1 to 999.', 'error');
+    document.getElementById('taxonomyDiscoveryPriority').focus();
+    return;
+  }
   const button = document.getElementById('taxonomySave');
   button.disabled = true;
   taxonomyStatus('Saving ' + taxonomyLabel(kind) + '...', 'info');
   try {
     const answer = await request('save', null, {
       a: 'save_taxonomy', kind: kind, id: id, slug: slug, name: name,
-      names: names, act: Number(document.getElementById('taxonomyAct').value) === 0 ? 0 : 1
+      names: names, lan: languages, parent_ids: parents,
+      discovery_enabled: discoveryEnabled, discovery_priority: discoveryPriority,
+      act: Number(document.getElementById('taxonomyAct').value) === 0 ? 0 : 1
     });
     if (!answer || !answer.ok || !answer.saved) throw new Error(errorText(answer));
     state.taxonomy.selectedId = Number(answer.id) || 0;
@@ -8530,6 +8608,11 @@ function bindTaxonomyUi() {
     document.getElementById('taxonomyName').focus();
   });
   if (cancel) cancel.addEventListener('click', clearTaxonomyForm);
+  const discoveryToggle = document.getElementById('taxonomyDiscoveryEnabled');
+  const discoveryPriority = document.getElementById('taxonomyDiscoveryPriority');
+  if (discoveryToggle && discoveryPriority) discoveryToggle.addEventListener('change', function () {
+    discoveryPriority.disabled = !discoveryToggle.checked;
+  });
   if (del) del.addEventListener('click', function () {
     if (state.taxonomy.selectedId) deleteTaxonomyEntry(state.taxonomy.selectedId);
   });
