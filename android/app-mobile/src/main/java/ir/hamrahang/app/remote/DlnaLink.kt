@@ -26,10 +26,19 @@ import java.util.concurrent.TimeUnit
  * button works, and the phone's queue follows when the TV switches items. Volume uses
  * RenderingControl when the TV has it. Phone-local files are served by [LocalMediaServer].
  * DLNA has no pairing or authentication: any device on the network could control the same TV.
+ *
+ * Seek is verified after the first request: if the renderer ignores Seek (position does not move),
+ * further seeks are disabled for the session ([supportsSeek] becomes false).
  */
 object DlnaLink : RemoteTarget {
     private const val TAG = "DlnaLink"
     private const val MAX_POLL_FAILURES = 6
+    /** How close to the reported duration counts as "near the end" for end-of-item detection. */
+    private const val NEAR_END_MS = 8_000L
+    /** After a Seek, how far the reported position may stay from the target before Seek is treated as unsupported. */
+    private const val SEEK_TOLERANCE_MS = 4_000L
+    /** Polls to wait for the position to move after a Seek before deciding the renderer ignores it. */
+    private const val SEEK_VERIFY_POLLS = 2
 
     private class Preload(val key: String, val url: String)
 
@@ -58,6 +67,15 @@ object DlnaLink : RemoteTarget {
     /** Set when the renderer itself moved to the preloaded item; the following load() is skipped. */
     @Volatile private var adoptedUrl: String? = null
     @Volatile private var nextSupported = true
+
+    /** True until a Seek is observed to have no effect on the renderer. */
+    @Volatile var supportsSeek: Boolean = true
+        private set
+
+    /** Target position of the last Seek still being verified, or -1 when none. */
+    private var seekVerifyTargetMs = -1L
+    private var seekVerifyRemaining = 0
+    private var seekVerifyBaselineMs = 0L
 
     /** Last known volume (0-100), or null when unknown or unsupported. */
     @Volatile var volume: Int? = null
@@ -95,6 +113,9 @@ object DlnaLink : RemoteTarget {
                 preloaded = null
                 adoptedUrl = null
                 nextSupported = true
+                supportsSeek = true
+                seekVerifyTargetMs = -1L
+                seekVerifyRemaining = 0
                 volume = initialVolume
                 pendingVolume = -1
                 executor?.shutdownNow()
@@ -129,6 +150,8 @@ object DlnaLink : RemoteTarget {
         pendingSeekMs = if (autoPlay) startMs else 0L
         playingUrl = url
         preloaded = null
+        seekVerifyTargetMs = -1L
+        seekVerifyRemaining = 0
         val contentType = CastBridge.contentTypeFor(url, mime, isVideo)
         val metadata = didl(url, contentType, title, artist, artworkUrl, isVideo)
         run {
@@ -157,12 +180,33 @@ object DlnaLink : RemoteTarget {
         soapQuiet("Play", "<InstanceID>0</InstanceID><Speed>1</Speed>")
     }
     override fun pause() = run { soapQuiet("Pause", "<InstanceID>0</InstanceID>") }
-    override fun seekTo(positionMs: Long) = run {
-        soapQuiet(
-            "Seek",
-            "<InstanceID>0</InstanceID><Unit>REL_TIME</Unit><Target>${formatTime(positionMs)}</Target>"
-        )
+
+    override fun seekTo(positionMs: Long) {
+        if (!supportsSeek) {
+            Log.d(TAG, "Seek skipped: renderer does not support Seek")
+            return
+        }
+        val targetMs = positionMs.coerceAtLeast(0L)
+        run {
+            try {
+                soap(
+                    device ?: return@run, "Seek",
+                    "<InstanceID>0</InstanceID><Unit>REL_TIME</Unit><Target>${formatTime(targetMs)}</Target>"
+                )
+                // Verify on the next polls that the position actually moved toward the target.
+                seekVerifyBaselineMs = lastPositionMs
+                seekVerifyTargetMs = targetMs
+                seekVerifyRemaining = SEEK_VERIFY_POLLS
+            } catch (e: Exception) {
+                Log.d(TAG, "Seek failed: ${e.message}")
+                // A hard failure (HTTP error) is enough to stop trying for this session.
+                supportsSeek = false
+                seekVerifyTargetMs = -1L
+                seekVerifyRemaining = 0
+            }
+        }
     }
+
     override fun stop() = run { soapQuiet("Stop", "<InstanceID>0</InstanceID>") }
 
     override fun disconnect() {
@@ -300,8 +344,31 @@ object DlnaLink : RemoteTarget {
             finishedHandled = false
             lastPositionMs = 0L
             lastDurationMs = 0L
+            seekVerifyTargetMs = -1L
+            seekVerifyRemaining = 0
             PlaybackManager.syncRemoteIndex(next.key)
             preloadNext()
+        }
+
+        // Verify that a recent Seek actually moved the playhead.
+        if (seekVerifyRemaining > 0 && seekVerifyTargetMs >= 0L &&
+            (state == "PLAYING" || state == "PAUSED_PLAYBACK")
+        ) {
+            val movedTowardTarget =
+                kotlin.math.abs(positionMs - seekVerifyTargetMs) <= SEEK_TOLERANCE_MS ||
+                    (seekVerifyTargetMs > seekVerifyBaselineMs && positionMs > seekVerifyBaselineMs + SEEK_TOLERANCE_MS / 2) ||
+                    (seekVerifyTargetMs < seekVerifyBaselineMs && positionMs < seekVerifyBaselineMs - SEEK_TOLERANCE_MS / 2)
+            if (movedTowardTarget) {
+                seekVerifyTargetMs = -1L
+                seekVerifyRemaining = 0
+            } else {
+                seekVerifyRemaining--
+                if (seekVerifyRemaining <= 0) {
+                    Log.d(TAG, "Seek had no effect on renderer; disabling Seek for this session")
+                    supportsSeek = false
+                    seekVerifyTargetMs = -1L
+                }
+            }
         }
 
         when (state) {
@@ -323,8 +390,12 @@ object DlnaLink : RemoteTarget {
             "TRANSITIONING" -> PlayerManager.onRemoteState(PlaybackState.LOADING)
             "STOPPED", "NO_MEDIA_PRESENT" -> if (seenPlaying && !finishedHandled) {
                 finishedHandled = true
-                val nearEnd = lastDurationMs <= 0L || lastPositionMs >= lastDurationMs - 4_000L
-                if (nearEnd) {
+                val nearEnd = isNearEnd(lastPositionMs, lastDurationMs)
+                val emptyTrack = trackUri.isNullOrBlank()
+                // Unknown duration but we had already been progressing: treat STOPPED as finished.
+                val unknownDurationAfterProgress =
+                    lastDurationMs <= 0L && lastPositionMs > 1_500L
+                if (nearEnd || emptyTrack || unknownDurationAfterProgress) {
                     PlayerManager.onRemoteFinished()
                 } else {
                     // Stopped from the TV in the middle of an item: show it as paused, do not skip.
@@ -335,11 +406,17 @@ object DlnaLink : RemoteTarget {
         }
         if (state == "PLAYING" || state == "PAUSED_PLAYBACK") {
             lastPositionMs = positionMs
-            lastDurationMs = durationMs
-            PlayerManager.onRemoteProgress(positionMs, durationMs)
+            if (durationMs > 0L) lastDurationMs = durationMs
+            PlayerManager.onRemoteProgress(positionMs, lastDurationMs)
         }
         // The queue can change (reorder, shuffle, edits): keep the preloaded item up to date.
         if (++pollTick % 5 == 0) preloadNext()
+    }
+
+    /** True when [positionMs] is close enough to [durationMs]. */
+    private fun isNearEnd(positionMs: Long, durationMs: Long): Boolean {
+        if (durationMs <= 0L) return false
+        return positionMs >= durationMs - NEAR_END_MS
     }
 
     private fun onLinkEnded() {
