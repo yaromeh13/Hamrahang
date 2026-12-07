@@ -70,7 +70,7 @@ open class SearchFragment : Fragment(R.layout.fragment_search) {
                 renderHistory()
             }
         )
-        historyList?.layoutManager = LinearLayoutManager(requireContext())
+        historyList?.layoutManager = LinearLayoutManager(requireContext(), RecyclerView.HORIZONTAL, false)
         historyList?.adapter = adapter
         view.findViewById<View>(R.id.searchClearAll).setOnClickListener { confirmClear() }
 
