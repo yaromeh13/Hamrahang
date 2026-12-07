@@ -35,4 +35,6 @@ dependencies {
     api(libs.androidx.media3.exoplayer.hls)
 
     ksp(libs.room.compiler)
+
+    testImplementation(libs.junit)
 }
