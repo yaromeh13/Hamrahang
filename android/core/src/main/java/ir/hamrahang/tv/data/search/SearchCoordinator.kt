@@ -30,7 +30,9 @@ data class SearchCoordinatorState(
     val pageLoading: Set<String> = emptySet(),
     val pageFailed: Set<String> = emptySet(),
     val hasMore: Map<String, Boolean> = emptyMap(),
-    val nextPage: Map<String, Int> = emptyMap()
+    val nextPage: Map<String, Int> = emptyMap(),
+    val taxonomyType: String? = null,
+    val taxonomyId: Int? = null
 ) {
     val loading: Boolean get() = contentLoading || liveLoading
 }
@@ -44,6 +46,8 @@ class SearchCoordinator(
     val state: StateFlow<SearchCoordinatorState> = mutableState.asStateFlow()
 
     private var currentQuery: String? = null
+    private var currentTaxonomyType: String? = null
+    private var currentTaxonomyId: Int? = null
     private var generation = 0
     private var contentJob: Job? = null
     private var liveJob: Job? = null
@@ -57,15 +61,30 @@ class SearchCoordinator(
         }
         if (currentQuery == term) return
 
+        startSearch(term, null, null)
+    }
+
+    /** Search all content assigned to one server-owned Genre or Mode ID. */
+    fun searchTaxonomy(type: String, id: Int) {
+        require(type == "genre" || type == "mode") { "Unsupported taxonomy type: $type" }
+        require(id > 0) { "Taxonomy ID must be positive" }
+        startSearch("", type, id)
+    }
+
+    private fun startSearch(query: String, taxonomyType: String?, taxonomyId: Int?) {
         cancelRequests()
         generation++
-        currentQuery = term
+        currentQuery = query
+        currentTaxonomyType = taxonomyType
+        currentTaxonomyId = taxonomyId
         mutableState.value = SearchCoordinatorState(
             contentLoading = true,
-            liveLoading = true
+            liveLoading = true,
+            taxonomyType = taxonomyType,
+            taxonomyId = taxonomyId
         )
-        requestContent(term, generation)
-        requestLive(term, generation)
+        requestContent(query, generation)
+        requestLive(query, generation)
     }
 
     /** Retry only the initial source(s) that failed; successful data is retained. */
@@ -86,6 +105,8 @@ class SearchCoordinator(
         generation++
         cancelRequests()
         currentQuery = null
+        currentTaxonomyType = null
+        currentTaxonomyId = null
         mutableState.value = SearchCoordinatorState()
     }
 
@@ -107,7 +128,9 @@ class SearchCoordinator(
         val pageJob = scope.launch(start = CoroutineStart.LAZY) {
             try {
                 if (type == LIVE_TYPE) {
-                    val response = liveRepository.searchPage(term, page)
+                    val response = liveRepository.searchPage(
+                        term, page, currentTaxonomyType, currentTaxonomyId
+                    )
                     if (!isCurrent(term, token)) return@launch
                     mutableState.update { current ->
                         current.copy(
@@ -117,7 +140,9 @@ class SearchCoordinator(
                         )
                     }
                 } else {
-                    val response = searchRepository.search(term, type, page).search
+                    val response = searchRepository.search(
+                        term, type, page, currentTaxonomyType, currentTaxonomyId
+                    ).search
                     if (!isCurrent(term, token)) return@launch
                     val pagination = response.pagination?.get(type)
                     mutableState.update { current ->
@@ -150,7 +175,11 @@ class SearchCoordinator(
         mutableState.update { it.copy(contentLoading = true, contentFailed = false) }
         contentJob = scope.launch {
             try {
-                val response = searchRepository.search(query).search
+                val response = searchRepository.search(
+                    query = query,
+                    taxonomyType = currentTaxonomyType,
+                    taxonomyId = currentTaxonomyId
+                ).search
                 if (!isCurrent(query, token)) return@launch
                 mutableState.update { current ->
                     val pagination = response.pagination.orEmpty()
@@ -179,7 +208,9 @@ class SearchCoordinator(
         mutableState.update { it.copy(liveLoading = true, liveFailed = false) }
         liveJob = scope.launch {
             try {
-                val response = liveRepository.searchPage(query, SearchApiContract.FIRST_PAGE)
+                val response = liveRepository.searchPage(
+                    query, SearchApiContract.FIRST_PAGE, currentTaxonomyType, currentTaxonomyId
+                )
                 if (!isCurrent(query, token)) return@launch
                 mutableState.update { current ->
                     current.copy(
