@@ -45,6 +45,11 @@ open class SearchFragment : Fragment(R.layout.fragment_search) {
         hint = view.findViewById(R.id.searchHint)
         val taxonomyContainer = view.findViewById<android.widget.FrameLayout>(R.id.searchTaxonomyContainer)
         taxonomyView = TaxonomyDiscoveryView(requireContext()) { type, option ->
+            searchInput?.let { input ->
+                input.clearFocus()
+                (requireContext().getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)
+                    ?.hideSoftInputFromWindow(input.windowToken, 0)
+            }
             (activity as? MainActivity)?.openTaxonomyResults(type, option.id, option.name)
         }.also { taxonomyContainer.addView(it) }
         adapter = HistoryAdapter(
