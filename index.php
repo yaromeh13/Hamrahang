@@ -8306,6 +8306,230 @@ function bindHostUpdateUi() {
 }
 
 /* --------------------------------------------------------------------------
+ *  Genre / Mode taxonomy management (act 9 only)
+ * ------------------------------------------------------------------------ */
+function taxonomyStatus(message, kind) {
+  const el = document.getElementById('taxonomyStatus');
+  if (!el) return;
+  el.textContent = message || '';
+  el.hidden = !message;
+  el.className = 'status' + (kind ? ' is-' + kind : '');
+}
+
+function taxonomyLabel(kind) {
+  return kind === 'mode' ? 'Mood / Mode' : 'Genre';
+}
+
+function renderTaxonomyList() {
+  const box = document.getElementById('taxonomyList');
+  const count = document.getElementById('taxonomyCount');
+  const title = document.getElementById('taxonomyListTitle');
+  if (!box) return;
+  const kind = state.taxonomy.kind;
+  const query = (document.getElementById('taxonomyFilter') || {}).value || '';
+  const q = query.trim().toLowerCase();
+  const rows = (state.taxonomy.items || []).filter(function (item) {
+    return !q || String(item.name || '').toLowerCase().indexOf(q) !== -1 ||
+      String(item.slug || '').toLowerCase().indexOf(q) !== -1 ||
+      String(item.id || '').indexOf(q) !== -1;
+  });
+  if (title) title.textContent = kind === 'mode' ? 'Mood / Mode entries' : 'Genre entries';
+  if (count) count.textContent = rows.length + ' / ' + state.taxonomy.items.length;
+  if (!rows.length) {
+    box.innerHTML = '<div class="taxonomy-empty">No matching entries.</div>';
+    return;
+  }
+  box.innerHTML = rows.map(function (item) {
+    const active = Number(item.act) !== 0;
+    const namesCount = item.names && typeof item.names === 'object' ? Object.keys(item.names).length : 0;
+    return '<div class="taxonomy-entry">' +
+      '<div class="taxonomy-entry-main">' +
+        '<div class="taxonomy-entry-name">' + esc(item.name) + '</div>' +
+        '<div class="taxonomy-entry-meta">' +
+          '<code>' + esc(item.slug) + '</code>' +
+          '<span>#' + esc(item.id) + '</span>' +
+          '<span>' + namesCount + ' translations</span>' +
+          '<span class="taxonomy-status' + (active ? '' : ' is-off') + '">' + (active ? 'ACTIVE' : 'INACTIVE') + '</span>' +
+        '</div>' +
+      '</div>' +
+      '<div class="taxonomy-entry-actions">' +
+        '<button class="btn btn-ghost btn-sm" type="button" data-tax-edit="' + esc(item.id) + '">Edit</button>' +
+        '<button class="btn btn-ghost btn-sm" type="button" data-tax-delete="' + esc(item.id) + '">Delete</button>' +
+      '</div>' +
+    '</div>';
+  }).join('');
+}
+
+function clearTaxonomyForm() {
+  const kind = state.taxonomy.kind;
+  state.taxonomy.selectedId = 0;
+  document.getElementById('taxonomyId').value = '0';
+  document.getElementById('taxonomyName').value = '';
+  document.getElementById('taxonomySlug').value = '';
+  document.getElementById('taxonomyNames').value = '';
+  document.getElementById('taxonomyAct').value = '1';
+  document.getElementById('taxonomyFormTitle').textContent = 'New ' + taxonomyLabel(kind);
+  document.getElementById('taxonomySave').textContent = 'Create entry';
+  document.getElementById('taxonomyDelete').hidden = true;
+}
+
+function editTaxonomyEntry(id) {
+  const item = (state.taxonomy.items || []).find(function (row) {
+    return Number(row.id) === Number(id);
+  });
+  if (!item) return;
+  state.taxonomy.selectedId = Number(item.id);
+  document.getElementById('taxonomyId').value = String(item.id);
+  document.getElementById('taxonomyName').value = item.name || '';
+  document.getElementById('taxonomySlug').value = item.slug || '';
+  document.getElementById('taxonomyNames').value = JSON.stringify(item.names || {}, null, 2);
+  document.getElementById('taxonomyAct').value = Number(item.act) === 0 ? '0' : '1';
+  document.getElementById('taxonomyFormTitle').textContent = 'Edit ' + taxonomyLabel(state.taxonomy.kind) + ' #' + item.id;
+  document.getElementById('taxonomySave').textContent = 'Save changes';
+  document.getElementById('taxonomyDelete').hidden = false;
+  renderTaxonomyList();
+}
+
+async function loadTaxonomies() {
+  if (!isAct9() || state.taxonomy.busy) return;
+  state.taxonomy.busy = true;
+  const box = document.getElementById('taxonomyList');
+  if (box) box.innerHTML = '<div class="taxonomy-empty">Loading records...</div>';
+  taxonomyStatus('Loading ' + taxonomyLabel(state.taxonomy.kind) + ' records...', 'info');
+  try {
+    const answer = await request('save', null, { a: 'get_taxonomies', kind: state.taxonomy.kind });
+    if (!answer || !answer.ok || !Array.isArray(answer.items)) {
+      throw new Error(errorText(answer));
+    }
+    state.taxonomy.items = answer.items;
+    renderTaxonomyList();
+    const selected = state.taxonomy.selectedId;
+    if (selected && state.taxonomy.items.some(function (item) { return Number(item.id) === selected; })) {
+      editTaxonomyEntry(selected);
+    } else {
+      clearTaxonomyForm();
+    }
+    taxonomyStatus(state.taxonomy.items.length + ' ' + taxonomyLabel(state.taxonomy.kind) + ' records loaded.', 'ok');
+  } catch (error) {
+    if (box) box.innerHTML = '<div class="taxonomy-empty">Could not load taxonomy records.</div>';
+    taxonomyStatus(error.message || 'Could not load taxonomy records.', 'error');
+  } finally {
+    state.taxonomy.busy = false;
+  }
+}
+
+async function refreshTaxonomyAppCache() {
+  clearTaxonomyCache();
+  await ensureTaxonomy(true);
+}
+
+async function saveTaxonomyEntry(event) {
+  event.preventDefault();
+  if (!isAct9()) return;
+  const kind = state.taxonomy.kind;
+  const id = Number(document.getElementById('taxonomyId').value) || 0;
+  const name = document.getElementById('taxonomyName').value.trim();
+  const slug = document.getElementById('taxonomySlug').value.trim().toLowerCase();
+  let names = {};
+  const rawNames = document.getElementById('taxonomyNames').value.trim();
+  if (rawNames) {
+    try {
+      names = JSON.parse(rawNames);
+      if (!names || typeof names !== 'object' || Array.isArray(names)) throw new Error('Expected a JSON object.');
+    } catch (error) {
+      taxonomyStatus('Translations must be a valid JSON object. ' + error.message, 'error');
+      document.getElementById('taxonomyNames').focus();
+      return;
+    }
+  }
+  if (!name) {
+    taxonomyStatus('A global name is required.', 'error');
+    document.getElementById('taxonomyName').focus();
+    return;
+  }
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
+    taxonomyStatus('Slug must use lowercase English letters, numbers and single hyphens.', 'error');
+    document.getElementById('taxonomySlug').focus();
+    return;
+  }
+  const button = document.getElementById('taxonomySave');
+  button.disabled = true;
+  taxonomyStatus('Saving ' + taxonomyLabel(kind) + '...', 'info');
+  try {
+    const answer = await request('save', null, {
+      a: 'save_taxonomy', kind: kind, id: id, slug: slug, name: name,
+      names: names, act: Number(document.getElementById('taxonomyAct').value) === 0 ? 0 : 1
+    });
+    if (!answer || !answer.ok || !answer.saved) throw new Error(errorText(answer));
+    state.taxonomy.selectedId = Number(answer.id) || 0;
+    await refreshTaxonomyAppCache();
+    await loadTaxonomies();
+    if (state.taxonomy.selectedId) editTaxonomyEntry(state.taxonomy.selectedId);
+    taxonomyStatus((answer.created ? 'Created ' : 'Saved ') + taxonomyLabel(kind) + ' successfully. App taxonomy caches were refreshed.', 'ok');
+  } catch (error) {
+    taxonomyStatus(error.message || 'Could not save this entry.', 'error');
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function deleteTaxonomyEntry(id) {
+  if (!isAct9()) return;
+  const item = (state.taxonomy.items || []).find(function (row) { return Number(row.id) === Number(id); });
+  if (!item) return;
+  if (!confirm('Delete "' + item.name + '"? Deletion is allowed only when it has no content or artist assignments.')) return;
+  taxonomyStatus('Checking assignments and deleting...', 'info');
+  try {
+    const answer = await request('save', null, { a: 'delete_taxonomy', kind: state.taxonomy.kind, id: Number(id) });
+    if (!answer || !answer.ok || !answer.deleted) throw new Error(errorText(answer));
+    if (Number(state.taxonomy.selectedId) === Number(id)) clearTaxonomyForm();
+    await refreshTaxonomyAppCache();
+    await loadTaxonomies();
+    taxonomyStatus('Entry deleted. App taxonomy caches were refreshed.', 'ok');
+  } catch (error) {
+    taxonomyStatus(error.message || 'Could not delete this entry.', 'error');
+  }
+}
+
+function bindTaxonomyUi() {
+  const kind = document.getElementById('taxonomyKind');
+  const filter = document.getElementById('taxonomyFilter');
+  const form = document.getElementById('taxonomyForm');
+  const list = document.getElementById('taxonomyList');
+  const reload = document.getElementById('taxonomyReload');
+  const fresh = document.getElementById('taxonomyNew');
+  const cancel = document.getElementById('taxonomyCancel');
+  const del = document.getElementById('taxonomyDelete');
+  if (kind) kind.addEventListener('change', function () {
+    state.taxonomy.kind = kind.value === 'mode' ? 'mode' : 'genre';
+    state.taxonomy.items = [];
+    state.taxonomy.selectedId = 0;
+    clearTaxonomyForm();
+    loadTaxonomies();
+  });
+  if (filter) filter.addEventListener('input', renderTaxonomyList);
+  if (form) form.addEventListener('submit', saveTaxonomyEntry);
+  if (reload) reload.addEventListener('click', loadTaxonomies);
+  if (fresh) fresh.addEventListener('click', function () {
+    clearTaxonomyForm();
+    document.getElementById('taxonomyName').focus();
+  });
+  if (cancel) cancel.addEventListener('click', clearTaxonomyForm);
+  if (del) del.addEventListener('click', function () {
+    if (state.taxonomy.selectedId) deleteTaxonomyEntry(state.taxonomy.selectedId);
+  });
+  if (list) list.addEventListener('click', function (event) {
+    const edit = event.target.closest('[data-tax-edit]');
+    if (edit) {
+      editTaxonomyEntry(Number(edit.getAttribute('data-tax-edit')));
+      return;
+    }
+    const remove = event.target.closest('[data-tax-delete]');
+    if (remove) deleteTaxonomyEntry(Number(remove.getAttribute('data-tax-delete')));
+  });
+}
+
+/* --------------------------------------------------------------------------
  *  Boot
  * ------------------------------------------------------------------------ */
 function bind() {
