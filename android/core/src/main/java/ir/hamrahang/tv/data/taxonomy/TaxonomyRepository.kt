@@ -26,9 +26,9 @@ object TaxonomyRepository {
         require(key == GENRE || key == MODE) { "Only Genre and Mode have selectable options" }
         val cachedJson = cached(key)
         val current = parseTaxonomyOptions(cachedJson, language)
-        if (current.isNotEmpty()) return current
+        if (current.isNotEmpty()) return TaxonomyDiscoveryRanker.rank(current, language)
         refreshOne(key, System.currentTimeMillis())
-        return parseTaxonomyOptions(cached(key), language)
+        return TaxonomyDiscoveryRanker.rank(parseTaxonomyOptions(cached(key), language), language)
     }
 
     suspend fun refreshIfExpired(now: Long = System.currentTimeMillis()) = coroutineScope {
