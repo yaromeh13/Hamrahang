@@ -9185,6 +9185,7 @@ $lan = property_exists($JSD, 'lan') ? strtolower(trim((string)$JSD->lan)) : '';
                 'id'   => (int)$row['id_genre'],
                 'slug' => $row['slug'],
                 'name' => $row['name'],
+                'active' => ((int)$row['act'] !== 0),
             ];
         }
         return $out;
