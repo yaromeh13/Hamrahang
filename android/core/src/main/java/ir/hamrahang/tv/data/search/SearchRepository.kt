@@ -18,7 +18,8 @@ class SearchRepository(
         type: String = SearchApiContract.DEFAULT_TYPE,
         page: Int = SearchApiContract.FIRST_PAGE,
         taxonomyType: String? = null,
-        taxonomyId: Int? = null
+        taxonomyId: Int? = null,
+        authorization: String? = null
     ): SearchResponseDto {
         val term = query.trim()
         require(type in SearchApiContract.TYPES) { "Unsupported search type: $type" }
@@ -37,7 +38,8 @@ class SearchRepository(
             pageNumber = page,
             taxonomyType = taxonomyType,
             taxonomyId = taxonomyId,
-            taxonomyScope = if (taxonomyType == "genre") "tree" else null
+            taxonomyScope = if (taxonomyType == "genre") "tree" else null,
+            authorization = authorization
         )
 
         // Each page contains only the requested category, except the initial All page.
