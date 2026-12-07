@@ -1420,3 +1420,4 @@ Acceptance:
 
 - The idle Search discovery area (history, Genre and Mode cards) is vertically scrollable as one region below the fixed search input. Keep all taxonomy cards reachable by D-pad/remote even when their rows extend beyond the visible viewport; do not place the full discovery content in a non-scrollable header.
 - Pressing Back while Search has an active text or taxonomy query resets Search to its idle discovery state before the Activity's double-Back exit behavior can run. Clearing the search input to an empty value performs the same full reset, preserving stored search history and issuing no new request.
+- In the default Search state, keep the Search History section fixed directly below the search input. Only the Genre/Mode taxonomy card area scrolls vertically; history chips/title must not move with taxonomy scrolling. Search result tabs remain fixed as before.
