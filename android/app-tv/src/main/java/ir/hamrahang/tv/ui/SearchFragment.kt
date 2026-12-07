@@ -59,6 +59,7 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
     private var pendingFocusTab: Int? = null
     private var pendingFocusPosition: Int? = null
     private var activeQuery: String? = null
+    private var activeTaxonomyLabel: String? = null
     private var historyFirstFocusable: View? = null
     private val historyChips = linkedMapOf<String, View>()
     private val historyLabels = linkedMapOf<String, TextView>()
@@ -276,6 +277,7 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
     private fun submitTaxonomy(type: String, option: TaxonomyOption) {
         val section = getString(if (type == "genre") ir.hamrahang.core.R.string.Genres else ir.hamrahang.core.R.string.Modes)
         activeQuery = "$section: ${option.name}"
+        activeTaxonomyLabel = activeQuery
         selectedTab = 0
         fullData = emptyList()
         liveData = emptyList()
@@ -289,7 +291,8 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
     }
     private fun submitSearch(value: String) {
         val query = value.trim()
-        if (query.isEmpty()) return
+        if (query.isEmpty() || query == activeTaxonomyLabel) return
+        activeTaxonomyLabel = null
         SearchHistoryStore.add(requireContext(), query)
         activeQuery = query
         selectedTab = 0
@@ -307,6 +310,7 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
     private fun resetSearch(searchInput: EditText) {
         viewModel.reset()
         activeQuery = null
+        activeTaxonomyLabel = null
         selectedTab = 0
         renderedTab = -1
         fullData = emptyList()
