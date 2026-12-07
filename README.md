@@ -62,6 +62,8 @@ Cast and media sharing let you play media from your Android phone on another dev
 
 **DLNA (Digital Living Network Alliance)** is a widely used standard that allows compatible devices on the same home network to discover and play shared media. **UPnP (Universal Plug and Play)** provides the network discovery and control mechanisms commonly used by DLNA devices. In this mode, the phone acts as the controller and the TV or receiver acts as the media renderer.
 
+**Bring your older devices back to life with DLNA.** DLNA support in the Android mobile app is especially useful when you do not have a modern streaming device, or when your TV or media player cannot use Google Cast and cannot install the Hamrahang TV app. You do not need those modern features: a compatible DLNA renderer connected to your home network is enough to stream supported media from your phone to your TV or player. That connection can be wired Ethernet or Wi-Fi, depending on the device. So before giving an older device away or throwing it out, check its network and DLNA capabilities. Older LG DVD and Blu-ray players, for example, may still make excellent network media players and let you enjoy sharing your phone's media with a TV or even an older sound system.
+
 - Works with many smart TVs, Blu-ray players, satellite receivers, and network media players that expose a DLNA / UPnP MediaRenderer.
 - Does not require installing Hamrahang on the receiving device or pairing an account.
 - Supports online media and files stored locally on the phone.
