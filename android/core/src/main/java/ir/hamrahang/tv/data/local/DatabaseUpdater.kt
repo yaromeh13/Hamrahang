@@ -79,7 +79,6 @@ object DatabaseUpdater {
 
             val id = dto.id ?: return
             val local = dao.get(id)
-            if (local?.isFull == true && !isFull) return
             val finalIsFull = (local?.isFull == true) || isFull
             val entity =
                 if (local == null) {
@@ -128,7 +127,6 @@ object DatabaseUpdater {
             val id = dto.id ?: return
             val local = dao.get(id)
 
-            if (local?.isFull == true && !isFull) return
 
             val finalIsFull = (local?.isFull == true) || isFull
 
@@ -255,7 +253,6 @@ object DatabaseUpdater {
         ) {
             val id = dto.id ?: return
             val local = dao.get(id)
-            if (local?.isFull == true && !isFull) return
             val finalIsFull = (local?.isFull == true) || isFull
             val entity =
                 if (local == null) {
@@ -300,7 +297,6 @@ object DatabaseUpdater {
         ) {
             val id = dto.id ?: return
             val local = dao.get(id)
-            if (local?.isFull == true && !isFull) return
             val finalIsFull = (local?.isFull == true) || isFull
             val entity =
                 if (local == null) {
@@ -335,7 +331,6 @@ object DatabaseUpdater {
             val normalized = dto.copy(meta = (dto.meta ?: MediaMeta()).copy(type = dto.meta?.type ?: "video"))
             val id = normalized.id ?: return
             val local = dao.get(id)
-            if (local?.isFull == true && !isFull) return
             val full = (local?.isFull == true) || isFull
             val entity = if (local == null) {
                 VideoEntityMapper.fromDto(normalized, full)
@@ -357,7 +352,6 @@ object DatabaseUpdater {
             if (dto.meta?.type != "musicvideo") return
             val id = dto.id ?: return
             val local = dao.get(id)
-            if (local?.isFull == true && !isFull) return
             val full = (local?.isFull == true) || isFull
             val entity = if (local == null) {
                 MusicVideoEntityMapper.fromDto(dto, full)
