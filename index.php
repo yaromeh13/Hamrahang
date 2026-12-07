@@ -8395,12 +8395,14 @@ function editTaxonomyEntry(id) {
 
 async function loadTaxonomies() {
   if (!isAct9() || state.taxonomy.busy) return;
+  const requestedKind = state.taxonomy.kind;
   state.taxonomy.busy = true;
   const box = document.getElementById('taxonomyList');
   if (box) box.innerHTML = '<div class="taxonomy-empty">Loading records...</div>';
-  taxonomyStatus('Loading ' + taxonomyLabel(state.taxonomy.kind) + ' records...', 'info');
+  taxonomyStatus('Loading ' + taxonomyLabel(requestedKind) + ' records...', 'info');
   try {
-    const answer = await request('save', null, { a: 'get_taxonomies', kind: state.taxonomy.kind });
+    const answer = await request('save', null, { a: 'get_taxonomies', kind: requestedKind });
+    if (state.taxonomy.kind !== requestedKind) return;
     if (!answer || !answer.ok || !Array.isArray(answer.items)) {
       throw new Error(errorText(answer));
     }
@@ -8412,12 +8414,14 @@ async function loadTaxonomies() {
     } else {
       clearTaxonomyForm();
     }
-    taxonomyStatus(state.taxonomy.items.length + ' ' + taxonomyLabel(state.taxonomy.kind) + ' records loaded.', 'ok');
+    taxonomyStatus(state.taxonomy.items.length + ' ' + taxonomyLabel(requestedKind) + ' records loaded.', 'ok');
   } catch (error) {
+    if (state.taxonomy.kind !== requestedKind) return;
     if (box) box.innerHTML = '<div class="taxonomy-empty">Could not load taxonomy records.</div>';
     taxonomyStatus(error.message || 'Could not load taxonomy records.', 'error');
   } finally {
     state.taxonomy.busy = false;
+    if (isAct9() && state.taxonomy.kind !== requestedKind) loadTaxonomies();
   }
 }
 
