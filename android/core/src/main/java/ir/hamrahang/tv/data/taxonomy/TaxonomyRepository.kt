@@ -95,8 +95,12 @@ object TaxonomyRepository {
         }
 
         val localeKey = language.trim().lowercase().replace('_', '-').ifBlank { "default" }
-        val genreKey = "genre:$localeKey"
-        val modeKey = "mode:$localeKey"
+        // Never carry one account's ordering into another account or the guest profile.
+        val profileKey = if (loggedIn) {
+            "user:${AuthSessionStore.userId(context).ifBlank { "unknown" }}"
+        } else "guest"
+        val genreKey = "$profileKey:genre:$localeKey"
+        val modeKey = "$profileKey:mode:$localeKey"
         val rankedGenres = TaxonomyDiscoveryRanker.rank(
             genres,
             language,
