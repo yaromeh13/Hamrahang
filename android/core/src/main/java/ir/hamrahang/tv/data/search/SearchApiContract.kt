@@ -13,6 +13,7 @@ object SearchApiContract {
     const val QUERY_NUMBER = "page"
     const val QUERY_TAXONOMY = "tax"
     const val QUERY_TAXONOMY_ID = "tax_id"
+    const val QUERY_TAXONOMY_SCOPE = "tax_scope"
     const val QJS = "ep"
     const val PAGE = "search"
     const val DEFAULT_TYPE = "all"
