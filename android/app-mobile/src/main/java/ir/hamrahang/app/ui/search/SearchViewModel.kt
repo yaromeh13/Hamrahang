@@ -80,7 +80,7 @@ class SearchViewModel : ViewModel() {
                     TaxonomyRepository.profileAffinity(appContext, language)
                 }
                 if (request != requestGeneration) return@launch
-                coordinator.search(term, profile.genreOptions, profile.genres)
+                coordinator.search(term, profile.genreOptions, profile.genres, modeAffinity = profile.modes)
             }
         }
     }
@@ -107,7 +107,7 @@ class SearchViewModel : ViewModel() {
                     TaxonomyRepository.profileAffinity(appContext, language)
                 }
                 if (request != requestGeneration) return@launch
-                coordinator.searchTaxonomy(type, id, profile.genreOptions, profile.genres)
+                coordinator.searchTaxonomy(type, id, profile.genreOptions, profile.genres, modeAffinity = profile.modes)
             }
         }
     }
