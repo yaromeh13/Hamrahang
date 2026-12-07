@@ -40,7 +40,8 @@ class LiveRepository {
             query = term,
             pageNumber = page,
             taxonomyType = taxonomyType,
-            taxonomyId = taxonomyId
+            taxonomyId = taxonomyId,
+            taxonomyScope = if (taxonomyType == "genre") "tree" else null
         )
         val cards = response.search.lives.orEmpty()
         val now = System.currentTimeMillis()
