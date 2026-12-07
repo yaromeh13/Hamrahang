@@ -15,13 +15,17 @@ internal object SearchResultRanker {
         genreBranchIds: Set<Int>,
         genreAffinity: Map<Int, Double>,
         tags: (T) -> List<Int>?,
-        name: (T) -> String?
+        name: (T) -> String?,
+        modeAffinity: Map<Int, Double> = emptyMap(),
+        modeTags: (T) -> List<Int>? = tags
     ): List<T>? {
-        if (items == null || items.size < 2 || genreAffinity.isEmpty()) return items
         val term = query.trim()
         val textSearch = term.isNotEmpty()
         val genreBrowse = taxonomyType == "genre"
-        if (!textSearch && !genreBrowse) return items
+        val modeBrowse = taxonomyType == "mode"
+        val activeAffinity = if (modeBrowse) modeAffinity else genreAffinity
+        if (items == null || items.size < 2 || activeAffinity.isEmpty()) return items
+        if (!textSearch && !genreBrowse && !modeBrowse) return items
 
         return items.withIndex()
             .sortedWith(
@@ -35,10 +39,10 @@ internal object SearchResultRanker {
                         }
                     }
                 }.thenByDescending { entry ->
-                    tags(entry.value).orEmpty()
+                    (if (modeBrowse) modeTags(entry.value) else tags(entry.value)).orEmpty()
                         .asSequence()
                         .filter { tagId -> !genreBrowse || tagId in genreBranchIds }
-                        .mapNotNull(genreAffinity::get)
+                        .mapNotNull(activeAffinity::get)
                         .filter { it.isFinite() && it >= 0.0 }
                         .maxOrNull() ?: 0.0
                 }.thenBy { it.index }
