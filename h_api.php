@@ -13075,7 +13075,10 @@ $lan = property_exists($JSD, 'lan') ? strtolower(trim((string)$JSD->lan)) : '';
         // History item contributes the same newest-first logarithmic weight.
         // It is used only when browsing a selected Mode; text relevance remains first.
         $searchModeAffinity = [];
-        $searchRankModeIds = ($hasTaxonomyFilter && $taxonomyType === 'mode') ? [(int)$taxonomyId] : [];
+        // Rank results inside the selected Mode by the user's affinity to all
+        // directly assigned Modes, not only the selected filter (which every
+        // returned item necessarily shares).
+        $searchRankModeIds = [];
         $needsModePersonalization = ($hasTaxonomyFilter && $taxonomyType === 'mode');
         if ($needsModePersonalization && $callerId > 0) {
             $favoriteModeStmt = $conn->prepare("
@@ -13148,6 +13151,7 @@ $lan = property_exists($JSD, 'lan') ? strtolower(trim((string)$JSD->lan)) : '';
             if ($favoriteModeStmt) $favoriteModeStmt->close();
             if ($historyModeStmt) $historyModeStmt->close();
             if ($modeHistoryOrderStmt) $modeHistoryOrderStmt->close();
+            $searchRankModeIds = array_map('intval', array_keys($searchModeAffinity));
         }
 
         $buildSearchOrderBy = function ($nameColumn, $itemType, $tableName, $idColumn, $dateColumn = null)
