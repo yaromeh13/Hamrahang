@@ -57,7 +57,11 @@ class SearchCoordinator(
     private var liveJob: Job? = null
     private val pageJobs = mutableMapOf<String, Job>()
 
-    fun search(query: String) {
+    fun search(
+        query: String,
+        genreOptions: List<TaxonomyOption> = emptyList(),
+        genreAffinity: Map<Int, Double> = emptyMap()
+    ) {
         val term = query.trim()
         if (term.isEmpty()) {
             reset()
@@ -65,8 +69,8 @@ class SearchCoordinator(
         }
         if (currentQuery == term) return
 
-        currentGenreBranchIds = emptySet()
-        currentGenreAffinity = emptyMap()
+        currentGenreBranchIds = genreOptions.mapTo(mutableSetOf(), TaxonomyOption::id)
+        currentGenreAffinity = genreAffinity
         startSearch(term, null, null)
     }
 
@@ -263,37 +267,54 @@ class SearchCoordinator(
         pageJobs.clear()
     }
 
-    /** Personalize only Genre-tree browsing; text-query relevance remains server-ranked. */
+    /** Personalize Genre-tree browsing and text results without overriding text relevance. */
     private fun rankSearchData(data: SearchDto): SearchDto {
-        if (currentTaxonomyType != "genre" || currentGenreAffinity.isEmpty() || currentGenreBranchIds.isEmpty()) {
-            return data
-        }
+        val genreBrowse = currentTaxonomyType == "genre"
+        val textSearch = !currentQuery.isNullOrBlank()
+        if ((!genreBrowse && !textSearch) || currentGenreAffinity.isEmpty()) return data
         return data.copy(
-            artists = rankByGenre(data.artists) { it.meta?.gnr },
-            albums = rankByGenre(data.albums) { it.meta?.gnr },
-            songs = rankByGenre(data.songs) { it.meta?.gnr },
-            musicvideos = rankByGenre(data.musicvideos) { it.meta?.gnr },
-            podcasts = rankByGenre(data.podcasts) { it.meta?.gnr },
-            videos = rankByGenre(data.videos) { it.meta?.gnr },
-            lives = rankByGenre(data.lives) { it.meta?.gnr }
+            artists = rankByGenre(data.artists, { it.meta?.gnr }, { it.name }),
+            albums = rankByGenre(data.albums, { it.meta?.gnr }, { it.name }),
+            songs = rankByGenre(data.songs, { it.meta?.gnr }, { it.name }),
+            musicvideos = rankByGenre(data.musicvideos, { it.meta?.gnr }, { it.name }),
+            podcasts = rankByGenre(data.podcasts, { it.meta?.gnr }, { it.name }),
+            videos = rankByGenre(data.videos, { it.meta?.gnr }, { it.name }),
+            lives = rankByGenre(data.lives, { it.meta?.gnr }, { it.name })
         )
     }
 
     private fun rankLives(items: List<LiveItem>): List<LiveItem> {
-        if (currentTaxonomyType != "genre" || currentGenreAffinity.isEmpty() || currentGenreBranchIds.isEmpty()) {
-            return items
-        }
-        return rankByGenre(items) { it.meta?.gnr }
+        val genreBrowse = currentTaxonomyType == "genre"
+        val textSearch = !currentQuery.isNullOrBlank()
+        if ((!genreBrowse && !textSearch) || currentGenreAffinity.isEmpty()) return items
+        return rankByGenre(items, { it.meta?.gnr }, { it.name }) ?: items
     }
 
-    private fun <T> rankByGenre(items: List<T>?, tags: (T) -> List<Int>?): List<T>? {
+    private fun <T> rankByGenre(
+        items: List<T>?,
+        tags: (T) -> List<Int>?,
+        name: (T) -> String?
+    ): List<T>? {
         if (items == null || items.size < 2) return items
+        val query = currentQuery.orEmpty().trim()
+        val textSearch = query.isNotEmpty()
         return items.withIndex()
             .sortedWith(
-                compareByDescending<IndexedValue<T>> { entry ->
+                compareBy<IndexedValue<T>> { entry ->
+                    if (!textSearch) 0 else {
+                        val title = name(entry.value).orEmpty().trim()
+                        when {
+                            title.equals(query, ignoreCase = true) -> 0
+                            title.startsWith(query, ignoreCase = true) -> 1
+                            else -> 2
+                        }
+                    }
+                }.thenByDescending { entry ->
                     tags(entry.value).orEmpty()
                         .asSequence()
-                        .filter(currentGenreBranchIds::contains)
+                        .filter { tagId ->
+                            currentTaxonomyType != "genre" || tagId in currentGenreBranchIds
+                        }
                         .mapNotNull(currentGenreAffinity::get)
                         .filter { it.isFinite() && it >= 0.0 }
                         .maxOrNull() ?: 0.0
