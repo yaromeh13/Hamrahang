@@ -168,6 +168,8 @@
     <string name="settings_clear_recent">Recently played</string>
     <string name="settings_clear_search">Search history</string>
     <string name="settings_clear_favorites">Favorites</string>
+    <string name="settings_clear_taxonomy">Genre, Mode and Language cache</string>
+    <string name="settings_clear_taxonomy_success">Taxonomy cache cleared; it will retry automatically if offline.</string>
     <string name="settings_clear_success">Local data cleared. Server data was not deleted.</string>
     <string name="settings_clear_failed">Could not clear local data.</string>
     <string name="settings_reset_title">Reset settings?</string>

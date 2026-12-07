@@ -593,6 +593,17 @@ if ($mode === 'save') {
         send_json(array('error' => 'upstream_unreachable'));
     }
 
+    // Taxonomy CRUD uses the same authenticated admin gateway but has its own payload.
+    // The upstream API enforces act 9+; this gateway mirrors that restriction.
+    if (in_array($action, array('get_taxonomies', 'save_taxonomy', 'delete_taxonomy'), true)) {
+        $adm = admin_session();
+        if ($adm === null || (int)$adm['act'] < 9) {
+            send_json(array('error' => 'forbidden', 'detail' => 'full_administrator_required'), 403);
+        }
+        $answer = remote_json('adm', array(), json_encode($payload));
+        send_json(is_array($answer) ? $answer : array('error' => 'upstream_unreachable'));
+    }
+
     // create / update catalog items require type + id + name (name optional only for user table)
     if (!isset($payload['type']) || !isset($payload['id'])) {
         send_json(array('error' => 'bad_payload', 'detail' => 'type and id required'), 400);
@@ -647,7 +658,7 @@ if ($mode === 'query') {
     assert_csrf();
 
     $qjs = isset($_GET['qjs']) ? (string) $_GET['qjs'] : 'ep';
-    if (!in_array($qjs, array('ep', 'ual', 'uac', 'adm', 'lan', 'gnr', 'own'), true)) {
+    if (!in_array($qjs, array('ep', 'ual', 'uac', 'adm', 'lan', 'gnr', 'mod', 'own'), true)) {
         send_json(array('error' => 'bad_endpoint'), 400);
     }
 
@@ -805,6 +816,23 @@ h1{font-size:clamp(21px,2.4vw,28px);line-height:1.25;margin:0 0 6px;letter-spaci
 h2{font-size:16px;margin:0 0 10px}
 .sub{color:var(--muted);font-size:14px;margin:0 0 22px;max-width:70ch}
 .section{margin-bottom:30px}
+.taxonomy-toolbar{display:grid;grid-template-columns:minmax(150px,.7fr) minmax(180px,1.3fr) auto;gap:14px;align-items:end;margin-bottom:16px}
+.taxonomy-actions,.taxonomy-form-actions{display:flex;gap:9px;flex-wrap:wrap}
+.taxonomy-layout{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(300px,.9fr);gap:16px;align-items:start}
+.taxonomy-list-panel,.taxonomy-editor-panel{min-width:0}
+.taxonomy-form{display:flex;flex-direction:column;gap:14px}
+.taxonomy-form-actions{padding-top:4px}
+.taxonomy-entry{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);margin-bottom:9px}
+.taxonomy-entry-main{min-width:0}
+.taxonomy-entry-name{font-weight:700;overflow-wrap:anywhere}
+.taxonomy-entry-meta{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:4px;color:var(--muted);font-size:12px}
+.taxonomy-entry-actions{display:flex;gap:7px;flex:none}
+.taxonomy-status{font-size:10px;font-weight:800;border-radius:99px;padding:3px 8px;background:#1db95426;color:#5ee08f}
+.taxonomy-status.is-off{background:#ff5c7a1f;color:#ff9db1}
+.tax-chip-inactive{font-size:10px;font-weight:700;color:#ff9db1;padding:1px 5px;border-radius:6px;background:#ff5c7a1f;margin-left:5px}
+.taxonomy-empty{padding:22px;text-align:center;color:var(--muted)}
+@media(max-width:980px){.taxonomy-layout{grid-template-columns:1fr}}
+@media(max-width:640px){.taxonomy-toolbar{grid-template-columns:1fr}.taxonomy-actions .btn{flex:1}.taxonomy-entry{align-items:flex-start;flex-direction:column}.taxonomy-entry-actions{width:100%}.taxonomy-entry-actions .btn{flex:1}}
 
 /* ==========================================================================
    Primitives
@@ -1497,6 +1525,10 @@ h2{font-size:16px;margin:0 0 10px}
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M14.5 5.5l4 4"/></svg>
         <span>Edit</span>
       </button>
+      <button class="nav-item" type="button" data-view-btn="taxonomy" data-act9-only hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/><circle cx="8" cy="5" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="10" cy="19" r="1.5"/></svg>
+        <span>Taxonomy</span>
+      </button>
       <!-- Opens the standalone browser / storage diagnostic page (ckbr.html) -->
       <a class="nav-item" href="ckbr.html" target="_blank" rel="noopener noreferrer" title="Browser and storage diagnostic">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 20h8"/><path d="M12 18v2"/><path d="M9 10l2 2 4-4"/></svg>
@@ -1892,6 +1924,84 @@ h2{font-size:16px;margin:0 0 10px}
 
         </div><!-- /editWorkspace -->
       </section>
+
+      <!-- ========================== TAXONOMY =========================== -->
+      <section class="view" id="view-taxonomy" data-view="taxonomy">
+        <div class="ws-head">
+          <div>
+            <h1>Taxonomy Management</h1>
+            <p class="sub" style="margin-bottom:0">Create and maintain Genre and Mood / Mode records. Existing assignments are preserved when an entry is deactivated.</p>
+          </div>
+          <div class="ws-user">
+            <span><b class="js-user-name">admin</b><br><em>full administrator</em></span>
+            <button class="btn btn-ghost btn-sm js-logout" type="button">Sign out</button>
+          </div>
+        </div>
+
+        <div class="taxonomy-toolbar panel">
+          <div class="field">
+            <label for="taxonomyKind">Taxonomy</label>
+            <select class="select" id="taxonomyKind">
+              <option value="genre">Genre</option>
+              <option value="mode">Mood / Mode</option>
+            </select>
+          </div>
+          <div class="field taxonomy-filter">
+            <label for="taxonomyFilter">Filter</label>
+            <input class="input" id="taxonomyFilter" type="search" placeholder="Search by name or slug..." autocomplete="off">
+          </div>
+          <div class="taxonomy-actions">
+            <button class="btn btn-ghost" id="taxonomyReload" type="button">Reload</button>
+            <button class="btn btn-primary" id="taxonomyNew" type="button">+ New entry</button>
+          </div>
+        </div>
+
+        <p class="status" id="taxonomyStatus" role="status" aria-live="polite" hidden></p>
+
+        <div class="taxonomy-layout">
+          <section class="panel taxonomy-list-panel" aria-label="Taxonomy entries">
+            <div class="results-head" style="margin-top:0">
+              <h2 id="taxonomyListTitle">Genres</h2>
+              <span class="pill" id="taxonomyCount">0</span>
+            </div>
+            <div id="taxonomyList"><div class="empty">Loading taxonomy records...</div></div>
+          </section>
+
+          <section class="panel taxonomy-editor-panel" aria-label="Taxonomy editor">
+            <h2 id="taxonomyFormTitle">New Genre</h2>
+            <form id="taxonomyForm" class="taxonomy-form" autocomplete="off" novalidate>
+              <input type="hidden" id="taxonomyId" value="0">
+              <div class="field">
+                <label for="taxonomyName">Global name</label>
+                <input class="input" id="taxonomyName" maxlength="100" required placeholder="e.g. Pop">
+              </div>
+              <div class="field">
+                <label for="taxonomySlug">Slug</label>
+                <input class="input" id="taxonomySlug" maxlength="64" required pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="e.g. pop">
+                <span class="hint">Lowercase English letters, numbers and single hyphens only. Slug is used by public API routes.</span>
+              </div>
+              <div class="field">
+                <label for="taxonomyNames">Translated names (JSON object)</label>
+                <textarea class="textarea" id="taxonomyNames" rows="7" spellcheck="false" placeholder='{"en":"Pop","fa":"پاپ"}'></textarea>
+                <span class="hint">Enter locale codes as keys. These are stored in data.names.</span>
+              </div>
+              <div class="field">
+                <label for="taxonomyAct">Status</label>
+                <select class="select" id="taxonomyAct">
+                  <option value="1">Active — available for assignment</option>
+                  <option value="0">Inactive — hidden from assignment lists</option>
+                </select>
+              </div>
+              <div class="taxonomy-form-actions">
+                <button class="btn btn-primary" id="taxonomySave" type="submit">Save entry</button>
+                <button class="btn btn-ghost" id="taxonomyCancel" type="button">Clear</button>
+                <button class="btn btn-ghost" id="taxonomyDelete" type="button" hidden>Delete unused entry</button>
+              </div>
+              <p class="hint">Deleting is allowed only when the entry has no content or artist assignments. Otherwise, deactivate it to preserve existing relations.</p>
+            </form>
+          </section>
+        </div>
+      </section>
     </main>
 
     <!-- ======================= Mobile menu (bottom) ==================== -->
@@ -1907,6 +2017,10 @@ h2{font-size:16px;margin:0 0 10px}
       <button class="tab" type="button" data-view-btn="edit">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M14.5 5.5l4 4"/></svg>
         Edit
+      </button>
+      <button class="tab" type="button" data-view-btn="taxonomy" data-act9-only hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/><circle cx="8" cy="5" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="10" cy="19" r="1.5"/></svg>
+        Taxonomy
       </button>
     </nav>
 
@@ -1951,6 +2065,8 @@ const state = {
   artistHits: [],       // artist search hits shown under "add artist"
   langs     : [],       // taxonomy cache (localStorage ha_lan)  -> SN.lan
   gnrs      : [],       // taxonomy cache (localStorage ha_gnr)  -> SN.gnr
+  modes     : [],       // taxonomy cache (localStorage ha_mod)  -> SN.mod
+  taxonomy  : { kind: 'genre', items: [], selectedId: 0, busy: false },
   profile   : null      // localStorage ha_profile (same key as main app)
 };
 
@@ -1990,6 +2106,13 @@ function esc(value) {
 
 function errorText(data) {
   if (!data) return ERRORS.network;
+  const TAX_ERRORS = {
+    taxonomy_in_use: 'This entry is still assigned to content. Deactivate it instead of deleting it.',
+    slug_taken: 'That slug is already used by another entry.',
+    invalid_slug: 'Use lowercase English letters, numbers and single hyphens for the slug.',
+    invalid_name: 'A global name is required (maximum 100 characters).'
+  };
+  if (data.error && TAX_ERRORS[data.error]) return TAX_ERRORS[data.error] + (data.usage ? ' Assignments: ' + data.usage : '');
   let base = '';
   if (data.error && ERRORS[data.error]) base = ERRORS[data.error];
   else if (data.error) base = 'Error: ' + data.error;
@@ -2146,12 +2269,16 @@ async function logout() {
 /* --------------------------------------------------------------------------
  *  Router (hash based, single page)
  * ------------------------------------------------------------------------ */
-const VIEWS = ['home', 'faq', 'edit'];
+const VIEWS = ['home', 'faq', 'edit', 'taxonomy'];
 
 function route() {
   const raw   = (window.location.hash || '').replace(/^#\/?/, '');
   const name  = raw.split('/')[0];
-  const view  = VIEWS.indexOf(name) === -1 ? 'home' : name;
+  let view  = VIEWS.indexOf(name) === -1 ? 'home' : name;
+  if (view === 'taxonomy' && !isAct9()) {
+    view = 'edit';
+    window.location.hash = '#/edit';
+  }
 
   $$('.view').forEach(section => {
     section.classList.toggle('is-active', section.id === 'view-' + view);
@@ -2166,6 +2293,7 @@ function route() {
   });
 
   if (view === 'home') checkServer();
+  if (view === 'taxonomy' && isAct9() && !state.taxonomy.items.length) loadTaxonomies();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -2448,12 +2576,22 @@ function taxLangs() {
   const raw = (window.SN && Array.isArray(window.SN.lan) && window.SN.lan.length)
     ? window.SN.lan
     : (state.langs || []);
-  return raw.map(x => Array.isArray(x) ? { code: x[0], label: x[1] } : x);
+  return raw.map(x => Array.isArray(x)
+    ? { code: x[0], label: x[1] }
+    : Object.assign({}, x, {
+        label: x.label || (x.data && x.data.des) || x.name || x.code
+      }));
 }
 function taxGenres() {
   const raw = (window.SN && Array.isArray(window.SN.gnr) && window.SN.gnr.length)
     ? window.SN.gnr
     : (state.gnrs || []);
+  return raw.map(x => Array.isArray(x) ? { id: x[0], slug: x[1], name: x[2] } : x);
+}
+function taxModes() {
+  const raw = (window.SN && Array.isArray(window.SN.mod) && window.SN.mod.length)
+    ? window.SN.mod
+    : (state.modes || []);
   return raw.map(x => Array.isArray(x) ? { id: x[0], slug: x[1], name: x[2] } : x);
 }
 
@@ -2501,8 +2639,11 @@ function buildDraft(table, full) {
   const lan   = langs.length ? String(langs[0]) : '';
   const genres = Array.isArray(full.genres) ? full.genres : [];
   const gnr = genres.length
-    ? genres.map(g => ({ id: Number(g.id) || 0, name: g.name || '', slug: g.slug || '' }))
+    ? genres.map(g => ({ id: Number(g.id) || 0, name: g.name || '', slug: g.slug || '', active: g.active !== false }))
     : (Array.isArray(meta.gnr) ? meta.gnr.map(id => ({ id: Number(id) || 0, name: '', slug: '' })) : []);
+  const modes = Array.isArray(full.modes) ? full.modes.map(m => ({
+    id: Number(m.id) || 0, name: m.name || '', slug: m.slug || '', active: m.active !== false
+  })) : [];
 
   // Media rows: meta exposes resolved file keys (id_img). Build full preview URLs.
   const media = mediaFromMeta(meta);
@@ -2517,6 +2658,7 @@ function buildDraft(table, full) {
     des     : (meta.des === undefined || meta.des === null) ? '' : String(meta.des),
     lan     : lan || '',
     gnr     : gnr,
+    modes   : modes,
     url     : full.url || '',
     rls     : meta.rls || '',
     act     : (meta.act === undefined || meta.act === null || meta.act === '') ? 1 : Number(meta.act),
@@ -3052,6 +3194,11 @@ function payloadToDraft(p) {
         ? { id: Number(g.id) || 0, name: g.name || '', slug: g.slug || '' }
         : { id: Number(g) || 0, name: '', slug: '' }
     ),
+    modes   : (Array.isArray(p.modes) ? p.modes : []).map(m =>
+      (m && typeof m === 'object')
+        ? { id: Number(m.id) || 0, name: m.name || '', slug: m.slug || '' }
+        : { id: Number(m) || 0, name: '', slug: '' }
+    ),
     url     : p.url || '',
     rls     : p.rd || '',
     act     : Number(p.act) || 0,
@@ -3199,6 +3346,7 @@ function emptyDraft(table, type) {
     des     : '',
     lan     : '',
     gnr     : [],
+    modes   : [],
     url     : '',
     rls     : '',
     act     : 1,
@@ -3699,6 +3847,7 @@ function emptyPlaylistDraft() {
     url: '',
     media: [{ role: 'tmb', url: '' }],
     items: [],        // mixed song/video/podcast/musicvideo ordered
+    modes: [],
     owner: 0,         // system → 0 / Hamrahang
     raw: null
   };
@@ -3874,6 +4023,7 @@ async function openPlaylistEdit(pubId) {
         return n;
       })(),
       des: (full.meta && full.meta.des) ? String(full.meta.des) : '',
+      modes: (Array.isArray(full.modes) ? full.modes : []).map(m => ({ id: Number(m.id) || 0, name: m.name || '', slug: m.slug || '', active: m.active !== false })),
       act: 9,
       url: full.url || '',
       media: mediaFromMeta(full.meta || {}),
@@ -4017,6 +4167,10 @@ function renderPlaylistForm() {
         '<h2><span class="num">3</span> Items</h2>' +
         playlistItemsSectionHtml(d) +
       '</section>' +
+      '<section class="estep">' +
+        '<h2><span class="num">4</span> Mood / Mode</h2>' +
+        modeRowHtml(d) +
+      '</section>' +
       '<div class="editor-foot">' +
         '<button class="btn btn-ghost" type="button" data-pl-cancel>Cancel</button>' +
         '<button class="btn btn-primary" id="plSubmit" type="submit">' +
@@ -4028,6 +4182,7 @@ function renderPlaylistForm() {
 
   showItemZone();
   bindMediaEditor();
+  bindModePicker();
   bindPlaylistItemsEditor();
   // localized names (+ button) — same as item editor
   const nameAdd = $('#nameAdd');
@@ -4201,6 +4356,7 @@ async function submitPlaylistForm(event) {
       type: x.type || 'song',
       pos: i + 1
     })),
+    modes: d.modes || [],
     system: true
   };
 
@@ -4758,6 +4914,7 @@ function genreChipsHtml(d, displayOnly) {
   }
   return d.gnr.map(g =>
     '<span class="chip">' + esc(g.name || ('#' + g.id)) +
+      (g.active === false ? '<small class="tax-chip-inactive">inactive</small>' : '') +
       (displayOnly ? '' :
         '<button class="x" type="button" data-genre-del="' + esc(g.id) + '" ' +
           'title="Remove" aria-label="Remove genre ' + esc(g.name || g.id) + '">&times;</button>') +
@@ -4780,6 +4937,37 @@ function genreRowHtml(d) {
       '<div class="pick-list" id="genrePicks"></div>' +
       '<div class="hint" style="margin-top:6px">Type to filter the genre table; an exact match gets ' +
         'pinned (green), then commit it with <b>+</b> or Enter — or just click a row.</div>' +
+    '</div>' +
+  '</div>';
+}
+
+
+/** Chosen Modes as chips; persisted in item2mode for every supported item type. */
+function modeChipsHtml(d, displayOnly) {
+  if (!d.modes || !d.modes.length) return '<span class="chip is-empty">No Mode set</span>';
+  return d.modes.map(m =>
+    '<span class="chip">' + esc(m.name || ('#' + m.id)) +
+      (m.active === false ? '<small class="tax-chip-inactive">inactive</small>' : '') +
+      (displayOnly ? '' :
+        '<button class="x" type="button" data-mode-del="' + esc(m.id) +
+        '" title="Remove" aria-label="Remove Mode ' + esc(m.name || m.id) + '">&times;</button>') +
+    '</span>'
+  ).join('');
+}
+
+/** Mode row mirrors the existing Genre picker and uses the cached server list. */
+function modeRowHtml(d) {
+  return '<div class="estep-row">' +
+    '<label>Moods / Modes</label>' +
+    '<div>' +
+      '<div class="artist-chips genre-chips" id="modeChips">' + modeChipsHtml(d, false) + '</div>' +
+      '<div class="genre-line" style="margin-top:9px">' +
+        '<input class="input" id="modeSearch" type="text" placeholder="Type a mood or mode name ..." spellcheck="false">' +
+        '<button class="btn btn-ghost icon-btn is-add" type="button" id="modeAdd" title="Add the pinned Mode" aria-label="Add Mode">+</button>' +
+      '</div>' +
+      '<div class="pick-list" id="modePicks"></div>' +
+      '<div class="hint" style="margin-top:6px">Choose one or more moods / modes. The list comes from the server and is cached for 30 days.</div>' +
+      '<button class="btn btn-ghost btn-sm" type="button" id="taxRefresh" style="margin-top:8px">Refresh Genre, Mode and Language lists</button>' +
     '</div>' +
   '</div>';
 }
@@ -5219,6 +5407,7 @@ function renderEditor() {
 
   steps +=
     genreRowHtml(d) +
+    modeRowHtml(d) +
     '<div class="estep-row">' +
       '<label for="fAct">Status (act)</label>' +
       '<div><select class="select" id="fAct">' + actOptions(d.act) + '</select>' +
@@ -5794,6 +5983,7 @@ async function submitItem(event) {
       body: x.body != null ? x.body : ''
     })),
     gnr    : d.gnr,
+    modes  : d.modes,
     artists: d.artists,
     albums : d.albums,
     videos : d.videos,
@@ -6042,7 +6232,9 @@ function renderSaved(p, res) {
       esc(d.des || '—') +
     '</span></div>' +
     '<div class="saved-cell" style="grid-column:1/-1"><b>Genres</b>' +
-      '<div class="artist-chips genre-chips" style="margin-top:3px">' + genreChipsHtml(d, true) + '</div></div>';
+      '<div class="artist-chips genre-chips" style="margin-top:3px">' + genreChipsHtml(d, true) + '</div></div>' +
+    '<div class="saved-cell" style="grid-column:1/-1"><b>Moods / Modes</b>' +
+      '<div class="artist-chips genre-chips" style="margin-top:3px">' + modeChipsHtml(d, true) + '</div></div>';
 
   // Live uses Owner (id_owner / source user), not Artists
   if (isLive) {
@@ -6284,6 +6476,8 @@ let albumSearchTimer  = null;
 let videoSearchTimer  = null;
 let genreSearchTimer  = null;
 let genrePinned       = null;   // exact match currently pinned in the list
+let modeSearchTimer   = null;
+let modePinned        = null;
 
 /**
  * Genre list : filtered LOCALLY against SN.gnr (from ha_gnr).
@@ -6320,6 +6514,8 @@ function genreSuggestions(query) {
  * ------------------------------------------------------------------------ */
 const TAX_KEY_LAN = 'ha_lan';
 const TAX_KEY_GNR = 'ha_gnr';
+const TAX_KEY_MOD = 'ha_mod';
+const TAX_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const TAX_KEY_PROFILE = 'ha_profile';
 
 function taxRead(key) {
@@ -6327,7 +6523,10 @@ function taxRead(key) {
     const raw = localStorage.getItem(key);
     if (!raw) return null;
     const val = JSON.parse(raw);
-    return (Array.isArray(val) && val.length) ? val : null;
+    if (Array.isArray(val)) return val.length ? val : null; // legacy cache compatibility
+    const responseKey = key === TAX_KEY_LAN ? 'lan' : (key === TAX_KEY_GNR ? 'gnr' : 'mod');
+    return val && Array.isArray(val[responseKey]) && val[responseKey].length
+      ? val[responseKey] : null;
   } catch (e) { return null; }
 }
 
@@ -6458,11 +6657,14 @@ function hydrateTaxonomy() {
 
   const lan = taxRead(TAX_KEY_LAN);
   const gnr = taxRead(TAX_KEY_GNR);
+  const mod = taxRead(TAX_KEY_MOD);
 
   state.langs = lan || [];
   state.gnrs  = gnr || [];
+  state.modes = mod || [];
   window.SN.lan = state.langs;
   window.SN.gnr = state.gnrs;
+  window.SN.mod = state.modes;
 
   // ha_profile – always materialise an empty-or-cached profile in SN
   LoadProfile();
@@ -6474,42 +6676,76 @@ function hydrateTaxonomy() {
  */
 async function ensureTaxonomy(force) {
   if (typeof window.SN !== 'object' || window.SN === null) window.SN = {};
-  const needLan = force || !(window.SN.lan && window.SN.lan.length);
-  const needGnr = force || !(window.SN.gnr && window.SN.gnr.length);
-  if (!needLan && !needGnr) return;
+  const needsRefresh = key => {
+    if (force) return true;
+    try {
+      const fetchedAt = Number(localStorage.getItem(key + '_fetched_at')) || 0;
+      return !fetchedAt || (Date.now() - fetchedAt >= TAX_TTL_MS);
+    } catch (e) { return true; }
+  };
+  const needLan = needsRefresh(TAX_KEY_LAN);
+  const needGnr = needsRefresh(TAX_KEY_GNR);
+  const needMod = needsRefresh(TAX_KEY_MOD);
+  if (!needLan && !needGnr && !needMod) return true;
+
+  const save = (key, response, rows, stateKey, snKey) => {
+    if (!rows || !rows.length) return null;
+    // Keep the complete server envelope so future taxonomy metadata is retained.
+    taxWrite(key, response);
+    try { localStorage.setItem(key + '_fetched_at', String(Date.now())); } catch (e) {}
+    state[stateKey] = rows;
+    if (window.SN) window.SN[snKey] = rows;
+    return rows;
+  };
 
   const jobs = [];
-
   jobs.push(needLan
     ? queryGet({ qjs: 'lan' }).then(r => {
         if (!r || r.error || !Array.isArray(r.lan)) return null;
         const rows = r.lan.filter(x => x && x.code)
           .map(x => [x.code, (x.data && x.data.des) || x.name || x.code]);
-        if (rows.length) {
-          taxWrite(TAX_KEY_LAN, rows);
-          state.langs = rows;
-          if (window.SN) window.SN.lan = rows;
-        }
-        return rows.length ? rows : null;
+        return save(TAX_KEY_LAN, r, rows, 'langs', 'lan');
       }).catch(() => null)
-    : Promise.resolve(null));
+    : Promise.resolve(true));
 
   jobs.push(needGnr
     ? queryGet({ qjs: 'gnr' }).then(r => {
         if (!r || r.error || !Array.isArray(r.gnr)) return null;
         const rows = r.gnr.filter(x => x && x.id)
           .map(x => [Number(x.id) || 0, x.slug || '', x.name || '']);
-        if (rows.length) {
-          taxWrite(TAX_KEY_GNR, rows);
-          state.gnrs = rows;
-          if (window.SN) window.SN.gnr = rows;
-        }
-        return rows.length ? rows : null;
+        return save(TAX_KEY_GNR, r, rows, 'gnrs', 'gnr');
       }).catch(() => null)
-    : Promise.resolve(null));
+    : Promise.resolve(true));
 
-  await Promise.all(jobs);
-  // when either failed we keep whatever is already in SN / state
+  jobs.push(needMod
+    ? queryGet({ qjs: 'mod' }).then(r => {
+        if (!r || r.error || !Array.isArray(r.mod)) return null;
+        const rows = r.mod.filter(x => x && x.id)
+          .map(x => [Number(x.id) || 0, x.slug || '', x.name || '']);
+        return save(TAX_KEY_MOD, r, rows, 'modes', 'mod');
+      }).catch(() => null)
+    : Promise.resolve(true));
+
+  const results = await Promise.all(jobs);
+  return results.every(Boolean);
+}
+
+/** Remove taxonomy data only; preserve profile and all user-owned local data. */
+function clearTaxonomyCache() {
+  [TAX_KEY_LAN, TAX_KEY_GNR, TAX_KEY_MOD].forEach(key => {
+    try {
+      localStorage.removeItem(key);
+      localStorage.removeItem(key + '_fetched_at');
+    } catch (e) {}
+  });
+  state.langs = [];
+  state.gnrs = [];
+  state.modes = [];
+  if (window.SN) {
+    window.SN.lan = [];
+    window.SN.gnr = [];
+    window.SN.mod = [];
+  }
 }
 
 function addGenre(g) {
@@ -6552,6 +6788,125 @@ function renderGenrePicks(rows, query) {
       (on ? '<span class="rid pin-flag">pinned</span>' : '') +
     '</button>';
   }).join('');
+}
+
+
+function modeSuggestions(query) {
+  const q = String(query || '').trim().toLowerCase();
+  if (!q) return Promise.resolve([]);
+  const score = m => {
+    const n = (m.name || '').toLowerCase();
+    const slug = (m.slug || '').toLowerCase();
+    if (n === q || slug === q) return 0;
+    if (n.indexOf(q) === 0 || slug.indexOf(q) === 0) return 1;
+    return 2;
+  };
+  return Promise.resolve(taxModes()
+    .filter(m => (m.name && m.name.toLowerCase().indexOf(q) !== -1) ||
+                 (m.slug && m.slug.toLowerCase().indexOf(q) !== -1))
+    .sort((a, b) => score(a) - score(b) || String(a.name).localeCompare(String(b.name))));
+}
+
+function addMode(m) {
+  if (!m || !m.id || !state.item) return false;
+  if (!state.item.modes) state.item.modes = [];
+  if (state.item.modes.some(x => x.id === m.id)) return false;
+  if (state.item.table === 'playlist') collectPlaylistDraft();
+  else collectDraft();
+  state.item.modes.push({ id: m.id, name: m.name || ('#' + m.id), slug: m.slug || '' });
+  const chips = $('#modeChips');
+  if (chips) chips.innerHTML = modeChipsHtml(state.item, false);
+  const input = $('#modeSearch'), picks = $('#modePicks');
+  if (input) input.value = '';
+  if (picks) picks.innerHTML = '';
+  modePinned = null;
+  if (input) input.focus();
+  return true;
+}
+
+function renderModePicks(rows, query) {
+  const box = $('#modePicks');
+  if (!box) return;
+  if (!rows) {
+    box.innerHTML = '<div class="hint">The Mode list is not available right now.</div>';
+    return;
+  }
+  const have = (state.item.modes || []).map(m => m.id);
+  const fresh = rows.filter(m => have.indexOf(m.id) === -1);
+  modePinned = fresh.find(m => (m.name || '').toLowerCase() === query.toLowerCase() ||
+    (m.slug || '').toLowerCase() === query.toLowerCase()) || null;
+  if (!fresh.length) {
+    box.innerHTML = '<div class="hint">' +
+      (query ? 'No Mode matches "' + esc(query) + '".' : 'All Modes are already attached.') + '</div>';
+    return;
+  }
+  box.innerHTML = fresh.slice(0, 8).map(m => {
+    const on = modePinned && modePinned.id === m.id;
+    return '<button class="pick' + (on ? ' is-on' : '') + '" type="button" data-mode-pick="' +
+      esc(m.id) + '" data-name="' + esc(m.name) + '" data-slug="' + esc(m.slug) + '">' +
+      '<b>' + esc(m.name) + '</b>' +
+      (m.slug ? '<span class="rid">' + esc(m.slug) + '</span>' : '') +
+      (on ? '<span class="rid pin-flag">pinned</span>' : '') +
+    '</button>';
+  }).join('');
+}
+
+function commitMode() {
+  const input = $('#modeSearch');
+  const q = input ? input.value.trim() : '';
+  if (modePinned) { addMode(modePinned); return; }
+  const first = $('#modePicks .pick');
+  if (first) {
+    addMode({
+      id: Number(first.getAttribute('data-mode-pick')),
+      name: first.getAttribute('data-name') || '',
+      slug: first.getAttribute('data-slug') || ''
+    });
+    return;
+  }
+  if (q) setItemStatus('Type a Mode and pick a match first.', 'warn');
+}
+
+function bindModePicker() {
+    // Mode type-ahead uses the same local taxonomy cache as Genre.
+    const mSearch = $('#modeSearch');
+    if (mSearch) mSearch.addEventListener('input', () => {
+      clearTimeout(modeSearchTimer);
+      const q = mSearch.value.trim();
+      if (!q) { const box = $('#modePicks'); if (box) box.innerHTML = ''; modePinned = null; return; }
+      modeSearchTimer = setTimeout(async () => {
+        const box = $('#modePicks');
+        if (box) box.innerHTML = '<div class="hint">Filtering ...</div>';
+        const rows = await modeSuggestions(q);
+        if (!$('#modeSearch') || $('#modeSearch').value.trim() !== q) return;
+        renderModePicks(rows, q);
+      }, 120);
+    });
+    if (mSearch) mSearch.addEventListener('keydown', event => {
+      if (event.key === 'Enter') { event.preventDefault(); commitMode(); }
+    });
+    const mAdd = $('#modeAdd');
+    if (mAdd) mAdd.addEventListener('click', commitMode);
+  
+    const taxRefresh = $('#taxRefresh');
+    if (taxRefresh) taxRefresh.addEventListener('click', async () => {
+      taxRefresh.disabled = true;
+      const label = taxRefresh.textContent;
+      taxRefresh.textContent = 'Refreshing ...';
+      clearTaxonomyCache();
+      try {
+        await ensureTaxonomy(true);
+        taxRefresh.textContent = 'Lists refreshed';
+      } catch (e) {
+        taxRefresh.textContent = 'Refresh failed';
+      }
+      setTimeout(() => {
+        if (taxRefresh.isConnected) {
+          taxRefresh.disabled = false;
+          taxRefresh.textContent = label;
+        }
+      }, 1200);
+    });
 }
 
 function bindEditor() {
@@ -6686,6 +7041,7 @@ function bindEditor() {
   const gAdd = $('#genreAdd');
   if (gAdd) gAdd.addEventListener('click', commitGenre);
 
+  bindModePicker();
   bindMediaEditor();
   bindSourcesEditor();
   bindTrackSearch();
@@ -7607,6 +7963,25 @@ function handleZoneClick(event) {
     return;
   }
 
+  const modeDel = t.closest('[data-mode-del]');
+  if (modeDel && state.item) {
+    const id = Number(modeDel.getAttribute('data-mode-del'));
+    state.item.modes = (state.item.modes || []).filter(m => m.id !== id);
+    const box = $('#modeChips');
+    if (box) box.innerHTML = modeChipsHtml(state.item, false);
+    return;
+  }
+
+  const modePick = t.closest('[data-mode-pick]');
+  if (modePick && state.item) {
+    addMode({
+      id: Number(modePick.getAttribute('data-mode-pick')),
+      name: modePick.getAttribute('data-name') || '',
+      slug: modePick.getAttribute('data-slug') || ''
+    });
+    return;
+  }
+
   const pick = t.closest('[data-pick]');
   if (pick && state.item) {
     collectDraft();
@@ -7934,6 +8309,235 @@ function bindHostUpdateUi() {
 }
 
 /* --------------------------------------------------------------------------
+ *  Genre / Mode taxonomy management (act 9 only)
+ * ------------------------------------------------------------------------ */
+function taxonomyStatus(message, kind) {
+  const el = document.getElementById('taxonomyStatus');
+  if (!el) return;
+  el.textContent = message || '';
+  el.hidden = !message;
+  el.className = 'status' + (kind ? ' is-' + kind : '');
+}
+
+function taxonomyLabel(kind) {
+  return kind === 'mode' ? 'Mood / Mode' : 'Genre';
+}
+
+function renderTaxonomyList() {
+  const box = document.getElementById('taxonomyList');
+  const count = document.getElementById('taxonomyCount');
+  const title = document.getElementById('taxonomyListTitle');
+  if (!box) return;
+  const kind = state.taxonomy.kind;
+  const query = (document.getElementById('taxonomyFilter') || {}).value || '';
+  const q = query.trim().toLowerCase();
+  const rows = (state.taxonomy.items || []).filter(function (item) {
+    return !q || String(item.name || '').toLowerCase().indexOf(q) !== -1 ||
+      String(item.slug || '').toLowerCase().indexOf(q) !== -1 ||
+      String(item.id || '').indexOf(q) !== -1;
+  });
+  if (title) title.textContent = kind === 'mode' ? 'Mood / Mode entries' : 'Genre entries';
+  if (count) count.textContent = rows.length + ' / ' + state.taxonomy.items.length;
+  if (!rows.length) {
+    box.innerHTML = '<div class="taxonomy-empty">No matching entries.</div>';
+    return;
+  }
+  box.innerHTML = rows.map(function (item) {
+    const active = Number(item.act) !== 0;
+    const namesCount = item.names && typeof item.names === 'object' ? Object.keys(item.names).length : 0;
+    return '<div class="taxonomy-entry">' +
+      '<div class="taxonomy-entry-main">' +
+        '<div class="taxonomy-entry-name">' + esc(item.name) + '</div>' +
+        '<div class="taxonomy-entry-meta">' +
+          '<code>' + esc(item.slug) + '</code>' +
+          '<span>#' + esc(item.id) + '</span>' +
+          '<span>' + namesCount + ' translations</span>' +
+          '<span class="taxonomy-status' + (active ? '' : ' is-off') + '">' + (active ? 'ACTIVE' : 'INACTIVE') + '</span>' +
+        '</div>' +
+      '</div>' +
+      '<div class="taxonomy-entry-actions">' +
+        '<button class="btn btn-ghost btn-sm" type="button" data-tax-edit="' + esc(item.id) + '">Edit</button>' +
+        '<button class="btn btn-ghost btn-sm" type="button" data-tax-delete="' + esc(item.id) + '">Delete</button>' +
+      '</div>' +
+    '</div>';
+  }).join('');
+}
+
+function clearTaxonomyForm() {
+  const kind = state.taxonomy.kind;
+  state.taxonomy.selectedId = 0;
+  document.getElementById('taxonomyId').value = '0';
+  document.getElementById('taxonomyName').value = '';
+  document.getElementById('taxonomySlug').value = '';
+  document.getElementById('taxonomyNames').value = '';
+  document.getElementById('taxonomyAct').value = '1';
+  document.getElementById('taxonomyFormTitle').textContent = 'New ' + taxonomyLabel(kind);
+  document.getElementById('taxonomySave').textContent = 'Create entry';
+  document.getElementById('taxonomyDelete').hidden = true;
+}
+
+function editTaxonomyEntry(id) {
+  const item = (state.taxonomy.items || []).find(function (row) {
+    return Number(row.id) === Number(id);
+  });
+  if (!item) return;
+  state.taxonomy.selectedId = Number(item.id);
+  document.getElementById('taxonomyId').value = String(item.id);
+  document.getElementById('taxonomyName').value = item.name || '';
+  document.getElementById('taxonomySlug').value = item.slug || '';
+  document.getElementById('taxonomyNames').value = JSON.stringify(item.names || {}, null, 2);
+  document.getElementById('taxonomyAct').value = Number(item.act) === 0 ? '0' : '1';
+  document.getElementById('taxonomyFormTitle').textContent = 'Edit ' + taxonomyLabel(state.taxonomy.kind) + ' #' + item.id;
+  document.getElementById('taxonomySave').textContent = 'Save changes';
+  document.getElementById('taxonomyDelete').hidden = false;
+  renderTaxonomyList();
+}
+
+async function loadTaxonomies() {
+  if (!isAct9() || state.taxonomy.busy) return;
+  const requestedKind = state.taxonomy.kind;
+  state.taxonomy.busy = true;
+  const box = document.getElementById('taxonomyList');
+  if (box) box.innerHTML = '<div class="taxonomy-empty">Loading records...</div>';
+  taxonomyStatus('Loading ' + taxonomyLabel(requestedKind) + ' records...', 'info');
+  try {
+    const answer = await request('save', null, { a: 'get_taxonomies', kind: requestedKind });
+    if (state.taxonomy.kind !== requestedKind) return;
+    if (!answer || !answer.ok || !Array.isArray(answer.items)) {
+      throw new Error(errorText(answer));
+    }
+    state.taxonomy.items = answer.items;
+    renderTaxonomyList();
+    const selected = state.taxonomy.selectedId;
+    if (selected && state.taxonomy.items.some(function (item) { return Number(item.id) === selected; })) {
+      editTaxonomyEntry(selected);
+    } else {
+      clearTaxonomyForm();
+    }
+    taxonomyStatus(state.taxonomy.items.length + ' ' + taxonomyLabel(requestedKind) + ' records loaded.', 'ok');
+  } catch (error) {
+    if (state.taxonomy.kind !== requestedKind) return;
+    if (box) box.innerHTML = '<div class="taxonomy-empty">Could not load taxonomy records.</div>';
+    taxonomyStatus(error.message || 'Could not load taxonomy records.', 'error');
+  } finally {
+    state.taxonomy.busy = false;
+    if (isAct9() && state.taxonomy.kind !== requestedKind) loadTaxonomies();
+  }
+}
+
+async function refreshTaxonomyBrowserCache() {
+  clearTaxonomyCache();
+  return await ensureTaxonomy(true);
+}
+
+async function saveTaxonomyEntry(event) {
+  event.preventDefault();
+  if (!isAct9()) return;
+  const kind = state.taxonomy.kind;
+  const id = Number(document.getElementById('taxonomyId').value) || 0;
+  const name = document.getElementById('taxonomyName').value.trim();
+  const slug = document.getElementById('taxonomySlug').value.trim().toLowerCase();
+  let names = {};
+  const rawNames = document.getElementById('taxonomyNames').value.trim();
+  if (rawNames) {
+    try {
+      names = JSON.parse(rawNames);
+      if (!names || typeof names !== 'object' || Array.isArray(names)) throw new Error('Expected a JSON object.');
+    } catch (error) {
+      taxonomyStatus('Translations must be a valid JSON object. ' + error.message, 'error');
+      document.getElementById('taxonomyNames').focus();
+      return;
+    }
+  }
+  if (!name) {
+    taxonomyStatus('A global name is required.', 'error');
+    document.getElementById('taxonomyName').focus();
+    return;
+  }
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
+    taxonomyStatus('Slug must use lowercase English letters, numbers and single hyphens.', 'error');
+    document.getElementById('taxonomySlug').focus();
+    return;
+  }
+  const button = document.getElementById('taxonomySave');
+  button.disabled = true;
+  taxonomyStatus('Saving ' + taxonomyLabel(kind) + '...', 'info');
+  try {
+    const answer = await request('save', null, {
+      a: 'save_taxonomy', kind: kind, id: id, slug: slug, name: name,
+      names: names, act: Number(document.getElementById('taxonomyAct').value) === 0 ? 0 : 1
+    });
+    if (!answer || !answer.ok || !answer.saved) throw new Error(errorText(answer));
+    state.taxonomy.selectedId = Number(answer.id) || 0;
+    const cacheOk = await refreshTaxonomyBrowserCache();
+    await loadTaxonomies();
+    if (state.taxonomy.selectedId) editTaxonomyEntry(state.taxonomy.selectedId);
+    taxonomyStatus((answer.created ? 'Created ' : 'Saved ') + taxonomyLabel(kind) +
+      ' successfully. ' + (cacheOk ? 'CDN admin cache refreshed.' : 'Saved, but the CDN admin cache refresh was partial; use Reload after the API is available.'), cacheOk ? 'ok' : 'warn');
+  } catch (error) {
+    taxonomyStatus(error.message || 'Could not save this entry.', 'error');
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function deleteTaxonomyEntry(id) {
+  if (!isAct9()) return;
+  const item = (state.taxonomy.items || []).find(function (row) { return Number(row.id) === Number(id); });
+  if (!item) return;
+  if (!confirm('Delete "' + item.name + '"? Deletion is allowed only when it has no content or artist assignments.')) return;
+  taxonomyStatus('Checking assignments and deleting...', 'info');
+  try {
+    const answer = await request('save', null, { a: 'delete_taxonomy', kind: state.taxonomy.kind, id: Number(id) });
+    if (!answer || !answer.ok || !answer.deleted) throw new Error(errorText(answer));
+    if (Number(state.taxonomy.selectedId) === Number(id)) clearTaxonomyForm();
+    const cacheOk = await refreshTaxonomyBrowserCache();
+    await loadTaxonomies();
+    taxonomyStatus('Entry deleted. ' + (cacheOk ? 'CDN admin cache refreshed.' : 'The CDN admin cache refresh was partial; use Reload after the API is available.'), cacheOk ? 'ok' : 'warn');
+  } catch (error) {
+    taxonomyStatus(error.message || 'Could not delete this entry.', 'error');
+  }
+}
+
+function bindTaxonomyUi() {
+  const kind = document.getElementById('taxonomyKind');
+  const filter = document.getElementById('taxonomyFilter');
+  const form = document.getElementById('taxonomyForm');
+  const list = document.getElementById('taxonomyList');
+  const reload = document.getElementById('taxonomyReload');
+  const fresh = document.getElementById('taxonomyNew');
+  const cancel = document.getElementById('taxonomyCancel');
+  const del = document.getElementById('taxonomyDelete');
+  if (kind) kind.addEventListener('change', function () {
+    state.taxonomy.kind = kind.value === 'mode' ? 'mode' : 'genre';
+    state.taxonomy.items = [];
+    state.taxonomy.selectedId = 0;
+    clearTaxonomyForm();
+    loadTaxonomies();
+  });
+  if (filter) filter.addEventListener('input', renderTaxonomyList);
+  if (form) form.addEventListener('submit', saveTaxonomyEntry);
+  if (reload) reload.addEventListener('click', loadTaxonomies);
+  if (fresh) fresh.addEventListener('click', function () {
+    clearTaxonomyForm();
+    document.getElementById('taxonomyName').focus();
+  });
+  if (cancel) cancel.addEventListener('click', clearTaxonomyForm);
+  if (del) del.addEventListener('click', function () {
+    if (state.taxonomy.selectedId) deleteTaxonomyEntry(state.taxonomy.selectedId);
+  });
+  if (list) list.addEventListener('click', function (event) {
+    const edit = event.target.closest('[data-tax-edit]');
+    if (edit) {
+      editTaxonomyEntry(Number(edit.getAttribute('data-tax-edit')));
+      return;
+    }
+    const remove = event.target.closest('[data-tax-delete]');
+    if (remove) deleteTaxonomyEntry(Number(remove.getAttribute('data-tax-delete')));
+  });
+}
+
+/* --------------------------------------------------------------------------
  *  Boot
  * ------------------------------------------------------------------------ */
 function bind() {
@@ -8003,6 +8607,7 @@ function bind() {
   });
 
   $('#loginForm').addEventListener('submit', submitLogin);
+  bindTaxonomyUi();
   bindHostUpdateUi();
   $('#searchForm').addEventListener('submit', runSearch);
   $('#addNewBtn').addEventListener('click', toggleAddPanel);

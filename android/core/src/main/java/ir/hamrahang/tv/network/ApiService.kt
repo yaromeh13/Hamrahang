@@ -18,6 +18,7 @@ import ir.hamrahang.tv.data.video.VideoResponseDto
 import ir.hamrahang.tv.data.live.LiveDto
 import ir.hamrahang.tv.data.playlist.PlaylistEnvelope
 import ir.hamrahang.tv.data.home.HomeFeedResponse
+import com.google.gson.JsonObject
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
@@ -26,6 +27,22 @@ import retrofit2.http.POST
 import retrofit2.http.Query
 
 interface ApiService {
+
+    @GET("/")
+    suspend fun getGenres(
+        @Query("_qjs") qjs: String = "gnr"
+    ): JsonObject
+
+    @GET("/")
+    suspend fun getModes(
+        @Query("_qjs") qjs: String = "mod"
+    ): JsonObject
+
+    @GET("/")
+    suspend fun getLanguages(
+        @Query("_qjs") qjs: String = "lan"
+    ): JsonObject
+
 
     @GET("/")
     suspend fun getPromotedFeed(

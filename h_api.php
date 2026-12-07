@@ -447,6 +447,65 @@
         $int = (int)$int;
         return isset($map[$int]) ? $map[$int] : null;
     }
+
+    /**
+     * Replace an item's Mode relations. Mode uses item2mode for every content
+     * type, including Artist (type 5); unlike Genre, Artist Genre stays in
+     * artist2genre. New Mode assignments must be active; existing inactive
+     * assignments are retained until an editor explicitly removes them.
+     *
+     * @return int[]|false Valid saved Mode ids, or false on SQL failure.
+     */
+    function SyncItemModes($itemType, $realId, $rawModes) {
+        global $conn;
+        $itemType = (int)$itemType;
+        $realId = (int)$realId;
+        if ($itemType < 0 || $itemType > 7 || $realId <= 0 || !is_array($rawModes)) return false;
+
+        $ids = [];
+        foreach ($rawModes as $mode) {
+            $id = is_object($mode) && isset($mode->id) ? (int)$mode->id : (int)$mode;
+            if ($id > 0) $ids[] = $id;
+        }
+        $ids = array_values(array_unique($ids));
+
+        // Keep already-assigned inactive Modes when an item is edited. New
+        // assignments still require an active Mode from the taxonomy list.
+        $existing = [];
+        $read = $conn->prepare('SELECT id_mode FROM item2mode WHERE item_type = ? AND item_id = ?');
+        if (!$read) return false;
+        $read->bind_param('ii', $itemType, $realId);
+        if (!$read->execute()) { $read->close(); return false; }
+        $existingResult = $read->get_result();
+        while ($row = $existingResult->fetch_assoc()) $existing[] = (int)$row['id_mode'];
+        $read->close();
+
+        $valid = [];
+        if ($ids) {
+            $in = implode(',', array_map('intval', $ids));
+            $result = $conn->query("SELECT id_mode FROM mode WHERE mode_act != 0 AND id_mode IN ($in)");
+            if (!$result) return false;
+            while ($row = $result->fetch_assoc()) $valid[] = (int)$row['id_mode'];
+            $valid = array_values(array_unique(array_merge($valid, array_intersect($ids, $existing))));
+        }
+
+        $del = $conn->prepare('DELETE FROM item2mode WHERE item_type = ? AND item_id = ?');
+        if (!$del) return false;
+        $del->bind_param('ii', $itemType, $realId);
+        if (!$del->execute()) { $del->close(); return false; }
+        $del->close();
+
+        if ($valid) {
+            $ins = $conn->prepare('INSERT IGNORE INTO item2mode (item_type, item_id, id_mode) VALUES (?, ?, ?)');
+            if (!$ins) return false;
+            foreach ($valid as $id) {
+                $ins->bind_param('iii', $itemType, $realId, $id);
+                if (!$ins->execute()) { $ins->close(); return false; }
+            }
+            $ins->close();
+        }
+        return $valid;
+    }
     
     function IsPlaylistItemType($type) {
         return in_array((int)$type, [0, 1, 2, 3, 7], true);
@@ -3831,6 +3890,212 @@ $stmt->execute();*/
     
         $ACT = isset($JSD->a) ? (string)$JSD->a : '';
 
+        // Taxonomy management is intentionally restricted to full administrators.
+        if (in_array($ACT, ['get_taxonomies', 'save_taxonomy', 'delete_taxonomy'], true)) {
+            if ((int)$rowAct['act'] < 9) {
+                echo json_encode(['error' => 'forbidden', 'detail' => 'full_administrator_required']);
+                exit();
+            }
+
+            $kind = isset($JSD->kind) ? strtolower(trim((string)$JSD->kind)) : '';
+            if (!in_array($kind, ['genre', 'mode'], true)) {
+                echo json_encode(['error' => 'invalid_taxonomy']);
+                exit();
+            }
+
+            $table = ($kind === 'genre') ? 'genre' : 'mode';
+            $idCol = ($kind === 'genre') ? 'id_genre' : 'id_mode';
+            $actCol = ($kind === 'genre') ? 'genre_act' : 'mode_act';
+
+            if ($ACT === 'get_taxonomies') {
+                $items = [];
+                $result = $conn->query(
+                    "SELECT {$idCol} AS id, slug, name, data, {$actCol} AS act
+                     FROM {$table} ORDER BY name ASC, {$idCol} ASC"
+                );
+                if (!$result) {
+                    echo json_encode(['error' => 'db_error', 'detail' => $conn->error]);
+                    exit();
+                }
+                while ($row = $result->fetch_assoc()) {
+                    $decoded = [];
+                    if (!empty($row['data'])) {
+                        $parsed = json_decode((string)$row['data'], true);
+                        if (is_array($parsed)) $decoded = $parsed;
+                    }
+                    $items[] = [
+                        'id' => (int)$row['id'],
+                        'slug' => (string)$row['slug'],
+                        'name' => (string)$row['name'],
+                        'names' => (isset($decoded['names']) && is_array($decoded['names'])) ? $decoded['names'] : [],
+                        'act' => (int)$row['act']
+                    ];
+                }
+                echo json_encode(['ok' => true, 'kind' => $kind, 'items' => $items], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                exit();
+            }
+
+            $realId = isset($JSD->id) ? (int)$JSD->id : 0;
+            if ($ACT === 'delete_taxonomy') {
+                if ($realId <= 0) {
+                    echo json_encode(['error' => 'invalid_id']);
+                    exit();
+                }
+                $check = $conn->prepare("SELECT {$idCol} FROM {$table} WHERE {$idCol} = ? LIMIT 1");
+                if (!$check) {
+                    echo json_encode(['error' => 'db_error', 'detail' => $conn->error]);
+                    exit();
+                }
+                $check->bind_param('i', $realId);
+                $check->execute();
+                $exists = $check->get_result()->num_rows > 0;
+                $check->close();
+                if (!$exists) {
+                    echo json_encode(['error' => 'not_found']);
+                    exit();
+                }
+
+                $usage = 0;
+                if ($kind === 'genre') {
+                    foreach (['item2genre', 'artist2genre'] as $relationTable) {
+                        $st = $conn->prepare("SELECT COUNT(*) AS c FROM {$relationTable} WHERE id_genre = ?");
+                        if (!$st) {
+                            echo json_encode(['error' => 'db_error', 'detail' => $conn->error]);
+                            exit();
+                        }
+                        $st->bind_param('i', $realId);
+                        $st->execute();
+                        $usage += (int)($st->get_result()->fetch_assoc()['c'] ?? 0);
+                        $st->close();
+                    }
+                } else {
+                    $st = $conn->prepare('SELECT COUNT(*) AS c FROM item2mode WHERE id_mode = ?');
+                    if (!$st) {
+                        echo json_encode(['error' => 'db_error', 'detail' => $conn->error]);
+                        exit();
+                    }
+                    $st->bind_param('i', $realId);
+                    $st->execute();
+                    $usage = (int)($st->get_result()->fetch_assoc()['c'] ?? 0);
+                    $st->close();
+                }
+                if ($usage > 0) {
+                    echo json_encode(['error' => 'taxonomy_in_use', 'usage' => $usage, 'detail' => 'Deactivate this entry instead of deleting it.']);
+                    exit();
+                }
+                $del = $conn->prepare("DELETE FROM {$table} WHERE {$idCol} = ?");
+                if (!$del) {
+                    echo json_encode(['error' => 'db_error', 'detail' => $conn->error]);
+                    exit();
+                }
+                $del->bind_param('i', $realId);
+                $ok = $del->execute();
+                $del->close();
+                echo json_encode($ok ? ['ok' => true, 'deleted' => true, 'id' => $realId] : ['error' => 'delete_failed']);
+                exit();
+            }
+
+            $slug = isset($JSD->slug) ? strtolower(trim((string)$JSD->slug)) : '';
+            $name = isset($JSD->name) ? trim((string)$JSD->name) : '';
+            $act = isset($JSD->act) ? (int)$JSD->act : 1;
+            if ($name === '') {
+                echo json_encode(['error' => 'invalid_name']);
+                exit();
+            }
+            if (!preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $slug) || strlen($slug) > 64) {
+                echo json_encode(['error' => 'invalid_slug']);
+                exit();
+            }
+            if ($act !== 0 && $act !== 1) $act = 1;
+
+            $nameLength = preg_match_all('/./us', $name, $nameChars);
+            if ($nameLength === false || $nameLength > 100) {
+                echo json_encode(['error' => 'invalid_name']);
+                exit();
+            }
+
+            // Preserve any future taxonomy metadata keys; the editor owns only data.names.
+            $data = [];
+            if ($realId > 0) {
+                $read = $conn->prepare("SELECT data FROM {$table} WHERE {$idCol} = ? LIMIT 1");
+                if (!$read) {
+                    echo json_encode(['error' => 'db_error', 'detail' => $conn->error]);
+                    exit();
+                }
+                $read->bind_param('i', $realId);
+                if (!$read->execute()) {
+                    $read->close();
+                    echo json_encode(['error' => 'db_error']);
+                    exit();
+                }
+                $oldRow = $read->get_result()->fetch_assoc();
+                $read->close();
+                if (!$oldRow) {
+                    echo json_encode(['error' => 'not_found']);
+                    exit();
+                }
+                if (!empty($oldRow['data'])) {
+                    $oldData = json_decode((string)$oldRow['data'], true);
+                    if (is_array($oldData)) $data = $oldData;
+                }
+            }
+
+            $names = [];
+            if (isset($JSD->names) && is_object($JSD->names)) {
+                foreach ((array)$JSD->names as $code => $value) {
+                    $code = strtolower(trim((string)$code));
+                    if (!is_scalar($value)) continue;
+                    $value = trim((string)$value);
+                    $valueLength = preg_match_all('/./us', $value, $valueChars);
+                    if ($valueLength === false || $valueLength > 100) {
+                        echo json_encode(['error' => 'invalid_translation', 'detail' => 'Each translated name must be 100 characters or fewer.']);
+                        exit();
+                    }
+                    if ($code !== '' && preg_match('/^[a-z]{2,8}(?:-[a-z0-9]{2,8})?$/', $code) && $value !== '') {
+                        $names[$code] = $value;
+                    }
+                }
+            }
+            if ($names) $data['names'] = $names;
+            else unset($data['names']);
+            $dataJson = $data ? json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : null;
+
+            if ($realId > 0) {
+                $st = $conn->prepare("UPDATE {$table} SET slug = ?, name = ?, data = ?, {$actCol} = ? WHERE {$idCol} = ?");
+                if (!$st) {
+                    echo json_encode(['error' => 'db_error', 'detail' => $conn->error]);
+                    exit();
+                }
+                $st->bind_param('sssii', $slug, $name, $dataJson, $act, $realId);
+                $ok = $st->execute();
+                $errno = $st->errno;
+                $st->close();
+                if (!$ok) {
+                    echo json_encode(['error' => ($errno === 1062 ? 'slug_taken' : 'save_failed')]);
+                    exit();
+                }
+                echo json_encode(['ok' => true, 'saved' => true, 'created' => false, 'kind' => $kind, 'id' => $realId]);
+                exit();
+            }
+
+            $st = $conn->prepare("INSERT INTO {$table} (slug, name, data, {$actCol}) VALUES (?, ?, ?, ?)");
+            if (!$st) {
+                echo json_encode(['error' => 'db_error', 'detail' => $conn->error]);
+                exit();
+            }
+            $st->bind_param('sssi', $slug, $name, $dataJson, $act);
+            $ok = $st->execute();
+            $errno = $st->errno;
+            $newId = (int)$st->insert_id;
+            $st->close();
+            if (!$ok) {
+                echo json_encode(['error' => ($errno === 1062 ? 'slug_taken' : 'save_failed')]);
+                exit();
+            }
+            echo json_encode(['ok' => true, 'saved' => true, 'created' => true, 'kind' => $kind, 'id' => $newId]);
+            exit();
+        }
+
         if ($ACT === 'get_user') {
             $pubId = isset($JSD->id) ? (int)$JSD->id : 0;
             $realId = PublicIdToReal($pubId, $IDHM);
@@ -4536,6 +4801,14 @@ $stmt->execute();*/
                     $changes['genres'] = $genreIds;
                 }
 
+
+                // item2mode — Mode associations are shared by all content types.
+                if (property_exists($JSD, 'modes') && is_array($JSD->modes)) {
+                    $modeIds = SyncItemModes($typeInt, $realId, $JSD->modes);
+                    if ($modeIds === false) throw new Exception('mode_relation_sync_failed');
+                    $changes['modes'] = $modeIds;
+                }
+
                 // =========================================================
                 // item2lang — only when lan / languages present
                 // =========================================================
@@ -4970,6 +5243,14 @@ $stmt->execute();*/
                     $changes['genres'] = $genreIds;
                 }
 
+
+                // item2mode — Mode associations are shared by all content types.
+                if (property_exists($JSD, 'modes') && is_array($JSD->modes)) {
+                    $modeIds = SyncItemModes($typeInt, $realId, $JSD->modes);
+                    if ($modeIds === false) throw new Exception('mode_relation_sync_failed');
+                    $changes['modes'] = $modeIds;
+                }
+
                 // item2lang — only when lan present
                 if (property_exists($JSD, 'lan')) {
                     $langCodes = [];
@@ -5391,6 +5672,14 @@ $stmt->execute();*/
                         $insS->close();
                     }
                     $changes['songs'] = $songIds;
+                }
+
+
+                // item2mode — Mode associations are shared by all content types.
+                if (property_exists($JSD, 'modes') && is_array($JSD->modes)) {
+                    $modeIds = SyncItemModes($typeInt, $realId, $JSD->modes);
+                    if ($modeIds === false) throw new Exception('mode_relation_sync_failed');
+                    $changes['modes'] = $modeIds;
                 }
 
                 // link_video sources — only when key present
@@ -5848,6 +6137,14 @@ $stmt->execute();*/
                     $changes['genres'] = $genreIds;
                 }
 
+
+                // item2mode — Mode associations are shared by all content types.
+                if (property_exists($JSD, 'modes') && is_array($JSD->modes)) {
+                    $modeIds = SyncItemModes(ContentTypeToInt('artist'), $realId, $JSD->modes);
+                    if ($modeIds === false) throw new Exception('mode_relation_sync_failed');
+                    $changes['modes'] = $modeIds;
+                }
+
                 // ---- song2artist (artist side) — smart sync ----
                 // payload.songs: [{id}, ...] or [id, ...]
                 // Preserves links to song_act=0 (and any song not in a partial form list
@@ -6256,6 +6553,11 @@ $stmt->execute();*/
                     exit();
                 }
                 $upd->close();
+
+                if (property_exists($JSD, 'modes') && is_array($JSD->modes)) {
+                    $modeIds = SyncItemModes(ContentTypeToInt('playlist'), $realId, $JSD->modes);
+                    if ($modeIds === false) throw new Exception('mode_relation_sync_failed');
+                }
 
                 $conn->commit();
                 echo json_encode([
@@ -6842,6 +7144,14 @@ $stmt->execute();*/
                     $changes['genres'] = $genreIds;
                 }
 
+
+                // item2mode — Mode associations are shared by all content types.
+                if (property_exists($JSD, 'modes') && is_array($JSD->modes)) {
+                    $modeIds = SyncItemModes($typeInt, $realId, $JSD->modes);
+                    if ($modeIds === false) throw new Exception('mode_relation_sync_failed');
+                    $changes['modes'] = $modeIds;
+                }
+
                 if ((property_exists($JSD, 'lan') || property_exists($JSD, 'languages')) && $typeInt !== null) {
                     $langCodes = [];
                     if (property_exists($JSD, 'languages') && is_array($JSD->languages)) {
@@ -7107,6 +7417,14 @@ $stmt->execute();*/
                     }
                 }
                 
+
+                // item2mode — Mode associations are shared by all content types.
+                if (property_exists($JSD, 'modes') && is_array($JSD->modes)) {
+                    $modeIds = SyncItemModes($typeInt, $realId, $JSD->modes);
+                    if ($modeIds === false) throw new Exception('mode_relation_sync_failed');
+                    $changes['modes'] = $modeIds;
+                }
+
                 // =========================================================
                 // link_song sources (create: all rows are INSERT, no soft-delete needed)
                 // =========================================================
@@ -7567,6 +7885,14 @@ $stmt->execute();*/
                     }
                 }
 
+
+                // item2mode — Mode associations are shared by all content types.
+                if (property_exists($JSD, 'modes') && is_array($JSD->modes)) {
+                    $modeIds = SyncItemModes($typeInt, $realId, $JSD->modes);
+                    if ($modeIds === false) throw new Exception('mode_relation_sync_failed');
+                    $changes['modes'] = $modeIds;
+                }
+
                 // ---- item2lang ----
                 $langCodes = [];
                 if (property_exists($JSD, 'lan')) {
@@ -7861,7 +8187,15 @@ $stmt->execute();*/
                         $insG->close();
                     }
                 }
-                $lan = property_exists($JSD, 'lan') ? strtolower(trim((string)$JSD->lan)) : '';
+                
+                // item2mode — Mode associations are shared by all content types.
+                if (property_exists($JSD, 'modes') && is_array($JSD->modes)) {
+                    $modeIds = SyncItemModes($typeInt, $realId, $JSD->modes);
+                    if ($modeIds === false) throw new Exception('mode_relation_sync_failed');
+                    $changes['modes'] = $modeIds;
+                }
+
+$lan = property_exists($JSD, 'lan') ? strtolower(trim((string)$JSD->lan)) : '';
                 if ($lan !== '' && preg_match('/^[a-z]{2,8}$/', $lan)) {
                     $insL = $conn->prepare('INSERT IGNORE INTO item2lang (item_type, item_id, lang_code) VALUES (?, ?, ?)');
                     if ($insL) {
@@ -8120,6 +8454,14 @@ $stmt->execute();*/
                     }
                 }
 
+
+                // item2mode — Mode associations are shared by all content types.
+                if (property_exists($JSD, 'modes') && is_array($JSD->modes)) {
+                    $modeIds = SyncItemModes(ContentTypeToInt('artist'), $realId, $JSD->modes);
+                    if ($modeIds === false) throw new Exception('mode_relation_sync_failed');
+                    $changes['modes'] = $modeIds;
+                }
+
                 // song2artist
                 $songIds = [];
                 if (isset($JSD->songs) && is_array($JSD->songs)) {
@@ -8362,6 +8704,11 @@ $stmt->execute();*/
                         }
                         $insI->close();
                     }
+                }
+                
+                if (isset($JSD->modes) && is_array($JSD->modes)) {
+                    $modeIds = SyncItemModes(ContentTypeToInt('playlist'), $realId, $JSD->modes);
+                    if ($modeIds === false) throw new Exception('mode_relation_sync_failed');
                 }
 
                 $conn->commit();
@@ -8783,6 +9130,14 @@ $stmt->execute();*/
                     }
                 }
 
+
+                // item2mode — Mode associations are shared by all content types.
+                if (property_exists($JSD, 'modes') && is_array($JSD->modes)) {
+                    $modeIds = SyncItemModes($typeInt, $realId, $JSD->modes);
+                    if ($modeIds === false) throw new Exception('mode_relation_sync_failed');
+                    $changes['modes'] = $modeIds;
+                }
+
                 $conn->commit();
                 echo json_encode([
                     'ok'      => true,
@@ -8815,6 +9170,7 @@ $stmt->execute();*/
         exit();
     }
     
+
     function LoadItemGenres($itemType, $realId) {
         global $conn;
         $out = [];
@@ -8823,9 +9179,9 @@ $stmt->execute();*/
         if ($realId <= 0) return $out;
     
         $sql = "
-            SELECT g.id_genre, g.slug, g.name
+            SELECT g.id_genre, g.slug, g.name, g.genre_act AS act
             FROM item2genre ig
-            JOIN genre g ON g.id_genre = ig.id_genre AND g.genre_act != 0
+            JOIN genre g ON g.id_genre = ig.id_genre
             WHERE ig.item_type = $itemType AND ig.item_id = $realId
             ORDER BY g.name
         ";
@@ -8839,11 +9195,45 @@ $stmt->execute();*/
                 'id'   => (int)$row['id_genre'],
                 'slug' => $row['slug'],
                 'name' => $row['name'],
+                'active' => ((int)$row['act'] !== 0),
             ];
         }
         return $out;
     }
         
+
+    function LoadItemModes($itemType, $realId) {
+        global $conn;
+        $out = [];
+        $itemType = (int)$itemType;
+        $realId = (int)$realId;
+        if ($realId <= 0) return $out;
+
+        $sql = "
+            SELECT m.id_mode, m.slug, m.name, m.data, m.mode_act AS act
+            FROM item2mode im
+            JOIN mode m ON m.id_mode = im.id_mode
+            WHERE im.item_type = $itemType AND im.item_id = $realId
+            ORDER BY m.name
+        ";
+        $res = $conn->query($sql);
+        if (!$res) return $out;
+        while ($row = $res->fetch_assoc()) {
+            $item = [
+                'id' => (int)$row['id_mode'],
+                'slug' => $row['slug'],
+                'name' => $row['name'],
+                'active' => ((int)$row['act'] !== 0),
+            ];
+            $data = json_decode($row['data'] ?? '', true);
+            if (!empty($data['names']) && is_array($data['names'])) {
+                $item['names'] = $data['names'];
+            }
+            $out[] = $item;
+        }
+        return $out;
+    }
+
     function LoadItemLanguages($itemType, $realId) {
         global $conn;
         $out = [];
@@ -8873,9 +9263,9 @@ $stmt->execute();*/
         if ($realArtistId <= 0) return $out;
     
         $sql = "
-            SELECT g.id_genre, g.slug, g.name, g.data
+            SELECT g.id_genre, g.slug, g.name, g.data, g.genre_act AS act
             FROM artist2genre ag
-            JOIN genre g ON g.id_genre = ag.id_genre AND g.genre_act != 0
+            JOIN genre g ON g.id_genre = ag.id_genre
             WHERE ag.id_artist = $realArtistId
             ORDER BY g.name
         ";
@@ -8887,6 +9277,7 @@ $stmt->execute();*/
                 'id'   => (int)$row['id_genre'],
                 'slug' => $row['slug'],
                 'name' => $row['name'],
+                'active' => ((int)$row['act'] !== 0),
             ];
             $data = json_decode($row['data'] ?? '', true);
             if (!empty($data['names']) && is_array($data['names'])) {
@@ -9636,12 +10027,14 @@ $stmt->execute();*/
         // ژانر از artist2genre (جایگزین / تکمیل gnr)
         if (function_exists('LoadArtistGenres')) {
             $genres = LoadArtistGenres((int)$row_artist["id_artist"]);
+            $modes = LoadItemModes(ContentTypeToInt('artist'), (int)$row_artist["id_artist"]);
             if ($genres) {
                 $A["genres"] = $genres;
                 $A["meta"]["gnr"] = array_map(function ($g) {
                     return (int)$g["id"];
                 }, $genres);
             }
+            if ($modes) $A["modes"] = $modes;
         }
     
         // ---- Albums ----
@@ -9886,8 +10279,10 @@ $stmt->execute();*/
         // genres / languages from relation tables (type album = 4)
         $typeInt = ContentTypeToInt('album');
         $genres  = LoadItemGenres($typeInt, (int)$row_album['id_album']);
+        $modes   = LoadItemModes($typeInt, (int)$row_album['id_album']);
         $langs   = LoadItemLanguages($typeInt, (int)$row_album['id_album']);
         if ($genres) $album['genres'] = $genres;
+        if ($modes)  $album['modes'] = $modes;
         if ($langs)  $album['languages'] = $langs;
 
         if (!empty($meta)) $album['meta'] = $meta;
@@ -10023,8 +10418,10 @@ $stmt->execute();*/
 
         $typeInt = ContentTypeToInt('album');
         $genres  = LoadItemGenres($typeInt, (int)$row_album['id_album']);
+        $modes   = LoadItemModes($typeInt, (int)$row_album['id_album']);
         $langs   = LoadItemLanguages($typeInt, (int)$row_album['id_album']);
         if ($genres) $album_obj['album']['genres'] = $genres;
+        if ($modes)  $album_obj['album']['modes'] = $modes;
         if ($langs)  $album_obj['album']['languages'] = $langs;
 
         if (!empty($meta)) {
@@ -10829,10 +11226,14 @@ $stmt->execute();*/
         $typeInt = ContentTypeToInt($typeStr);
 
         $genres = LoadItemGenres($typeInt, (int)$row_song['id_song']);
+        $modes  = LoadItemModes($typeInt, (int)$row_song['id_song']);
         $langs  = LoadItemLanguages($typeInt, (int)$row_song['id_song']);
 
         if ($genres) {
             $song_obj['song']['genres'] = $genres;
+        }
+        if ($modes) {
+            $song_obj['song']['modes'] = $modes;
         }
         if ($langs) {
             $song_obj['song']['languages'] = $langs;
@@ -10930,9 +11331,11 @@ $stmt->execute();*/
         $typeInt = ContentTypeToInt($typeStr);
 
         $genres = LoadItemGenres($typeInt, (int)$row_song['id_song']);
+        $modes  = LoadItemModes($typeInt, (int)$row_song['id_song']);
         $langs  = LoadItemLanguages($typeInt, (int)$row_song['id_song']);
 
         if ($genres) $song['genres'] = $genres;
+        if ($modes)  $song['modes'] = $modes;
         if ($langs)  $song['languages'] = $langs;
 
         if (!empty($meta)) $song["meta"] = $meta;
@@ -11135,8 +11538,10 @@ $stmt->execute();*/
         $typeStr = $meta['type'];
         $typeInt = ContentTypeToInt($typeStr);
         $genres  = LoadItemGenres($typeInt, (int)$row_video['id_video']);
+        $modes   = LoadItemModes($typeInt, (int)$row_video['id_video']);
         $langs   = LoadItemLanguages($typeInt, (int)$row_video['id_video']);
         if ($genres) $video['genres'] = $genres;
+        if ($modes)  $video['modes'] = $modes;
         if ($langs)  $video['languages'] = $langs;
 
         if (!empty($meta)) $video['meta'] = $meta;
@@ -11281,8 +11686,10 @@ $stmt->execute();*/
         $typeInt = ContentTypeToInt($typeStr);
 
         $genres = LoadItemGenres($typeInt, (int)$row_video['id_video']);
+        $modes  = LoadItemModes($typeInt, (int)$row_video['id_video']);
         $langs  = LoadItemLanguages($typeInt, (int)$row_video['id_video']);
         if ($genres) $video_obj['video']['genres'] = $genres;
+        if ($modes)  $video_obj['video']['modes'] = $modes;
         if ($langs)  $video_obj['video']['languages'] = $langs;
 
         $lyrics = LoadItemLyrics($typeInt, (int)$row_video['id_video']);
@@ -11502,8 +11909,12 @@ $stmt->execute();*/
         $typeLive = ContentTypeToInt('live');
         if ($typeLive !== null) {
             $genres = LoadItemGenres($typeLive, (int)$row_live['id_live']);
+            $modes = LoadItemModes($typeLive, (int)$row_live['id_live']);
             if ($genres) {
                 $live['genres'] = $genres;
+            }
+            if ($modes) {
+                $live['modes'] = $modes;
             }
             $langs = LoadItemLanguages($typeLive, (int)$row_live['id_live']);
             if ($langs) {
@@ -11811,6 +12222,9 @@ $stmt->execute();*/
         $row = $result->fetch_assoc();
         $pl  = PLAYLIST_CARD($row);
         if (!isset($pl["meta"])) $pl["meta"] = [];
+
+        $playlistModes = LoadItemModes(ContentTypeToInt('playlist'), (int)$row["id_playlist"]);
+        if ($playlistModes) $pl["modes"] = $playlistModes;
     
         $pl["songs"]  = [];
         $pl["videos"] = [];

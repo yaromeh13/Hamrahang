@@ -481,3 +481,26 @@ These belong to the legacy Web TV document (`docs/webtv_policy.md`) / `index.htm
 The Web App's `/live` routes, `SN.live` / `SN.latest_live`, Live cache, and Live resolution flow are documented in section 2.5 above. They are distinct from the legacy Web TV implementation.
 
 Still to document only after reading the code, not from memory: every `gjs`/`gja` action name, and the full favorite/playlist sync sequence after login.
+
+
+## Genre, Mode and Language taxonomy cache
+
+- Genre, Mode and Language lists are server-owned. Do not hardcode option lists in the Web App or CDN admin page.
+- Keep the existing localStorage data keys `ha_lan` and `ha_gnr`; Mode uses `ha_mod`. Store independent successful-fetch timestamps in `ha_lan_fetched_at`, `ha_gnr_fetched_at` and `ha_mod_fetched_at`.
+- Each dataset has a 30-day TTL. Hydrate any existing cache synchronously at boot; use cached values immediately even when expired, then refresh expired datasets independently in the background.
+- Update a dataset and its timestamp only after a successful, non-empty response. Network errors, malformed responses and empty lists retain the old cache and timestamp.
+- The API actions are `?_qjs=lan`, `?_qjs=gnr` and `?_qjs=mod`; all requests use the existing `hamrahang.ir` API bridge.
+- `clearTaxonomyCache()` removes only these three datasets and their timestamps. It must not clear `ha_profile`, user history, favorites, playlists or other local data. The existing app Clear Cache action must invoke it when taxonomy data is in scope.
+- Content-language preference is distinct from the interface locale. Its future search behavior is ranking preference, not exclusion of other languages; do not invent a request parameter before the API contract exists.
+
+
+- The CDN Admin SPA (`index.php`) has a separate **Taxonomy Management** view for both Genre and Mood / Mode. It is restricted to full administrators (act 9+); the content editor's Genre / Mode chips remain assignment controls, not taxonomy CRUD.
+- Taxonomy records can be created and edited (global name, slug, translated `data.names`, active state). The management list includes inactive records so they can be reactivated or maintained. Slugs are lowercase ASCII letters / digits with single hyphen separators and must remain unique within their own taxonomy table.
+- Deactivation is a soft operation: it hides the record from the public taxonomy and assignment lists but does not delete relation rows. Full item details must continue returning already-assigned inactive Genre / Mode records, mark them inactive, and show them as removable chips. Saving an item must preserve an inactive relation unless the administrator explicitly removes that chip. New Mode assignments accept active records only; existing inactive Mode assignments are retained by `SyncItemModes`.
+- Hard deletion is allowed only when the record has no relations. Genre checks both `item2genre` and `artist2genre`; Mode checks `item2mode`. When a record is still assigned, the API rejects deletion and directs the administrator to deactivate it instead.
+- Taxonomy management API actions travel through the existing authenticated `_qjs=adm` bridge. Both the CDN gateway and backend enforce act 9+; do not rely on client-side hiding as authorization.
+- Saving or deleting a taxonomy record refreshes the CDN admin browser's own taxonomy cache. It cannot remotely clear Android device databases; Mobile and TV clients receive the change on their next successful taxonomy refresh (30-day expiry) or when their local **Clear taxonomy** action is used.
+- In the CDN Admin SPA (`index.php`), the item editor exposes **Refresh Genre, Mode and Language lists**. This action removes only the three taxonomy cache envelopes/timestamps and immediately fetches all three endpoints again; it must preserve `ha_profile` and all content drafts.
+- The admin editor offers Mode chips alongside Genre chips. Both are multi-select and submit their selected IDs in `modes` / `gnr`; Mode assignments are stored in `item2mode`. Mode options remain server-managed through the Mode API dataset; do not hardcode a separate client list.
+
+- The system-playlist editor also exposes the same Mode picker. Playlist Mode relations use `item_type=6` in `item2mode`; both create and update must replace the relation set only when the `modes` payload key is present. The full playlist detail response returns its active Mode assignments.

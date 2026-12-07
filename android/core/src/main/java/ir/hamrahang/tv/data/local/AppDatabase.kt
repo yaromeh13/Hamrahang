@@ -20,6 +20,8 @@ import ir.hamrahang.tv.data.local.entity.PlaylistEntity
 import ir.hamrahang.tv.data.local.entity.PlaylistItemEntity
 import ir.hamrahang.tv.data.local.entity.LiveEntity
 import ir.hamrahang.tv.data.local.entity.HomeFeedItemEntity
+import ir.hamrahang.tv.data.local.entity.TaxonomyCacheEntity
+import ir.hamrahang.tv.data.local.dao.TaxonomyCacheDao
 import ir.hamrahang.tv.data.local.entity.HomeFeedCacheEntity
 import ir.hamrahang.tv.data.local.dao.HomeFeedDao
 import ir.hamrahang.tv.data.local.dao.LiveDao
@@ -47,9 +49,10 @@ import ir.hamrahang.tv.data.local.entity.PodcastEntity
         PlaylistItemEntity::class,
         LiveEntity::class,
         HomeFeedItemEntity::class,
-        HomeFeedCacheEntity::class
+        HomeFeedCacheEntity::class,
+        TaxonomyCacheEntity::class
     ],
-    version = 39,
+    version = 40,
     exportSchema = false
 )
 @TypeConverters(RoomConverters::class)
@@ -67,4 +70,5 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun playlistDao(): PlaylistDao
     abstract fun liveDao(): LiveDao
     abstract fun homeFeedDao(): HomeFeedDao
+    abstract fun taxonomyCacheDao(): TaxonomyCacheDao
 }

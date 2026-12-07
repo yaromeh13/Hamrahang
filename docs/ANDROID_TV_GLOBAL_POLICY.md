@@ -1405,3 +1405,14 @@ Acceptance:
 - In the General category, **Keep Playing** must appear immediately after **Exit App**.
 - The following options retain their existing relative order: Search Auto Pagination, Clear Recent, Clear Search History, and Clear Favorites.
 - This is an ordering-only presentation change. Do not change option IDs, toggle values, persistence, actions, or focus behavior.
+
+
+## Shared Genre, Mode and content-language taxonomy cache
+
+- Follow the shared taxonomy contract in `docs/ANDROID_GLOBAL_POLICY.md`, section 37. The implementation is owned by Core and is not duplicated in the TV module.
+- Android TV startup may refresh expired Genre, Mode and Language datasets in the background. Cached data remains available during refresh and API failures must not block Home, local Library, playback, or D-pad navigation.
+- Do not confuse the TV interface language setting with the separate content-language preference.
+- A TV Clear Cache action must clear only taxonomy cache through `TaxonomyRepository.clearCache()` when taxonomy cache is included in that action's scope; preserve local media, favorites, playlists, history and playback state.
+
+
+- Settings → General includes `clean_taxonomy`, which calls `TaxonomyRepository.clearCacheAndRefresh()`. It clears only Genre, Mode and Language metadata, then refreshes them immediately; it must not clear user or offline media data.

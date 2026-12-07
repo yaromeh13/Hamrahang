@@ -1124,3 +1124,19 @@ This section records the remote-playback capability of the mobile app. It is the
 - The backend must apply the selected media-type predicate in SQL before ordering and before `LIMIT/OFFSET`; never fetch a mixed page and filter it in the Android client.
 - Keep storage routing independent: Song results sync to the Song Room table, Podcast results to Podcast Room, MusicVideo results to MusicVideo Room, and regular Video results to Video Room. Do not mix the shared backend table with the local Room table identity.
 - This contract applies to Top and Latest actions. Do not change the behavior of other actions such as Promoted as part of this type-filter rollout.
+
+
+## 37. Shared Genre, Mode and content-language taxonomy cache
+
+- Genre, Mode and Language options are server-owned datasets. Do not hardcode their lists in Android modules.
+- Shared implementation belongs in `:core`; both mobile and TV use the same `TaxonomyRepository` and Room schema, while each app retains its own independent `hamrahang.db` because the application IDs are separate.
+- Room schema version 40 adds only `taxonomy_cache(key, data, lastFetchedAt)`. Keep the complete API JSON response for each key (`genre`, `mode`, `language`) so future metadata is not discarded. Do not add a dedicated Language table.
+- Each dataset has its own 30-day TTL measured from the last successful non-empty API response. Refresh missing/expired datasets independently in the background at app startup.
+- A valid cached dataset is used immediately. When expired, retain and keep using the old value while requesting a replacement. A failed, empty, or malformed response must not delete cached data or advance its timestamp. Do not block app startup or local content use on taxonomy availability.
+- `TaxonomyRepository.clearCache()` deletes only these three taxonomy entries. It must never clear Room content, playlists, favorites, playback history, search history, or account data. Any app-level Clear Cache action must call this method in addition to its own explicitly requested cache scope.
+- App UI locale (`fa` / `en`) and content-language preference are separate settings. Content language is a future query-ranking preference, not a strict filter: same-language content should rank earlier while other languages remain eligible. Do not send an invented API parameter until the backend contract is implemented.
+- Current endpoints: `?_qjs=gnr`, `?_qjs=mod`, and `?_qjs=lan`. Use the production API host and the existing Retrofit client.
+- Validate Room migration 39→40 and build both `:app-mobile` and `:app-tv` after shared-code changes; do not use destructive migration.
+
+
+- The explicit local cleanup action is `TaxonomyRepository.clearCacheAndRefresh()`: it clears only the three taxonomy rows and immediately refetches them. Mobile exposes it in the existing More → Clear options surface; TV exposes it as `clean_taxonomy` in Settings → General. It must not be combined with history, favorites, playlist, or content deletion.

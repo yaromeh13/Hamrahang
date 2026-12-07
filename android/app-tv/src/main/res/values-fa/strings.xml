@@ -149,6 +149,8 @@
     <string name="clean_recent">پاک‌کردن تاریخچه پخش اخیر</string>
     <string name="clean_search">پاک‌کردن تاریخچه جست‌وجو</string>
     <string name="clean_favorites">پاک‌کردن علاقه‌مندی‌ها</string>
+    <string name="clean_taxonomy">پاک‌سازی و دریافت مجدد Genre، Mode و Language</string>
+        <string name="clean_taxonomy_success">کش Genre، Mode و Language پاک شد؛ در صورت آفلاین بودن دوباره تلاش می‌شود.</string>
 
     <!-- Splash screen -->
     <string name="splash_error_connection">ارتباط با سرور برقرار نشد</string>

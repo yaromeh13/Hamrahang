@@ -23,6 +23,7 @@ import com.bumptech.glide.Glide
 import ir.hamrahang.tv.util.UiUtils
 import ir.hamrahang.tv.utils.AppState
 import ir.hamrahang.tv.data.local.DatabaseProvider
+import ir.hamrahang.tv.data.taxonomy.TaxonomyRepository
 import ir.hamrahang.tv.data.local.playback.PlaybackHistoryRepository
 import ir.hamrahang.tv.data.local.SearchHistoryStore
 import ir.hamrahang.tv.data.auth.AuthRequest
@@ -138,6 +139,10 @@ class SettingsFragment : Fragment(R.layout.fragment_settings), ir.hamrahang.tv.c
 
                     "clean_favorites" -> runLocalCleanup(R.string.clean_favorites_success) {
                         DatabaseProvider.database().favoriteDao().clearAll()
+                    }
+
+                    "clean_taxonomy" -> runLocalCleanup(R.string.clean_taxonomy_success) {
+                        TaxonomyRepository.clearCacheAndRefresh()
                     }
 
                 }
@@ -659,6 +664,10 @@ class SettingsFragment : Fragment(R.layout.fragment_settings), ir.hamrahang.tv.c
                 SettingOption(
                     "clean_favorites",
                     getString(R.string.clean_favorites)
+                ),
+                SettingOption(
+                    "clean_taxonomy",
+                    getString(R.string.clean_taxonomy)
                 )
             )
         )
