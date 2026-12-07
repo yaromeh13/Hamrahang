@@ -50,6 +50,7 @@ internal object TaxonomyLocalProfile {
 
         val genreScores = mutableMapOf<Int, Double>()
         val modeScores = mutableMapOf<Int, Double>()
+        val activeGenreIds = genres.asSequence().map(TaxonomyOption::id).toSet()
 
         suspend fun apply(type: Int, mediaId: Long, weight: Double) {
             if (mediaId <= 0L || weight <= 0.0) return
@@ -87,7 +88,6 @@ internal object TaxonomyLocalProfile {
 
             // One item contributes only its strongest relation to each target.
             val perItemGenre = mutableMapOf<Int, Double>()
-            val activeGenreIds = genres.asSequence().map(TaxonomyOption::id).toSet()
             directGenres.distinct().filter(activeGenreIds::contains).forEach { genreId ->
                 val best = mutableMapOf(genreId to 1.0)
                 var frontier = listOf(genreId to 1.0)
