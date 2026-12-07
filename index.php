@@ -8408,7 +8408,9 @@ function clearTaxonomyForm() {
   document.getElementById('taxonomyParents').value = '';
   document.getElementById('taxonomyDiscoveryEnabled').checked = false;
   document.getElementById('taxonomyDiscoveryPriority').value = '100';
-  document.getElementById('taxonomyDiscoveryPriority').disabled = false;
+  document.getElementById('taxonomyDiscoveryPriority').disabled = true;
+  const genreMetadata = document.getElementById('taxonomyGenreMetadata');
+  if (genreMetadata) genreMetadata.hidden = kind !== 'genre';
   document.getElementById('taxonomyAct').value = '1';
   document.getElementById('taxonomyFormTitle').textContent = 'New ' + taxonomyLabel(kind);
   document.getElementById('taxonomySave').textContent = 'Create entry';
