@@ -66,7 +66,13 @@ object TaxonomyRepository {
 
         // Guests are personalized entirely on-device. Never upload local
         // Favorite/History IDs or use the account endpoint for a guest profile.
-        val local = if (loggedIn) null else TaxonomyLocalProfile.load(genres)
+        val local = if (loggedIn) null else try {
+            TaxonomyLocalProfile.load(genres)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
         val genreSignals = TaxonomyDiscoverySignals(
             personalAffinity = if (loggedIn) scores(profile?.genre_affinity) else local?.genres.orEmpty()
         )
