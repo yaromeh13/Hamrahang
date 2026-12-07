@@ -459,7 +459,7 @@
         global $conn;
         $itemType = (int)$itemType;
         $realId = (int)$realId;
-        if ($itemType < 0 || $realId <= 0 || !is_array($rawModes)) return false;
+        if ($itemType < 0 || $itemType > 7 || $realId <= 0 || !is_array($rawModes)) return false;
 
         $ids = [];
         foreach ($rawModes as $mode) {
