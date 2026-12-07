@@ -1178,3 +1178,11 @@ This section records the remote-playback capability of the mobile app. It is the
 - Personalization uses the active profile's existing Favorites and History. For signed-in accounts, preserve the existing account sync; for guests, use the existing local Room profile. Do not add open-event tracking, playback-duration telemetry or a separate Android-only preference profile.
 - Genre selection includes recursive descendants in one Search result flow. No family/subgenre navigation UI is permitted. Mode remains flat.
 - The current Search card layout, D-pad behavior, focus handling and per-section 10-card limit remain app-specific and must be preserved.
+
+
+## Canonical API content-type IDs
+
+- The backend contract in `h_api.php` and the database schema is authoritative for every Android client. Shared Core `ContentType.value` must match the server numeric IDs exactly: `SONG=0`, `PODCAST=1`, `MUSICVIDEO=2`, `VIDEO=3`, `ALBUM=4`, `ARTIST=5`, `PLAYLIST=6`, `LIVE=7`.
+- Mobile and TV must not maintain separate numeric mappings, use enum ordinals, or translate to client-specific IDs when reading/writing Favorites, History, Genre/Mode relations, playlists or any other API-backed content relation.
+- Room stores these same canonical IDs. Any correction to existing IDs requires an explicit Room migration that remaps already persisted Favorites and History before the new mapping is used.
+- String API keys (for example `song`, `podcast`, `musicvideo`) remain the preferred representation for string-based API contracts; numeric IDs are used only where the backend contract requires `item_type` / numeric content type.
