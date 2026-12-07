@@ -302,7 +302,7 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
         view?.findViewById<EditText>(R.id.searchInput)?.setText(activeQuery)
         updateSearchMode()
         updateTabsVisibility()
-        viewModel.searchTaxonomy(type, option.id)
+        viewModel.searchTaxonomy(type, option.id, requireContext().applicationContext)
         refreshSearchFeedback()
     }
     private fun submitSearch(value: String) {
