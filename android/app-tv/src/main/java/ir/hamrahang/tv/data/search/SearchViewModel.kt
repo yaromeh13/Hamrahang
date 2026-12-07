@@ -68,9 +68,9 @@ class SearchViewModel : ViewModel() {
     fun search(query: String, context: Context) {
         val appContext = context.applicationContext
         viewModelScope.launch {
-            if (AuthSessionStore.isLoggedIn(appContext)) {
-                val authorization = AuthSessionStore.accessToken(appContext)?.let { "Bearer $it" }
-                coordinator.search(query, authorization = authorization)
+            val token = if (AuthSessionStore.isLoggedIn(appContext)) AuthSessionStore.accessToken(appContext) else null
+            if (!token.isNullOrBlank()) {
+                coordinator.search(query, authorization = "Bearer $token")
             } else {
                 val language = appContext.resources.configuration.locale?.language ?: "en"
                 val profile = withContext(Dispatchers.IO) {
@@ -84,9 +84,9 @@ class SearchViewModel : ViewModel() {
     fun searchTaxonomy(type: String, id: Int, context: Context) {
         val appContext = context.applicationContext
         viewModelScope.launch {
-            if (AuthSessionStore.isLoggedIn(appContext)) {
-                val authorization = AuthSessionStore.accessToken(appContext)?.let { "Bearer $it" }
-                coordinator.searchTaxonomy(type, id, authorization = authorization)
+            val token = if (AuthSessionStore.isLoggedIn(appContext)) AuthSessionStore.accessToken(appContext) else null
+            if (!token.isNullOrBlank()) {
+                coordinator.searchTaxonomy(type, id, authorization = "Bearer $token")
             } else {
                 val language = appContext.resources.configuration.locale?.language ?: "en"
                 val profile = withContext(Dispatchers.IO) {
