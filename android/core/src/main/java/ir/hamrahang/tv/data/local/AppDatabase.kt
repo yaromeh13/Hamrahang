@@ -52,7 +52,7 @@ import ir.hamrahang.tv.data.local.entity.PodcastEntity
         HomeFeedCacheEntity::class,
         TaxonomyCacheEntity::class
     ],
-    version = 40,
+    version = 41,
     exportSchema = false
 )
 @TypeConverters(RoomConverters::class)
