@@ -1,6 +1,7 @@
 package ir.hamrahang.tv.ui.rows
 
 import android.content.Context
+import android.util.AttributeSet
 import android.view.Gravity
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -8,7 +9,11 @@ import android.widget.TextView
 import ir.hamrahang.tv.R
 
 /** Reusable Android TV section heading shared by content rows and discovery screens. */
-class TvSectionHeader(context: Context) : LinearLayout(context) {
+class TvSectionHeader @JvmOverloads constructor(
+    context: Context,
+    attrs: AttributeSet? = null,
+    defStyleAttr: Int = 0
+) : LinearLayout(context, attrs, defStyleAttr) {
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     init {
