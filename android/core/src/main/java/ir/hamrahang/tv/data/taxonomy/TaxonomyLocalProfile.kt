@@ -62,7 +62,7 @@ internal object TaxonomyLocalProfile {
                     database.podcastDao().get(key)?.let { runCatching { PodcastEntityMapper.jsonToMeta(it.meta) }.getOrNull() }
                         .asTaxonomyTags()
                 ContentType.MUSICVIDEO.value ->
-                    database.musicVideoDao().get(key)?.let { VideoEntityMapper.jsonToMeta(it.meta) }
+                    database.musicVideoDao().get(key)?.let { runCatching { VideoEntityMapper.jsonToMeta(it.meta) }.getOrNull() }
                         .asTaxonomyTags()
                 ContentType.VIDEO.value ->
                     database.videoDao().get(key)?.let { runCatching { VideoEntityMapper.jsonToMeta(it.meta) }.getOrNull() }
