@@ -1376,11 +1376,10 @@ This section defines the Android TV Search screen, result rows/grids, remote nav
 6. Enabling auto-pagination hides More and loads near the end without changing All's preview-only behavior.
 7. A new search cannot be overwritten by a late response from the previous query.
 8. Before submission, only the idle discovery/history area is shown; it includes Genre and Mode cards below history. All and category tabs appear only after a text query or taxonomy card is selected.
-9. Genre and Mode each show up to 10 active options in two rows of five; every card is D-pad focusable and selection opens results filtered by taxonomy ID without recording a text history term.
-9. Search history is local, filterable while typing, individually removable and clearable; each term and its remove action are separately D-pad focusable.
-10. Initial content and Live loading/failure states are independent. Empty results are distinct from request failures, and retrying one failed source preserves the successful source.
-11. Category page loading and failure are visible; retry requests the same failed page and preserves previously loaded cards.
-12. The input clear action is visible only for non-empty text; activating it returns to the idle discovery/history state, preserves all stored history, cancels stale work, clears every result/filter/tab/page state, sends no request, and restores input focus.
+10. Search history is local, filterable while typing, individually removable and clearable; each term and its remove action are separately D-pad focusable.
+11. Initial content and Live loading/failure states are independent. Empty results are distinct from request failures, and retrying one failed source preserves the successful source.
+12. Category page loading and failure are visible; retry requests the same failed page and preserves previously loaded cards.
+13. The input clear action is visible only for non-empty text; activating it returns to the idle discovery/history state, preserves all stored history, cancels stale work, clears every result/filter/tab/page state, sends no request, and restores input focus.
 
 
 ## Android TV Library — Return focus from tabs to the side menu
