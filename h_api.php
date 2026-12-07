@@ -4099,9 +4099,12 @@ $stmt->execute();*/
                 $parentIds = [];
                 if (is_array($JSD->parent_ids)) {
                     foreach ($JSD->parent_ids as $parentId) {
-                        $parentId = (int)$parentId;
-                        if ($parentId <= 0) continue;
-                        $parentIds[] = $parentId;
+                        $parsedParentId = filter_var($parentId, FILTER_VALIDATE_INT);
+                        if ($parsedParentId === false || $parsedParentId <= 0) {
+                            echo json_encode(['error' => 'invalid_parent_ids']);
+                            exit();
+                        }
+                        $parentIds[] = (int)$parsedParentId;
                     }
                 } elseif ($JSD->parent_ids !== null) {
                     echo json_encode(['error' => 'invalid_parent_ids']);
@@ -4150,12 +4153,16 @@ $stmt->execute();*/
             }
 
             if (property_exists($JSD, 'discovery_enabled')) {
-                $discoveryEnabled = filter_var($JSD->discovery_enabled, FILTER_VALIDATE_BOOLEAN);
-                $discoveryPriority = isset($JSD->discovery_priority) ? (int)$JSD->discovery_priority : 0;
-                if ($discoveryEnabled && ($discoveryPriority < 1 || $discoveryPriority > 999)) {
+                $discoveryEnabled = filter_var($JSD->discovery_enabled, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+                $parsedPriority = isset($JSD->discovery_priority)
+                    ? filter_var($JSD->discovery_priority, FILTER_VALIDATE_INT)
+                    : false;
+                if ($discoveryEnabled === null || $parsedPriority === false || $parsedPriority < 0 || $parsedPriority > 999
+                    || ($discoveryEnabled && $parsedPriority < 1)) {
                     echo json_encode(['error' => 'invalid_discovery_priority']);
                     exit();
                 }
+                $discoveryPriority = (int)$parsedPriority;
                 $data['discovery'] = isset($data['discovery']) && is_array($data['discovery'])
                     ? $data['discovery'] : [];
                 $data['discovery']['enabled'] = $discoveryEnabled;
