@@ -8,6 +8,7 @@ import android.widget.GridLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import ir.hamrahang.tv.data.taxonomy.TaxonomyOption
+import ir.hamrahang.tv.ui.rows.TvSectionHeader
 
 /** TV-owned card renderer; Core supplies only taxonomy identity, labels and colors. */
 class TvTaxonomyDiscoveryView(
@@ -32,15 +33,12 @@ class TvTaxonomyDiscoveryView(
 
     private fun addSection(titleRes: Int, type: String, items: List<TaxonomyOption>) {
         if (items.isEmpty()) return
-        addView(TextView(context).apply {
-            text = context.getString(titleRes)
-            setTextColor(0xFFFFFFFF.toInt())
-            textSize = 17f
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding((2 * density).toInt(), (10 * density).toInt(), 0, (6 * density).toInt())
+        addView(TvSectionHeader(context).apply {
+            findViewById<TextView>(ir.hamrahang.tv.R.id.rowTitle).text = context.getString(titleRes)
             isFocusable = false
-        }, LayoutParams(LayoutParams.MATCH_PARENT, (42 * density).toInt()))
+        }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
+            topMargin = (18 * density).toInt()
+        })
 
         val grid = GridLayout(context).apply {
             columnCount = 5
