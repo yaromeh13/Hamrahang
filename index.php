@@ -829,6 +829,7 @@ h2{font-size:16px;margin:0 0 10px}
 .taxonomy-entry-actions{display:flex;gap:7px;flex:none}
 .taxonomy-status{font-size:10px;font-weight:800;border-radius:99px;padding:3px 8px;background:#1db95426;color:#5ee08f}
 .taxonomy-status.is-off{background:#ff5c7a1f;color:#ff9db1}
+.tax-chip-inactive{font-size:10px;font-weight:700;color:#ff9db1;padding:1px 5px;border-radius:6px;background:#ff5c7a1f;margin-left:5px}
 .taxonomy-empty{padding:22px;text-align:center;color:var(--muted)}
 @media(max-width:980px){.taxonomy-layout{grid-template-columns:1fr}}
 @media(max-width:640px){.taxonomy-toolbar{grid-template-columns:1fr}.taxonomy-actions .btn{flex:1}.taxonomy-entry{align-items:flex-start;flex-direction:column}.taxonomy-entry-actions{width:100%}.taxonomy-entry-actions .btn{flex:1}}
@@ -2638,10 +2639,10 @@ function buildDraft(table, full) {
   const lan   = langs.length ? String(langs[0]) : '';
   const genres = Array.isArray(full.genres) ? full.genres : [];
   const gnr = genres.length
-    ? genres.map(g => ({ id: Number(g.id) || 0, name: g.name || '', slug: g.slug || '' }))
+    ? genres.map(g => ({ id: Number(g.id) || 0, name: g.name || '', slug: g.slug || '', active: g.active !== false }))
     : (Array.isArray(meta.gnr) ? meta.gnr.map(id => ({ id: Number(id) || 0, name: '', slug: '' })) : []);
   const modes = Array.isArray(full.modes) ? full.modes.map(m => ({
-    id: Number(m.id) || 0, name: m.name || '', slug: m.slug || ''
+    id: Number(m.id) || 0, name: m.name || '', slug: m.slug || '', active: m.active !== false
   })) : [];
 
   // Media rows: meta exposes resolved file keys (id_img). Build full preview URLs.
@@ -4022,7 +4023,7 @@ async function openPlaylistEdit(pubId) {
         return n;
       })(),
       des: (full.meta && full.meta.des) ? String(full.meta.des) : '',
-      modes: (Array.isArray(full.modes) ? full.modes : []).map(m => ({ id: Number(m.id) || 0, name: m.name || '', slug: m.slug || '' })),
+      modes: (Array.isArray(full.modes) ? full.modes : []).map(m => ({ id: Number(m.id) || 0, name: m.name || '', slug: m.slug || '', active: m.active !== false })),
       act: 9,
       url: full.url || '',
       media: mediaFromMeta(full.meta || {}),
@@ -4913,6 +4914,7 @@ function genreChipsHtml(d, displayOnly) {
   }
   return d.gnr.map(g =>
     '<span class="chip">' + esc(g.name || ('#' + g.id)) +
+      (g.active === false ? '<small class="tax-chip-inactive">inactive</small>' : '') +
       (displayOnly ? '' :
         '<button class="x" type="button" data-genre-del="' + esc(g.id) + '" ' +
           'title="Remove" aria-label="Remove genre ' + esc(g.name || g.id) + '">&times;</button>') +
@@ -4945,6 +4947,7 @@ function modeChipsHtml(d, displayOnly) {
   if (!d.modes || !d.modes.length) return '<span class="chip is-empty">No Mode set</span>';
   return d.modes.map(m =>
     '<span class="chip">' + esc(m.name || ('#' + m.id)) +
+      (m.active === false ? '<small class="tax-chip-inactive">inactive</small>' : '') +
       (displayOnly ? '' :
         '<button class="x" type="button" data-mode-del="' + esc(m.id) +
         '" title="Remove" aria-label="Remove Mode ' + esc(m.name || m.id) + '">&times;</button>') +
