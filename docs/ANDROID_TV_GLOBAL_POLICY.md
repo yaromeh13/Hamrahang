@@ -1287,6 +1287,50 @@ Acceptance:
 6. Existing D-pad focus, playback, favorites, playlist rows and Home scroll behavior remain intact.
 
 
+## Android TV system Home Channel — Preview Programs
+
+This section governs the row published by Android TV / Google TV on the operating system's Home screen. It is separate from the in-app Home feed defined above.
+
+### Required content and ordering
+
+- The system Home Channel must place all valid **Promoted** entries first.
+- Promoted entries retain exactly the order supplied by the Promoted feed/API. Do not sort, shuffle, or otherwise reorder this group by release date, title, popularity, or content type.
+- After the Promoted group, append the latest **Music Videos** and **Songs** in one combined group.
+- Sort that combined latest-content group by release date (`meta.rls`) in descending order: newest first. The sort applies only within this group and must never move an item ahead of a Promoted entry.
+- Exclude ordinary Videos from the system Home Channel. A Video-shaped feed item is eligible only when its Promoted feed entry explicitly identifies it as a Music Video; preserve the Music Video subtype for its content identity and navigation.
+- Do not add Top Songs, latest ordinary Videos, or other non-requested content groups to this channel.
+- Do not show the same content twice. If a content item is already present in Promoted, omit its duplicate from the latest Music Videos / Songs group. Deduplication must use the canonical content subtype and item ID, so distinct subtypes sharing an ID are not accidentally merged.
+- Preserve each item's real content type, title, artist/credit text, artwork, and detail-navigation identity when creating its Preview Program.
+
+### Android TV presentation and lifecycle
+
+- Publish the row through AndroidX TV Provider as a `TYPE_PREVIEW` channel with `PreviewProgram` entries; this is not an Android notification.
+- Keep the channel title localized using the app name and retain the existing channel identity so updates replace the existing channel's programs rather than creating duplicate channels.
+- The row must remain D-pad/remote selectable through the platform's normal Android TV Home experience. Selecting a program opens the matching Hamrahang content detail/playback entry; the fallback item opens the app.
+- Preserve the existing asynchronous publication, serialization, refresh throttling, channel-browsable request behavior, poster fallback, and app-link handling unless a separately approved change requires otherwise.
+- This policy concerns the OS-level Home Channel only. It must not silently change the in-app Home feed, its row ordering, or mobile behavior.
+
+### Current implementation reference
+
+- Publisher: `android/app-tv/src/main/java/ir/hamrahang/tv/channel/HomeChannelPublisher.kt`
+- Channel entry activity: `android/app-tv/src/main/java/ir/hamrahang/tv/channel/HomeChannelActivity.kt`
+- Channel constants/helpers: `android/app-tv/src/main/java/ir/hamrahang/tv/channel/HomeChannel.kt`
+- Startup publication: `android/app-tv/src/main/java/ir/hamrahang/tv/App.kt`
+- Reconnect publication: `android/app-tv/src/main/java/ir/hamrahang/tv/MainActivity.kt`
+- Manifest registration: `android/app-tv/src/main/AndroidManifest.xml`
+
+The inspected publisher currently reads Promoted entries from `HomeFeedRepository.getPromotedFeed()`, then loads up to eight latest Music Videos and eight latest Songs, merges those latest items and sorts them by `meta.rls` descending. It removes latest-group duplicates already represented in Promoted and does not include ordinary Videos in the latest group. Keep this implementation audit synchronized with source changes; the required ordering above remains authoritative.
+
+### Acceptance criteria
+
+1. Every valid Promoted item appears before every non-Promoted item, in the exact feed order.
+2. The post-Promoted group contains only latest Music Videos and Songs, sorted together by release date descending.
+3. No ordinary Video appears in the channel.
+4. An item present in Promoted is not repeated in the latest group.
+5. Selecting each Preview Program resolves to its correct content subtype and item; the fallback opens the app.
+6. The channel updates in place and does not create duplicate system Home rows.
+
+
 ## Android TV Library screen
 
 - The side-menu Library entry opens the native `LibraryFragment`; it must not fall back to Home.
