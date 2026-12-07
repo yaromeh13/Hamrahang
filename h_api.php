@@ -4156,10 +4156,10 @@ $stmt->execute();*/
                     echo json_encode(['error' => 'invalid_discovery_priority']);
                     exit();
                 }
-                $data['discovery'] = [
-                    'enabled' => $discoveryEnabled,
-                    'priority' => max(0, min(999, $discoveryPriority))
-                ];
+                $data['discovery'] = isset($data['discovery']) && is_array($data['discovery'])
+                    ? $data['discovery'] : [];
+                $data['discovery']['enabled'] = $discoveryEnabled;
+                $data['discovery']['priority'] = max(0, min(999, $discoveryPriority));
             }
 
             $dataJson = $data ? json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : null;
