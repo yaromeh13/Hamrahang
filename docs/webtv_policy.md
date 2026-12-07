@@ -412,6 +412,7 @@ The navigation file receives `window.jQuery` as its optional wrapper argument. I
 - Web TV must consume the same server-owned taxonomy metadata and ranking order as the other clients. Preserve the 10-card limit per section and the existing remote/focus behavior.
 - Selecting a Genre searches the selected Genre and all recursive descendants in one result flow. Do not add a family browser, subgenre page or intermediate navigation.
 - Mode remains flat. Keep all implementation ES5-compatible and retain legacy-browser fallbacks.
+- Treat the backend/API and database taxonomy/content-type contracts as authoritative. Web TV must not invent client-specific numeric content-type IDs or reinterpret server IDs; use the API's established string keys wherever that endpoint is string-based.
 
 ---
  
