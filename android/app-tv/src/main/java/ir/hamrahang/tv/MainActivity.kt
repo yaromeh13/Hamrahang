@@ -126,15 +126,15 @@ class MainActivity : BaseActivity(),
 
                     val fm = supportFragmentManager
 
-                    // Search results are an in-screen state, not an Activity exit.
-                    val current = fm.findFragmentById(R.id.contentContainer)
-                    if ((current as? SearchFragment)?.handleBackPressed() == true) return
-
-                    // اگر BackStack داریم
+                    // First close any detail/player destination opened from Search.
                     if (fm.backStackEntryCount > 0) {
                         UiNavigator.onBack()
                         return
                     }
+
+                    // Search results are an in-screen state, not an Activity exit.
+                    val current = fm.findFragmentById(R.id.contentContainer)
+                    if ((current as? SearchFragment)?.handleBackPressed() == true) return
 
                     // BackStack خالی است
                     // منطق خروج با دوبار Back
