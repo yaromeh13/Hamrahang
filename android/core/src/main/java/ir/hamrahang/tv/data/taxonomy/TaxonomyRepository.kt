@@ -52,7 +52,7 @@ object TaxonomyRepository {
     ): Pair<List<TaxonomyOption>, List<TaxonomyOption>> {
         val genres = options(GENRE, language)
         val modes = options(MODE, language)
-        val loggedIn = AuthSessionStore.isLoggedIn(context)
+        val loggedIn = AuthSessionStore.isLoggedIn(context) && !AuthSessionStore.accessToken(context).isNullOrBlank()
         val profile = loadProfileAffinity(context, genres)
         val genreSignals = TaxonomyDiscoverySignals(personalAffinity = profile.genres)
         val modeSignals = TaxonomyDiscoverySignals(personalAffinity = profile.modes)
@@ -106,10 +106,10 @@ object TaxonomyRepository {
         context: Context,
         genres: List<TaxonomyOption>
     ): TaxonomyProfileAffinity {
-        val loggedIn = AuthSessionStore.isLoggedIn(context)
+        val token = if (AuthSessionStore.isLoggedIn(context)) AuthSessionStore.accessToken(context) else null
+        val loggedIn = !token.isNullOrBlank()
         val profile = if (loggedIn) {
-            val token = AuthSessionStore.accessToken(context)
-            if (token.isNullOrBlank()) null else runCatching {
+            runCatching {
                 ApiClient.api.favoriteAccountAction(
                     authorization = "Bearer $token",
                     body = UacRequest(UacAction(a = "get_discovery_affinity"))
