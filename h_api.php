@@ -12938,6 +12938,172 @@ $lan = property_exists($JSD, 'lan') ? strtolower(trim((string)$JSD->lan)) : '';
         $likeFull = '%' . $like . '%';
         $likeStart = $like . '%';
 
+        // Account-only Genre result affinity. Guest profiles remain local and
+        // are never sent to this endpoint. Each result uses the strongest
+        // affinity among its matching Genre assignments.
+        $searchGenreAffinity = [];
+        if ($hasTaxonomyFilter && $taxonomyType === 'genre' && $callerId > 0) {
+            $searchGenreParents = [];
+            $searchActiveGenres = [];
+            $searchGenreResult = $conn->query("SELECT id_genre, data, genre_act FROM genre");
+            if ($searchGenreResult) {
+                while ($genreRow = $searchGenreResult->fetch_assoc()) {
+                    $genreId = (int)$genreRow['id_genre'];
+                    if ((int)$genreRow['genre_act'] != 0) $searchActiveGenres[$genreId] = true;
+                    $genreData = json_decode((string)($genreRow['data'] ?? ''), true);
+                    $parents = is_array($genreData) ? ($genreData['gnr']['parent'] ?? []) : [];
+                    if (!is_array($parents)) $parents = [];
+                    $searchGenreParents[$genreId] = array_values(array_unique(array_filter(
+                        array_map('intval', $parents),
+                        function ($parentId) { return $parentId > 0; }
+                    )));
+                }
+            }
+
+            $favoriteGenreStmt = $conn->prepare("
+                SELECT f.item_type, f.item_id, rel.id_genre
+                FROM user_favorites f
+                JOIN item2genre rel
+                  ON rel.item_type = f.item_type AND rel.item_id = f.item_id
+                WHERE f.id_user = ? AND f.item_type != 5
+                UNION ALL
+                SELECT f.item_type, f.item_id, rel.id_genre
+                FROM user_favorites f
+                JOIN artist2genre rel ON rel.id_artist = f.item_id
+                WHERE f.id_user = ? AND f.item_type = 5
+            ");
+            $historyItemsStmt = $conn->prepare("
+                SELECT item_type, item_id
+                FROM user_history
+                WHERE id_user = ?
+                ORDER BY played_at DESC, item_type ASC, item_id ASC
+            ");
+            $historyGenreStmt = $conn->prepare("
+                SELECT h.item_type, h.item_id, rel.id_genre
+                FROM user_history h
+                JOIN item2genre rel
+                  ON rel.item_type = h.item_type AND rel.item_id = h.item_id
+                WHERE h.id_user = ? AND h.item_type IN (0, 1, 2, 3)
+            ");
+
+            if ($favoriteGenreStmt && $historyItemsStmt && $historyGenreStmt) {
+                $favoriteGenreStmt->bind_param('ii', $callerId, $callerId);
+                $historyItemsStmt->bind_param('i', $callerId);
+                $historyGenreStmt->bind_param('i', $callerId);
+                $profileQueriesOk = $favoriteGenreStmt->execute()
+                    && $historyItemsStmt->execute()
+                    && $historyGenreStmt->execute();
+
+                if ($profileQueriesOk) {
+                    $groupGenreTags = function ($result) {
+                        $grouped = [];
+                        if ($result) {
+                            while ($row = $result->fetch_assoc()) {
+                                $key = (int)$row['item_type'] . ':' . (int)$row['item_id'];
+                                $grouped[$key][] = (int)$row['id_genre'];
+                            }
+                        }
+                        return $grouped;
+                    };
+                    $favoriteGenreTags = $groupGenreTags($favoriteGenreStmt->get_result());
+                    $historyGenreTags = $groupGenreTags($historyGenreStmt->get_result());
+                    $historyRows = [];
+                    $historyResult = $historyItemsStmt->get_result();
+                    while ($historyResult && ($historyRow = $historyResult->fetch_assoc())) {
+                        $historyRows[] = $historyRow;
+                    }
+
+                    $applySearchGenreAffinity = function ($assignedIds, $weight) use (
+                        &$searchGenreAffinity, $searchGenreParents, $searchActiveGenres
+                    ) {
+                        $strongest = [];
+                        foreach (array_unique($assignedIds) as $assignedId) {
+                            $queue = [[$assignedId, 0]];
+                            $visited = [];
+                            while ($queue) {
+                                $entry = array_shift($queue);
+                                $currentId = (int)$entry[0];
+                                $distance = (int)$entry[1];
+                                if (isset($visited[$currentId])) continue;
+                                $visited[$currentId] = true;
+                                if (isset($searchActiveGenres[$currentId])) {
+                                    $relation = pow(0.5, $distance);
+                                    if (!isset($strongest[$currentId]) || $relation > $strongest[$currentId]) {
+                                        $strongest[$currentId] = $relation;
+                                    }
+                                }
+                                foreach (($searchGenreParents[$currentId] ?? []) as $parentId) {
+                                    if (!isset($visited[$parentId])) $queue[] = [$parentId, $distance + 1];
+                                }
+                            }
+                        }
+                        foreach ($strongest as $genreId => $relation) {
+                            $searchGenreAffinity[$genreId] = ($searchGenreAffinity[$genreId] ?? 0.0)
+                                + ($weight * $relation);
+                        }
+                    };
+
+                    foreach ($favoriteGenreTags as $assignedIds) {
+                        $applySearchGenreAffinity($assignedIds, 1.0);
+                    }
+                    foreach ($historyRows as $rank => $historyRow) {
+                        $key = (int)$historyRow['item_type'] . ':' . (int)$historyRow['item_id'];
+                        if (isset($historyGenreTags[$key])) {
+                            $weight = 1.0 / log(2.0 + $rank, 2.0);
+                            $applySearchGenreAffinity($historyGenreTags[$key], $weight);
+                        }
+                    }
+                }
+            }
+
+            if ($favoriteGenreStmt) $favoriteGenreStmt->close();
+            if ($historyItemsStmt) $historyItemsStmt->close();
+            if ($historyGenreStmt) $historyGenreStmt->close();
+        }
+
+        $buildSearchOrderBy = function ($nameColumn, $itemType, $tableName, $idColumn, $dateColumn = null)
+            use ($q, $like, $likeStart, $hasTaxonomyFilter, $taxonomyType, $taxonomyGenreIds, $searchGenreAffinity) {
+                $parts = [];
+                if ($q !== '') {
+                    $parts[] = "CASE
+                        WHEN LOWER($nameColumn) = LOWER('$like') THEN 1
+                        WHEN LOWER($nameColumn) LIKE LOWER('$likeStart') THEN 2
+                        ELSE 3
+                    END";
+                }
+
+                if ($hasTaxonomyFilter && $taxonomyType === 'genre' && !empty($searchGenreAffinity)) {
+                    $relationIds = array_values(array_intersect(
+                        array_map('intval', $taxonomyGenreIds),
+                        array_map('intval', array_keys($searchGenreAffinity))
+                    ));
+                    if (!empty($relationIds)) {
+                        $caseParts = [];
+                        foreach ($relationIds as $genreId) {
+                            $score = (float)$searchGenreAffinity[$genreId];
+                            $caseParts[] = "WHEN $genreId THEN " . sprintf('%.15F', $score);
+                        }
+                        $caseSql = 'CASE tax_rank.id_genre ' . implode(' ', $caseParts) . ' ELSE 0 END';
+                        if ((int)$itemType === 5) {
+                            $parts[] = "(SELECT COALESCE(MAX($caseSql), 0)
+                                FROM artist2genre tax_rank
+                                WHERE tax_rank.id_artist = $tableName.$idColumn
+                                  AND tax_rank.id_genre IN (" . implode(',', $relationIds) . ")) DESC";
+                        } else {
+                            $parts[] = "(SELECT COALESCE(MAX($caseSql), 0)
+                                FROM item2genre tax_rank
+                                WHERE tax_rank.item_type = " . (int)$itemType . "
+                                  AND tax_rank.item_id = $tableName.$idColumn
+                                  AND tax_rank.id_genre IN (" . implode(',', $relationIds) . ")) DESC";
+                        }
+                    }
+                }
+
+                if ($dateColumn !== null) $parts[] = "$dateColumn DESC";
+                if (empty($parts)) $parts[] = "$nameColumn ASC";
+                return implode(", ", $parts);
+            };
+
         // Taxonomy filtering is always ID-based. Genre tree scope expands the selected ID recursively. Genre uses item2genre for
         // media records and artist2genre for artists; Mode uses item2mode.
         $taxonomyRelation = function ($itemType, $idColumn, $tableName) use ($taxonomyType, $taxonomyId, $taxonomyGenreIds, $hasTaxonomyFilter) {
@@ -13007,12 +13173,7 @@ $lan = property_exists($JSD, 'lan') ? strtolower(trim((string)$JSD->lan)) : '';
                 WHERE (artist_name LIKE '$likeFull' OR artist_data LIKE '$likeFull')
                   AND $artistActSql
                   AND $artistTaxSql
-                ORDER BY
-                    CASE
-                        WHEN LOWER(artist_name) = LOWER('$like') THEN 1
-                        WHEN LOWER(artist_name) LIKE LOWER('$likeStart') THEN 2
-                        ELSE 3
-                    END
+                ORDER BY " . $buildSearchOrderBy('artist_name', 5, 'artist', 'id_artist') . "
             ";
             $runSearchType('artist', 'artists', $sql, $pageSizes['artists'], 'ARTIST_CARD');
         }
@@ -13025,13 +13186,7 @@ $lan = property_exists($JSD, 'lan') ? strtolower(trim((string)$JSD->lan)) : '';
                 WHERE (album_name LIKE '$likeFull' OR album_data LIKE '$likeFull')
                   AND $albumActSql
                   AND $albumTaxSql
-                ORDER BY
-                    CASE
-                        WHEN LOWER(album_name) = LOWER('$like') THEN 1
-                        WHEN LOWER(album_name) LIKE LOWER('$likeStart') THEN 2
-                        ELSE 3
-                    END,
-                    album_rd DESC
+                ORDER BY " . $buildSearchOrderBy('album_name', 4, 'album', 'id_album', 'album_rd') . "
             ";
             $runSearchType('album', 'albums', $sql, $pageSizes['albums'], 'ALBUM_CARD');
         }
@@ -13053,13 +13208,7 @@ $lan = property_exists($JSD, 'lan') ? strtolower(trim((string)$JSD->lan)) : '';
                            ELSE '0' END,
                       '0'
                   ) != '2'
-                ORDER BY
-                    CASE
-                        WHEN LOWER(song_name) = LOWER('$like') THEN 1
-                        WHEN LOWER(song_name) LIKE LOWER('$likeStart') THEN 2
-                        ELSE 3
-                    END,
-                    song_rd DESC
+                ORDER BY " . $buildSearchOrderBy('song_name', 0, 'song', 'id_song', 'song_rd') . "
             ";
             $runSearchType('song', 'songs', $sql, $pageSizes['songs'], 'SONG_CARD');
         }
@@ -13078,13 +13227,7 @@ $lan = property_exists($JSD, 'lan') ? strtolower(trim((string)$JSD->lan)) : '';
                   AND CASE WHEN JSON_VALID(song_data)
                            THEN JSON_UNQUOTE(JSON_EXTRACT(song_data, '$.typ'))
                            ELSE '' END = '2'
-                ORDER BY
-                    CASE
-                        WHEN LOWER(song_name) = LOWER('$like') THEN 1
-                        WHEN LOWER(song_name) LIKE LOWER('$likeStart') THEN 2
-                        ELSE 3
-                    END,
-                    song_rd DESC
+                ORDER BY " . $buildSearchOrderBy('song_name', 1, 'song', 'id_song', 'song_rd') . "
             ";
             $runSearchType('podcast', 'podcasts', $sql, $pageSizes['podcasts'], 'SONG_CARD');
         }
@@ -13103,13 +13246,7 @@ $lan = property_exists($JSD, 'lan') ? strtolower(trim((string)$JSD->lan)) : '';
                   AND CASE WHEN JSON_VALID(video_data)
                            THEN JSON_UNQUOTE(JSON_EXTRACT(video_data, '$.typ'))
                            ELSE '0' END = '2'
-                ORDER BY
-                    CASE
-                        WHEN LOWER(video_name) = LOWER('$like') THEN 1
-                        WHEN LOWER(video_name) LIKE LOWER('$likeStart') THEN 2
-                        ELSE 3
-                    END,
-                    video_rd DESC
+                ORDER BY " . $buildSearchOrderBy('video_name', 3, 'video', 'id_video', 'video_rd') . "
             ";
             $runSearchType('video', 'videos', $sql, $pageSizes['videos'], 'VIDEO_CARD');
         }
@@ -13131,13 +13268,7 @@ $lan = property_exists($JSD, 'lan') ? strtolower(trim((string)$JSD->lan)) : '';
                            ELSE '0' END,
                       '0'
                   ) != '2'
-                ORDER BY
-                    CASE
-                        WHEN LOWER(video_name) = LOWER('$like') THEN 1
-                        WHEN LOWER(video_name) LIKE LOWER('$likeStart') THEN 2
-                        ELSE 3
-                    END,
-                    video_rd DESC
+                ORDER BY " . $buildSearchOrderBy('video_name', 2, 'video', 'id_video', 'video_rd') . "
             ";
             $runSearchType('musicvideo', 'musicvideos', $sql, $pageSizes['musicvideos'], 'VIDEO_CARD');
         }
@@ -13153,13 +13284,7 @@ $lan = property_exists($JSD, 'lan') ? strtolower(trim((string)$JSD->lan)) : '';
                 )
                   AND $liveActSql
                   AND $liveTaxSql
-                ORDER BY
-                    CASE
-                        WHEN LOWER(live_name) = LOWER('$like') THEN 1
-                        WHEN LOWER(live_name) LIKE LOWER('$likeStart') THEN 2
-                        ELSE 3
-                    END,
-                    live_rd DESC
+                ORDER BY " . $buildSearchOrderBy('live_name', 7, 'live', 'id_live', 'live_rd') . "
             ";
             $runSearchType('live', 'lives', $sql, $pageSizes['lives'], 'LIVE_CARD');
         }
@@ -13172,13 +13297,7 @@ $lan = property_exists($JSD, 'lan') ? strtolower(trim((string)$JSD->lan)) : '';
                 WHERE playlist_name LIKE '$likeFull'
                   AND $playlistActSql
                   AND $playlistTaxSql
-                ORDER BY
-                    CASE
-                        WHEN LOWER(playlist_name) = LOWER('$like') THEN 1
-                        WHEN LOWER(playlist_name) LIKE LOWER('$likeStart') THEN 2
-                        ELSE 3
-                    END,
-                    updated_at DESC
+                ORDER BY " . $buildSearchOrderBy('playlist_name', 6, 'playlist', 'id_playlist', 'updated_at') . "
             ";
             $runSearchType('playlist', 'playlists', $sql, $pageSizes['playlists'], 'PLAYLIST_CARD');
         }
