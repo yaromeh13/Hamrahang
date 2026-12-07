@@ -10,6 +10,22 @@ This document is the living reference for the Web TV implementation, its behavio
 
 ## 1. Platform and Compatibility
 
+### 1.0 Core project principle
+
+**Old devices are not dead. Give them a new purpose.**
+
+This is a core Hamrahang engineering principle, not a marketing slogan. Web TV exists in part to keep older Smart TVs and low-powered hardware useful. Implementation decisions must account for the actual limits of the target device instead of treating modern desktop browsers as the baseline.
+
+- **Compatibility is a product requirement.** A feature is not suitable for the legacy Web TV runtime if it makes supported older devices unusable, even when it works perfectly in a modern browser.
+- **Prefer the simplest implementation that meets the requirement.** Keep JavaScript, CSS, DOM work, memory use, network requests, and rendering costs appropriate for constrained hardware.
+- **Progressive enhancement only.** Modern-browser enhancements are acceptable when the essential interface, navigation, and playback continue to work without them.
+- **Preserve existing devices.** Do not remove a working compatibility path merely to simplify code or adopt a newer API. If a capability is unavailable, provide a practical fallback where feasible.
+- **Test against real targets.** Source-level checks are useful but do not replace testing on representative older TV browsers and remote controls. Document limitations honestly; do not claim universal legacy support without evidence.
+- **Do not modernize for its own sake.** Any move away from the established ES5 / conservative CSS baseline requires a demonstrated need, a compatibility assessment, and an appropriate fallback or an explicit change in supported-device scope.
+
+This principle also aligns with Hamrahang's DLNA direction: reuse compatible televisions, Blu-ray/DVD players, satellite receivers, and audio equipment as media endpoints instead of requiring every device to be replaced with a modern streaming platform.
+
+
 ### 1.1 JavaScript
 
 - The Web TV's primary JavaScript code must use **ES5** syntax.
