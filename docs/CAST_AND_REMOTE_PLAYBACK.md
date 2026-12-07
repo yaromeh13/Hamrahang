@@ -111,13 +111,16 @@ A standard way for many non-Android TVs and receivers to play a URL. The phone f
 - Named DLNA profiles (`DlnaProfile`) for common types: MP3, AAC_ISO (AAC/M4A), FLAC, LPCM (WAV), and a conservative AVC_MP4 baseline for progressive MP4; other MIME types keep generic flags only.
 - Online items and phone-local files (served by `LocalMediaServer`).
 - Title, artist and artwork are sent as DIDL-Lite metadata.
+- **Previous from the TV:** when the renderer’s `TrackURI` changes to a URL the phone already played earlier in the session, the phone queue follows backward (`syncRemoteIndex`). This covers TVs that actually step to the previous URI; many renderers only restart the current item on Previous.
+- **Queue visible on the TV (ContentDirectory):** while a DLNA session is active, the phone advertises a minimal MediaServer (`DlnaMediaServer`, friendly name "Hamrahang Queue") with a `queue` container listing the current phone queue. The TV can open that folder in its own DLNA/media browser. This is browse-only: the phone remains the controller for Play on; it is not a full library DMS and not a Hamrahang-style queue UI on the TV.
 
 ### Limitations
-- **No real queue on the TV.** The phone keeps the queue and sends one item at a time (plus the next one when it can be preloaded). Previous on the TV remote is not supported, and online items, shuffle and Repeat One are not preloaded.
-- No authentication or pairing: any device on the network can control the same renderer.
+- **No real controlled queue on the TV.** The phone keeps the queue and sends one item at a time (plus the next one when it can be preloaded). Online items, shuffle and Repeat One are not preloaded. Previous only works when the renderer actually switches `TrackURI` to a previous URL.
+- The ContentDirectory queue list is only available while DLNA Play on is connected; selecting an item from the TV’s browser uses the TV as controller for that stream and is outside the phone’s Play on session.
+- No authentication or pairing: any device on the network can control the same renderer or browse the advertised queue.
 - Phone-local file URLs are not bound to an IP address; only the random token protects them.
 - Compatibility differs between models: formats, MIME types, DLNA profile flags and seek support vary. A device that plays a file from a USB drive may still refuse the same file over DLNA.
-- Subtitles, showing the phone queue in the TV menu (ContentDirectory), and AirPlay are not supported.
+- Subtitles and AirPlay are not supported.
 
 ### Samsung UA46D5500: phone-local files (fixed after a code change)
 The first test of the 2011 Samsung answered "format not supported" for a phone-local file that plays from a USB drive. After the phone's file server started sending the DLNA headers (`transferMode.dlna.org`, `contentFeatures.dlna.org`) and the DLNA flags in the metadata (and a profile name for MP3), the same kind of test succeeded. The exact file format was not recorded. Which part of the change fixed it was not isolated; if another older TV refuses a file, check these headers and the profile name (`DlnaProfile`) first.
@@ -138,7 +141,7 @@ Official references:
 - [LG BP440 owner's manual (PDF)](https://gscs-b2c.lge.com/open/downloadFile?fileId=KROWM000598608.pdf) (DLNA-certified playback and media compatibility notes).
 
 ### Code
-`android/app-mobile/src/main/java/ir/hamrahang/app/remote/` (`DlnaDiscovery.kt`, `DlnaLink.kt`, `DlnaProfile.kt`, `LanHttp.kt`, `LocalMediaServer.kt`) and `.../cast/RemotePicker.kt`.
+`android/app-mobile/src/main/java/ir/hamrahang/app/remote/` (`DlnaDiscovery.kt`, `DlnaLink.kt`, `DlnaProfile.kt`, `DlnaMediaServer.kt`, `LanHttp.kt`, `LocalMediaServer.kt`) and `.../cast/RemotePicker.kt`.
 
 ### Tested devices (DLNA)
 

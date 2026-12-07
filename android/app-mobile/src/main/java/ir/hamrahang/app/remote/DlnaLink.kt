@@ -68,6 +68,12 @@ object DlnaLink : RemoteTarget {
     @Volatile private var adoptedUrl: String? = null
     @Volatile private var nextSupported = true
 
+    /**
+     * Recent (key, url) pairs played in this session, oldest first. Used to detect when the
+     * renderer moves backward (TV Previous / previous TrackURI) so the phone queue can follow.
+     */
+    private val urlHistory = ArrayDeque<Pair<String, String>>()
+
     /** True until a Seek is observed to have no effect on the renderer. */
     @Volatile var supportsSeek: Boolean = true
         private set
@@ -128,6 +134,7 @@ object DlnaLink : RemoteTarget {
                 pendingVolume = -1
                 muted = initialMute
                 supportsMute = initialMute != null
+                urlHistory.clear()
                 executor?.shutdownNow()
                 val scheduler = Executors.newSingleThreadScheduledExecutor()
                 executor = scheduler
@@ -136,6 +143,7 @@ object DlnaLink : RemoteTarget {
                 onDone(null)
                 RemotePlaybackRouter.activate(this, target.name)
                 PlayerManager.onRemoteSessionStarted()
+                DlnaMediaServer.start(host)
             }
         }, "dlna-connect").apply { isDaemon = true }.start()
     }
@@ -162,6 +170,8 @@ object DlnaLink : RemoteTarget {
         preloaded = null
         seekVerifyTargetMs = -1L
         seekVerifyRemaining = 0
+        recordHistoryUrl(url)
+        DlnaMediaServer.bumpIfQueueChanged()
         val contentType = CastBridge.contentTypeFor(url, mime, isVideo)
         val metadata = didl(url, contentType, title, artist, artworkUrl, isVideo)
         run {
@@ -232,6 +242,8 @@ object DlnaLink : RemoteTarget {
         run { soapQuiet("Stop", "<InstanceID>0</InstanceID>") }
         ready = false
         loadGeneration++
+        urlHistory.clear()
+        DlnaMediaServer.stop()
         val scheduler = executor
         executor = null
         scheduler?.schedule({ scheduler.shutdown() }, 1, TimeUnit.SECONDS)
@@ -392,8 +404,25 @@ object DlnaLink : RemoteTarget {
             lastDurationMs = 0L
             seekVerifyTargetMs = -1L
             seekVerifyRemaining = 0
+            recordHistoryUrl(next.url, next.key)
             PlaybackManager.syncRemoteIndex(next.key)
+            DlnaMediaServer.bumpIfQueueChanged()
             preloadNext()
+        } else if (!trackUri.isNullOrBlank() && trackUri != playingUrl) {
+            // TV Previous (or any jump to an earlier queue URL): follow the phone queue backward.
+            val previousKey = keyForHistoryUrl(trackUri)
+            if (previousKey != null) {
+                playingUrl = trackUri
+                preloaded = null
+                finishedHandled = false
+                lastPositionMs = 0L
+                lastDurationMs = 0L
+                seekVerifyTargetMs = -1L
+                seekVerifyRemaining = 0
+                PlaybackManager.syncRemoteIndex(previousKey)
+                DlnaMediaServer.bumpIfQueueChanged()
+                preloadNext()
+            }
         }
 
         // Verify that a recent Seek actually moved the playhead.
@@ -456,7 +485,10 @@ object DlnaLink : RemoteTarget {
             PlayerManager.onRemoteProgress(positionMs, lastDurationMs)
         }
         // The queue can change (reorder, shuffle, edits): keep the preloaded item up to date.
-        if (++pollTick % 5 == 0) preloadNext()
+        if (++pollTick % 5 == 0) {
+            preloadNext()
+            DlnaMediaServer.bumpIfQueueChanged()
+        }
     }
 
     /** True when [positionMs] is close enough to [durationMs]. */
@@ -471,6 +503,8 @@ object DlnaLink : RemoteTarget {
         loadGeneration++
         executor?.shutdownNow()
         executor = null
+        urlHistory.clear()
+        DlnaMediaServer.stop()
         val wasActive = RemotePlaybackRouter.isActive(this)
         if (wasActive) PlayerManager.onRemoteSessionEnded(lastPositionMs, lastPlaying)
         RemotePlaybackRouter.deactivate(this)
@@ -546,6 +580,24 @@ object DlnaLink : RemoteTarget {
         val m = parts[1].toLongOrNull() ?: return 0L
         val s = parts[2].toLongOrNull() ?: return 0L
         return (h * 3600 + m * 60 + s) * 1000
+    }
+
+    private fun recordHistoryUrl(url: String, key: String? = null) {
+        val itemKey = key
+            ?: PlaybackManager.queueCurrentKey()
+            ?: return
+        // Drop trailing duplicates of the same URL.
+        if (urlHistory.lastOrNull()?.second == url) return
+        urlHistory.addLast(itemKey to url)
+        while (urlHistory.size > 40) urlHistory.removeFirst()
+    }
+
+    /** Key for [url] if it was played earlier in this session and is not the current URL. */
+    private fun keyForHistoryUrl(url: String): String? {
+        if (url == playingUrl) return null
+        // Prefer the most recent earlier match (TV stepped back one item).
+        val match = urlHistory.toList().asReversed().firstOrNull { it.second == url } ?: return null
+        return match.first
     }
 
     /** The phone's address on the network that reaches [host]. */

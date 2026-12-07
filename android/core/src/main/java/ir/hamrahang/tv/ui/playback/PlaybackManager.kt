@@ -164,6 +164,29 @@ object PlaybackManager {
         return session.items.getOrNull(index)
     }
 
+    /**
+     * The item Previous would pick, or null when that cannot be known in advance (shuffle)
+     * or there is none. Has no side effects.
+     */
+    fun peekPreviousItem(): PlaybackItem? {
+        val session = _session.value ?: return null
+        if (PlayerState.uiState.value.shuffle) return null
+        val index = previousQueueIndex(session)
+        if (index < 0 || index == session.currentIndex) return null
+        return session.items.getOrNull(index)
+    }
+
+    /** Snapshot of the current session queue for remote mirrors (e.g. DLNA ContentDirectory). */
+    fun queueSnapshot(): List<PlaybackItem> {
+        val session = _session.value ?: return emptyList()
+        return session.items.toList()
+    }
+
+    fun queueCurrentKey(): String? {
+        val session = _session.value ?: return null
+        return session.items.getOrNull(session.currentIndex)?.let(::queueKey)
+    }
+
     /** The TV moved to another queue item: follow it without touching playback. */
     fun syncRemoteIndex(key: String) {
         val index = findQueueIndex(key)

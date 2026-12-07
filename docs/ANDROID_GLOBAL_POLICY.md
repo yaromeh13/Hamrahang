@@ -1106,8 +1106,10 @@ This section records the remote-playback capability of the mobile app. It is the
 - Phone-local files use `LocalMediaServer` without IP binding (some TVs fetch from several connections); the unguessable token is the only protection, and anyone on the same network who learns a URL can read that file while the session is active.
 - Plain HTTP is done through a small raw-socket client (`LanHttp`) instead of enabling cleartext traffic for the whole app. Only `http://` LAN addresses are accepted.
 - DLNA has no pairing or authentication: any device on the network can control the same renderer. Do not describe it as private or secure. No new permissions or dependencies were added.
-- Not supported: queue on the TV, subtitles, showing the phone queue in the TV's own menu (ContentDirectory), AirPlay (no supported sender API on Android).
-- Acceptance: a DLNA TV appears under "Other TVs (DLNA)"; an online item and a phone-local file play on it; pause and resume work; seek works when the renderer supports it and is otherwise disabled for the session after detection; mute works when `GetMute` is available; the end of an item starts the next phone queue item; disconnecting resumes on the phone from the last position.
+- **Previous:** when `TrackURI` changes to a URL recorded earlier in the session, the phone follows with `PlaybackManager.syncRemoteIndex` (TV Previous when the renderer actually changes track URI).
+- **ContentDirectory (queue list):** `DlnaMediaServer` runs while the DLNA session is active and advertises a MediaServer named "Hamrahang Queue" with a `queue` container built from `PlaybackManager.queueSnapshot()`. TVs may browse that list in their DLNA UI. The phone remains the Play on controller; this is not full DMS library browsing and not queue handoff.
+- Not supported: controlled queue UI on the TV (Hamrahang TV style), subtitles, AirPlay (no supported sender API on Android).
+- Acceptance: a DLNA TV appears under "Other TVs (DLNA)"; an online item and a phone-local file play on it; pause and resume work; seek works when the renderer supports it and is otherwise disabled for the session after detection; mute works when `GetMute` is available; the end of an item starts the next phone queue item; when the renderer switches to a previous session URL the phone queue follows; while connected the TV can browse the advertised queue container; disconnecting resumes on the phone from the last position.
 
 
 ## 36. Mobile-wide pagination
