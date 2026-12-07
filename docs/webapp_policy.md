@@ -505,3 +505,58 @@ Still to document only after reading the code, not from memory: every `gjs`/`gja
 - The admin editor offers Mode chips alongside Genre chips. Both are multi-select and submit their selected IDs in `modes` / `gnr`; Mode assignments are stored in `item2mode`. Mode options remain server-managed through the Mode API dataset; do not hardcode a separate client list.
 
 - The system-playlist editor also exposes the same Mode picker. Playlist Mode relations use `item_type=6` in `item2mode`; both create and update must replace the relation set only when the `modes` payload key is present. The full playlist detail response returns its active Mode assignments.
+
+## Genre Discovery and Search Ranking
+
+This section is the canonical product and data contract for Genre discovery ranking across Hamrahang clients. Mobile, Android TV and Web TV policies must reference this section for ranking, priority and the reason a Genre or Mode card is shown; they must not reproduce or independently redefine this algorithm.
+
+### Admin-controlled Discover priority
+
+- Genre and Mode records keep discovery controls inside their existing taxonomy data JSON. No new taxonomy table or relation table is introduced.
+- The metadata shape is:
+  {
+    "discovery": {
+      "enabled": true,
+      "priority": 10
+    }
+  }
+- discovery.enabled=true manually pins the record into its own Discover section. Lower positive priority numbers are shown first; equal priorities are resolved deterministically by taxonomy ID. Disabled or absent discovery metadata does not make a record inactive; it simply leaves the record in the automatic candidate pool.
+- Genre and Mode have independent limits of 10 cards. Enabled manual entries are placed first, up to the section limit; remaining slots are filled by the automatic ranking. If more than 10 entries are pinned, only the first 10 by priority are displayed.
+- Full administrators (act 9+) manage this flag and priority in the CDN Admin SPA index.php → Taxonomy. The same editor owns translated names, Genre language scope and Genre parent IDs. Saving any one of these fields must merge only the fields owned by the editor and preserve all other keys in data.
+- Priority is an explicit administrator override, not a popularity score. It must not be inferred from slug, display name, database insertion order or a client-side hardcoded list.
+
+### Automatic ranking for a new account / no History
+
+After manually pinned entries, automatic Genre candidates are ranked in this order:
+
+1. **General global popularity:** choose Genres with broad, worldwide relevance to the platform. This is a general platform-wide signal, not a rolling 30/90-day window or a fixed calendar interval. Do not make the baseline depend on an arbitrary number of recent days.
+2. **App interface Locale:** use the active app UI locale as a secondary ranking signal. It is not the user's content-language preference and must not exclude other Genres or media.
+3. **Genre diversity:** avoid filling the 10 slots with near-duplicates when similarly ranked alternatives provide broader coverage.
+
+The automatic Mode section follows the same admin-priority-first and global-candidate principle, but Mode remains a flat taxonomy and has no Genre parent/child inheritance.
+
+### Account History and personalized Genre ranking
+
+- The authenticated account's existing History is the sole personalization input and source of truth. Use the existing account History flow and item metadata; do not introduce a separate open-event telemetry stream, play-duration tracking, consumption-duration events, or a new interaction-history system for Genre ranking.
+- Derive a user's Genre affinity from the Genre assignments of items present in that account's History. Use the recorded History timestamps to give newer History entries more influence than older entries. Do not invent duration, pause, buffering or playback-progress weights.
+- The affinity profile is account-scoped so the same user's recommendations are consistent across signed-in clients. It is derived from History; do not create a second independently editable user preference profile that can drift from History.
+- Directly consumed Genres receive the strongest affinity. Affinity may propagate upward from a child Genre to its declared parents with attenuation. It must never propagate sideways to sibling Genres. data.gnr.parent is semantic containment, not similarity or recommendation equivalence.
+- The personalized Genre Discover list can replace automatic global candidates with specific child Genres that match the account History (for example, Persian Pop). Keep the 10-card limit. Use a stability threshold / hysteresis so a small History change does not constantly reorder the visible cards.
+- Genre personalization affects discovery ordering and result ranking; it does not hide other active Genres or media. Empty data.lan means no explicit Genre language scope. Locale is a ranking signal, not a strict content filter.
+
+### Genre Search scope and result ranking
+
+- Selecting a Genre searches that Genre and all recursive descendants defined by data.gnr.parent. The user sees one result flow; do not add a family browser, subgenre page, child-card screen or intermediate navigation step.
+- The selected root Genre remains the visible filter identity. Descendant Genre IDs are expanded by the Backend for matching against item2genre and artist2genre; do not issue one client request per child and do not filter by translated/display names.
+- A matching item assigned to a more-affine child Genre ranks ahead of otherwise comparable items from less-affine descendants. Descendant results remain included; affinity changes ordering, not membership.
+- With a text query, preserve the existing text relevance ordering (exact title, then title prefix, then other text matches) and use account Genre affinity as a ranking signal within comparable relevance groups. With a Genre-only browse (empty text query), use Genre affinity as the primary result ordering, with the existing date ordering as a deterministic secondary signal.
+- Items with multiple matching Genre assignments must not gain an artificial score merely because they have more Genre tags. Use the strongest applicable Genre affinity (or an equivalently normalized calculation).
+- Mode selection remains a flat ID-based filter. Do not apply Genre descendants or parent propagation to Mode.
+
+### Shared-client ownership and implementation references
+
+- This Web App policy is the canonical source for the reason and priority of Genre/Mode Discover cards, account History personalization, Genre descendant scope and result ranking.
+- Android Mobile and Android TV must follow Android Global Policy — Section 37.4, while using Core for shared Android implementation.
+- Android TV presentation and D-pad behavior remain governed by Android TV Global Policy — Shared Genre discovery ranking.
+- Legacy Web TV must follow Web TV Policy — Shared Genre discovery ranking; retain its ES5 and legacy-browser constraints.
+
