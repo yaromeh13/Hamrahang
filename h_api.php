@@ -3928,6 +3928,7 @@ $stmt->execute();*/
                         'slug' => (string)$row['slug'],
                         'name' => (string)$row['name'],
                         'names' => (isset($decoded['names']) && is_array($decoded['names'])) ? $decoded['names'] : [],
+                        'data' => $decoded,
                         'act' => (int)$row['act']
                     ];
                 }
@@ -4058,6 +4059,109 @@ $stmt->execute();*/
             }
             if ($names) $data['names'] = $names;
             else unset($data['names']);
+
+            // Taxonomy metadata is edited independently from translated names.
+            // Merge only the fields explicitly owned by this form; preserve all
+            // other existing data keys so future metadata cannot be erased.
+            if ($kind === 'genre' && property_exists($JSD, 'lan')) {
+                $languageCodes = [];
+                if (is_array($JSD->lan)) {
+                    foreach ($JSD->lan as $code) {
+                        $code = strtolower(trim((string)$code));
+                        if ($code === '') continue;
+                        if (!preg_match('/^[a-z]{2,8}(?:-[a-z0-9]{2,8})?$/', $code)) {
+                            echo json_encode(['error' => 'invalid_language_code', 'code' => $code]);
+                            exit();
+                        }
+                        $checkLanguage = $conn->prepare('SELECT code FROM language WHERE code = ? LIMIT 1');
+                        if (!$checkLanguage) {
+                            echo json_encode(['error' => 'db_error']);
+                            exit();
+                        }
+                        $checkLanguage->bind_param('s', $code);
+                        $checkLanguage->execute();
+                        $languageExists = $checkLanguage->get_result()->num_rows > 0;
+                        $checkLanguage->close();
+                        if (!$languageExists) {
+                            echo json_encode(['error' => 'unknown_language_code', 'code' => $code]);
+                            exit();
+                        }
+                        $languageCodes[] = $code;
+                    }
+                } elseif ($JSD->lan !== null) {
+                    echo json_encode(['error' => 'invalid_language_codes']);
+                    exit();
+                }
+                $data['lan'] = array_values(array_unique($languageCodes));
+            }
+
+            if ($kind === 'genre' && property_exists($JSD, 'parent_ids')) {
+                $parentIds = [];
+                if (is_array($JSD->parent_ids)) {
+                    foreach ($JSD->parent_ids as $parentId) {
+                        $parentId = (int)$parentId;
+                        if ($parentId <= 0) continue;
+                        $parentIds[] = $parentId;
+                    }
+                } elseif ($JSD->parent_ids !== null) {
+                    echo json_encode(['error' => 'invalid_parent_ids']);
+                    exit();
+                }
+                $parentIds = array_values(array_unique($parentIds));
+
+                $parentMap = [];
+                $allGenres = $conn->query('SELECT id_genre, data FROM genre');
+                if (!$allGenres) {
+                    echo json_encode(['error' => 'db_error']);
+                    exit();
+                }
+                while ($genreRow = $allGenres->fetch_assoc()) {
+                    $genreId = (int)$genreRow['id_genre'];
+                    $genreData = json_decode((string)($genreRow['data'] ?? ''), true);
+                    $parents = (is_array($genreData) && isset($genreData['gnr']['parent']) && is_array($genreData['gnr']['parent']))
+                        ? array_values(array_filter(array_map('intval', $genreData['gnr']['parent']), function ($v) { return $v > 0; }))
+                        : [];
+                    $parentMap[$genreId] = $parents;
+                }
+                foreach ($parentIds as $parentId) {
+                    if ($parentId === $realId) {
+                        echo json_encode(['error' => 'genre_parent_cycle', 'detail' => 'A Genre cannot be its own parent.']);
+                        exit();
+                    }
+                    if (!array_key_exists($parentId, $parentMap)) {
+                        echo json_encode(['error' => 'unknown_parent_genre', 'id' => $parentId]);
+                        exit();
+                    }
+                    $stack = [$parentId];
+                    $visited = [];
+                    while ($stack) {
+                        $current = array_pop($stack);
+                        if ($current === $realId && $realId > 0) {
+                            echo json_encode(['error' => 'genre_parent_cycle', 'detail' => 'This parent would create a Genre hierarchy cycle.']);
+                            exit();
+                        }
+                        if (isset($visited[$current])) continue;
+                        $visited[$current] = true;
+                        foreach (($parentMap[$current] ?? []) as $ancestorId) $stack[] = $ancestorId;
+                    }
+                }
+                $data['gnr'] = isset($data['gnr']) && is_array($data['gnr']) ? $data['gnr'] : [];
+                $data['gnr']['parent'] = $parentIds;
+            }
+
+            if (property_exists($JSD, 'discovery_enabled')) {
+                $discoveryEnabled = filter_var($JSD->discovery_enabled, FILTER_VALIDATE_BOOLEAN);
+                $discoveryPriority = isset($JSD->discovery_priority) ? (int)$JSD->discovery_priority : 0;
+                if ($discoveryEnabled && ($discoveryPriority < 1 || $discoveryPriority > 999)) {
+                    echo json_encode(['error' => 'invalid_discovery_priority']);
+                    exit();
+                }
+                $data['discovery'] = [
+                    'enabled' => $discoveryEnabled,
+                    'priority' => max(0, min(999, $discoveryPriority))
+                ];
+            }
+
             $dataJson = $data ? json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : null;
 
             if ($realId > 0) {
