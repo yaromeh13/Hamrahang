@@ -41,7 +41,7 @@ class TaxonomyRelationsTest {
             option(4, parents = listOf(3))
         )
 
-        assertEquals(listOf(2, 1), TaxonomyRelations.ancestorsOf(options, 4).map { it.id })
+        assertEquals(listOf(3, 2, 1), TaxonomyRelations.ancestorsOf(options, 4).map { it.id })
         assertEquals(listOf(2, 3, 4), TaxonomyRelations.descendantsOf(options, 1).map { it.id })
         assertEquals(listOf(1, 2, 3, 4), TaxonomyRelations.familyOf(options, 3).map { it.id })
     }
