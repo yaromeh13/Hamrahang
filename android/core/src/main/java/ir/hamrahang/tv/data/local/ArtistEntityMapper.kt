@@ -29,7 +29,7 @@ object ArtistEntityMapper {
         val meta = if (n == null) oldMeta else n.copy(
             tmb = n.tmb ?: oldMeta?.tmb, art = n.art ?: oldMeta?.art,
             gal = n.gal ?: oldMeta?.gal, des = n.des ?: oldMeta?.des,
-            gnr = n.gnr ?: oldMeta?.gnr, nat = n.nat ?: oldMeta?.nat,
+            gnr = n.gnr ?: oldMeta?.gnr, mod = n.mod ?: oldMeta?.mod, nat = n.nat ?: oldMeta?.nat,
             cc = n.cc ?: oldMeta?.cc, act = n.act ?: oldMeta?.act,
             flw = n.flw ?: oldMeta?.flw, ytm = n.ytm ?: oldMeta?.ytm,
             ins = n.ins ?: oldMeta?.ins, tlg = n.tlg ?: oldMeta?.tlg,
