@@ -260,6 +260,11 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
         }
     }
 
+    override fun onHiddenChanged(hidden: Boolean) {
+        super.onHiddenChanged(hidden)
+        if (!hidden && isAdded && view != null) loadTaxonomy()
+    }
+
     private fun loadTaxonomy() {
         viewLifecycleOwner.lifecycleScope.launch {
             val language = resources.configuration.locale?.language ?: "en"
