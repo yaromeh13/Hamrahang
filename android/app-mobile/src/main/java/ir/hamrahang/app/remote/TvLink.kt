@@ -373,6 +373,7 @@ object TvLink : RemoteTarget {
                     sess.handedOff = true
                     sess.pendingQueueSessionId = null
                     sess.pendingQueueRevision = -1L
+                    sess.pendingQueueHandoffId = -1L
                 }
             }
             RemoteProtocol.T_STATE -> when (message.optString("s")) {
