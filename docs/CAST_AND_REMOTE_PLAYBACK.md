@@ -75,6 +75,24 @@ The Android TV app advertises itself on the local network (NSD `_hamrahang-tv._t
 - When the phone disconnects, playback can resume on the phone from the TV's item and position.
 - Foreground service on the phone keeps the session alive with the screen off.
 
+### Connection lifecycle and reconnect safety (controller implementation)
+
+The mobile controller in `TvLink.kt` treats every connect call as a new generation. Starting a new attempt silently ends the previous Hamrahang TV session, increments the generation, and posts a router-deactivation operation guarded by that generation. The router is activated for the new TV only after the TV has returned the authenticated `READY` response and the session is still current.
+
+Each `Session` owns its TCP socket, reader, writer, sender executor and optional pairing queue. The pairing queue is created for that session, not shared globally. The code-entry wait polls for at most 250 ms at a time and re-checks both generation and session identity, allowing superseded attempts to leave the wait promptly. Pairing prompts and connection-completion callbacks are posted to the main thread only after checking that the owning generation/session is still current. Teardown closes only the resources held by the session being ended; late callbacks from an old session must not deactivate a newer router target.
+
+These are source-level implementation notes, not a claim that rapid reconnect races have been verified on physical hardware. The existing Hamrahang TV device table records playback on the TCL C755; it does not yet record a dedicated reconnect/regression test. Record those results only after exercising the scenarios below on real devices.
+
+#### Reconnect regression scenarios to record
+
+| Scenario | Expected result | Test status |
+|---|---|---|
+| Connect to TV A, then connect to TV B | A ends silently; after B authenticates, B alone is active and the phone does not resume local playback during replacement. | Not yet recorded |
+| Start pairing with A, then start a newer attempt for B | A's pending pairing prompt/input wait is cancelled or ignored; only B can become active. | Not yet recorded |
+| Deliver a delayed callback or teardown from A after B is current | A cannot change B's UI/router state or close B's resources. | Not yet recorded |
+| Fail or cancel the replacement attempt, then retry A | No stale connected label/session remains; a fresh attempt can connect. | Not yet recorded |
+
+
 ### Limitations
 - After boot or an app update, [TvRemoteBootReceiver] starts [TvRemoteKeepAliveService] only (no Activity, launcher stays visible). The same service also starts when the user opens the app. Discovery stays in the background with a low-priority notification. Force-stop by the user may still require opening the app once on some devices.
 - Phone-local items stop on the TV if the phone disconnects or leaves the network.
