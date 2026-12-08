@@ -326,7 +326,16 @@ object TvRemoteReceiver {
 
     private fun queueCommand(message: JSONObject) {
         if (!queueOwned) return
-        val current = PlaybackManager.session.value ?: return
+        val current = PlaybackManager.session.value
+        if (current == null) {
+            activeConnection?.sendNow(RemoteProtocol.msg(RemoteProtocol.T_QUEUE_CONFLICT) {
+                put("sid", message.optString("sid"))
+                put("rev", message.optLong("rev", -1L))
+                put("tvSid", "")
+                put("tvRev", -1L)
+            })
+            return
+        }
         if (message.optString("sid") != current.sessionId ||
             message.optLong("rev", -1L) != current.queueRevision
         ) {
