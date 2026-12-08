@@ -1038,9 +1038,11 @@ When this upgrade is deliberately taken into scope, design and implement it as a
 Until this work is explicitly scheduled, the existing plain-TCP and pairing behavior remains the current supported implementation. Do not start a partial one-sided TLS or protocol change: both apps and the shared protocol must be upgraded together, with compatibility and recovery behavior documented and tested.
 - TV-side availability: the TV app must be installed. After the user opens it once, or after device boot / app update, `TvRemoteKeepAliveService` keeps discovery alive in the background (notification). Boot must not launch the TV Activity. See TV policy §8 and `CAST_AND_REMOTE_PLAYBACK.md`.
 - Playback modes:
-  1. **Queue handoff** (default): the phone sends the whole queue (`queue_load`) with the current index, position, shuffle and repeat mode. **Online items (Song, Podcast, Video, Music Video, Live) are identity only** (`id` + `type`, and `pid` when the queue id is namespaced). The TV loads the session into its own `PlaybackManager` and resolves title, artwork, lyrics and stream URLs through the same core repositories/API as a normal local play — including Live via `LiveRepository` when `liveMedia` is absent. The TV manages the queue (More menu, shuffle, repeat, removal, reordering). The phone mirrors state and forwards edits (`qcmd`: next, previous, shuffle, repeat, jump, remove, reorder, add). The TV reports `now`, `order`, and `mode` so the phone follows changes.
-     Queues that contain phone-local items (id starting with `device:`) are handed off too: `QueueCodec.encode` receives a URL mapper (`TvLink.resolveUrl` → `LocalMediaServer.urlFor`) that replaces each `content://` / file source with a token URL bound to the TV's IP. Only those rows carry a `live` stream block. Items added later (`add`) are mapped the same way.
-  2. **Item by item**: used only when the queue cannot be handed off (the TV does not accept `queue_load`, or the item is played outside a queue). The phone owns the queue and sends one item at a time (`load`); end-of-item, skip and failure events return to the phone.
+  1. **Queue handoff** (default): the phone sends the whole queue (`queue_load`) with current index, position, shuffle and repeat mode. **The phone remains the authoritative owner of the logical queue**; the TV is the playback executor and queue presentation. The phone retains and updates its queue locally while forwarding commands (`qcmd`) to the TV. TV-originated player-UI changes are mirrored only when their report belongs to the same `sessionId` and has a non-stale `queueRevision`. On reconnect, the phone always sends its current queue snapshot again; changes made only on the TV while disconnected are replaced by the phone's state.
+     - Every logical queue has a stable `sessionId` and monotonically increasing `queueRevision`. Queue commands carry the session ID and base revision; the TV rejects commands for another session or an obsolete revision. TV `now`, `order`, and `mode` reports carry the same identifiers, so delayed reports cannot mutate a newer queue. The shared protocol is version 2; mobile and TV must be updated together.
+     - **Online items (Song, Podcast, Video, Music Video, Live) are sent identity-only** (`id` + `type`, and `pid` when the queue ID is namespaced). The TV resolves metadata for every queue row through shared Core repositories: a fresh Room record is reused, and the repository fetches from the existing API when the cache is missing/stale. The current item is resolved through its normal playback path; remaining rows are enriched asynchronously without starting playback. A failed lookup leaves that row in place with an ID fallback and content placeholder; it must not blank or discard the rest of the queue.
+     - Queues containing phone-local items (ID starting with `device:`) are handed off too: `QueueCodec.encode` receives a URL mapper (`TvLink.resolveUrl` → `LocalMediaServer.urlFor`) that replaces each `content://` / file source with a token URL bound to the TV's IP. Only those rows carry a `live` stream block. Items added later (`add`) are mapped the same way.
+  2. **Item by item**: used only when the queue cannot be handed off (or the item is played outside a queue). The phone owns the queue and sends one item at a time (`load`); end-of-item, skip and failure events return to the phone.
 - **Volume and mute:** while connected to a Hamrahang TV, the "Play on" list shows the same volume slider and Mute / Unmute controls used for DLNA. The phone sends `volume` (0–100) and `mute`; the TV applies them to system media volume (`STREAM_MUSIC`) and replies with `volume_state`.
 - If the "Play on" list finds no Hamrahang TV after a short search, it shows a hint that the Hamrahang TV app must be open (or keep-alive running) on the same Wi-Fi.
 
@@ -1078,7 +1080,7 @@ Implementation reference: `remote/TvLink.kt` (generation ownership, per-session 
 
 ### 35.7 Shared-code hooks
 
-- `core`: `RemotePlayback`, `QueueCommand`, `ReceiverEvents` (`player/RemotePlayback.kt`); `PlayerManager` routes items to `remote` (`routedRemote`, `queueHandedOff`) and exposes `onRemote*` callbacks; `PlaybackManager` forwards queue edits while the queue is handed off and mirrors the TV (`syncRemoteIndex`, `applyRemoteOrder`); `remote/QueueCodec.kt` encodes the queue.
+- `core`: `RemotePlayback`, `QueueCommand`, `ReceiverEvents` (`player/RemotePlayback.kt`); `PlayerManager` routes playback to `remote` (`routedRemote`, `queueHandedOff`) while the mobile `PlaybackManager` remains the logical queue owner; `PlaybackSession.sessionId` and `queueRevision` scope every handoff, command and TV state report; `PlaybackManager` mirrors only same-session, non-stale TV reports and resolves every TV queue row through Core repositories; `remote/QueueCodec.kt` encodes the session and revision.
 - The TV app never sets `PlayerManager.remote`, so TV playback behavior is unchanged except while a phone controls it (see the TV policy).
 
 ### 35.8 Code reference
@@ -1095,7 +1097,9 @@ Implementation reference: `remote/TvLink.kt` (generation ownership, per-session 
 | `android/app-mobile/src/main/java/ir/hamrahang/app/remote/LocalMediaServer.kt` | LAN HTTP server for phone-local files. |
 | `android/app-mobile/src/main/java/ir/hamrahang/app/remote/DlnaLink.kt`, `DlnaDiscovery.kt`, `LanHttp.kt` | DLNA renderer target, SSDP discovery, plain-HTTP LAN client. |
 | `android/core/src/main/java/ir/hamrahang/tv/remote/RemoteProtocol.kt` | Shared wire protocol and crypto (including volume / mute / volume_state). |
-| `android/core/src/main/java/ir/hamrahang/tv/remote/QueueCodec.kt` | Queue serialization (identity-only online; mapped streams for phone-local). |
+| `android/core/src/main/java/ir/hamrahang/tv/remote/QueueCodec.kt` | Queue serialization (identity-only online; mapped streams for phone-local), including session identity and revision. |
+| `android/core/src/main/java/ir/hamrahang/tv/ui/playback/PlaybackSession.kt` | Stable logical queue `sessionId` and monotonic `queueRevision`. |
+| `android/core/src/main/java/ir/hamrahang/tv/ui/playback/PlaybackManager.kt` | Phone-side queue authority/mirroring and TV-side asynchronous metadata enrichment for all queue rows. |
 | `android/core/src/main/java/ir/hamrahang/tv/player/RemotePlayback.kt` | Remote target interface and queue commands. |
 
 TV-side receiver, keep-alive and boot: see section 8 of `docs/ANDROID_TV_GLOBAL_POLICY.md`.
@@ -1113,6 +1117,9 @@ TV-side receiver, keep-alive and boot: see section 8 of `docs/ANDROID_TV_GLOBAL_
 9. Start a connection attempt and then supersede or cancel it: any delayed pairing prompt or completion callback from the old generation is ignored, and the pairing wait exits promptly rather than waiting for its full timeout.
 10. End or fail an older session after a newer session has become current: the older session closes only its own resources and cannot clear the newer session, deactivate its router target, or overwrite its connected label.
 11. If connecting to a replacement TV fails or pairing is cancelled, the target state is clean and the user can start another connection attempt (including reconnecting to the previous TV).
+12. A queue handoff carries a stable session ID and revision. The TV rejects stale or cross-session queue commands; the phone ignores stale or cross-session `now` / `order` / `mode` reports.
+13. After a disconnect, reconnecting to the same TV re-sends the phone's current queue snapshot. Any TV-only queue changes made while disconnected are replaced by the phone's current queue.
+14. Every identity-only online row in a handed-off TV queue resolves its title, artists and artwork from Room/API without requiring the user to visit that item first. Metadata loading does not change order, current item or playback; one failed lookup does not remove other rows.
 
 ### 35.10 DLNA / UPnP renderers (non-Android TVs)
 
