@@ -156,8 +156,6 @@ object PlaybackManager {
 
     // ---- Remote (TV-owned queue) mirroring ----
 
-    private var applyingRemote = false
-
     /**
      * The item Next would pick, or null when that cannot be known in advance (shuffle picks at
      * random, Repeat One restarts the current item) or there is none. Has no side effects.
@@ -312,9 +310,7 @@ object PlaybackManager {
         val session = _session.value ?: return
         if (index !in session.items.indices) { return }
         if (session.currentIndex == index) { return }
-        if (!applyingRemote) {
-            PlayerManager.sendQueueCommand(QueueCommand.Jump(queueKey(session.items[index])))
-        }
+        PlayerManager.sendQueueCommand(QueueCommand.Jump(queueKey(session.items[index])))
         _session.value = session.copy(
             currentIndex = index,
             queueRevision = session.queueRevision + 1L
