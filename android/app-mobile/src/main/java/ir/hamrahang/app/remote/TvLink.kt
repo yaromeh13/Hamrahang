@@ -211,6 +211,9 @@ object TvLink : RemoteTarget {
             if (challenge.optString("t") != RemoteProtocol.T_CHALLENGE) {
                 return failBeforeReady(sess, gen, "connect")
             }
+            if (challenge.optInt("v", -1) != RemoteProtocol.PROTOCOL_VERSION) {
+                return failBeforeReady(sess, gen, "version")
+            }
             val tvId = challenge.optString("tvId").ifBlank { device.id }
             sess.tvName = challenge.optString("tvName").ifBlank { device.name }
             val nonce = challenge.optString("nonce")
