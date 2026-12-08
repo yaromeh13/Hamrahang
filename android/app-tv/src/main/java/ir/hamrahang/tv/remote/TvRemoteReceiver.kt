@@ -411,6 +411,11 @@ object TvRemoteReceiver {
         private fun handle(message: JSONObject) {
             when (message.optString("t")) {
                 RemoteProtocol.T_HELLO -> {
+                    if (message.optInt("v", -1) != RemoteProtocol.PROTOCOL_VERSION) {
+                        sendNow(RemoteProtocol.msg(RemoteProtocol.T_AUTH_FAILED))
+                        close()
+                        return
+                    }
                     deviceId = message.optString("id")
                     deviceName = message.optString("name").ifBlank { "Phone" }
                     nonce = RemoteCrypto.randomHex(16)
