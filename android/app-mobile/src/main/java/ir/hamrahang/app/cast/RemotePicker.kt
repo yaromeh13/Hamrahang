@@ -99,6 +99,8 @@ object RemotePicker {
             textAlignment = View.TEXT_ALIGNMENT_VIEW_START
         }
 
+        var discoveryStartedAt = 0L
+
         fun render() {
             list.removeAllViews()
             val label = RemotePlaybackRouter.connectedLabel.value
@@ -194,7 +196,6 @@ object RemotePicker {
         }
         var collectJob: Job? = null
         val mainHandler = Handler(Looper.getMainLooper())
-        var discoveryStartedAt = 0L
         val refreshEmptyHint = Runnable { render() }
 
         // Not a show listener: AppDialogStyle already owns the dialog's OnShowListener.
