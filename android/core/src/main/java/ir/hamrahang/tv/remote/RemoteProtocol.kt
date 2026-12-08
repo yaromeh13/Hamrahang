@@ -19,6 +19,7 @@ import javax.crypto.spec.SecretKeySpec
  * Commands:  load, lyrics, play, pause, seek, stop, bye     (controller -> TV)
  *            queue_load, qcmd                              (phone-owned queue executed by the TV)
  *            queue_ready{sid,rev,handoff}                  (TV -> controller: snapshot accepted)
+ *            queue_conflict{sid,rev,tvSid,tvRev}           (TV -> controller: reassert phone snapshot)
  *            volume{v 0-100}, mute{on}                     (controller -> TV system media volume)
  * Events:    state, progress, finished, error, skip, bye   (TV -> controller)
  *            now, order, mode                              (queue state mirror; session/revision scoped)
