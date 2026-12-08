@@ -14,7 +14,7 @@ All three systems are chosen from one list on the Now Playing screen ("Play on")
 | Receiver app needed | No (Default Media Receiver) | Yes (Hamrahang TV app, must be running) | No |
 | Needs Google Play services on the phone | Yes | No | No |
 | Pairing | Handled by Cast | One-time 6-digit code on the TV | None |
-| Queue lives on | The phone | **The TV** (queue handoff) | The phone |
+| Queue lives on | The phone | **The phone** (TV executes the handed-off queue) | The phone |
 | Queue list, More, shuffle, repeat on the TV | No | Yes | No |
 | Phone-local files | Yes (phone serves them) | Yes (inside the handed-off queue) | Yes (phone serves them) |
 | Traffic protection | Cast protocol | HMAC login, no TLS | None |
@@ -73,13 +73,14 @@ This is a future-upgrade backlog item, **not current implementation work**. Leav
 A future, coordinated update to both the mobile controller and TV receiver should: (1) add TLS with a workable local certificate identity/trust bootstrap and no central server dependency; (2) replace the code-masking exchange with a reviewed standard PAKE or equivalent protocol resistant to offline dictionary attacks; (3) protect each stored device secret with Android Keystore-backed key material and define migration/re-pairing; (4) let users revoke an individual trusted device on both sides; and (5) retain TV-side pairing-attempt limits with receiver-enforced backoff/lockout. Do not implement only one side or create a custom cryptographic handshake. Compatibility, recovery and migration must be part of the future design.
 
 ### Features
-- **Queue handoff:** the whole queue goes to the TV, which plays it with its own player. Queue list, More menu, shuffle, repeat, removal and reordering work on the TV, and the phone mirrors the current item, order, shuffle and repeat.
-- **Online items (Song, Podcast, Video, Music Video, Live)** are sent as identity only (`id` + `type`, and `pid` when the queue id is namespaced). The TV resolves title, artwork, lyrics and stream URLs through the same core repositories/API as a normal local play. No metadata or stream URL is copied from the phone for online media.
+- **Queue handoff:** the phone remains the logical queue owner and sends a full snapshot to the TV, which executes it with its own player and native queue UI. The phone updates its own queue immediately when commands are made from the phone; the TV validates each command against `sessionId` + `queueRevision`. TV-side queue UI changes are reported back with the same identifiers and mirrored by the phone. On reconnect, the phone re-sends its current queue and replaces TV-only changes made while disconnected.
+- **Online items (Song, Podcast, Video, Music Video, Live)** are sent as identity only (`id` + `type`, and `pid` when the queue ID is namespaced). The TV resolves every queue row through the shared Core repositories: it reuses fresh Room data and fetches through the existing API when data is missing or stale. The current item follows its normal play path; remaining rows are enriched asynchronously without triggering playback. No metadata or stream URL is copied from the phone for online media. If a lookup fails, the row remains visible with an ID fallback and the proper content placeholder.
 - Queues that contain phone-local files are handed off too; those rows still carry mapped stream URLs and are served to that TV only (token bound to the TV's IP).
 - Lyrics for online items come from the TV's own resolve path, not from the phone wire.
 - While connected, the phone can set the TV **system media volume** and mute (same Play on UI as DLNA).
 - When the phone disconnects, playback can resume on the phone from the TV's item and position.
 - Foreground service on the phone keeps the session alive with the screen off.
+- Each logical queue has a stable `sessionId` and monotonically increasing `queueRevision`. `qcmd` messages include the expected session and base revision; the TV rejects stale/cross-session commands. `now`, `order`, and `mode` reports are revision-scoped, so delayed reports cannot overwrite a newer phone queue. The shared protocol is version 2 and the mobile/TV apps must be upgraded together.
 
 ### Connection lifecycle and reconnect safety (controller implementation)
 
@@ -97,6 +98,9 @@ These are source-level implementation notes, not a claim that rapid reconnect ra
 | Start pairing with A, then start a newer attempt for B | A's pending pairing prompt/input wait is cancelled or ignored; only B can become active. | Not yet recorded |
 | Deliver a delayed callback or teardown from A after B is current | A cannot change B's UI/router state or close B's resources. | Not yet recorded |
 | Fail or cancel the replacement attempt, then retry A | No stale connected label/session remains; a fresh attempt can connect. | Not yet recorded |
+| Start a queue, edit it on mobile, then reconnect to the same TV after TV-only changes | The phone's current snapshot replaces the TV-only state; current item, order and modes match the phone. | Not yet recorded |
+| Send a delayed command/report from an older queue revision or session | TV rejects the command and mobile ignores the stale report. | Not yet recorded |
+| Hand off a playlist whose other rows were never opened on either app | TV resolves every row's title, artists and artwork from Room/API without changing current playback. | Not yet recorded |
 
 
 ### Limitations
@@ -108,7 +112,7 @@ These are source-level implementation notes, not a claim that rapid reconnect ra
 - VPN on the phone may break discovery (not handled). Newer Android versions may need a local-network permission (not implemented).
 
 ### Code
-Phone: `android/app-mobile/.../remote/` (`TvLink.kt`, `TvDiscovery.kt`, `LocalMediaServer.kt`) and `.../cast/RemotePicker.kt`. TV: `android/app-tv/.../remote/` (`TvRemoteReceiver.kt`, `TvRemoteKeepAliveService.kt`, `TvRemoteBootReceiver.kt`). Shared: `android/core/.../remote/` (`RemoteProtocol`, `QueueCodec`) and `.../player/RemotePlayback.kt`.
+Phone: `android/app-mobile/.../remote/` (`TvLink.kt`, `TvDiscovery.kt`, `LocalMediaServer.kt`) and `.../cast/RemotePicker.kt`. TV: `android/app-tv/.../remote/` (`TvRemoteReceiver.kt`, `TvRemoteKeepAliveService.kt`, `TvRemoteBootReceiver.kt`). Shared: `android/core/.../remote/` (`RemoteProtocol`, `QueueCodec`), `.../ui/playback/PlaybackSession.kt` (`sessionId`, `queueRevision`), `.../ui/playback/PlaybackManager.kt` (queue authority and metadata resolution), and `.../player/RemotePlayback.kt`.
 
 ### Tested devices (Hamrahang TV)
 
