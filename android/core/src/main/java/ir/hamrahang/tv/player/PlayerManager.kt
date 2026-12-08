@@ -567,6 +567,8 @@ object PlayerManager {
     }
 
     /** Forwards a queue edit to the remote device; false when the phone owns the queue. */
+    fun isQueueHandedOff(): Boolean = queueHandedOff
+
     fun sendQueueCommand(command: QueueCommand): Boolean {
         val bridge = remote
         if (!queueHandedOff || bridge == null || !bridge.isConnected) return false
