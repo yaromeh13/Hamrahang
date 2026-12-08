@@ -337,8 +337,11 @@ object TvLink : RemoteTarget {
         try {
             while (!sess.closed) {
                 val message = RemoteProtocol.read(sess.reader) ?: break
+                val queueReadyAtRead = sess.handedOff
                 main.post {
-                    if (session === sess && sess.ready && !sess.closed) handleEvent(sess, message)
+                    if (session === sess && sess.ready && !sess.closed) {
+                        handleEvent(sess, message, queueReadyAtRead)
+                    }
                 }
             }
         } catch (e: Exception) {
@@ -348,8 +351,21 @@ object TvLink : RemoteTarget {
         }
     }
 
-    private fun handleEvent(sess: Session, message: JSONObject) {
+    private fun handleEvent(sess: Session, message: JSONObject, queueReadyAtRead: Boolean) {
         when (message.optString("t")) {
+            RemoteProtocol.T_QUEUE_READY -> {
+                val sessionId = message.optString("sid")
+                val revision = message.optLong("rev", -1L)
+                val current = PlaybackManager.session.value
+                if (sess.pendingQueueSessionId == sessionId &&
+                    sess.pendingQueueRevision == revision &&
+                    current?.sessionId == sessionId
+                ) {
+                    sess.handedOff = true
+                    sess.pendingQueueSessionId = null
+                    sess.pendingQueueRevision = -1L
+                }
+            }
             RemoteProtocol.T_STATE -> when (message.optString("s")) {
                 "PLAYING" -> {
                     sess.lastPlaying = true
@@ -369,14 +385,14 @@ object TvLink : RemoteTarget {
             RemoteProtocol.T_ERROR -> PlayerManager.onRemoteError()
             RemoteProtocol.T_SKIP ->
                 if (message.optInt("dir", 1) >= 0) PlaybackManager.next() else PlaybackManager.previous()
-            RemoteProtocol.T_NOW -> if (sess.handedOff) {
+            RemoteProtocol.T_NOW -> if (sess.handedOff && queueReadyAtRead) {
                 PlaybackManager.syncRemoteIndex(
                     message.optString("sid"),
                     message.optLong("rev", -1L),
                     message.optString("key")
                 )
             }
-            RemoteProtocol.T_ORDER -> if (sess.handedOff) {
+            RemoteProtocol.T_ORDER -> if (sess.handedOff && queueReadyAtRead) {
                 val array = message.optJSONArray("keys")
                 if (array != null) {
                     PlaybackManager.applyRemoteOrder(
@@ -386,7 +402,7 @@ object TvLink : RemoteTarget {
                     )
                 }
             }
-            RemoteProtocol.T_MODE -> if (sess.handedOff) {
+            RemoteProtocol.T_MODE -> if (sess.handedOff && queueReadyAtRead) {
                 PlaybackManager.applyRemoteMode(
                     message.optString("sid"),
                     message.optLong("rev", -1L),
@@ -490,6 +506,8 @@ object TvLink : RemoteTarget {
         val s = session ?: return
         if (!s.ready || s.closed) return
         s.handedOff = false
+        s.pendingQueueSessionId = null
+        s.pendingQueueRevision = -1L
         val info = PlayerState.playbackInfo.value
         val lyrics = info.lyrics?.takeIf { it.isNotBlank() }
             ?: info.lyricsEntries.firstOrNull { !it.body.isNullOrBlank() }?.body
@@ -512,7 +530,9 @@ object TvLink : RemoteTarget {
         val s = this.session ?: return false
         if (!s.ready || s.closed) return false
         val ui = PlayerState.uiState.value
-        s.handedOff = true
+        s.handedOff = false
+        s.pendingQueueSessionId = session.sessionId
+        s.pendingQueueRevision = session.queueRevision
         send(
             s,
             QueueCodec.encode(session, startMs, autoPlay, ui.shuffle, ui.repeatMode) { url ->
@@ -524,8 +544,10 @@ object TvLink : RemoteTarget {
 
     override fun sendQueueCommand(command: QueueCommand) {
         val s = session ?: return
-        if (!s.ready || s.closed || !s.handedOff) return
+        if (!s.ready || s.closed) return
         val current = PlaybackManager.session.value ?: return
+        val queuePending = s.pendingQueueSessionId == current.sessionId
+        if (!s.handedOff && !queuePending) return
         val message = RemoteProtocol.msg(RemoteProtocol.T_QCMD) {
             put("sid", current.sessionId)
             put("rev", current.queueRevision)
@@ -680,6 +702,8 @@ object TvLink : RemoteTarget {
         @Volatile var ready: Boolean = false
         @Volatile var closed: Boolean = false
         @Volatile var handedOff: Boolean = false
+        @Volatile var pendingQueueSessionId: String? = null
+        @Volatile var pendingQueueRevision: Long = -1L
         @Volatile var silentEnd: Boolean = false
         @Volatile var userDisconnect: Boolean = false
         var tvName: String = ""
@@ -696,6 +720,9 @@ object TvLink : RemoteTarget {
             if (closed) return
             closed = true
             ready = false
+            handedOff = false
+            pendingQueueSessionId = null
+            pendingQueueRevision = -1L
             runCatching { sender.shutdownNow() }
             runCatching { writer.close() }
             runCatching { reader.close() }
