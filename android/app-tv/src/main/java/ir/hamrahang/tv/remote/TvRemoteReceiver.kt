@@ -329,7 +329,15 @@ object TvRemoteReceiver {
         val current = PlaybackManager.session.value ?: return
         if (message.optString("sid") != current.sessionId ||
             message.optLong("rev", -1L) != current.queueRevision
-        ) return
+        ) {
+            activeConnection?.sendNow(RemoteProtocol.msg(RemoteProtocol.T_QUEUE_CONFLICT) {
+                put("sid", message.optString("sid"))
+                put("rev", message.optLong("rev", -1L))
+                put("tvSid", current.sessionId)
+                put("tvRev", current.queueRevision)
+            })
+            return
+        }
         when (message.optString("c")) {
             "next" -> PlaybackManager.next()
             "prev" -> PlaybackManager.previous()
