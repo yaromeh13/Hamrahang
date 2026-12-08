@@ -579,6 +579,7 @@ object PlayerManager {
     /** The remote session ended: continue the current item locally from where the remote was. */
     fun onRemoteSessionEnded(positionMs: Long, wasPlaying: Boolean) {
         if (!routedRemote) return
+        queueHandedOff = false
         currentAutoPlay = wasPlaying
         playCurrentUrl(startPositionMs = positionMs, autoplay = wasPlaying)
     }
