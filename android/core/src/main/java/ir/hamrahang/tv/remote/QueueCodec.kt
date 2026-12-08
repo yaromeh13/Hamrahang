@@ -11,8 +11,17 @@ import ir.hamrahang.tv.player.PlayerMedia
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Converts a playback queue to and from the compact JSON sent to the TV. */
+/**
+ * Converts a playback queue to and from the compact JSON sent to the TV.
+ *
+ * Online catalog and Live items are identity-only (`id` + `type` [+ `pid`]).
+ * The TV resolves title, artwork, lyrics and stream URLs through the same core
+ * repositories as local playback. Phone-local files (`device:…` or non-http
+ * sources) still carry a mapped `live` block so the TV can fetch them from the phone.
+ */
 object QueueCodec {
+
+    private const val DEVICE_ID_PREFIX = "device:"
 
     class Decoded(
         val session: PlaybackSession,
@@ -55,32 +64,39 @@ object QueueCodec {
             if (urlMapper == null || url.startsWith("http://", true) || url.startsWith("https://", true)) return url
             return urlMapper(url).orEmpty()
         }
+
         put("id", item.id)
-        put("title", item.title)
-        put("art", reach(item.artwork as? String))
         put("type", item.contentType.value)
-        item.publicId?.let { put("pid", it) }
-        item.playCount?.let { put("plays", it) }
-        put("artists", JSONArray().also { array ->
-            item.artists.forEach { artist ->
-                array.put(JSONObject().put("id", artist.id).put("name", artist.name.orEmpty()))
-            }
-        })
-        item.liveMedia?.let { live ->
-            put("live", JSONObject().apply {
-                put("id", live.id.orEmpty())
-                put("title", live.title.orEmpty())
-                put("artist", live.artist)
-                put("art", reach(live.artwork))
-                put("media", live.type.name)
-                put("sources", JSONArray().also { array ->
-                    live.sources.forEach { source ->
-                        val url = reach(source.url)
-                        if (url.isNotEmpty()) array.put(JSONObject().put("url", url).put("mime", source.mime.orEmpty()))
-                    }
+
+        if (isPhoneLocal(item)) {
+            // Offline phone file: TV cannot resolve from the server; send stream URLs only.
+            put("title", item.title)
+            val art = reach(item.artwork as? String)
+            if (art.isNotEmpty()) put("art", art)
+            item.liveMedia?.let { live ->
+                put("live", JSONObject().apply {
+                    put("id", live.id.orEmpty())
+                    put("title", live.title.orEmpty())
+                    put("artist", live.artist.orEmpty())
+                    put("art", reach(live.artwork))
+                    put("media", live.type.name)
+                    put("sources", JSONArray().also { array ->
+                        live.sources.forEach { source ->
+                            val url = reach(source.url)
+                            if (url.isNotEmpty()) {
+                                array.put(JSONObject().put("url", url).put("mime", source.mime.orEmpty()))
+                            }
+                        }
+                    })
                 })
-            })
+            }
+            return@apply
         }
+
+        // Online catalog / Live: identity only. TV loads the rest from API/DB.
+        val pid = item.publicId?.takeIf { it.isNotBlank() }
+            ?: item.id.removePrefix("live_").takeIf { item.contentType == ContentType.LIVE && it != item.id }
+        pid?.let { put("pid", it) }
     }
 
     fun decodeItem(json: JSONObject): PlaybackItem {
@@ -141,5 +157,17 @@ object QueueCodec {
             shuffle = json.optBoolean("shuffle"),
             repeatMode = json.optInt("repeat")
         )
+    }
+
+    /** Phone-local files need mapped stream URLs; everything else is resolved on the TV. */
+    private fun isPhoneLocal(item: PlaybackItem): Boolean {
+        if (item.id.startsWith(DEVICE_ID_PREFIX)) return true
+        val sources = item.liveMedia?.sources.orEmpty()
+        if (sources.isEmpty()) return false
+        return sources.any { source ->
+            val url = source.url
+            url.startsWith("content:", ignoreCase = true) ||
+                url.startsWith("file:", ignoreCase = true)
+        }
     }
 }

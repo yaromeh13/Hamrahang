@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import androidx.media3.common.Player
 import ir.hamrahang.tv.data.album.AlbumRepository
+import ir.hamrahang.tv.data.live.LiveRepository
 import ir.hamrahang.tv.data.local.ContentType
 import ir.hamrahang.tv.data.local.DatabaseProvider
 import ir.hamrahang.tv.data.local.playback.PlaybackHistoryRepository
@@ -41,6 +42,7 @@ object PlaybackManager {
     private val musicVideoRepository = MusicVideoRepository()
     private val podcastRepository = PodcastRepository()
     private val albumRepository = AlbumRepository()
+    private val liveRepository = LiveRepository()
 
     private val playbackHistoryRepository =
         PlaybackHistoryRepository(
@@ -521,15 +523,37 @@ object PlaybackManager {
         val context = appContext ?: return
         val item = _currentItem.value ?: return
         val autoPlay = _session.value?.autoPlay ?: true
-        val mediaType = item.liveMedia?.type ?: when (item.contentType) {
+
+        // Ready-made streams (phone-local files, or Live already carrying sources).
+        if (item.liveMedia != null) {
+            val media = item.liveMedia
+            val currentMedia = PlayerManager.getCurrentMedia()
+            if (
+                currentMedia?.id == (media.id ?: item.id) &&
+                currentMedia.type == media.type &&
+                currentContentType == item.contentType
+            ) return
+            playLive(context, item, autoPlay)
+            return
+        }
+
+        // Live identity-only (remote queue handoff): resolve from API/DB like other types.
+        if (item.contentType == ContentType.LIVE) {
+            val currentMedia = PlayerManager.getCurrentMedia()
+            if (currentMedia?.id == item.id && currentContentType == ContentType.LIVE) return
+            playLiveStation(context, item, autoPlay)
+            return
+        }
+
+        val mediaType = when (item.contentType) {
             ContentType.SONG, ContentType.PODCAST -> MediaType.AUDIO
             ContentType.VIDEO, ContentType.MUSICVIDEO -> MediaType.VIDEO
             else -> return
         }
 
-        // Avoid restarting the station when the same queue item remains selected.
+        // Avoid restarting when the same queue item remains selected.
         val currentMedia = PlayerManager.getCurrentMedia()
-        val targetMediaId = item.liveMedia?.id ?: item.id
+        val targetMediaId = item.id
         if (
             currentMedia?.id == targetMediaId &&
             currentMedia.type == mediaType &&
@@ -537,7 +561,6 @@ object PlaybackManager {
         ) return
 
         when {
-            item.liveMedia != null -> playLive(context, item, autoPlay)
             mediaType == MediaType.AUDIO && item.contentType == ContentType.PODCAST ->
                 playPodcast(context, item)
             mediaType == MediaType.AUDIO -> playSong(context, item)
@@ -545,7 +568,7 @@ object PlaybackManager {
         }
     }
 
-    /** Plays a Live station selected from the active Owner queue. */
+    /** Plays a Live station selected from the active Owner queue (sources already on the item). */
     private fun playLive(context: Context, item: PlaybackItem, autoPlay: Boolean) {
         val media = item.liveMedia ?: return
         val playableSources = media.sources.mapNotNull { source ->
@@ -585,6 +608,47 @@ object PlaybackManager {
         PlaybackArtwork.show(artwork)
         currentContentType = item.contentType
         PlayerManager.play(context, media.copy(sources = playableSources), autoPlay = autoPlay)
+    }
+
+    /**
+     * Resolves a Live channel by id from the shared Live repository (same path as catalog items)
+     * and plays it. Used when the remote queue sends identity-only Live rows.
+     */
+    private suspend fun playLiveStation(context: Context, item: PlaybackItem, autoPlay: Boolean) {
+        val apiId = item.publicId?.takeIf { it.isNotBlank() }
+            ?: item.id.removePrefix("live_").takeIf { it.isNotBlank() && it != item.id }
+            ?: item.id
+        val candidates = linkedSetOf(apiId, item.id).filter { it.isNotBlank() }
+        val resolved = liveRepository.resolveByIds(candidates).firstOrNull()
+            ?: liveRepository.getByIds(candidates).firstOrNull()
+            ?: return
+        if (resolved.sources.isEmpty()) return
+
+        val mediaType = if (resolved.isVideo) MediaType.VIDEO else MediaType.AUDIO
+        val queueId = item.id.ifBlank { "live_${resolved.id}" }
+        val title = resolved.displayTitle()
+        val artwork = resolved.thumb.takeIf { it.isNotBlank() }
+        val media = PlayerMedia(
+            id = queueId,
+            title = title,
+            artist = resolved.owner?.name,
+            artwork = artwork,
+            sources = resolved.sources,
+            type = mediaType,
+            contentType = ContentType.LIVE
+        )
+        playLive(
+            context,
+            item.copy(
+                id = queueId,
+                title = title,
+                artwork = artwork,
+                contentType = ContentType.LIVE,
+                liveMedia = media,
+                publicId = resolved.id
+            ),
+            autoPlay
+        )
     }
 
     // PLAY SONG

@@ -11,7 +11,12 @@ data class PlaybackItem(
     val artists: List<Artist>,
     val contentType: ContentType = ContentType.SONG,
     val playCount: Long? = null,
-    /** Non-null only for a Live station; keeps its stream data inside the queue item. */
+    /**
+     * Ready-made stream payload when the item must not be resolved from the server:
+     * phone-local files, or a Live row that already carries sources in-memory.
+     * Online catalog and identity-only Live remote-queue rows leave this null so the
+     * TV resolves title, artwork, lyrics and sources through the same repositories.
+     */
     val liveMedia: PlayerMedia? = null,
     /** Public API ID used for account actions; queue IDs may remain namespaced. */
     val publicId: String? = null
