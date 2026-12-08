@@ -217,6 +217,7 @@ object PlaybackManager {
             _session.value = null
             _currentItem.value = null
             currentContentType = null
+            PlayerManager.stop()
             return
         }
         if (items.size != keys.size) return
