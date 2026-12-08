@@ -36,7 +36,7 @@ object PlayerManager {
     /** True while the current item plays on the remote device instead of the local ExoPlayer. */
     private var routedRemote = false
 
-    /** True while the remote device owns the whole queue; the phone then only mirrors it. */
+    /** True while a full queue snapshot is executing remotely; the phone remains its logical owner. */
     var queueHandedOff = false
         private set
     private var lastRemoteState = PlaybackState.PLAYING
@@ -566,7 +566,7 @@ object PlayerManager {
             bridge.handOffQueue(session, 0L, session.autoPlay)
     }
 
-    /** Forwards a queue edit to the remote device; false when the phone owns the queue. */
+    /** Forwards a queue command while the phone-owned queue is executing on a remote target. */
     fun isQueueHandedOff(): Boolean = queueHandedOff
 
     fun sendQueueCommand(command: QueueCommand): Boolean {
