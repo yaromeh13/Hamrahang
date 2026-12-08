@@ -1201,7 +1201,7 @@ The Android TV app can be a playback target for the Hamrahang mobile app. The co
 - **Volume and mute:** authenticated commands `volume` (0–100) and `mute` adjust the TV **system media stream** (`AudioManager` / `STREAM_MUSIC`). After auth the TV sends `volume_state`; after each change it sends `volume_state` again so the phone UI can mirror.
 - **Single item:** when the phone cannot hand off the queue, it sends one item at a time. The TV plays without a queue; end of item, skip, and source failure go to the phone (`PlayerManager.receiverEvents`), and the TV's next/previous buttons are forwarded to the phone.
 - A single-item load after a handoff clears the TV's own session first so the two modes never mix.
-- When the phone disconnects, the TV stops what the phone started and returns to normal behavior (`receiverEvents` cleared).
+- When the phone disconnects, the receiver clears controller-only hooks (`receiverEvents`). The handed-off TV queue remains available locally: online streams may continue on the TV, while phone-local streams stop when the phone's LAN file server becomes unavailable. TV-side queue changes made while disconnected remain temporary; after reconnect, the phone re-sends its authoritative queue snapshot and replaces them.
 - Account-bound features on the TV (favorites, likes) use the TV app's own sign-in; the phone does not transfer authentication.
 
 ### 8.2 Security and platform notes
@@ -1236,7 +1236,7 @@ The Android TV app can be a playback target for the Hamrahang mobile app. The co
 3. A queue with phone-local items plays on the TV with the TV queue list, More menu, shuffle and repeat working; in single-item mode the TV's next/previous buttons move the phone's queue.
 4. While connected, the phone can change system media volume and mute on the TV; the phone UI reflects `volume_state`.
 5. After reboot, keep-alive starts without opening the app UI; the phone can discover the TV once the network is up (Force stop may still require one open on some devices).
-6. When the phone disconnects, the TV stops the remote session and returns to normal local behavior.
+6. When the phone disconnects, the TV clears controller hooks; online items may continue on TV, while phone-local streams stop when the phone server disappears. The queue remains available for a later phone snapshot to replace.
 7. A stale or cross-session `qcmd` is rejected; `now`, `order`, and `mode` reports always include the active `sessionId` and `queueRevision`.
 8. Reconnecting the phone replaces TV-only queue changes with the phone's current queue snapshot, including the correct current item, order, shuffle and repeat state.
 9. Every identity-only online queue row resolves title, artists and artwork from Room/API without requiring a prior visit to that item; a failed metadata lookup preserves the row and its placeholder.
