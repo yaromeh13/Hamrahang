@@ -302,6 +302,7 @@ object TvRemoteReceiver {
         activeConnection?.sendNow(RemoteProtocol.msg(RemoteProtocol.T_QUEUE_READY) {
             put("sid", decoded.session.sessionId)
             put("rev", decoded.session.queueRevision)
+            put("handoff", message.optLong("handoff", -1L))
         })
         UiNavigator.openRemotePlayer(decoded.session.mediaType == MediaType.VIDEO)
         if (decoded.startMs > 1_000L) seekWhenReady(decoded.startMs)
