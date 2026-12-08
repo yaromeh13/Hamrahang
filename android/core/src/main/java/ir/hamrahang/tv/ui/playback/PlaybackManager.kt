@@ -653,16 +653,20 @@ object PlaybackManager {
         artists: List<ir.hamrahang.tv.domain.artist.Artist>
     ) {
         val current = _session.value ?: return
-        val index = current.items.indexOfFirst { queueKey(it) == queueKey(item) }
-        if (index < 0) return
-        val updated = current.items.toMutableList()
-        val old = updated[index]
-        updated[index] = old.copy(
-            title = title.ifBlank { old.title },
-            artwork = artwork ?: old.artwork,
-            artists = artists.ifEmpty { old.artists }
-        )
-        if (updated[index] != old) {
+        val key = queueKey(item)
+        var changed = false
+        val updated = current.items.map { old ->
+            if (queueKey(old) != key) {
+                old
+            } else {
+                old.copy(
+                    title = title.ifBlank { old.title },
+                    artwork = artwork ?: old.artwork,
+                    artists = artists.ifEmpty { old.artists }
+                ).also { if (it != old) changed = true }
+            }
+        }
+        if (changed) {
             _session.value = current.copy(items = updated)
         }
     }
