@@ -41,7 +41,9 @@ object QueueCodec {
         repeatMode: Int,
         urlMapper: ((String) -> String?)? = null
     ): JSONObject = JSONObject().apply {
-        put("sid", session.id)
+        put("sid", session.sessionId)
+        put("id", session.id)
+        put("rev", session.queueRevision)
         put("title", session.title)
         put("source", session.source.name)
         put("media", session.mediaType.name)
@@ -142,13 +144,15 @@ object QueueCodec {
         if (items.isEmpty()) return null
         val index = json.optInt("index").coerceIn(0, items.lastIndex)
         val session = PlaybackSession(
-            id = json.optString("sid").ifBlank { "remote" },
+            id = json.optString("id").ifBlank { "remote" },
             title = json.optString("title"),
             source = runCatching { PlaybackSource.valueOf(json.optString("source")) }.getOrDefault(PlaybackSource.HOME),
             items = items,
             currentIndex = index,
             mediaType = runCatching { MediaType.valueOf(json.optString("media")) }.getOrDefault(MediaType.AUDIO),
-            autoPlay = json.optBoolean("auto", true)
+            autoPlay = json.optBoolean("auto", true),
+            sessionId = json.optString("sid").ifBlank { java.util.UUID.randomUUID().toString() },
+            queueRevision = json.optLong("rev", 0L).coerceAtLeast(0L)
         )
         return Decoded(
             session = session,
