@@ -1019,6 +1019,23 @@ This section records the remote-playback capability of the mobile app. It is the
 - Transport: one TCP connection per controller, one JSON object per line (UTF-8). The shared protocol and crypto live in `core` (`remote/RemoteProtocol.kt`, `RemoteCrypto.kt`); the controller and the receiver must always use the same file.
 - Pairing happens once per TV: the TV shows a 6-digit code (valid 2 minutes, 3 wrong attempts), the phone proves knowledge of the code with an HMAC and receives a 32-byte secret, stored in `SharedPreferences` (`tv_link`). Later sessions authenticate with an HMAC challenge-response using that secret and need no code. A TV that no longer knows the phone makes the phone pair again.
 - Security limits to keep in mind: the link is plain TCP on the local network (no TLS). The pairing secret is protected by a mask derived from the on-screen code, so it is exposed to an attacker who can capture the pairing exchange. Do not describe the link as encrypted in store listings or privacy text.
+
+
+#### Future security hardening — deferred, not in the current implementation scope
+
+This is a recorded future-upgrade item only. **It is not part of the current implementation plan or an instruction to change the existing protocol now.** Developers working on unrelated features must leave the current pairing and transport implementation unchanged unless this item is explicitly approved and scheduled.
+
+The current pairing exchange derives a mask from the six-digit TV code and transfers the 32-byte pairing secret by XOR with that mask. Because the code has only one million possible values, a party that records the initial pairing traffic may be able to test code candidates offline. The link also uses plain TCP without TLS. HMAC challenge-response on later sessions authenticates a paired phone, but does not make the transport encrypted and does not remove the offline-guessing risk in the initial pairing exchange. Do not describe the current link as encrypted or resistant to an active network eavesdropper.
+
+When this upgrade is deliberately taken into scope, design and implement it as a coordinated, versioned change on both the mobile controller and TV receiver. The future work should cover:
+
+1. TLS for the phone-to-TV TCP connection, with a practical certificate identity and trust/bootstrap strategy for a local network without a central server.
+2. Replacement of the six-digit-code masking exchange with a reviewed, standard PAKE or equivalent authenticated key-establishment protocol designed to resist offline dictionary attacks; do not invent a custom cryptographic handshake.
+3. Protection of the stored per-device pairing secret using Android Keystore-backed key material on each Android side, with a migration or re-pairing plan for existing stored secrets.
+4. A user-accessible way to revoke one specific trusted device on both sides, rather than only clearing all pairings.
+5. Receiver-side pairing-attempt limits and lockout/backoff that remain enforced by the TV, not only by the phone UI.
+
+Until this work is explicitly scheduled, the existing plain-TCP and pairing behavior remains the current supported implementation. Do not start a partial one-sided TLS or protocol change: both apps and the shared protocol must be upgraded together, with compatibility and recovery behavior documented and tested.
 - TV-side availability: the TV app must be installed. After the user opens it once, or after device boot / app update, `TvRemoteKeepAliveService` keeps discovery alive in the background (notification). Boot must not launch the TV Activity. See TV policy §8 and `CAST_AND_REMOTE_PLAYBACK.md`.
 - Playback modes:
   1. **Queue handoff** (default): the phone sends the whole queue (`queue_load`) with the current index, position, shuffle and repeat mode. **Online items (Song, Podcast, Video, Music Video, Live) are identity only** (`id` + `type`, and `pid` when the queue id is namespaced). The TV loads the session into its own `PlaybackManager` and resolves title, artwork, lyrics and stream URLs through the same core repositories/API as a normal local play — including Live via `LiveRepository` when `liveMedia` is absent. The TV manages the queue (More menu, shuffle, repeat, removal, reordering). The phone mirrors state and forwards edits (`qcmd`: next, previous, shuffle, repeat, jump, remove, reorder, add). The TV reports `now`, `order`, and `mode` so the phone follows changes.
