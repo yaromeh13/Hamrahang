@@ -18,9 +18,11 @@ import ir.hamrahang.tv.MainActivity
 import ir.hamrahang.tv.R
 
 /**
- * Keeps the TV process (and [TvRemoteReceiver] NSD + TCP listener) alive after the user has
- * opened the app once, so a phone on the same LAN can discover and connect without the UI
- * staying in the foreground. Shows a low-priority ongoing notification.
+ * Keeps the TV process (and [TvRemoteReceiver] NSD + TCP listener) alive so a phone on the
+ * same LAN can discover and connect without the TV UI staying in the foreground.
+ * Started from [ir.hamrahang.tv.App] after the user opens the app, from [TvRemoteBootReceiver]
+ * after device boot / app update (service only — no Activity), or when the system restarts a
+ * sticky service. Shows a low-priority ongoing notification only; it never brings the app UI up.
  */
 class TvRemoteKeepAliveService : Service() {
 

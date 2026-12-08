@@ -11,6 +11,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <!-- TV compatibility -->
     <uses-feature
@@ -68,11 +69,24 @@
             android:noHistory="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
-        <!-- Keeps NSD + TCP phone receiver alive after the TV app has been opened once. -->
+        <!-- Keeps NSD + TCP phone receiver alive in the background (no UI by itself). -->
         <service
             android:name=".remote.TvRemoteKeepAliveService"
             android:exported="false"
             android:foregroundServiceType="connectedDevice" />
+
+        <!-- After boot or app update: start keep-alive only — never launches an Activity. -->
+        <receiver
+            android:name=".remote.TvRemoteBootReceiver"
+            android:exported="true"
+            android:enabled="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
     </application>
 

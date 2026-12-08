@@ -75,7 +75,7 @@ The Android TV app advertises itself on the local network (NSD `_hamrahang-tv._t
 - Foreground service on the phone keeps the session alive with the screen off.
 
 ### Limitations
-- The TV app must have been opened at least once so the receiver can start; [TvRemoteKeepAliveService] then keeps discovery alive in the background (notification). There is still no remote launch from a fully stopped app.
+- After boot or an app update, [TvRemoteBootReceiver] starts [TvRemoteKeepAliveService] only (no Activity, launcher stays visible). The same service also starts when the user opens the app. Discovery stays in the background with a low-priority notification. Force-stop by the user may still require opening the app once on some devices.
 - Phone-local items stop on the TV if the phone disconnects or leaves the network.
 - Items with a phone-local id (`device:...`) are not known to the server; account actions on them (like, favorite) are not meaningful.
 - One active target; no simultaneous playback on several TVs.
