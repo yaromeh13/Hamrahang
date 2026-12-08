@@ -113,29 +113,39 @@ object RemotePicker {
                     dialog.dismiss()
                     RemotePlaybackRouter.disconnectActive()
                 })
-                if (RemotePlaybackRouter.isActive(DlnaLink) && DlnaLink.supportsVolume) {
+                val volumeTarget = when {
+                    RemotePlaybackRouter.isActive(DlnaLink) && DlnaLink.supportsVolume -> DlnaVolume
+                    RemotePlaybackRouter.isActive(TvLink) && TvLink.supportsVolume -> HamrahangTvVolume
+                    else -> null
+                }
+                if (volumeTarget != null) {
                     list.addView(hint(activity.getString(R.string.remote_volume)))
                     list.addView(android.widget.SeekBar(activity).apply {
                         max = 100
-                        progress = DlnaLink.volume ?: 30
+                        progress = volumeTarget.volume ?: 30
                         setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
                             override fun onProgressChanged(bar: android.widget.SeekBar?, value: Int, fromUser: Boolean) {
-                                if (fromUser) DlnaLink.setVolume(value)
+                                if (fromUser) volumeTarget.setVolume(value)
                             }
                             override fun onStartTrackingTouch(bar: android.widget.SeekBar?) = Unit
                             override fun onStopTrackingTouch(bar: android.widget.SeekBar?) = Unit
                         })
                     })
                 }
-                if (RemotePlaybackRouter.isActive(DlnaLink) && DlnaLink.supportsMute) {
-                    val isMuted = DlnaLink.muted == true
+                val muteTarget = when {
+                    RemotePlaybackRouter.isActive(DlnaLink) && DlnaLink.supportsMute -> DlnaVolume
+                    RemotePlaybackRouter.isActive(TvLink) && TvLink.supportsMute -> HamrahangTvVolume
+                    else -> null
+                }
+                if (muteTarget != null) {
+                    val isMuted = muteTarget.muted == true
                     list.addView(row(
                         activity.getString(
                             if (isMuted) R.string.remote_unmute else R.string.remote_mute
                         ),
                         null
                     ) {
-                        DlnaLink.setMuted(!isMuted)
+                        muteTarget.setMuted(!isMuted)
                         render()
                     })
                 }
@@ -230,6 +240,27 @@ object RemotePicker {
     }
 
     private const val TV_EMPTY_HINT_AFTER_MS = 3_500L
+
+    private interface VolumeControls {
+        val volume: Int?
+        val muted: Boolean?
+        fun setVolume(level: Int)
+        fun setMuted(mute: Boolean)
+    }
+
+    private object DlnaVolume : VolumeControls {
+        override val volume: Int? get() = DlnaLink.volume
+        override val muted: Boolean? get() = DlnaLink.muted
+        override fun setVolume(level: Int) = DlnaLink.setVolume(level)
+        override fun setMuted(mute: Boolean) = DlnaLink.setMuted(mute)
+    }
+
+    private object HamrahangTvVolume : VolumeControls {
+        override val volume: Int? get() = TvLink.volume
+        override val muted: Boolean? get() = TvLink.muted
+        override fun setVolume(level: Int) = TvLink.setVolume(level)
+        override fun setMuted(mute: Boolean) = TvLink.setMuted(mute)
+    }
 
     private fun connectDlna(activity: FragmentActivity, tv: DlnaDevice) {
         Toast.makeText(activity, activity.getString(R.string.remote_connecting, tv.name), Toast.LENGTH_SHORT).show()

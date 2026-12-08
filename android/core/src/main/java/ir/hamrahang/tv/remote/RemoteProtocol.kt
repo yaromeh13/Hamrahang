@@ -18,8 +18,10 @@ import javax.crypto.spec.SecretKeySpec
  *            C: pair_confirm{proof}       S: pair_ok{secret} | pair_failed{}
  * Commands:  load, lyrics, play, pause, seek, stop, bye     (controller -> TV)
  *            queue_load, qcmd                              (queue handed to the TV)
+ *            volume{v 0-100}, mute{on}                     (controller -> TV system media volume)
  * Events:    state, progress, finished, error, skip, bye   (TV -> controller)
  *            now, order, mode                              (queue owned by the TV)
+ *            volume_state{v,muted}                         (TV -> controller)
  */
 object RemoteProtocol {
     const val SERVICE_TYPE = "_hamrahang-tv._tcp."
@@ -58,6 +60,9 @@ object RemoteProtocol {
     const val T_NOW = "now"                 // TV -> controller: current queue item changed
     const val T_ORDER = "order"             // TV -> controller: queue order/contents changed
     const val T_MODE = "mode"               // TV -> controller: shuffle/repeat changed
+    const val T_VOLUME = "volume"           // controller -> TV: set system media volume 0-100
+    const val T_MUTE = "mute"               // controller -> TV: set system media mute
+    const val T_VOLUME_STATE = "volume_state" // TV -> controller: current volume + mute
 
     fun send(writer: BufferedWriter, message: JSONObject) {
         synchronized(writer) {

@@ -2,6 +2,7 @@ package ir.hamrahang.tv.remote
 
 import androidx.appcompat.app.AlertDialog
 import android.content.Context
+import android.media.AudioManager
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.os.Build
@@ -9,6 +10,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.util.Log
+import kotlin.math.roundToInt
 import ir.hamrahang.tv.R
 import ir.hamrahang.tv.data.MediaSource
 import ir.hamrahang.tv.player.MediaType
@@ -200,8 +202,68 @@ object TvRemoteReceiver {
                 val body = message.optString("body").takeIf { it.isNotBlank() } ?: return
                 PlayerState.updatePlaybackInfo { copy(lyrics = body) }
             }
+            RemoteProtocol.T_VOLUME -> {
+                setSystemMediaVolume(message.optInt("v", -1))
+                activeConnection?.sendNow(volumeStateMessage())
+            }
+            RemoteProtocol.T_MUTE -> {
+                setSystemMediaMuted(message.optBoolean("on"))
+                activeConnection?.sendNow(volumeStateMessage())
+            }
         }
     }
+
+    private fun audioManager(): AudioManager? =
+        app.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+
+    /** System media volume as 0–100 for the phone UI. */
+    private fun readSystemMediaVolumePercent(): Int {
+        val am = audioManager() ?: return 0
+        val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+        val cur = am.getStreamVolume(AudioManager.STREAM_MUSIC).coerceIn(0, max)
+        return ((cur * 100f) / max).roundToInt().coerceIn(0, 100)
+    }
+
+    private fun readSystemMediaMuted(): Boolean {
+        val am = audioManager() ?: return false
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            am.isStreamMute(AudioManager.STREAM_MUSIC)
+        } else {
+            am.getStreamVolume(AudioManager.STREAM_MUSIC) == 0
+        }
+    }
+
+    private fun setSystemMediaVolume(percent: Int) {
+        if (percent < 0) return
+        val am = audioManager() ?: return
+        val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+        val level = ((percent.coerceIn(0, 100) / 100f) * max).roundToInt().coerceIn(0, max)
+        am.setStreamVolume(AudioManager.STREAM_MUSIC, level, 0)
+        // Unmute when the user raises volume from the phone.
+        if (level > 0 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && am.isStreamMute(AudioManager.STREAM_MUSIC)) {
+            am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0)
+        }
+    }
+
+    private fun setSystemMediaMuted(mute: Boolean) {
+        val am = audioManager() ?: return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            am.adjustStreamVolume(
+                AudioManager.STREAM_MUSIC,
+                if (mute) AudioManager.ADJUST_MUTE else AudioManager.ADJUST_UNMUTE,
+                0
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            am.setStreamMute(AudioManager.STREAM_MUSIC, mute)
+        }
+    }
+
+    private fun volumeStateMessage(): JSONObject =
+        RemoteProtocol.msg(RemoteProtocol.T_VOLUME_STATE) {
+            put("v", readSystemMediaVolumePercent())
+            put("muted", readSystemMediaMuted())
+        }
 
     private fun load(message: JSONObject) {
         val url = message.optString("url")
@@ -372,6 +434,7 @@ object TvRemoteReceiver {
             activeConnection = this
             if (previous !== this) previous?.close()
             sendNow(RemoteProtocol.msg(RemoteProtocol.T_READY))
+            sendNow(volumeStateMessage())
             startReporting()
         }
 

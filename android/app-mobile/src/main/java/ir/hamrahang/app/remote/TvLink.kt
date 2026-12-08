@@ -65,6 +65,15 @@ object TvLink : RemoteTarget {
     private var lastPlaying = false
     private var codeQueue: LinkedBlockingQueue<String>? = null
 
+    /** Last known TV system media volume (0–100), or null before the first report. */
+    @Volatile var volume: Int? = null
+        private set
+    /** Last known TV system media mute state, or null before the first report. */
+    @Volatile var muted: Boolean? = null
+        private set
+    val supportsVolume: Boolean get() = ready
+    val supportsMute: Boolean get() = ready
+
     override val isConnected: Boolean get() = ready
 
     fun init(context: Context) {
@@ -171,6 +180,8 @@ object TvLink : RemoteTarget {
         ready = true
         lastPositionMs = 0L
         lastPlaying = false
+        volume = null
+        muted = null
         onReady()
         main.post {
             RemotePlaybackRouter.activate(this, tvName)
@@ -260,8 +271,28 @@ object TvLink : RemoteTarget {
                 PlayerState.setShuffle(message.optBoolean("shuffle"))
                 PlayerState.setRepeatMode(message.optInt("repeat"))
             }
+            RemoteProtocol.T_VOLUME_STATE -> {
+                volume = message.optInt("v").coerceIn(0, 100)
+                muted = message.optBoolean("muted")
+            }
             RemoteProtocol.T_BYE -> onLinkEnded()
         }
+    }
+
+    /** Sets the TV system media volume (0–100). */
+    fun setVolume(level: Int) {
+        if (!ready) return
+        val v = level.coerceIn(0, 100)
+        volume = v
+        if (v > 0) muted = false
+        send(RemoteProtocol.msg(RemoteProtocol.T_VOLUME) { put("v", v) })
+    }
+
+    /** Mutes or unmutes the TV system media stream. */
+    fun setMuted(mute: Boolean) {
+        if (!ready) return
+        muted = mute
+        send(RemoteProtocol.msg(RemoteProtocol.T_MUTE) { put("on", mute) })
     }
 
     /** The connection ended (TV closed it, network lost, or we disconnected). */
@@ -269,6 +300,8 @@ object TvLink : RemoteTarget {
         if (!ready) return
         ready = false
         handedOff = false
+        volume = null
+        muted = null
         lyricsJob?.cancel()
         closeSocket()
         val wasActive = RemotePlaybackRouter.isActive(this)

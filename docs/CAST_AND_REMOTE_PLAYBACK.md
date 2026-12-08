@@ -71,6 +71,7 @@ The Android TV app advertises itself on the local network (NSD `_hamrahang-tv._t
 - **Online items (Song, Podcast, Video, Music Video, Live)** are sent as identity only (`id` + `type`, and `pid` when the queue id is namespaced). The TV resolves title, artwork, lyrics and stream URLs through the same core repositories/API as a normal local play. No metadata or stream URL is copied from the phone for online media.
 - Queues that contain phone-local files are handed off too; those rows still carry mapped stream URLs and are served to that TV only (token bound to the TV's IP).
 - Lyrics for online items come from the TV's own resolve path, not from the phone wire.
+- While connected, the phone can set the TV **system media volume** and mute (same Play on UI as DLNA).
 - When the phone disconnects, playback can resume on the phone from the TV's item and position.
 - Foreground service on the phone keeps the session alive with the screen off.
 
