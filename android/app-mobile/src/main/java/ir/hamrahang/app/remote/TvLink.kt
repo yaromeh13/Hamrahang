@@ -30,14 +30,19 @@ import java.io.OutputStreamWriter
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.util.UUID
+import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Controller side of the Hamrahang TV protocol: connects to a TV app found by [TvDiscovery],
- * pairs once with an on-screen code, and then drives playback on the TV. Like Cast, the TV
- * streams the item URL itself; the phone only sends commands and receives state.
+ * pairs once with an on-screen code, and then drives playback on the TV.
+ *
+ * Each connection is a [Session] with its own socket, writer and sender. Only the current
+ * generation may close its own resources or touch [RemotePlaybackRouter], so a fast reconnect
+ * cannot tear down the new link or leave a stale "connected" label.
  */
 object TvLink : RemoteTarget {
     private const val TAG = "TvLink"
@@ -47,22 +52,12 @@ object TvLink : RemoteTarget {
     private val scope = CoroutineScope(Dispatchers.Main)
     private lateinit var app: Context
 
-    private var socket: Socket? = null
-    private var writer: BufferedWriter? = null
-    private var sender = Executors.newSingleThreadExecutor()
-    private var lyricsJob: Job? = null
+    private val lock = Any()
+    private val generation = AtomicLong(0)
 
-    @Volatile private var ready = false
-    /** True while the TV owns the whole queue (it plays and manages it by itself). */
-    @Volatile private var handedOff = false
-    /** Phone address as seen from the TV; used in URLs for phone-local files. */
-    @Volatile private var localHost: String? = null
-    /** The TV's address; only it may fetch phone-local files from the media server. */
-    @Volatile private var remoteHost: String? = null
-    @Volatile private var userDisconnect = false
-    private var tvName = ""
-    private var lastPositionMs = 0L
-    private var lastPlaying = false
+    /** Currently authenticated session, if any. */
+    @Volatile private var session: Session? = null
+    private var lyricsJob: Job? = null
     private var codeQueue: LinkedBlockingQueue<String>? = null
 
     /** Last known TV system media volume (0–100), or null before the first report. */
@@ -71,10 +66,11 @@ object TvLink : RemoteTarget {
     /** Last known TV system media mute state, or null before the first report. */
     @Volatile var muted: Boolean? = null
         private set
-    val supportsVolume: Boolean get() = ready
-    val supportsMute: Boolean get() = ready
+    val supportsVolume: Boolean get() = isConnected
+    val supportsMute: Boolean get() = isConnected
 
-    override val isConnected: Boolean get() = ready
+    override val isConnected: Boolean
+        get() = session?.let { it.ready && !it.closed } == true
 
     fun init(context: Context) {
         app = context.applicationContext
@@ -105,94 +101,170 @@ object TvLink : RemoteTarget {
     /**
      * Connects (and pairs when needed). [onNeedCode] runs on the main thread when the user must
      * type the code shown on the TV; answer with [submitCode] or [cancelPairing].
-     * [onDone] runs on the main thread with a failure reason when not connected.
+     * [onDone] runs on the main thread with null on success or a failure reason.
+     *
+     * A new [connect] supersedes any in-flight attempt and ends the previous session so that
+     * only one generation owns the socket and the router label.
      */
     fun connect(device: TvDevice, onNeedCode: (retry: Boolean) -> Unit, onDone: (error: String?) -> Unit) {
-        if (ready) endSessionSilently()
-        userDisconnect = false
+        val gen = synchronized(lock) {
+            endCurrentSessionLocked(silent = true, resumeLocal = false)
+            generation.incrementAndGet()
+        }
+        cancelPairingInput()
         Thread({
             var failure: String? = null
-            var reached = false
+            var reachedReady = false
             try {
-                failure = runSession(device, onNeedCode) {
-                    reached = true
+                failure = runSession(device, gen, onNeedCode) {
+                    reachedReady = true
                     main.post { onDone(null) }
                 }
             } catch (e: Exception) {
                 Log.w(TAG, "connection failed", e)
                 failure = failure ?: "connect"
             }
-            if (!reached) {
-                closeSocket()
-                val error = failure ?: "connect"
-                main.post { onDone(error) }
+            if (!reachedReady) {
+                // Drop this generation's partial resources if still current.
+                synchronized(lock) {
+                    val s = session
+                    if (s != null && s.generation == gen) {
+                        session = null
+                        s.closeResources()
+                    }
+                }
+                clearRouterIfIdle()
+                main.post { onDone(failure ?: "connect") }
             }
-        }, "tv-link").apply { isDaemon = true }.start()
+        }, "tv-link-$gen").apply { isDaemon = true }.start()
     }
 
-    fun submitCode(code: String) { codeQueue?.offer(code) }
+    fun submitCode(code: String) {
+        codeQueue?.offer(code)
+    }
 
-    fun cancelPairing() { codeQueue?.offer("") }
+    fun cancelPairing() {
+        codeQueue?.offer("")
+    }
 
-    /** Runs the whole session on the calling (background) thread; returns an error key or null. */
+    private fun cancelPairingInput() {
+        codeQueue?.offer("")
+        codeQueue = null
+    }
+
+    /**
+     * Opens a socket, authenticates, then blocks in the read loop until the session ends.
+     * Returns an error key if authentication never completed; null after a clean ready→readLoop cycle.
+     */
     private fun runSession(
         device: TvDevice,
+        gen: Long,
         onNeedCode: (Boolean) -> Unit,
         onReady: () -> Unit
     ): String? {
+        if (!isGenerationCurrent(gen)) return "connect"
+
         val sock = Socket()
-        sock.connect(InetSocketAddress(device.host, device.port), 5_000)
+        try {
+            sock.connect(InetSocketAddress(device.host, device.port), 5_000)
+        } catch (e: Exception) {
+            runCatching { sock.close() }
+            throw e
+        }
         sock.tcpNoDelay = true
         sock.soTimeout = 15_000
-        socket = sock
-        localHost = sock.localAddress?.hostAddress
-        remoteHost = sock.inetAddress?.hostAddress
+
         val reader = BufferedReader(InputStreamReader(sock.getInputStream(), Charsets.UTF_8))
         val out = BufferedWriter(OutputStreamWriter(sock.getOutputStream(), Charsets.UTF_8))
-        writer = out
-        sender = Executors.newSingleThreadExecutor()
-        val myId = phoneId()
+        val sender = Executors.newSingleThreadExecutor()
+        val local = sock.localAddress?.hostAddress
+        val remote = sock.inetAddress?.hostAddress
+        val sess = Session(
+            generation = gen,
+            socket = sock,
+            reader = reader,
+            writer = out,
+            sender = sender,
+            localHost = local,
+            remoteHost = remote
+        )
 
-        RemoteProtocol.send(out, RemoteProtocol.msg(RemoteProtocol.T_HELLO) {
-            put("id", myId); put("name", phoneName()); put("v", RemoteProtocol.PROTOCOL_VERSION)
-        })
-        val challenge = RemoteProtocol.read(reader) ?: return "connect"
-        if (challenge.optString("t") != RemoteProtocol.T_CHALLENGE) return "connect"
-        val tvId = challenge.optString("tvId").ifBlank { device.id }
-        tvName = challenge.optString("tvName").ifBlank { device.name }
-        val nonce = challenge.optString("nonce")
-
-        var secret = secretOf(tvId)
-        if (secret == null || !challenge.optBoolean("paired")) {
-            secret = pair(reader, out, tvId, myId, onNeedCode) ?: return "pair"
-        }
-        RemoteProtocol.send(out, RemoteProtocol.msg(RemoteProtocol.T_AUTH) {
-            put("mac", RemoteCrypto.sessionMac(secret, nonce, myId))
-        })
-        val answer = RemoteProtocol.read(reader) ?: return "connect"
-        if (answer.optString("t") != RemoteProtocol.T_READY) {
-            // Stored secret no longer valid (TV forgot us): pair again next time.
-            forget(tvId)
-            return "auth"
+        synchronized(lock) {
+            if (generation.get() != gen) {
+                sess.closeResources()
+                return "connect"
+            }
+            session = sess
         }
 
-        sock.soTimeout = 0
-        ready = true
-        lastPositionMs = 0L
-        lastPlaying = false
-        volume = null
-        muted = null
-        onReady()
-        main.post {
-            RemotePlaybackRouter.activate(this, tvName)
-            startLyricsForwarding()
-            PlayerManager.onRemoteSessionStarted()
+        try {
+            RemoteProtocol.send(out, RemoteProtocol.msg(RemoteProtocol.T_HELLO) {
+                put("id", phoneId()); put("name", phoneName()); put("v", RemoteProtocol.PROTOCOL_VERSION)
+            })
+            val challenge = RemoteProtocol.read(reader) ?: return failBeforeReady(sess, gen, "connect")
+            if (challenge.optString("t") != RemoteProtocol.T_CHALLENGE) {
+                return failBeforeReady(sess, gen, "connect")
+            }
+            val tvId = challenge.optString("tvId").ifBlank { device.id }
+            sess.tvName = challenge.optString("tvName").ifBlank { device.name }
+            val nonce = challenge.optString("nonce")
+
+            var secret = secretOf(tvId)
+            if (secret == null || !challenge.optBoolean("paired")) {
+                secret = pair(sess, reader, out, tvId, phoneId(), onNeedCode)
+                    ?: return failBeforeReady(sess, gen, "pair")
+            }
+            if (!isGenerationCurrent(gen) || session !== sess) {
+                return failBeforeReady(sess, gen, "connect")
+            }
+
+            RemoteProtocol.send(out, RemoteProtocol.msg(RemoteProtocol.T_AUTH) {
+                put("mac", RemoteCrypto.sessionMac(secret, nonce, phoneId()))
+            })
+            val answer = RemoteProtocol.read(reader) ?: return failBeforeReady(sess, gen, "connect")
+            if (answer.optString("t") != RemoteProtocol.T_READY) {
+                forget(tvId)
+                return failBeforeReady(sess, gen, "auth")
+            }
+            if (!isGenerationCurrent(gen) || session !== sess) {
+                return failBeforeReady(sess, gen, "connect")
+            }
+
+            sock.soTimeout = 0
+            sess.ready = true
+            volume = null
+            muted = null
+            onReady()
+            main.post {
+                if (session === sess && sess.ready && !sess.closed) {
+                    RemotePlaybackRouter.activate(this, sess.tvName)
+                    startLyricsForwarding()
+                    PlayerManager.onRemoteSessionStarted()
+                }
+            }
+            readLoop(sess)
+            return null
+        } catch (e: Exception) {
+            if (!sess.ready) {
+                failBeforeReady(sess, gen, "connect")
+                throw e
+            }
+            throw e
         }
-        readLoop(reader)
-        return null
     }
 
+    private fun failBeforeReady(sess: Session, gen: Long, error: String): String {
+        synchronized(lock) {
+            if (session === sess) session = null
+        }
+        sess.closeResources()
+        return error
+    }
+
+    private fun isGenerationCurrent(gen: Long): Boolean = generation.get() == gen
+
     private fun pair(
+        sess: Session,
         reader: BufferedReader,
         out: BufferedWriter,
         tvId: String,
@@ -208,6 +280,7 @@ object TvLink : RemoteTarget {
         try {
             var retry = false
             repeat(RemoteProtocol.MAX_PAIRING_ATTEMPTS) {
+                if (!isGenerationCurrent(sess.generation) || session !== sess) return null
                 main.post { onNeedCode(retry) }
                 val code = queue.poll(RemoteProtocol.PAIRING_TIMEOUT_MS, TimeUnit.MILLISECONDS)
                 if (code.isNullOrBlank()) return null
@@ -227,47 +300,58 @@ object TvLink : RemoteTarget {
             }
             return null
         } finally {
-            codeQueue = null
+            if (codeQueue === queue) codeQueue = null
         }
     }
 
     // ---- Events from the TV ----
 
-    private fun readLoop(reader: BufferedReader) {
+    private fun readLoop(sess: Session) {
         try {
-            while (true) {
-                val message = RemoteProtocol.read(reader) ?: break
-                main.post { handleEvent(message) }
+            while (!sess.closed) {
+                val message = RemoteProtocol.read(sess.reader) ?: break
+                main.post {
+                    if (session === sess && sess.ready && !sess.closed) handleEvent(sess, message)
+                }
             }
         } catch (e: Exception) {
-            Log.d(TAG, "read ended: ${e.message}")
+            Log.d(TAG, "read ended gen=${sess.generation}: ${e.message}")
         } finally {
-            main.post { onLinkEnded() }
+            main.post { onSessionEnded(sess) }
         }
     }
 
-    private fun handleEvent(message: JSONObject) {
-        if (!ready) return
+    private fun handleEvent(sess: Session, message: JSONObject) {
         when (message.optString("t")) {
             RemoteProtocol.T_STATE -> when (message.optString("s")) {
-                "PLAYING" -> { lastPlaying = true; PlayerManager.onRemoteState(PlaybackState.PLAYING) }
-                "PAUSED" -> { lastPlaying = false; PlayerManager.onRemoteState(PlaybackState.PAUSED) }
+                "PLAYING" -> {
+                    sess.lastPlaying = true
+                    PlayerManager.onRemoteState(PlaybackState.PLAYING)
+                }
+                "PAUSED" -> {
+                    sess.lastPlaying = false
+                    PlayerManager.onRemoteState(PlaybackState.PAUSED)
+                }
                 "LOADING" -> PlayerManager.onRemoteState(PlaybackState.LOADING)
             }
             RemoteProtocol.T_PROGRESS -> {
-                lastPositionMs = message.optLong("pos")
-                PlayerManager.onRemoteProgress(lastPositionMs, message.optLong("dur"))
+                sess.lastPositionMs = message.optLong("pos")
+                PlayerManager.onRemoteProgress(sess.lastPositionMs, message.optLong("dur"))
             }
             RemoteProtocol.T_FINISHED -> PlayerManager.onRemoteFinished()
             RemoteProtocol.T_ERROR -> PlayerManager.onRemoteError()
             RemoteProtocol.T_SKIP ->
                 if (message.optInt("dir", 1) >= 0) PlaybackManager.next() else PlaybackManager.previous()
-            RemoteProtocol.T_NOW -> if (handedOff) PlaybackManager.syncRemoteIndex(message.optString("key"))
-            RemoteProtocol.T_ORDER -> if (handedOff) {
-                val array = message.optJSONArray("keys")
-                if (array != null) PlaybackManager.applyRemoteOrder((0 until array.length()).map { array.optString(it) })
+            RemoteProtocol.T_NOW -> if (sess.handedOff) {
+                PlaybackManager.syncRemoteIndex(message.optString("key"))
             }
-            RemoteProtocol.T_MODE -> if (handedOff) {
+            RemoteProtocol.T_ORDER -> if (sess.handedOff) {
+                val array = message.optJSONArray("keys")
+                if (array != null) {
+                    PlaybackManager.applyRemoteOrder((0 until array.length()).map { array.optString(it) })
+                }
+            }
+            RemoteProtocol.T_MODE -> if (sess.handedOff) {
                 PlayerState.setShuffle(message.optBoolean("shuffle"))
                 PlayerState.setRepeatMode(message.optInt("repeat"))
             }
@@ -275,41 +359,65 @@ object TvLink : RemoteTarget {
                 volume = message.optInt("v").coerceIn(0, 100)
                 muted = message.optBoolean("muted")
             }
-            RemoteProtocol.T_BYE -> onLinkEnded()
+            RemoteProtocol.T_BYE -> onSessionEnded(sess)
         }
     }
 
-    /** Sets the TV system media volume (0–100). */
     fun setVolume(level: Int) {
-        if (!ready) return
+        val s = session ?: return
+        if (!s.ready || s.closed) return
         val v = level.coerceIn(0, 100)
         volume = v
         if (v > 0) muted = false
-        send(RemoteProtocol.msg(RemoteProtocol.T_VOLUME) { put("v", v) })
+        send(s, RemoteProtocol.msg(RemoteProtocol.T_VOLUME) { put("v", v) })
     }
 
-    /** Mutes or unmutes the TV system media stream. */
     fun setMuted(mute: Boolean) {
-        if (!ready) return
+        val s = session ?: return
+        if (!s.ready || s.closed) return
         muted = mute
-        send(RemoteProtocol.msg(RemoteProtocol.T_MUTE) { put("on", mute) })
+        send(s, RemoteProtocol.msg(RemoteProtocol.T_MUTE) { put("on", mute) })
     }
 
-    /** The connection ended (TV closed it, network lost, or we disconnected). */
-    private fun onLinkEnded() {
-        if (!ready) return
-        ready = false
-        handedOff = false
+    /**
+     * Ends [sess] if it is still the active session. Safe to call multiple times and safe when a
+     * newer generation has already replaced [sess].
+     */
+    private fun onSessionEnded(sess: Session) {
+        val wasCurrent: Boolean
+        synchronized(lock) {
+            wasCurrent = session === sess
+            if (wasCurrent) session = null
+        }
+        sess.closeResources()
+        if (!wasCurrent) return
+
         volume = null
         muted = null
         lyricsJob?.cancel()
-        closeSocket()
-        val wasActive = RemotePlaybackRouter.isActive(this)
-        if (wasActive) PlayerManager.onRemoteSessionEnded(lastPositionMs, lastPlaying)
-        RemotePlaybackRouter.deactivate(this)
+        lyricsJob = null
+
+        val resumeLocal = !sess.silentEnd
+        val position = sess.lastPositionMs
+        val playing = sess.lastPlaying
+        main.post {
+            if (RemotePlaybackRouter.isActive(this)) {
+                if (resumeLocal) {
+                    PlayerManager.onRemoteSessionEnded(position, playing)
+                }
+                RemotePlaybackRouter.deactivate(this)
+            }
+        }
     }
 
-    /** Lyrics usually arrive after the item loads, so push them whenever they change. */
+    private fun clearRouterIfIdle() {
+        main.post {
+            if (session == null && RemotePlaybackRouter.isActive(this)) {
+                RemotePlaybackRouter.deactivate(this)
+            }
+        }
+    }
+
     private fun startLyricsForwarding() {
         lyricsJob?.cancel()
         lyricsJob = scope.launch {
@@ -320,8 +428,9 @@ object TvLink : RemoteTarget {
                 }
                 .distinctUntilChanged()
                 .collect { body ->
-                    if (!handedOff && !body.isNullOrBlank()) {
-                        send(RemoteProtocol.msg(RemoteProtocol.T_LYRICS) { put("body", body) })
+                    val s = session
+                    if (s != null && s.ready && !s.closed && !s.handedOff && !body.isNullOrBlank()) {
+                        send(s, RemoteProtocol.msg(RemoteProtocol.T_LYRICS) { put("body", body) })
                     }
                 }
         }
@@ -330,15 +439,23 @@ object TvLink : RemoteTarget {
     // ---- RemoteTarget / RemotePlayback ----
 
     override fun load(
-        url: String, mime: String?, title: String, artist: String?, artworkUrl: String?,
-        isVideo: Boolean, startMs: Long, autoPlay: Boolean
+        url: String,
+        mime: String?,
+        title: String,
+        artist: String?,
+        artworkUrl: String?,
+        isVideo: Boolean,
+        startMs: Long,
+        autoPlay: Boolean
     ) {
-        handedOff = false
+        val s = session ?: return
+        if (!s.ready || s.closed) return
+        s.handedOff = false
         val info = PlayerState.playbackInfo.value
         val lyrics = info.lyrics?.takeIf { it.isNotBlank() }
             ?: info.lyricsEntries.firstOrNull { !it.body.isNullOrBlank() }?.body
-        lastPlaying = autoPlay
-        send(RemoteProtocol.msg(RemoteProtocol.T_LOAD) {
+        s.lastPlaying = autoPlay
+        send(s, RemoteProtocol.msg(RemoteProtocol.T_LOAD) {
             put("url", url)
             put("mime", mime.orEmpty())
             put("title", title)
@@ -353,83 +470,187 @@ object TvLink : RemoteTarget {
     }
 
     override fun handOffQueue(session: PlaybackSession, startMs: Long, autoPlay: Boolean): Boolean {
-        if (!ready) return false
+        val s = this.session ?: return false
+        if (!s.ready || s.closed) return false
         val ui = PlayerState.uiState.value
-        handedOff = true
-        // Phone-local files are sent as short-lived URLs served by LocalMediaServer to this TV only.
+        s.handedOff = true
         send(
-            QueueCodec.encode(session, startMs, autoPlay, ui.shuffle, ui.repeatMode, this::resolveUrl)
-                .put("t", RemoteProtocol.T_QUEUE_LOAD)
+            s,
+            QueueCodec.encode(session, startMs, autoPlay, ui.shuffle, ui.repeatMode) { url ->
+                LocalMediaServer.urlFor(url, s.localHost, s.remoteHost)
+            }.put("t", RemoteProtocol.T_QUEUE_LOAD)
         )
         return true
     }
 
     override fun sendQueueCommand(command: QueueCommand) {
-        if (!handedOff) return
+        val s = session ?: return
+        if (!s.ready || s.closed || !s.handedOff) return
         val message = RemoteProtocol.msg(RemoteProtocol.T_QCMD) {
             when (command) {
                 QueueCommand.Next -> put("c", "next")
                 QueueCommand.Previous -> put("c", "prev")
-                is QueueCommand.SetShuffle -> { put("c", "shuffle"); put("on", command.enabled) }
-                is QueueCommand.SetRepeat -> { put("c", "repeat"); put("mode", command.mode) }
-                is QueueCommand.Jump -> { put("c", "jump"); put("key", command.key) }
-                is QueueCommand.Remove -> { put("c", "remove"); put("key", command.key) }
-                is QueueCommand.Reorder -> { put("c", "reorder"); put("keys", org.json.JSONArray(command.keys)) }
+                is QueueCommand.SetShuffle -> {
+                    put("c", "shuffle"); put("on", command.enabled)
+                }
+                is QueueCommand.SetRepeat -> {
+                    put("c", "repeat"); put("mode", command.mode)
+                }
+                is QueueCommand.Jump -> {
+                    put("c", "jump"); put("key", command.key)
+                }
+                is QueueCommand.Remove -> {
+                    put("c", "remove"); put("key", command.key)
+                }
+                is QueueCommand.Reorder -> {
+                    put("c", "reorder"); put("keys", org.json.JSONArray(command.keys))
+                }
                 is QueueCommand.Add -> {
-                    put("c", "add"); put("item", QueueCodec.encodeItem(command.item) { url -> this@TvLink.resolveUrl(url) })
+                    put("c", "add")
+                    put(
+                        "item",
+                        QueueCodec.encodeItem(command.item) { url ->
+                            LocalMediaServer.urlFor(url, s.localHost, s.remoteHost)
+                        }
+                    )
                 }
             }
         }
-        if (message.has("c")) send(message)
+        if (message.has("c")) send(s, message)
     }
 
-    override fun resolveUrl(url: String): String? = LocalMediaServer.urlFor(url, localHost, remoteHost)
+    override fun resolveUrl(url: String): String? {
+        val s = session ?: return null
+        if (!s.ready || s.closed) return null
+        return LocalMediaServer.urlFor(url, s.localHost, s.remoteHost)
+    }
 
-    override fun play() = send(RemoteProtocol.msg(RemoteProtocol.T_PLAY))
-    override fun pause() = send(RemoteProtocol.msg(RemoteProtocol.T_PAUSE))
-    override fun seekTo(positionMs: Long) =
-        send(RemoteProtocol.msg(RemoteProtocol.T_SEEK) { put("pos", positionMs) })
-    override fun stop() = send(RemoteProtocol.msg(RemoteProtocol.T_STOP))
+    override fun play() {
+        val s = session ?: return
+        send(s, RemoteProtocol.msg(RemoteProtocol.T_PLAY))
+    }
+
+    override fun pause() {
+        val s = session ?: return
+        send(s, RemoteProtocol.msg(RemoteProtocol.T_PAUSE))
+    }
+
+    override fun seekTo(positionMs: Long) {
+        val s = session ?: return
+        send(s, RemoteProtocol.msg(RemoteProtocol.T_SEEK) { put("pos", positionMs) })
+    }
+
+    override fun stop() {
+        val s = session ?: return
+        send(s, RemoteProtocol.msg(RemoteProtocol.T_STOP))
+    }
 
     override fun disconnect() {
-        if (!ready) return
-        userDisconnect = true
-        send(RemoteProtocol.msg(RemoteProtocol.T_STOP))
-        send(RemoteProtocol.msg(RemoteProtocol.T_BYE))
-        // Let the queued messages flush, then end locally (resumes on the phone).
-        sender.shutdown()
-        Thread {
-            runCatching { sender.awaitTermination(1, TimeUnit.SECONDS) }
-            main.post { onLinkEnded() }
-        }.start()
+        val s = synchronized(lock) {
+            val cur = session ?: return
+            if (!cur.ready || cur.closed) return
+            cur.userDisconnect = true
+            cur.silentEnd = false
+            session = null
+            cur
+        }
+        send(s, RemoteProtocol.msg(RemoteProtocol.T_STOP))
+        send(s, RemoteProtocol.msg(RemoteProtocol.T_BYE))
+        finishSessionAsync(s, resumeLocal = true)
     }
 
     override fun endSessionSilently() {
-        if (!ready) return
-        // Used when another target takes over: stop the TV, but do not resume locally.
-        send(RemoteProtocol.msg(RemoteProtocol.T_STOP))
-        send(RemoteProtocol.msg(RemoteProtocol.T_BYE))
-        ready = false
+        synchronized(lock) {
+            endCurrentSessionLocked(silent = true, resumeLocal = false)
+        }
+    }
+
+    /**
+     * Clears the current session under [lock] and starts async STOP/BYE + resource close.
+     * Does not resume local playback when [resumeLocal] is false.
+     */
+    private fun endCurrentSessionLocked(silent: Boolean, resumeLocal: Boolean) {
+        val s = session ?: return
+        session = null
+        s.silentEnd = silent
+        s.userDisconnect = !silent
+        if (s.ready && !s.closed) {
+            send(s, RemoteProtocol.msg(RemoteProtocol.T_STOP))
+            send(s, RemoteProtocol.msg(RemoteProtocol.T_BYE))
+        }
+        finishSessionAsync(s, resumeLocal = resumeLocal)
+    }
+
+    private fun finishSessionAsync(sess: Session, resumeLocal: Boolean) {
         lyricsJob?.cancel()
-        sender.shutdown()
-        Thread {
-            runCatching { sender.awaitTermination(1, TimeUnit.SECONDS) }
-            closeSocket()
-        }.start()
-    }
-
-    private fun send(message: JSONObject) {
-        val out = writer ?: return
+        lyricsJob = null
+        volume = null
+        muted = null
+        val position = sess.lastPositionMs
+        val playing = sess.lastPlaying
         try {
-            sender.execute {
-                try { RemoteProtocol.send(out, message) } catch (_: Exception) { main.post { onLinkEnded() } }
+            sess.sender.shutdown()
+        } catch (_: Exception) {
+        }
+        Thread({
+            runCatching { sess.sender.awaitTermination(1, TimeUnit.SECONDS) }
+            sess.closeResources()
+            main.post {
+                if (RemotePlaybackRouter.isActive(this) && session == null) {
+                    if (resumeLocal) {
+                        PlayerManager.onRemoteSessionEnded(position, playing)
+                    }
+                    RemotePlaybackRouter.deactivate(this)
+                }
             }
-        } catch (_: Exception) { }
+        }, "tv-link-close-${sess.generation}").apply { isDaemon = true }.start()
     }
 
-    private fun closeSocket() {
-        runCatching { socket?.close() }
-        socket = null
-        writer = null
+    private fun send(sess: Session, message: JSONObject) {
+        if (sess.closed) return
+        try {
+            sess.sender.execute {
+                try {
+                    RemoteProtocol.send(sess.writer, message)
+                } catch (_: Exception) {
+                    main.post { onSessionEnded(sess) }
+                }
+            }
+        } catch (_: Exception) {
+            // Executor already shut down.
+        }
+    }
+
+    /**
+     * One TCP session with the TV. Closing always targets [socket]/[writer]/[sender] of this
+     * instance only — never the fields of a newer generation.
+     */
+    private class Session(
+        val generation: Long,
+        val socket: Socket,
+        val reader: BufferedReader,
+        val writer: BufferedWriter,
+        val sender: ExecutorService,
+        val localHost: String?,
+        val remoteHost: String?
+    ) {
+        @Volatile var ready: Boolean = false
+        @Volatile var closed: Boolean = false
+        @Volatile var handedOff: Boolean = false
+        @Volatile var silentEnd: Boolean = false
+        @Volatile var userDisconnect: Boolean = false
+        var tvName: String = ""
+        @Volatile var lastPositionMs: Long = 0L
+        @Volatile var lastPlaying: Boolean = false
+
+        fun closeResources() {
+            if (closed) return
+            closed = true
+            ready = false
+            runCatching { sender.shutdownNow() }
+            runCatching { writer.close() }
+            runCatching { reader.close() }
+            runCatching { socket.close() }
+        }
     }
 }
