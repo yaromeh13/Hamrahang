@@ -80,7 +80,7 @@ A future, coordinated update to both the mobile controller and TV receiver shoul
 - While connected, the phone can set the TV **system media volume** and mute (same Play on UI as DLNA).
 - When the phone disconnects, playback can resume on the phone from the TV's item and position.
 - Foreground service on the phone keeps the session alive with the screen off.
-- Each logical queue has a stable `sessionId` and monotonically increasing `queueRevision`. `qcmd` messages include the expected session and base revision; the TV rejects stale/cross-session commands. `now`, `order`, and `mode` reports are revision-scoped, so delayed reports cannot overwrite a newer phone queue. The TV sends `queue_ready` after accepting a snapshot; the phone ignores queue reports until the matching acknowledgement arrives. The shared protocol is version 2 and the mobile/TV apps must be upgraded together.
+- Each logical queue has a stable `sessionId` and monotonically increasing `queueRevision`. `qcmd` messages include the expected session and base revision; the TV rejects stale/cross-session commands. `now`, `order`, and `mode` reports are revision-scoped, so delayed reports cannot overwrite a newer phone queue. The TV sends `queue_ready` with the handoff generation after accepting a snapshot; the phone ignores queue reports until that exact acknowledgement and ignores delayed reports from earlier handoffs. The shared protocol is version 2 and the mobile/TV apps must be upgraded together.
 
 ### Connection lifecycle and reconnect safety (controller implementation)
 
