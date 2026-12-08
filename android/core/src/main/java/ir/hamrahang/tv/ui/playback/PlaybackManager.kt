@@ -192,6 +192,18 @@ object PlaybackManager {
         return session.items.getOrNull(session.currentIndex)?.let(::queueKey)
     }
 
+    /** Starts a fresh remote handoff epoch without changing the phone-owned queue contents. */
+    fun rotateSessionForRemoteHandoff(expectedSessionId: String): PlaybackSession? {
+        val current = _session.value ?: return null
+        if (current.sessionId != expectedSessionId) return null
+        val updated = current.copy(
+            sessionId = java.util.UUID.randomUUID().toString(),
+            queueRevision = 0L
+        )
+        _session.value = updated
+        return updated
+    }
+
     /** Applies a TV playback-position report only for the current queue session/revision. */
     fun syncRemoteIndex(sessionId: String, revision: Long, key: String) {
         val current = _session.value ?: return
