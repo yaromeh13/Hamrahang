@@ -529,7 +529,7 @@ object TvRemoteReceiver {
             main.post(task)
         }
 
-        /** Tells the phone what changed in the TV-owned queue so it can mirror it. */
+        /** Reports the state of the handed-off queue so the phone can mirror remote UI actions. */
         private fun reportQueue() {
             val session = PlaybackManager.session.value
             val ui = PlayerState.uiState.value
@@ -562,6 +562,8 @@ object TvRemoteReceiver {
                         put("shuffle", ui.shuffle); put("repeat", ui.repeatMode)
                     })
                 }
+            } else if (queueOwned && lastSessionId != null && lastItems?.isEmpty() != true) {
+                reportEmptyQueue(lastSessionId!!, lastRevision + 1L)
             }
         }
 
