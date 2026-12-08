@@ -154,7 +154,7 @@ object PlaybackManager {
         if (!PlayerManager.isQueueHandedOff()) resolveQueueMetadata(newSession.sessionId)
     }
 
-    // ---- Remote (TV-owned queue) mirroring ----
+    // ---- Remote TV queue state mirroring (phone remains logical owner) ----
 
     /**
      * The item Next would pick, or null when that cannot be known in advance (shuffle picks at
@@ -232,6 +232,7 @@ object PlaybackManager {
     fun applyRemoteMode(sessionId: String, revision: Long, shuffle: Boolean, repeatMode: Int) {
         val current = _session.value ?: return
         if (current.sessionId != sessionId || revision < current.queueRevision) return
+        if (PlayerState.uiState.value.shuffle != shuffle) resetShuffleMemory()
         PlayerState.setShuffle(shuffle)
         PlayerState.setRepeatMode(repeatMode)
         _session.value = current.copy(queueRevision = maxOf(current.queueRevision, revision))
