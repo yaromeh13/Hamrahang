@@ -20,7 +20,7 @@ import javax.crypto.spec.SecretKeySpec
  *            queue_load, qcmd                              (queue handed to the TV)
  *            volume{v 0-100}, mute{on}                     (controller -> TV system media volume)
  * Events:    state, progress, finished, error, skip, bye   (TV -> controller)
- *            now, order, mode                              (queue owned by the TV)
+ *            now, order, mode                              (queue state mirror; session/revision scoped)
  *            volume_state{v,muted}                         (TV -> controller)
  */
 object RemoteProtocol {
