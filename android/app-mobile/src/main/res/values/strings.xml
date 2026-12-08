@@ -265,6 +265,7 @@
     <string name="remote_section_tv">Hamrahang TV</string>
     <string name="remote_section_cast">Cast devices</string>
     <string name="remote_searching">Looking for TVs on this network…</string>
+    <string name="remote_tv_open_hint">No Hamrahang TV found. Open the Hamrahang app on your TV (same Wi‑Fi) and keep it running, then try again.</string>
     <string name="remote_no_cast">No Cast devices found</string>
     <string name="remote_volume">TV volume</string>
     <string name="remote_mute">Mute</string>

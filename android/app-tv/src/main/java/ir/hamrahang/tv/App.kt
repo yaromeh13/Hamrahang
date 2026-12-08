@@ -39,6 +39,8 @@ class App : Application() {
         PlaybackArtwork.listener = BackgroundManager::set
         PlaybackManager.init(this)
         HomeChannelPublisher.publish(this)
-        ir.hamrahang.tv.remote.TvRemoteReceiver.start(this)
+        // Starts the LAN receiver and a foreground keep-alive so the phone can still
+        // discover this TV after the UI is no longer in the foreground.
+        ir.hamrahang.tv.remote.TvRemoteKeepAliveService.start(this)
     }
 }

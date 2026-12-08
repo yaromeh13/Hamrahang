@@ -36,7 +36,10 @@ import java.util.concurrent.Executors
  * Lets a phone running the Hamrahang mobile app use this TV app as a playback target.
  * Advertises itself on the local network (NSD), accepts one controller at a time, pairs once
  * with a code shown on screen, and plays what the phone sends with the normal TV player UI.
- * It only works while the TV app process is alive (the app must have been opened on the TV).
+ *
+ * The app must have been opened at least once on the TV so this receiver can start.
+ * [TvRemoteKeepAliveService] then keeps the process (NSD + TCP) alive in the background with
+ * a low-priority notification; it cannot launch the app from a fully stopped state by itself.
  */
 object TvRemoteReceiver {
     private const val TAG = "TvRemoteReceiver"

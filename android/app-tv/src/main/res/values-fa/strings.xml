@@ -166,6 +166,10 @@
     <string name="tv_remote_pair_title">جفت‌سازی با گوشی</string>
     <string name="tv_remote_pair_message">%1$s می‌خواهد روی این تلویزیون پخش کند.\n\nاین کد را در گوشی وارد کنید:\n\n%2$s</string>
     <string name="tv_remote_paired">%1$s جفت شد</string>
+    <string name="tv_remote_notification_channel">کنترل از گوشی</string>
+    <string name="tv_remote_notification_channel_desc">این تلویزیون را برای اپ موبایل همراه‌آهنگ در شبکه قابل‌کشف نگه می‌دارد</string>
+    <string name="tv_remote_notification_title">آماده دریافت از گوشی</string>
+    <string name="tv_remote_notification_text">همراه‌آهنگ می‌تواند پخش را از گوشی روی این شبکه دریافت کند</string>
     <string name="library_empty">موردی در این دسته وجود ندارد.</string>
     <string name="settings_search_auto_pagination">صفحه‌بندی خودکار جستجو</string>
     <string name="lyrics_settings_title">تنظیمات متن ترانه</string>

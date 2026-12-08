@@ -167,6 +167,10 @@
     <string name="tv_remote_pair_title">Pair with phone</string>
     <string name="tv_remote_pair_message">%1$s wants to play on this TV.\n\nEnter this code on your phone:\n\n%2$s</string>
     <string name="tv_remote_paired">%1$s is now paired</string>
+    <string name="tv_remote_notification_channel">Phone remote</string>
+    <string name="tv_remote_notification_channel_desc">Keeps this TV discoverable by the Hamrahang phone app on your network</string>
+    <string name="tv_remote_notification_title">Ready for phone</string>
+    <string name="tv_remote_notification_text">Hamrahang can receive playback from your phone on this network</string>
     <string name="library_empty">No items in this category.</string>
     <string name="settings_search_auto_pagination">Search auto-pagination</string>
     <string name="lyrics_settings_title">Lyrics settings</string>

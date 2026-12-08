@@ -25,6 +25,8 @@ import ir.hamrahang.app.remote.TvDevice
 import ir.hamrahang.app.remote.TvDiscovery
 import ir.hamrahang.app.remote.TvLink
 import ir.hamrahang.app.ui.AppDialogStyle
+import android.os.Handler
+import android.os.Looper
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
@@ -139,7 +141,17 @@ object RemotePicker {
 
             list.addView(header(activity.getString(R.string.remote_section_tv)))
             val tvs = TvDiscovery.devices.value
-            if (tvs.isEmpty()) list.addView(hint(activity.getString(R.string.remote_searching)))
+            if (tvs.isEmpty()) {
+                val waited = discoveryStartedAt > 0L &&
+                    System.currentTimeMillis() - discoveryStartedAt >= TV_EMPTY_HINT_AFTER_MS
+                list.addView(
+                    hint(
+                        activity.getString(
+                            if (waited) R.string.remote_tv_open_hint else R.string.remote_searching
+                        )
+                    )
+                )
+            }
             tvs.forEach { tv ->
                 val status = activity.getString(
                     if (TvLink.isPaired(tv.id)) R.string.remote_paired else R.string.remote_needs_pairing
@@ -181,9 +193,13 @@ object RemotePicker {
             override fun onRouteChanged(router: MediaRouter, route: MediaRouter.RouteInfo) = render()
         }
         var collectJob: Job? = null
+        val mainHandler = Handler(Looper.getMainLooper())
+        var discoveryStartedAt = 0L
+        val refreshEmptyHint = Runnable { render() }
 
         // Not a show listener: AppDialogStyle already owns the dialog's OnShowListener.
         fun begin() {
+            discoveryStartedAt = System.currentTimeMillis()
             TvDiscovery.start(activity)
             DlnaDiscovery.start(activity)
             if (selector != null) {
@@ -197,9 +213,12 @@ object RemotePicker {
                 launch { DlnaDiscovery.devices.collect { render() } }
                 launch { RemotePlaybackRouter.connectedLabel.collect { render() } }
             }
+            // After a short search, explain that the TV app must be open / keep-alive running.
+            mainHandler.postDelayed(refreshEmptyHint, TV_EMPTY_HINT_AFTER_MS)
         }
         dialog.setOnDismissListener {
             collectJob?.cancel()
+            mainHandler.removeCallbacks(refreshEmptyHint)
             TvDiscovery.stop()
             DlnaDiscovery.stop()
             if (selector != null) router.removeCallback(routerCallback)
@@ -208,6 +227,8 @@ object RemotePicker {
         dialog.show()
         begin()
     }
+
+    private const val TV_EMPTY_HINT_AFTER_MS = 3_500L
 
     private fun connectDlna(activity: FragmentActivity, tv: DlnaDevice) {
         Toast.makeText(activity, activity.getString(R.string.remote_connecting, tv.name), Toast.LENGTH_SHORT).show()
