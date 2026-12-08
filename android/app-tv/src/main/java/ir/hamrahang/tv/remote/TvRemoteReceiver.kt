@@ -179,7 +179,7 @@ object TvRemoteReceiver {
         }
     }
 
-    /** True while the phone has handed us its whole queue; we then run it natively. */
+    /** True while the TV is executing a local copy of the phone-owned queue. */
     @Volatile private var queueOwned = false
 
     private fun handleCommand(message: JSONObject) {
