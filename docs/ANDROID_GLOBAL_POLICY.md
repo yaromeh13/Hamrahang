@@ -1027,6 +1027,20 @@ This section records the remote-playback capability of the mobile app. It is the
 - **Volume and mute:** while connected to a Hamrahang TV, the "Play on" list shows the same volume slider and Mute / Unmute controls used for DLNA. The phone sends `volume` (0–100) and `mute`; the TV applies them to system media volume (`STREAM_MUSIC`) and replies with `volume_state`.
 - If the "Play on" list finds no Hamrahang TV after a short search, it shows a hint that the Hamrahang TV app must be open (or keep-alive running) on the same Wi-Fi.
 
+#### Connection lifecycle and reconnect safety
+
+The following rules are normative for the mobile controller and apply to every Hamrahang TV connection attempt:
+
+- Every connection attempt receives a monotonically increasing generation. A newer attempt supersedes every older in-flight attempt and any previously authenticated TV session.
+- Each TCP connection is represented by its own session object. The session owns its socket, reader, writer, sender executor, and pairing-input queue. Pairing input must not be stored in a process-wide queue shared by attempts.
+- Any asynchronous callback or posted UI/router operation from a connection attempt must verify that its generation and session are still current before changing UI state, publishing a connected target, or completing the attempt. In particular, stale pairing-code prompts and completion callbacks must not affect a newer attempt.
+- Superseding or closing a session cancels its pairing wait promptly. Pairing waits must poll in bounded intervals and re-check session ownership; they must not keep an obsolete attempt alive until the full code-entry timeout expires.
+- A TV is not activated in `RemotePlaybackRouter` until its authentication exchange has completed and the session is ready. When replacing a target, the previous Hamrahang TV router label is cleared for the new generation before the replacement attempt proceeds.
+- Cleanup is session-scoped: an old reader loop, sender failure, timeout, or teardown may close only that session's resources. It must not clear, deactivate, or otherwise mutate a newer session or its router state.
+- If a replacement attempt fails or is cancelled, the router must be left in a consistent inactive state for this target and another connection attempt must be possible. A normal target replacement remains silent: it must not resume phone-local playback merely because the previous TV was replaced.
+
+Implementation reference: `remote/TvLink.kt` (generation ownership, per-session resources and pairing queue, guarded callbacks, bounded pairing polling, and session-scoped cleanup); `cast/RemotePlaybackRouter.kt` (single active remote target).
+
 ### 35.4 Streaming phone-local files
 
 - `remote/LocalMediaServer.kt` is a small HTTP server that exposes a `content://` item (or a file inside the app's own cache/files directories) at `http://<phone-ip>:<port>/m/<token>[.ext]`. It supports `GET`/`HEAD` and byte ranges, and sends `Access-Control-Allow-Origin: *`.
@@ -1078,6 +1092,10 @@ TV-side receiver, keep-alive and boot: see section 8 of `docs/ANDROID_TV_GLOBAL_
 5. The session survives the phone screen turning off (foreground service notification visible).
 6. Switching between Cast and a TV, or between two TVs, ends the previous target without resuming on the phone.
 7. Turning off Wi-Fi or stopping the TV receiver process ends the session and resumes local playback.
+8. Start a connection to TV A, then replace it with TV B: once B authenticates, only B is the active remote target; A is ended and phone-local playback is not resumed during the replacement.
+9. Start a connection attempt and then supersede or cancel it: any delayed pairing prompt or completion callback from the old generation is ignored, and the pairing wait exits promptly rather than waiting for its full timeout.
+10. End or fail an older session after a newer session has become current: the older session closes only its own resources and cannot clear the newer session, deactivate its router target, or overwrite its connected label.
+11. If connecting to a replacement TV fails or pairing is cancelled, the target state is clean and the user can start another connection attempt (including reconnecting to the previous TV).
 
 ### 35.10 DLNA / UPnP renderers (non-Android TVs)
 
