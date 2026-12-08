@@ -27,7 +27,7 @@ object RemoteProtocol {
     const val SERVICE_TYPE = "_hamrahang-tv._tcp."
     const val ATTR_TV_ID = "id"
     const val ATTR_TV_NAME = "name"
-    const val PROTOCOL_VERSION = 1
+    const val PROTOCOL_VERSION = 2
     const val PAIRING_CODE_DIGITS = 6
     const val PAIRING_TIMEOUT_MS = 120_000L
     const val MAX_PAIRING_ATTEMPTS = 3
