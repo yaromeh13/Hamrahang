@@ -537,6 +537,7 @@ object TvRemoteReceiver {
                 val queueChanged = session.sessionId != lastSessionId ||
                     session.queueRevision != lastRevision || session.items !== lastItems
                 if (queueChanged) {
+                    if (session.sessionId != lastSessionId) lastKey = null
                     lastItems = session.items
                     lastSessionId = session.sessionId
                     lastRevision = session.queueRevision
