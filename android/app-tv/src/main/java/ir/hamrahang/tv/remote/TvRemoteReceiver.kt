@@ -299,6 +299,10 @@ object TvRemoteReceiver {
         PlayerState.setShuffle(decoded.shuffle)
         PlayerState.setRepeatMode(decoded.repeatMode)
         PlaybackManager.start(decoded.session)
+        activeConnection?.sendNow(RemoteProtocol.msg(RemoteProtocol.T_QUEUE_READY) {
+            put("sid", decoded.session.sessionId)
+            put("rev", decoded.session.queueRevision)
+        })
         UiNavigator.openRemotePlayer(decoded.session.mediaType == MediaType.VIDEO)
         if (decoded.startMs > 1_000L) seekWhenReady(decoded.startMs)
     }
@@ -429,7 +433,9 @@ object TvRemoteReceiver {
                 RemoteProtocol.T_PAIR_REQUEST -> startPairing()
                 RemoteProtocol.T_PAIR_CONFIRM -> confirmPairing(message.optString("proof"))
                 RemoteProtocol.T_BYE -> close()
-                else -> if (authenticated) main.post { handleCommand(message) }
+                else -> if (authenticated) main.post {
+                    if (authenticated && !closed && activeConnection === this) handleCommand(message)
+                }
             }
         }
 
