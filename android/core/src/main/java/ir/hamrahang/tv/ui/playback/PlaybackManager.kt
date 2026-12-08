@@ -631,7 +631,7 @@ object PlaybackManager {
         val media = PlayerMedia(
             id = queueId,
             title = title,
-            artist = resolved.owner?.name,
+            artist = resolved.owner?.name.orEmpty(),
             artwork = artwork,
             sources = resolved.sources,
             type = mediaType,
