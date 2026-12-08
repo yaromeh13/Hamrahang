@@ -57,6 +57,7 @@ object TvLink : RemoteTarget {
 
     /** Currently authenticated session, if any. */
     @Volatile private var session: Session? = null
+    @Volatile private var lastHandedOffQueueSessionId: String? = null
     private var lyricsJob: Job? = null
 
     /** Last known TV system media volume (0–100), or null before the first report. */
@@ -551,14 +552,20 @@ object TvLink : RemoteTarget {
         val s = this.session ?: return false
         if (!s.ready || s.closed) return false
         val ui = PlayerState.uiState.value
+        val outgoingSession = if (lastHandedOffQueueSessionId == session.sessionId) {
+            PlaybackManager.rotateSessionForRemoteHandoff(session.sessionId) ?: session
+        } else {
+            session
+        }
+        lastHandedOffQueueSessionId = outgoingSession.sessionId
         s.handedOff = false
         val handoffId = ++s.handoffGeneration
-        s.pendingQueueSessionId = session.sessionId
-        s.pendingQueueRevision = session.queueRevision
+        s.pendingQueueSessionId = outgoingSession.sessionId
+        s.pendingQueueRevision = outgoingSession.queueRevision
         s.pendingQueueHandoffId = handoffId
         send(
             s,
-            QueueCodec.encode(session, startMs, autoPlay, ui.shuffle, ui.repeatMode) { url ->
+            QueueCodec.encode(outgoingSession, startMs, autoPlay, ui.shuffle, ui.repeatMode) { url ->
                 LocalMediaServer.urlFor(url, s.localHost, s.remoteHost)
             }.put("t", RemoteProtocol.T_QUEUE_LOAD).put("handoff", handoffId)
         )
