@@ -542,6 +542,7 @@ object PlaybackManager {
         val updatedItems = current.items.toMutableList().apply { removeAt(index) }
         if (updatedItems.isEmpty()) {
             playCurrentJob?.cancel()
+            queueMetadataJob?.cancel()
             _session.value = null
             _currentItem.value = null
             currentContentType = null
@@ -573,7 +574,7 @@ object PlaybackManager {
         queueMetadataJob = scope.launch {
             val initial = _session.value?.takeIf { it.sessionId == sessionId } ?: return@launch
             initial.items.forEachIndexed { index, item ->
-                if (index == initial.currentIndex) return@forEachIndexed
+                if (index == initial.currentIndex || item.liveMedia != null) return@forEachIndexed
                 if (item.title.isNotBlank() && item.artwork != null && item.artists.isNotEmpty()) {
                     return@forEachIndexed
                 }
