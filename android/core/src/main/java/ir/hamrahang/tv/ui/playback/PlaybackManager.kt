@@ -25,6 +25,7 @@ import ir.hamrahang.tv.settings.PlaybackQualityManager
 import ir.hamrahang.tv.settings.SettingsManager
 import ir.hamrahang.tv.util.CoverArtBinder
 import ir.hamrahang.tv.util.displayTitle
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -57,6 +58,7 @@ object PlaybackManager {
     private val scope = CoroutineScope( Dispatchers.Main.immediate + supervisorJob )
     private var appContext: Context? = null
     private var playCurrentJob: Job? = null
+    private var queueMetadataJob: Job? = null
     private var currentContentType: ContentType? = null
 
     // Session
@@ -124,6 +126,7 @@ object PlaybackManager {
     fun clearSession() {
         playCurrentJob?.cancel()
         autoPlayJob?.cancel()
+        queueMetadataJob?.cancel()
         _session.value = null
         _currentItem.value = null
         currentContentType = null
@@ -142,11 +145,13 @@ object PlaybackManager {
             Log.e( "PLAYBACK", "Invalid currentIndex=${newSession.currentIndex}" )
             return
         }
+        queueMetadataJob?.cancel()
         resetShuffleMemory()
         _session.value = newSession
         // Connected to a TV: hand it the whole queue before the item starts loading.
         PlayerManager.onQueueSessionStarted(newSession)
         updateCurrentItem()
+        resolveQueueMetadata(newSession.sessionId)
     }
 
     // ---- Remote (TV-owned queue) mirroring ----
@@ -189,24 +194,42 @@ object PlaybackManager {
         return session.items.getOrNull(session.currentIndex)?.let(::queueKey)
     }
 
-    /** The TV moved to another queue item: follow it without touching playback. */
-    fun syncRemoteIndex(key: String) {
-        val index = findQueueIndex(key)
-        if (index < 0 || index == _session.value?.currentIndex) return
-        applyingRemote = true
-        try { play(index) } finally { applyingRemote = false }
+    /** Applies a TV playback-position report only for the current queue session/revision. */
+    fun syncRemoteIndex(sessionId: String, revision: Long, key: String) {
+        val current = _session.value ?: return
+        if (current.sessionId != sessionId || revision < current.queueRevision) return
+        val index = current.items.indexOfFirst { queueKey(it) == key }
+        if (index < 0) return
+        _session.value = current.copy(
+            currentIndex = index,
+            queueRevision = maxOf(current.queueRevision, revision)
+        )
+        if (index != current.currentIndex) updateCurrentItem()
     }
 
-    /** The TV reordered or removed queue items: mirror its order for the items we know. */
-    fun applyRemoteOrder(keys: List<String>) {
+    /** Mirrors a TV queue edit only when it belongs to this logical session and is not stale. */
+    fun applyRemoteOrder(sessionId: String, revision: Long, keys: List<String>) {
         val current = _session.value ?: return
+        if (current.sessionId != sessionId || revision < current.queueRevision) return
         val byKey = current.items.associateBy(::queueKey)
         val items = keys.mapNotNull { byKey[it] }
         if (items.isEmpty()) return
         val currentKey = current.items.getOrNull(current.currentIndex)?.let(::queueKey)
         val index = items.indexOfFirst { queueKey(it) == currentKey }.takeIf { it >= 0 } ?: 0
-        _session.value = current.copy(items = items, currentIndex = index)
-        updateCurrentItem()
+        _session.value = current.copy(
+            items = items,
+            currentIndex = index,
+            queueRevision = maxOf(current.queueRevision, revision)
+        )
+        if (index != current.currentIndex || items != current.items) updateCurrentItem()
+    }
+
+    fun applyRemoteMode(sessionId: String, revision: Long, shuffle: Boolean, repeatMode: Int) {
+        val current = _session.value ?: return
+        if (current.sessionId != sessionId || revision < current.queueRevision) return
+        PlayerState.setShuffle(shuffle)
+        PlayerState.setRepeatMode(repeatMode)
+        _session.value = current.copy(queueRevision = maxOf(current.queueRevision, revision))
     }
 
     // CURRENT ITEM
@@ -229,7 +252,6 @@ object PlaybackManager {
      * The current item is tracked by its media identity, not by its old index.
      */
     fun reorder(items: List<PlaybackItem>) {
-        if (PlayerManager.sendQueueCommand(QueueCommand.Reorder(items.map(::queueKey)))) return
         val current = _session.value ?: return
         if (items.size != current.items.size) return
 
@@ -240,7 +262,12 @@ object PlaybackManager {
         val newIndex = items.indexOfFirst { key(it) == currentKey }
         if (newIndex == -1) return
 
-        _session.value = current.copy(items = items.toList(), currentIndex = newIndex)
+        PlayerManager.sendQueueCommand(QueueCommand.Reorder(items.map(::queueKey)))
+        _session.value = current.copy(
+            items = items.toList(),
+            currentIndex = newIndex,
+            queueRevision = current.queueRevision + 1L
+        )
     }
 
     /**
@@ -248,7 +275,6 @@ object PlaybackManager {
      * The queue may contain both audio and video; each item determines its own player.
      */
     fun addToQueue(item: PlaybackItem): Boolean {
-        if (PlayerManager.sendQueueCommand(QueueCommand.Add(item))) return true
         if (item.contentType !in setOf(
                 ContentType.SONG,
                 ContentType.PODCAST,
@@ -261,7 +287,11 @@ object PlaybackManager {
         val key = queueKey(item)
         if (current.items.any { queueKey(it) == key }) return false
 
-        _session.value = current.copy(items = current.items + item)
+        PlayerManager.sendQueueCommand(QueueCommand.Add(item))
+        _session.value = current.copy(
+            items = current.items + item,
+            queueRevision = current.queueRevision + 1L
+        )
         return true
     }
 
@@ -271,14 +301,16 @@ object PlaybackManager {
     fun play(
         index: Int
     ) {
-        if (!applyingRemote) {
-            val key = _session.value?.items?.getOrNull(index)?.let(::queueKey)
-            if (key != null && PlayerManager.sendQueueCommand(QueueCommand.Jump(key))) return
-        }
         val session = _session.value ?: return
         if (index !in session.items.indices) { return }
         if (session.currentIndex == index) { return }
-        _session.value = session.copy( currentIndex = index )
+        if (!applyingRemote) {
+            PlayerManager.sendQueueCommand(QueueCommand.Jump(queueKey(session.items[index])))
+        }
+        _session.value = session.copy(
+            currentIndex = index,
+            queueRevision = session.queueRevision + 1L
+        )
         updateCurrentItem()
     }
 
@@ -334,9 +366,12 @@ object PlaybackManager {
 
     fun toggleShuffle() {
         val enabled = !PlayerState.uiState.value.shuffle
-        if (PlayerManager.sendQueueCommand(QueueCommand.SetShuffle(enabled))) return
+        PlayerManager.sendQueueCommand(QueueCommand.SetShuffle(enabled))
         PlayerState.setShuffle(enabled)
         resetShuffleMemory()
+        _session.value?.let { current ->
+            _session.value = current.copy(queueRevision = current.queueRevision + 1L)
+        }
         if (enabled && PlayerManager.isPlaying()) {
             _session.value?.let { session ->
                 session.items.getOrNull(session.currentIndex)?.let(::markPlayed)
@@ -350,8 +385,11 @@ object PlaybackManager {
             Player.REPEAT_MODE_ONE -> Player.REPEAT_MODE_ALL
             else -> Player.REPEAT_MODE_OFF
         }
-        if (PlayerManager.sendQueueCommand(QueueCommand.SetRepeat(nextMode))) return
+        PlayerManager.sendQueueCommand(QueueCommand.SetRepeat(nextMode))
         PlayerState.setRepeatMode(nextMode)
+        _session.value?.let { current ->
+            _session.value = current.copy(queueRevision = current.queueRevision + 1L)
+        }
         SettingsManager.saveRepeatMode(
             when (nextMode) {
                 Player.REPEAT_MODE_ONE -> "one"
@@ -427,7 +465,6 @@ object PlaybackManager {
 
     fun next(fromError: Boolean = false) {
         PlayerManager.receiverEvents?.let { it.onSkip(+1); return }
-        if (PlayerManager.sendQueueCommand(QueueCommand.Next)) return
         val session = _session.value ?: return
         if (session.items.isEmpty()) return
 
@@ -449,7 +486,6 @@ object PlaybackManager {
 
     fun previous() {
         PlayerManager.receiverEvents?.let { it.onSkip(-1); return }
-        if (PlayerManager.sendQueueCommand(QueueCommand.Previous)) return
         val session = _session.value ?: return
         if (session.items.isEmpty()) return
 
@@ -478,7 +514,7 @@ object PlaybackManager {
     fun remove(index: Int) {
         val current = _session.value ?: return
         if (index !in current.items.indices) return
-        if (PlayerManager.sendQueueCommand(QueueCommand.Remove(queueKey(current.items[index])))) return
+        PlayerManager.sendQueueCommand(QueueCommand.Remove(queueKey(current.items[index])))
 
         val removedItem = current.items[index]
         val removedKey = queueKey(removedItem)
@@ -511,9 +547,85 @@ object PlaybackManager {
 
         _session.value = current.copy(
             items = updatedItems,
-            currentIndex = nextIndex
+            currentIndex = nextIndex,
+            queueRevision = current.queueRevision + 1L
         )
         if (wasCurrent) updateCurrentItem()
+    }
+
+    // QUEUE METADATA
+    // ==================================================
+
+    /** Resolve identity-only rows on the TV without changing playback or queue revision. */
+    private fun resolveQueueMetadata(sessionId: String) {
+        queueMetadataJob?.cancel()
+        queueMetadataJob = scope.launch {
+            val initial = _session.value?.takeIf { it.sessionId == sessionId } ?: return@launch
+            initial.items.forEachIndexed { index, item ->
+                if (index == initial.currentIndex) return@forEachIndexed
+                if (item.title.isNotBlank() && item.artwork != null && item.artists.isNotEmpty()) {
+                    return@forEachIndexed
+                }
+                val resolved = try {
+                    when (item.contentType) {
+                        ContentType.SONG -> songRepository.getSong(item.id).let {
+                            item.copy(title = it.displayTitle(), artwork = CoverArtBinder.resolve(it), artists = it.artists)
+                        }
+                        ContentType.PODCAST -> podcastRepository.getPodcast(item.id).let {
+                            item.copy(title = it.displayTitle(), artwork = it.thumb, artists = it.artists)
+                        }
+                        ContentType.VIDEO -> videoRepository.getVideo(item.id).let {
+                            item.copy(title = it.displayTitle(), artwork = it.thumb, artists = it.artists)
+                        }
+                        ContentType.MUSICVIDEO -> musicVideoRepository.getMusicVideo(item.id).let {
+                            item.copy(title = it.displayTitle(), artwork = it.thumb, artists = it.artists)
+                        }
+                        ContentType.LIVE -> {
+                            val apiId = item.publicId?.takeIf { it.isNotBlank() }
+                                ?: item.id.removePrefix("live_").takeIf { it.isNotBlank() && it != item.id }
+                                ?: item.id
+                            val candidates = linkedSetOf(apiId, item.id).filter { it.isNotBlank() }
+                            val live = liveRepository.resolveByIds(candidates).firstOrNull()
+                                ?: liveRepository.getByIds(candidates).firstOrNull()
+                            if (live == null) item else item.copy(
+                                title = live.displayTitle(),
+                                artwork = live.thumb.takeIf { it.isNotBlank() }
+                            )
+                        }
+                        else -> item
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    Log.w("PLAYBACK_QUEUE", "Metadata resolve failed for " + item.contentType + ":" + item.id, error)
+                    item
+                }
+                if (resolved != item) updateQueueItemMetadata(
+                    item, resolved.title, resolved.artwork, resolved.artists
+                )
+            }
+        }
+    }
+
+    private fun updateQueueItemMetadata(
+        item: PlaybackItem,
+        title: String,
+        artwork: Any?,
+        artists: List<ir.hamrahang.tv.domain.artist.Artist>
+    ) {
+        val current = _session.value ?: return
+        val index = current.items.indexOfFirst { queueKey(it) == queueKey(item) }
+        if (index < 0) return
+        val updated = current.items.toMutableList()
+        val old = updated[index]
+        updated[index] = old.copy(
+            title = title.ifBlank { old.title },
+            artwork = artwork ?: old.artwork,
+            artists = artists.ifEmpty { old.artists }
+        )
+        if (updated[index] != old) {
+            _session.value = current.copy(items = updated)
+        }
     }
 
     // PLAY CURRENT
@@ -521,6 +633,7 @@ object PlaybackManager {
 
     private suspend fun playCurrent() {
         val context = appContext ?: return
+        if (PlayerManager.isQueueHandedOff()) return
         val item = _currentItem.value ?: return
         val autoPlay = _session.value?.autoPlay ?: true
 
@@ -628,6 +741,7 @@ object PlaybackManager {
         val queueId = item.id.ifBlank { "live_${resolved.id}" }
         val title = resolved.displayTitle()
         val artwork = resolved.thumb.takeIf { it.isNotBlank() }
+        updateQueueItemMetadata(item, title, artwork, item.artists)
         val media = PlayerMedia(
             id = queueId,
             title = title,
@@ -657,6 +771,8 @@ object PlaybackManager {
         item: PlaybackItem
     ) {
         val fullSong = songRepository.getSong( item.id )
+        val cover = CoverArtBinder.resolve(fullSong)
+        updateQueueItemMetadata(item, fullSong.displayTitle(), cover, fullSong.artists)
 
         playbackHistoryRepository.record(
             mediaId = fullSong.id.toLong(),
@@ -677,7 +793,6 @@ object PlaybackManager {
         val album = fullSong.parents .firstOrNull() ?.id ?.let { albumRepository.getAlbum( it ) }
         val artists = fullSong.artists
 
-        val cover = CoverArtBinder.resolve( fullSong )
         //val cover = fullSong.thumb
 
         PlayerState.updatePlaybackInfo {
@@ -726,6 +841,7 @@ object PlaybackManager {
         item: PlaybackItem
     ) {
         val podcast = podcastRepository.getPodcast(item.id)
+        updateQueueItemMetadata(item, podcast.displayTitle(), podcast.thumb, podcast.artists)
 
         playbackHistoryRepository.record(
             mediaId = podcast.id.toLong(),
@@ -814,6 +930,7 @@ object PlaybackManager {
         Log.d("SOURCE_SELECTOR", "Sources=${selectedSources.map { "${it.bit}:${it.type}" }}")
 
         val cover = fullVideo.thumb
+        updateQueueItemMetadata(item, fullVideo.displayTitle(), cover, fullVideo.artists)
 
         PlayerState.updatePlaybackInfo {
             copy(
@@ -886,6 +1003,7 @@ object PlaybackManager {
     // STOP SESSION
     fun stop() {
         playCurrentJob?.cancel()
+        queueMetadataJob?.cancel()
         _session.value = null
         _currentItem.value = null
     }
