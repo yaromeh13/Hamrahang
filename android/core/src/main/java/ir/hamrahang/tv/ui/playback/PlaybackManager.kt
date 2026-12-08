@@ -206,6 +206,19 @@ object PlaybackManager {
         if (index != current.currentIndex) updateCurrentItem()
     }
 
+    /** Legacy non-Hamrahang-TV remote target hook (for example DLNA URI tracking). */
+    fun syncRemoteIndex(key: String) {
+        val current = _session.value ?: return
+        val index = current.items.indexOfFirst { queueKey(it) == key }
+        if (index < 0 || index == current.currentIndex) return
+        _session.value = current.copy(
+            currentIndex = index,
+            queueRevision = current.queueRevision + 1L
+        )
+        current.items.getOrNull(index)?.let(::markPlayed)
+        updateCurrentItem()
+    }
+
     /** Mirrors a TV queue edit only when it belongs to this logical session and is not stale. */
     fun applyRemoteOrder(sessionId: String, revision: Long, keys: List<String>) {
         val current = _session.value ?: return
