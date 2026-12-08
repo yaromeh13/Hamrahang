@@ -213,6 +213,13 @@ object PlaybackManager {
         if (current.sessionId != sessionId || revision < current.queueRevision) return
         val byKey = current.items.associateBy(::queueKey)
         val items = keys.mapNotNull { byKey[it] }
+        if (keys.isEmpty()) {
+            queueMetadataJob?.cancel()
+            _session.value = null
+            _currentItem.value = null
+            currentContentType = null
+            return
+        }
         if (items.isEmpty()) return
         val currentKey = current.items.getOrNull(current.currentIndex)?.let(::queueKey)
         val index = items.indexOfFirst { queueKey(it) == currentKey }.takeIf { it >= 0 } ?: 0
@@ -292,6 +299,7 @@ object PlaybackManager {
             items = current.items + item,
             queueRevision = current.queueRevision + 1L
         )
+        resolveQueueMetadata(current.sessionId)
         return true
     }
 
@@ -386,12 +394,18 @@ object PlaybackManager {
             else -> Player.REPEAT_MODE_OFF
         }
         PlayerManager.sendQueueCommand(QueueCommand.SetRepeat(nextMode))
-        PlayerState.setRepeatMode(nextMode)
+        setRepeatMode(nextMode)
+    }
+
+    /** Applies a validated repeat-mode update and advances the queue revision. */
+    fun setRepeatMode(mode: Int) {
+        if (mode !in setOf(Player.REPEAT_MODE_OFF, Player.REPEAT_MODE_ONE, Player.REPEAT_MODE_ALL)) return
+        PlayerState.setRepeatMode(mode)
         _session.value?.let { current ->
             _session.value = current.copy(queueRevision = current.queueRevision + 1L)
         }
         SettingsManager.saveRepeatMode(
-            when (nextMode) {
+            when (mode) {
                 Player.REPEAT_MODE_ONE -> "one"
                 Player.REPEAT_MODE_ALL -> "all"
                 else -> "off"
