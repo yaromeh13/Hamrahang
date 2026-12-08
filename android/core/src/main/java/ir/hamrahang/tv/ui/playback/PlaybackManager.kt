@@ -202,6 +202,7 @@ object PlaybackManager {
             currentIndex = index,
             queueRevision = maxOf(current.queueRevision, revision)
         )
+        current.items.getOrNull(index)?.let(::markPlayed)
         if (index != current.currentIndex) updateCurrentItem()
     }
 
