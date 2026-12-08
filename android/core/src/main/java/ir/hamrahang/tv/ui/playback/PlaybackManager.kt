@@ -151,7 +151,7 @@ object PlaybackManager {
         // Connected to a TV: hand it the whole queue before the item starts loading.
         PlayerManager.onQueueSessionStarted(newSession)
         updateCurrentItem()
-        resolveQueueMetadata(newSession.sessionId)
+        if (!PlayerManager.isQueueHandedOff()) resolveQueueMetadata(newSession.sessionId)
     }
 
     // ---- Remote (TV-owned queue) mirroring ----
@@ -299,7 +299,7 @@ object PlaybackManager {
             items = current.items + item,
             queueRevision = current.queueRevision + 1L
         )
-        resolveQueueMetadata(current.sessionId)
+        if (!PlayerManager.isQueueHandedOff()) resolveQueueMetadata(current.sessionId)
         return true
     }
 
