@@ -220,7 +220,7 @@ object PlaybackManager {
             currentContentType = null
             return
         }
-        if (items.isEmpty()) return
+        if (items.size != keys.size) return
         val currentKey = current.items.getOrNull(current.currentIndex)?.let(::queueKey)
         val index = items.indexOfFirst { queueKey(it) == currentKey }.takeIf { it >= 0 } ?: 0
         _session.value = current.copy(
