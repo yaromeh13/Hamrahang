@@ -58,6 +58,7 @@ object RemoteProtocol {
     const val T_LYRICS = "lyrics"
     const val T_QUEUE_LOAD = "queue_load"   // controller -> TV: hand the whole queue over
     const val T_QUEUE_READY = "queue_ready" // TV -> controller: the handed-off snapshot is active
+    const val T_QUEUE_CONFLICT = "queue_conflict" // TV -> controller: stale command; phone must reassert its snapshot
     const val T_QCMD = "qcmd"               // controller -> TV: queue command (see QueueCommand)
     const val T_NOW = "now"                 // TV -> controller: current queue item changed
     const val T_ORDER = "order"             // TV -> controller: queue order/contents changed
