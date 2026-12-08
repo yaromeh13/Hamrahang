@@ -377,6 +377,20 @@ object TvLink : RemoteTarget {
                     sess.pendingQueueHandoffId = -1L
                 }
             }
+            RemoteProtocol.T_QUEUE_CONFLICT -> if (
+                sess.handedOff && queueReadyAtRead &&
+                handoffGenerationAtRead == sess.handoffGeneration
+            ) {
+                val current = PlaybackManager.session.value
+                if (current != null && current.sessionId == message.optString("sid")) {
+                    val ui = PlayerState.uiState.value
+                    handOffQueue(
+                        current,
+                        ui.position,
+                        ui.playbackState != PlaybackState.PAUSED
+                    )
+                }
+            }
             RemoteProtocol.T_STATE -> when (message.optString("s")) {
                 "PLAYING" -> {
                     sess.lastPlaying = true
