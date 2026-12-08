@@ -57,7 +57,7 @@ The phone uses the Google Cast sender SDK (`play-services-cast-framework`, `andr
 The Android TV app advertises itself on the local network (NSD `_hamrahang-tv._tcp`). The phone connects over TCP with a small JSON protocol. The protocol and queue encoding are shared code in `android/core` (`RemoteProtocol`, `QueueCodec`).
 
 ### Requirements
-- The Hamrahang TV app installed **and already running** on the TV (it cannot be started from the network).
+- The Hamrahang TV app installed. Discovery needs the keep-alive receiver (started when the app is opened, or after boot/update without opening the UI). The phone cannot launch the TV Activity from the network.
 - Phone and TV on the same network.
 - For account-bound data on the TV (favorites, likes) the TV app must be signed in with the same account.
 
@@ -84,7 +84,7 @@ The Android TV app advertises itself on the local network (NSD `_hamrahang-tv._t
 - VPN on the phone may break discovery (not handled). Newer Android versions may need a local-network permission (not implemented).
 
 ### Code
-Phone: `android/app-mobile/.../remote/` (`TvLink.kt`, `TvDiscovery.kt`, `LocalMediaServer.kt`) and `.../cast/RemotePicker.kt`. TV: `android/app-tv/.../remote/TvRemoteReceiver.kt`. Shared: `android/core/.../remote/` and `.../player/RemotePlayback.kt`.
+Phone: `android/app-mobile/.../remote/` (`TvLink.kt`, `TvDiscovery.kt`, `LocalMediaServer.kt`) and `.../cast/RemotePicker.kt`. TV: `android/app-tv/.../remote/` (`TvRemoteReceiver.kt`, `TvRemoteKeepAliveService.kt`, `TvRemoteBootReceiver.kt`). Shared: `android/core/.../remote/` (`RemoteProtocol`, `QueueCodec`) and `.../player/RemotePlayback.kt`.
 
 ### Tested devices (Hamrahang TV)
 

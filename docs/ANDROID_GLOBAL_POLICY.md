@@ -1019,11 +1019,13 @@ This section records the remote-playback capability of the mobile app. It is the
 - Transport: one TCP connection per controller, one JSON object per line (UTF-8). The shared protocol and crypto live in `core` (`remote/RemoteProtocol.kt`, `RemoteCrypto.kt`); the controller and the receiver must always use the same file.
 - Pairing happens once per TV: the TV shows a 6-digit code (valid 2 minutes, 3 wrong attempts), the phone proves knowledge of the code with an HMAC and receives a 32-byte secret, stored in `SharedPreferences` (`tv_link`). Later sessions authenticate with an HMAC challenge-response using that secret and need no code. A TV that no longer knows the phone makes the phone pair again.
 - Security limits to keep in mind: the link is plain TCP on the local network (no TLS). The pairing secret is protected by a mask derived from the on-screen code, so it is exposed to an attacker who can capture the pairing exchange. Do not describe the link as encrypted in store listings or privacy text.
+- TV-side availability: the TV app must be installed. After the user opens it once, or after device boot / app update, `TvRemoteKeepAliveService` keeps discovery alive in the background (notification). Boot must not launch the TV Activity. See TV policy §8 and `CAST_AND_REMOTE_PLAYBACK.md`.
 - Playback modes:
-  1. **Queue handoff** (default): the phone sends the whole queue (`queue_load`) with the current index, position, shuffle and repeat mode. The TV loads it into its own `PlaybackManager`, resolves items through its own API access, and manages the queue (More menu, shuffle, repeat, removal, reordering). The phone mirrors state and forwards edits (`qcmd`: next, previous, shuffle, repeat, jump, remove, reorder, add). The TV reports `now`, `order`, and `mode` so the phone follows changes. The phone is free for other tasks.
-     Queues that contain phone-local items (id starting with `device:`) are handed off too: `QueueCodec.encode` receives a URL mapper (`TvLink.resolveUrl` → `LocalMediaServer.urlFor`) that replaces each `content://` source and cached artwork path with a token URL bound to the TV's IP. The TV plays those items as ready-made streams, so the queue list, More menu, shuffle, repeat, removal and reordering work for them as well. Items added later (`add`) are mapped the same way.
+  1. **Queue handoff** (default): the phone sends the whole queue (`queue_load`) with the current index, position, shuffle and repeat mode. **Online items (Song, Podcast, Video, Music Video, Live) are identity only** (`id` + `type`, and `pid` when the queue id is namespaced). The TV loads the session into its own `PlaybackManager` and resolves title, artwork, lyrics and stream URLs through the same core repositories/API as a normal local play — including Live via `LiveRepository` when `liveMedia` is absent. The TV manages the queue (More menu, shuffle, repeat, removal, reordering). The phone mirrors state and forwards edits (`qcmd`: next, previous, shuffle, repeat, jump, remove, reorder, add). The TV reports `now`, `order`, and `mode` so the phone follows changes.
+     Queues that contain phone-local items (id starting with `device:`) are handed off too: `QueueCodec.encode` receives a URL mapper (`TvLink.resolveUrl` → `LocalMediaServer.urlFor`) that replaces each `content://` / file source with a token URL bound to the TV's IP. Only those rows carry a `live` stream block. Items added later (`add`) are mapped the same way.
   2. **Item by item**: used only when the queue cannot be handed off (the TV does not accept `queue_load`, or the item is played outside a queue). The phone owns the queue and sends one item at a time (`load`); end-of-item, skip and failure events return to the phone.
-- Account-bound data on the TV (favorites, likes) depends on the TV app's own sign-in; the handoff does not transfer authentication.
+- **Volume and mute:** while connected to a Hamrahang TV, the "Play on" list shows the same volume slider and Mute / Unmute controls used for DLNA. The phone sends `volume` (0–100) and `mute`; the TV applies them to system media volume (`STREAM_MUSIC`) and replies with `volume_state`.
+- If the "Play on" list finds no Hamrahang TV after a short search, it shows a hint that the Hamrahang TV app must be open (or keep-alive running) on the same Wi-Fi.
 
 ### 35.4 Streaming phone-local files
 
@@ -1040,7 +1042,7 @@ This section records the remote-playback capability of the mobile app. It is the
 
 - Dependencies added for this feature (explicitly requested): `com.google.android.gms:play-services-cast-framework` 22.3.1 and `androidx.mediarouter:mediarouter` 1.7.0, declared in `android/gradle/libs.versions.toml`. Do not change their versions without approval.
 - Manifest: `ACCESS_WIFI_STATE`, `CHANGE_WIFI_MULTICAST_STATE`, the Cast `OPTIONS_PROVIDER_CLASS_NAME` meta-data, and the `RemoteSessionService` service (`foregroundServiceType="mediaPlayback"`, not exported).
-- No new data is sent to Hamrahang servers. Item URLs, titles and queue data go only to the selected local or Cast device; with Cast, the item URL is also seen by the Cast receiver. Queue data sent to the TV contains ids, titles, artist names and artwork URLs. Update the store Data Safety answers when the policy text is published.
+- No new data is sent to Hamrahang servers. Item URLs and queue identity go only to the selected local or Cast device; with Cast, the item URL is also seen by the Cast receiver. Queue data sent to a Hamrahang TV for online media is identity-only (`id` / `type` / optional `pid`); phone-local rows may include short-lived LAN stream URLs. Update the store Data Safety answers when the policy text is published.
 - Android versions that add a local-network permission may require a runtime request for discovery; this is not implemented.
 
 ### 35.7 Shared-code hooks
@@ -1055,41 +1057,27 @@ This section records the remote-playback capability of the mobile app. It is the
 | `android/app-mobile/src/main/java/ir/hamrahang/app/cast/RemotePlaybackRouter.kt` | Active target selection, `RemoteTarget`, forwarding. |
 | `android/app-mobile/src/main/java/ir/hamrahang/app/cast/CastBridge.kt` | Google Cast target. |
 | `android/app-mobile/src/main/java/ir/hamrahang/app/cast/CastOptionsProvider.kt` | Cast options and receiver ID. |
-| `android/app-mobile/src/main/java/ir/hamrahang/app/cast/RemotePicker.kt` | Unified "Play on" list and pairing code dialog. |
+| `android/app-mobile/src/main/java/ir/hamrahang/app/cast/RemotePicker.kt` | Unified "Play on" list, pairing code dialog, volume/mute UI for TV and DLNA. |
 | `android/app-mobile/src/main/java/ir/hamrahang/app/cast/RemoteSessionService.kt` | Foreground service, locks, notification. |
-| `android/app-mobile/src/main/java/ir/hamrahang/app/remote/TvLink.kt` | Hamrahang TV controller: connect, pair, commands, mirroring. |
+| `android/app-mobile/src/main/java/ir/hamrahang/app/remote/TvLink.kt` | Hamrahang TV controller: connect, pair, commands, mirroring, volume/mute. |
 | `android/app-mobile/src/main/java/ir/hamrahang/app/remote/TvDiscovery.kt` | NSD discovery of TVs. |
 | `android/app-mobile/src/main/java/ir/hamrahang/app/remote/LocalMediaServer.kt` | LAN HTTP server for phone-local files. |
 | `android/app-mobile/src/main/java/ir/hamrahang/app/remote/DlnaLink.kt`, `DlnaDiscovery.kt`, `LanHttp.kt` | DLNA renderer target, SSDP discovery, plain-HTTP LAN client. |
-| `android/core/src/main/java/ir/hamrahang/tv/remote/RemoteProtocol.kt` | Shared wire protocol and crypto. |
-| `android/core/src/main/java/ir/hamrahang/tv/remote/QueueCodec.kt` | Queue serialization. |
+| `android/core/src/main/java/ir/hamrahang/tv/remote/RemoteProtocol.kt` | Shared wire protocol and crypto (including volume / mute / volume_state). |
+| `android/core/src/main/java/ir/hamrahang/tv/remote/QueueCodec.kt` | Queue serialization (identity-only online; mapped streams for phone-local). |
 | `android/core/src/main/java/ir/hamrahang/tv/player/RemotePlayback.kt` | Remote target interface and queue commands. |
+
+TV-side receiver, keep-alive and boot: see section 8 of `docs/ANDROID_TV_GLOBAL_POLICY.md`.
 
 ### 35.9 Acceptance criteria
 
 1. With a Cast device, an online item plays on the device, pause/seek/next work, and disconnecting resumes on the phone from the same position.
-2. With a paired Hamrahang TV, starting or continuing a queue hands it to the TV; next, previous, shuffle, repeat, removal, reordering and More work on the TV, and the phone shows the same current item.
+2. With a paired Hamrahang TV, starting or continuing a queue hands it to the TV; next, previous, shuffle, repeat, removal, reordering and More work on the TV, and the phone shows the same current item. Online items are sent identity-only; the TV resolves media (including Live) itself.
 3. A queue containing phone-local files is handed to the TV like an online queue (queue list, More, shuffle, repeat, removal, reordering work), and the files are served only to the connected TV. If the phone disconnects, local items stop on the TV and playback resumes on the phone.
-4. The session survives the phone screen turning off (foreground service notification visible).
-5. Switching between Cast and a TV, or between two TVs, ends the previous target without resuming on the phone.
-6. Turning off Wi-Fi or closing the TV app ends the session and resumes local playback.
-7. Both `:app-mobile` and `:app-tv` build.
-
-## Shared Android localization and section-title resources
-
-- `:core` is the single source of truth for localized strings that represent shared Android concepts, especially Home, Library, favorites, playback-history, playlist, and shared content-section titles.
-- Store shared translations in `android/core/src/main/res/values/strings.xml` and `android/core/src/main/res/values-fa/strings.xml`. Every new shared key must be added to both supported locale files in the same change; do not leave one locale missing or add app-local fallback duplicates.
-- Both `:app-mobile` and `:app-tv` consume shared resources from Core. In Kotlin, reference them through `ir.hamrahang.core.R.string.<key>`; in XML, use the merged Android resource name `@string/<key>`.
-- Do not copy shared keys or translations into `android/app-mobile/src/main/res/values*/strings.xml` or `android/app-tv/src/main/res/values*/strings.xml`. App modules may keep only labels genuinely specific to their own UI and behavior (for example, mobile-only controls or TV-only non-menu navigation, remote-pairing, and D-pad guidance).
-- Shared section-title keys use the approved title vocabulary and exact spelling/capitalization, such as `Latest_albums`, `Latest_podcasts`, `Top_songs`, and `Promoted`. Do not add a `section_` prefix or create a second alias for an existing shared title.
-- When a title is needed by both apps, add or reuse its Core key first, then update both consumers to reference that key. Do not introduce parallel mobile and TV title definitions.
-- Keep non-title, app-specific strings in the owning app unless the same concept is demonstrably shared by both apps. This policy does not require moving every app string into Core.
-- Shared dialog action/content strings used by both apps (for example, clearing Search history and the common Cancel action) belong in Core's English and Persian resources. Reference them from Kotlin through `ir.hamrahang.core.R.string` and from XML through the merged `@string` name; do not keep duplicate app-local copies.
-- Shared dialog colors, dimensions, text styles and background drawable belong in Core resources. App modules retain only their interaction-specific renderers; TV-only dialog labels remain in TV resources.
-- Before adding a title, inspect the existing Core English and Persian resources for a semantically equivalent key and reuse it where possible. Preserve the established displayed wording unless the product requirement explicitly changes it.
-- Shared navigation labels used by the Android apps are also owned by `:core` in the English and Persian resource files. Reuse the `Menu_*` keys instead of defining app-local duplicates.
-- Shared Library shortcut labels and icon-panel background colors are Core resources. Reuse the generic Core title keys (`Songs`, `Podcasts`, `Music_videos`, `Videos`, `Artists`, `Playlists`, `Albums`, `Live`) and the `library_shortcut_*` colors from `android/core/src/main/res/values/colors.xml`; Kotlin references them through `ir.hamrahang.core.R.string` and `ir.hamrahang.core.R.color`. Add or update both English and Persian Core strings together. Do not define app-local copies of these shared shortcut labels or colors.
-- Shared navigation icons `ic_library`, `ic_live`, and `ic_search` are Core drawable resources. Kotlin must reference them through `ir.hamrahang.core.R.drawable`; XML must use the merged `@drawable/...` resource names. Do not keep app-local copies of these shared icons.
+4. While connected to a Hamrahang TV, volume and mute in "Play on" change the TV system media volume and stay in sync via `volume_state`.
+5. The session survives the phone screen turning off (foreground service notification visible).
+6. Switching between Cast and a TV, or between two TVs, ends the previous target without resuming on the phone.
+7. Turning off Wi-Fi or stopping the TV receiver process ends the session and resumes local playback.
 
 ### 35.10 DLNA / UPnP renderers (non-Android TVs)
 
