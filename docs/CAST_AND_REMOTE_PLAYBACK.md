@@ -105,7 +105,7 @@ These are source-level implementation notes, not a claim that rapid reconnect ra
 
 ### Limitations
 - After boot or an app update, [TvRemoteBootReceiver] starts [TvRemoteKeepAliveService] only (no Activity, launcher stays visible). The same service also starts when the user opens the app. Discovery stays in the background with a low-priority notification. Force-stop by the user may still require opening the app once on some devices.
-- Phone-local items stop on the TV if the phone disconnects or leaves the network.
+- On connection loss, online items already loaded by the TV may continue playing there; phone-local items stop when the phone's LAN file server becomes unavailable. The phone also resumes local playback from the last reported remote position. The TV retains its queue copy, but reconnecting the phone replaces it with the phone's current snapshot.
 - Items with a phone-local id (`device:...`) are not known to the server; account actions on them (like, favorite) are not meaningful.
 - One active target; no simultaneous playback on several TVs.
 - There is no screen to forget paired devices yet (`forgetAllDevices()` exists in code).
