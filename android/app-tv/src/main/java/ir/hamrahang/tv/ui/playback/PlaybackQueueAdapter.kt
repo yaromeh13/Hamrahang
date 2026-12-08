@@ -191,7 +191,7 @@ class PlaybackQueueAdapter(
 
     override fun onBindViewHolder(holder: VH, position: Int) {
         val item = getItem(position)
-        holder.title.text = item.title
+        holder.title.text = item.title.ifBlank { item.id }
         holder.artist.text = item.artists.joinToString(" - ") { it.displayTitle() }
 
         // A live queue item carries its actual stream type in PlayerMedia.
