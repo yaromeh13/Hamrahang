@@ -367,17 +367,29 @@ object TvLink : RemoteTarget {
             RemoteProtocol.T_SKIP ->
                 if (message.optInt("dir", 1) >= 0) PlaybackManager.next() else PlaybackManager.previous()
             RemoteProtocol.T_NOW -> if (sess.handedOff) {
-                PlaybackManager.syncRemoteIndex(message.optString("key"))
+                PlaybackManager.syncRemoteIndex(
+                    message.optString("sid"),
+                    message.optLong("rev", -1L),
+                    message.optString("key")
+                )
             }
             RemoteProtocol.T_ORDER -> if (sess.handedOff) {
                 val array = message.optJSONArray("keys")
                 if (array != null) {
-                    PlaybackManager.applyRemoteOrder((0 until array.length()).map { array.optString(it) })
+                    PlaybackManager.applyRemoteOrder(
+                        message.optString("sid"),
+                        message.optLong("rev", -1L),
+                        (0 until array.length()).map { array.optString(it) }
+                    )
                 }
             }
             RemoteProtocol.T_MODE -> if (sess.handedOff) {
-                PlayerState.setShuffle(message.optBoolean("shuffle"))
-                PlayerState.setRepeatMode(message.optInt("repeat"))
+                PlaybackManager.applyRemoteMode(
+                    message.optString("sid"),
+                    message.optLong("rev", -1L),
+                    message.optBoolean("shuffle"),
+                    message.optInt("repeat")
+                )
             }
             RemoteProtocol.T_VOLUME_STATE -> {
                 volume = message.optInt("v").coerceIn(0, 100)
@@ -510,7 +522,10 @@ object TvLink : RemoteTarget {
     override fun sendQueueCommand(command: QueueCommand) {
         val s = session ?: return
         if (!s.ready || s.closed || !s.handedOff) return
+        val current = PlaybackManager.session.value ?: return
         val message = RemoteProtocol.msg(RemoteProtocol.T_QCMD) {
+            put("sid", current.sessionId)
+            put("rev", current.queueRevision)
             when (command) {
                 QueueCommand.Next -> put("c", "next")
                 QueueCommand.Previous -> put("c", "prev")
