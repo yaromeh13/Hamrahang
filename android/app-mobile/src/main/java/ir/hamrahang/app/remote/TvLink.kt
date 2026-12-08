@@ -58,7 +58,6 @@ object TvLink : RemoteTarget {
     /** Currently authenticated session, if any. */
     @Volatile private var session: Session? = null
     private var lyricsJob: Job? = null
-    private var codeQueue: LinkedBlockingQueue<String>? = null
 
     /** Last known TV system media volume (0–100), or null before the first report. */
     @Volatile var volume: Int? = null
@@ -111,14 +110,22 @@ object TvLink : RemoteTarget {
             endCurrentSessionLocked(silent = true, resumeLocal = false)
             generation.incrementAndGet()
         }
-        cancelPairingInput()
+        // Clear the previous TV label before the replacement attempt starts.
+        main.post {
+            if (generation.get() == gen) RemotePlaybackRouter.deactivate(this)
+        }
         Thread({
             var failure: String? = null
             var reachedReady = false
             try {
                 failure = runSession(device, gen, onNeedCode) {
                     reachedReady = true
-                    main.post { onDone(null) }
+                    main.post {
+                        val current = session
+                        if (generation.get() == gen &&
+                            current?.generation == gen && current.ready && !current.closed
+                        ) onDone(null)
+                    }
                 }
             } catch (e: Exception) {
                 Log.w(TAG, "connection failed", e)
@@ -134,22 +141,21 @@ object TvLink : RemoteTarget {
                     }
                 }
                 clearRouterIfIdle()
-                main.post { onDone(failure ?: "connect") }
+                main.post {
+                    if (generation.get() == gen && session?.generation != gen) {
+                        onDone(failure ?: "connect")
+                    }
+                }
             }
         }, "tv-link-$gen").apply { isDaemon = true }.start()
     }
 
     fun submitCode(code: String) {
-        codeQueue?.offer(code)
+        session?.pairingQueue?.offer(code)
     }
 
     fun cancelPairing() {
-        codeQueue?.offer("")
-    }
-
-    private fun cancelPairingInput() {
-        codeQueue?.offer("")
-        codeQueue = null
+        session?.pairingQueue?.offer("")
     }
 
     /**
@@ -276,14 +282,32 @@ object TvLink : RemoteTarget {
         if (challenge.optString("t") != RemoteProtocol.T_PAIR_CHALLENGE) return null
         val nonce = challenge.optString("nonce")
         val queue = LinkedBlockingQueue<String>()
-        codeQueue = queue
+        sess.pairingQueue = queue
         try {
             var retry = false
             repeat(RemoteProtocol.MAX_PAIRING_ATTEMPTS) {
                 if (!isGenerationCurrent(sess.generation) || session !== sess) return null
-                main.post { onNeedCode(retry) }
-                val code = queue.poll(RemoteProtocol.PAIRING_TIMEOUT_MS, TimeUnit.MILLISECONDS)
-                if (code.isNullOrBlank()) return null
+                main.post {
+                    if (isGenerationCurrent(sess.generation) && session === sess && !sess.closed) {
+                        onNeedCode(retry)
+                    }
+                }
+                var code: String? = null
+                val deadline = System.nanoTime() +
+                    TimeUnit.MILLISECONDS.toNanos(RemoteProtocol.PAIRING_TIMEOUT_MS.toLong())
+                while (code == null && isGenerationCurrent(sess.generation) &&
+                    session === sess && !sess.closed
+                ) {
+                    val remaining = deadline - System.nanoTime()
+                    if (remaining <= 0L) break
+                    code = queue.poll(
+                        minOf(remaining, TimeUnit.MILLISECONDS.toNanos(250)),
+                        TimeUnit.NANOSECONDS
+                    )
+                }
+                if (!isGenerationCurrent(sess.generation) || session !== sess || code.isNullOrBlank()) {
+                    return null
+                }
                 RemoteProtocol.send(out, RemoteProtocol.msg(RemoteProtocol.T_PAIR_CONFIRM) {
                     put("proof", RemoteCrypto.pairingProof(code, nonce, myId))
                 })
@@ -300,7 +324,7 @@ object TvLink : RemoteTarget {
             }
             return null
         } finally {
-            if (codeQueue === queue) codeQueue = null
+            if (sess.pairingQueue === queue) sess.pairingQueue = null
         }
     }
 
@@ -588,6 +612,7 @@ object TvLink : RemoteTarget {
         muted = null
         val position = sess.lastPositionMs
         val playing = sess.lastPlaying
+        sess.cancelPairing()
         try {
             sess.sender.shutdown()
         } catch (_: Exception) {
@@ -642,8 +667,14 @@ object TvLink : RemoteTarget {
         var tvName: String = ""
         @Volatile var lastPositionMs: Long = 0L
         @Volatile var lastPlaying: Boolean = false
+        @Volatile var pairingQueue: LinkedBlockingQueue<String>? = null
+
+        fun cancelPairing() {
+            pairingQueue?.offer("")
+        }
 
         fun closeResources() {
+            cancelPairing()
             if (closed) return
             closed = true
             ready = false
