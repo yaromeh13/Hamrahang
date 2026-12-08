@@ -321,6 +321,10 @@ object TvRemoteReceiver {
 
     private fun queueCommand(message: JSONObject) {
         if (!queueOwned) return
+        val current = PlaybackManager.session.value ?: return
+        if (message.optString("sid") != current.sessionId ||
+            message.optLong("rev", -1L) != current.queueRevision
+        ) return
         when (message.optString("c")) {
             "next" -> PlaybackManager.next()
             "prev" -> PlaybackManager.previous()
@@ -328,14 +332,20 @@ object TvRemoteReceiver {
                 val wanted = message.optBoolean("on")
                 if (PlayerState.uiState.value.shuffle != wanted) PlaybackManager.toggleShuffle()
             }
-            "repeat" -> PlayerState.setRepeatMode(message.optInt("mode"))
+            "repeat" -> PlaybackManager.setRepeatMode(message.optInt("mode"))
             "jump" -> {
                 val index = indexOfKey(message.optString("key"))
                 if (index >= 0) PlaybackManager.play(index)
             }
             "remove" -> {
+                val before = PlaybackManager.session.value ?: return
                 val index = indexOfKey(message.optString("key"))
-                if (index >= 0) PlaybackManager.remove(index)
+                if (index >= 0) {
+                    PlaybackManager.remove(index)
+                    if (PlaybackManager.session.value == null) {
+                        activeConnection?.reportEmptyQueue(before.sessionId, before.queueRevision + 1L)
+                    }
+                }
             }
             "reorder" -> {
                 val keys = message.optJSONArray("keys") ?: return
@@ -381,6 +391,8 @@ object TvRemoteReceiver {
         private var lastKey: String? = null
         private var lastShuffle: Boolean? = null
         private var lastRepeat: Int? = null
+        private var lastSessionId: String? = null
+        private var lastRevision: Long = -1L
 
         fun run() {
             try {
@@ -517,25 +529,46 @@ object TvRemoteReceiver {
             val session = PlaybackManager.session.value
             val ui = PlayerState.uiState.value
             if (session != null) {
-                if (session.items !== lastItems) {
+                val queueChanged = session.sessionId != lastSessionId ||
+                    session.queueRevision != lastRevision || session.items !== lastItems
+                if (queueChanged) {
                     lastItems = session.items
+                    lastSessionId = session.sessionId
+                    lastRevision = session.queueRevision
                     sendNow(RemoteProtocol.msg(RemoteProtocol.T_ORDER) {
+                        put("sid", session.sessionId)
+                        put("rev", session.queueRevision)
                         put("keys", org.json.JSONArray(session.items.map(QueueCodec::key)))
                     })
                 }
                 val key = session.items.getOrNull(session.currentIndex)?.let(QueueCodec::key)
                 if (key != null && key != lastKey) {
                     lastKey = key
-                    sendNow(RemoteProtocol.msg(RemoteProtocol.T_NOW) { put("key", key) })
+                    sendNow(RemoteProtocol.msg(RemoteProtocol.T_NOW) {
+                        put("sid", session.sessionId); put("rev", session.queueRevision); put("key", key)
+                    })
+                }
+                if (ui.shuffle != lastShuffle || ui.repeatMode != lastRepeat) {
+                    lastShuffle = ui.shuffle
+                    lastRepeat = ui.repeatMode
+                    sendNow(RemoteProtocol.msg(RemoteProtocol.T_MODE) {
+                        put("sid", session.sessionId); put("rev", session.queueRevision)
+                        put("shuffle", ui.shuffle); put("repeat", ui.repeatMode)
+                    })
                 }
             }
-            if (ui.shuffle != lastShuffle || ui.repeatMode != lastRepeat) {
-                lastShuffle = ui.shuffle
-                lastRepeat = ui.repeatMode
-                sendNow(RemoteProtocol.msg(RemoteProtocol.T_MODE) {
-                    put("shuffle", ui.shuffle); put("repeat", ui.repeatMode)
-                })
-            }
+        }
+
+        fun reportEmptyQueue(sessionId: String, revision: Long) {
+            lastSessionId = sessionId
+            lastRevision = revision
+            lastItems = emptyList<Any>()
+            lastKey = null
+            sendNow(RemoteProtocol.msg(RemoteProtocol.T_ORDER) {
+                put("sid", sessionId)
+                put("rev", revision)
+                put("keys", org.json.JSONArray())
+            })
         }
 
         fun sendNow(message: JSONObject) {
