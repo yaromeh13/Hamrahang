@@ -66,6 +66,12 @@ The Android TV app advertises itself on the local network (NSD `_hamrahang-tv._t
 - Several TVs can be paired with one phone; each has its own secret.
 - Traffic is **not encrypted** (no TLS). Pairing and login stop casual control, but another device on the same network can watch the traffic. `usesCleartextTraffic` is enabled in the TV app to stream phone-local files over HTTP.
 
+#### Future security hardening (deferred; not in current implementation scope)
+
+This is a future-upgrade backlog item, **not current implementation work**. Leave the existing protocol unchanged unless this item is explicitly approved and scheduled. The initial pairing exchange masks the 32-byte secret with an HMAC-derived value based on the six-digit code; a captured exchange gives an observer a small code space to test offline. Later HMAC challenge-response authenticates a paired phone but does not encrypt the TCP traffic. Do not call the current connection encrypted or resistant to active network eavesdropping.
+
+A future, coordinated update to both the mobile controller and TV receiver should: (1) add TLS with a workable local certificate identity/trust bootstrap and no central server dependency; (2) replace the code-masking exchange with a reviewed standard PAKE or equivalent protocol resistant to offline dictionary attacks; (3) protect each stored device secret with Android Keystore-backed key material and define migration/re-pairing; (4) let users revoke an individual trusted device on both sides; and (5) retain TV-side pairing-attempt limits with receiver-enforced backoff/lockout. Do not implement only one side or create a custom cryptographic handshake. Compatibility, recovery and migration must be part of the future design.
+
 ### Features
 - **Queue handoff:** the whole queue goes to the TV, which plays it with its own player. Queue list, More menu, shuffle, repeat, removal and reordering work on the TV, and the phone mirrors the current item, order, shuffle and repeat.
 - **Online items (Song, Podcast, Video, Music Video, Live)** are sent as identity only (`id` + `type`, and `pid` when the queue id is namespaced). The TV resolves title, artwork, lyrics and stream URLs through the same core repositories/API as a normal local play. No metadata or stream URL is copied from the phone for online media.
