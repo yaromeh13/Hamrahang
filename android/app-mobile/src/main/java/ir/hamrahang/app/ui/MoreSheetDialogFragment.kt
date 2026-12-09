@@ -546,7 +546,7 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
             .setDuration(220L)
             .start()
 
-        if (fetchDetails && !isCurrent && loadedSources == null) loadTrackDetails(data, root)
+        if (fetchDetails && loadedSources == null) loadTrackDetails(data, root)
     }
 
     private data class LoadedDetails(
@@ -562,7 +562,7 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
         detailJob = viewLifecycleOwner.lifecycleScope.launch {
             val details = try {
                 when (data.type) {
-                    "song" -> SongRepository().getSong(data.id).let {
+                    "song" -> SongRepository().getByIds(listOf(data.id), requireFull = true).single().let {
                         LoadedDetails(
                             it.artists.map { artist -> artist.displayTitle() },
                             it.artists.map { artist -> artist.id },
@@ -571,7 +571,7 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
                             it.meta?.rls
                         )
                     }
-                    "podcast" -> PodcastRepository().getPodcast(data.id).let {
+                    "podcast" -> PodcastRepository().getByIds(listOf(data.id), requireFull = true).single().let {
                         LoadedDetails(
                             it.artists.map { artist -> artist.displayTitle() },
                             it.artists.map { artist -> artist.id },
@@ -580,7 +580,7 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
                             it.meta?.rls
                         )
                     }
-                    "musicvideo" -> MusicVideoRepository().getMusicVideo(data.id).let {
+                    "musicvideo" -> MusicVideoRepository().getByIds(listOf(data.id), requireFull = true).single().let {
                         LoadedDetails(
                             it.artists.map { artist -> artist.displayTitle() },
                             it.artists.map { artist -> artist.id },
@@ -589,7 +589,7 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
                             it.meta?.rls
                         )
                     }
-                    "video" -> VideoRepository().getVideo(data.id).let {
+                    "video" -> VideoRepository().getByIds(listOf(data.id), requireFull = true).single().let {
                         LoadedDetails(
                             it.artists.map { artist -> artist.displayTitle() },
                             it.artists.map { artist -> artist.id },
@@ -972,10 +972,10 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
 
     private suspend fun loadSources(data: ItemData): List<MediaSource> {
         return when (data.type) {
-            "song" -> SongRepository().getSong(data.id).sources
-            "podcast" -> PodcastRepository().getPodcast(data.id).sources
-            "video" -> VideoRepository().getVideo(data.id).sources
-            "musicvideo" -> MusicVideoRepository().getMusicVideo(data.id).sources
+            "song" -> SongRepository().getByIds(listOf(data.id), requireFull = true).single().sources
+            "podcast" -> PodcastRepository().getByIds(listOf(data.id), requireFull = true).single().sources
+            "video" -> VideoRepository().getByIds(listOf(data.id), requireFull = true).single().sources
+            "musicvideo" -> MusicVideoRepository().getByIds(listOf(data.id), requireFull = true).single().sources
             else -> emptyList()
         }
     }
@@ -1063,10 +1063,10 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
                 val ids = data.artistIds
                 val cached = ArtistRepository().getByIds(ids)
                 if (cached.isNotEmpty()) cached else when (data.type) {
-                    "song" -> SongRepository().getSong(data.id).artists
-                    "podcast" -> PodcastRepository().getPodcast(data.id).artists
-                    "video" -> VideoRepository().getVideo(data.id).artists
-                    "musicvideo" -> MusicVideoRepository().getMusicVideo(data.id).artists
+                    "song" -> SongRepository().getByIds(listOf(data.id), requireFull = true).single().artists
+                    "podcast" -> PodcastRepository().getByIds(listOf(data.id), requireFull = true).single().artists
+                    "video" -> VideoRepository().getByIds(listOf(data.id), requireFull = true).single().artists
+                    "musicvideo" -> MusicVideoRepository().getByIds(listOf(data.id), requireFull = true).single().artists
                     else -> emptyList()
                 }
             }.getOrDefault(emptyList())

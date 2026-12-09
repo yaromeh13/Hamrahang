@@ -813,7 +813,7 @@ object PlaybackManager {
         context: Context,
         item: PlaybackItem
     ) {
-        val fullSong = songRepository.getSong( item.id )
+        val fullSong = songRepository.getByIds(listOf(item.id), requireFull = true).single()
         val cover = CoverArtBinder.resolve(fullSong)
         updateQueueItemMetadata(item, fullSong.displayTitle(), cover, fullSong.artists)
 
@@ -883,7 +883,7 @@ object PlaybackManager {
         context: Context,
         item: PlaybackItem
     ) {
-        val podcast = podcastRepository.getPodcast(item.id)
+        val podcast = podcastRepository.getByIds(listOf(item.id), requireFull = true).single()
         updateQueueItemMetadata(item, podcast.displayTitle(), podcast.thumb, podcast.artists)
 
         playbackHistoryRepository.record(
@@ -948,9 +948,9 @@ object PlaybackManager {
         autoPlay: Boolean
     ) {
         val fullVideo = if (item.contentType == ContentType.MUSICVIDEO) {
-            musicVideoRepository.getMusicVideo(item.id)
+            musicVideoRepository.getByIds(listOf(item.id), requireFull = true).single()
         } else {
-            videoRepository.getVideo(item.id)
+            videoRepository.getByIds(listOf(item.id), requireFull = true).single()
         }
 
         playbackHistoryRepository.record(

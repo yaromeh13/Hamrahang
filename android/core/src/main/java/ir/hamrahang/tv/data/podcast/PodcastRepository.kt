@@ -127,14 +127,41 @@ class PodcastRepository {
         return dao.getAll().map { toDomain(it) }
     }
 
-    suspend fun getByIds(ids: List<String>): List<Podcast> {
-
+    suspend fun getByIds(
+        ids: List<String>,
+        requireFull: Boolean = false
+    ): List<Podcast> {
         if (ids.isEmpty()) return emptyList()
 
-        val map = dao.getByIds(ids).associateBy { it.id }
-
-        return ids.mapNotNull { id ->
-            map[id]?.let { toDomain(it) }
+        if (requireFull) {
+            return ids.map { id ->
+                var entity = dao.get(id)
+                if (entity?.isFull != true) {
+                    try {
+                        val dto = ApiClient.api.getSong(id).song
+                        if (dto.meta?.type != "podcast") {
+                            error("Item $id is not a podcast")
+                        }
+                        dto.artists?.forEach {
+                            DatabaseUpdater.artist.syncMini(it.toArtistDto())
+                        }
+                        DatabaseUpdater.syncParents(dto.parents)
+                        DatabaseUpdater.podcast.syncFull(dto)
+                        entity = dao.get(id)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        if (entity?.isFull != true) {
+                            throw IllegalStateException("Full podcast metadata unavailable for id=$id", error)
+                        }
+                    }
+                }
+                toDomain(entity?.takeIf { it.isFull }
+                    ?: error("Full podcast metadata unavailable for id=$id"))
+            }
         }
+
+        val map = dao.getByIds(ids).associateBy { it.id }
+        return ids.mapNotNull { id -> map[id]?.let { toDomain(it) } }
     }
 }

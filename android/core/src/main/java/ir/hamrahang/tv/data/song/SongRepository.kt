@@ -223,30 +223,57 @@ class SongRepository {
     }
 
     suspend fun getByIds(
-        ids: List<String>
+        ids: List<String>,
+        requireFull: Boolean = false
     ): List<Song> {
-        val map =
-            dao.getByIds(ids)
-                .filter { SongEntityMapper.jsonToMeta(it.meta)?.type != "podcast" }
-                .associateBy {
-                    it.id
+        if (ids.isEmpty()) return emptyList()
+
+        if (requireFull) {
+            return ids.map { id ->
+                var entity = dao.get(id)?.takeIf {
+                    SongEntityMapper.jsonToMeta(it.meta)?.type != "podcast"
                 }
-
-        return ids.mapNotNull { id ->
-
-            val entity = map[id] ?: return@mapNotNull null
-
-            val artists =
-                artistRepository.getByIds(
-                    SongEntityMapper.jsonToIds(entity.artistIds)
+                if (entity?.isFull != true) {
+                    try {
+                        val response = ApiClient.api.getSong(id)
+                        if (response.song.meta?.type == "podcast") {
+                            error("Item $id is a podcast; use PodcastRepository")
+                        }
+                        response.song.artists?.forEach {
+                            DatabaseUpdater.artist.syncMini(it.toArtistDto())
+                        }
+                        DatabaseUpdater.syncParents(response.song.parents ?: emptyList())
+                        DatabaseUpdater.song.syncFull(response.song)
+                        entity = dao.get(id)?.takeIf {
+                            SongEntityMapper.jsonToMeta(it.meta)?.type != "podcast"
+                        }
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        if (entity?.isFull != true) {
+                            throw IllegalStateException("Full song metadata unavailable for id=$id", error)
+                        }
+                    }
+                }
+                val full = entity?.takeIf { it.isFull }
+                    ?: error("Full song metadata unavailable for id=$id")
+                val artists = artistRepository.getByIds(
+                    SongEntityMapper.jsonToIds(full.artistIds)
                 )
-
-            SongEntityMapper.toDomain(
-                entity,
-                artists
-            )
+                SongEntityMapper.toDomain(full, artists)
+            }
         }
 
+        val map = dao.getByIds(ids)
+            .filter { SongEntityMapper.jsonToMeta(it.meta)?.type != "podcast" }
+            .associateBy { it.id }
+        return ids.mapNotNull { id ->
+            val entity = map[id] ?: return@mapNotNull null
+            val artists = artistRepository.getByIds(
+                SongEntityMapper.jsonToIds(entity.artistIds)
+            )
+            SongEntityMapper.toDomain(entity, artists)
+        }
     }
 
     // Sync

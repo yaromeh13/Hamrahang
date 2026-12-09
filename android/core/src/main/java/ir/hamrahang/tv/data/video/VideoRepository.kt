@@ -128,8 +128,36 @@ class VideoRepository {
 
     suspend fun getAll(): List<Video> = dao.getAll().map { toDomain(it) }
 
-    suspend fun getByIds(ids: List<String>): List<Video> {
+    suspend fun getByIds(
+        ids: List<String>,
+        requireFull: Boolean = false
+    ): List<Video> {
         if (ids.isEmpty()) return emptyList()
+        if (requireFull) {
+            return ids.map { id ->
+                var entity = dao.get(id)
+                if (entity?.isFull != true) {
+                    try {
+                        val dto = normalize(ApiClient.api.getVideo(id).video)
+                        if (dto.meta?.type == "musicvideo") {
+                            error("Item $id is a music video; use MusicVideoRepository")
+                        }
+                        dto.artists?.forEach { DatabaseUpdater.artist.syncMini(it.toArtistDto()) }
+                        dto.songs?.forEach { DatabaseUpdater.song.syncMini(it) }
+                        DatabaseUpdater.video.syncFull(dto)
+                        entity = dao.get(id)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        if (entity?.isFull != true) {
+                            throw IllegalStateException("Full video metadata unavailable for id=$id", error)
+                        }
+                    }
+                }
+                toDomain(entity?.takeIf { it.isFull }
+                    ?: error("Full video metadata unavailable for id=$id"))
+            }
+        }
         val entities = dao.getByIds(ids).associateBy { it.id }
         return ids.mapNotNull { id -> entities[id]?.let { toDomain(it) } }
     }
