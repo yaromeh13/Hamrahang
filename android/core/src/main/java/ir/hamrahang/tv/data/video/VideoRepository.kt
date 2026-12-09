@@ -1,5 +1,7 @@
 package ir.hamrahang.tv.data.video
 
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.Flow
 import ir.hamrahang.tv.data.PageResult
 import ir.hamrahang.tv.data.artist.ArtistRepository
 import ir.hamrahang.tv.data.local.DatabaseProvider
@@ -52,6 +54,40 @@ class VideoRepository {
         DatabaseUpdater.video.syncFull(dto)
 
         return toDomain(dao.get(id) ?: error("Video sync failed for id=$id"))
+    }
+
+    /**
+     * Emits cached detail immediately and optionally emits an upgraded Full record.
+     * Mini remains a valid detail fallback when the API cannot be reached.
+     */
+    fun observeForDetail(id: String): Flow<Video> = flow {
+        var local = dao.get(id)?.takeIf {
+            VideoEntityMapper.jsonToMeta(it.meta)?.type != "musicvideo"
+        }
+        if (local != null) {
+            emit(toDomain(local!!))
+            if (local!!.isFull) return@flow
+        }
+
+        try {
+            val dto = normalize(ApiClient.api.getVideo(id).video)
+            if (dto.meta?.type == "musicvideo") {
+                error("Item $id is a music video; use MusicVideoRepository")
+            }
+            dto.artists?.forEach { DatabaseUpdater.artist.syncMini(it.toArtistDto()) }
+            dto.songs?.forEach { DatabaseUpdater.song.syncMini(it) }
+            DatabaseUpdater.video.syncFull(dto)
+            local = dao.get(id)?.takeIf {
+                VideoEntityMapper.jsonToMeta(it.meta)?.type != "musicvideo"
+            }
+            val updated = local
+            if (updated?.isFull == true) emit(toDomain(updated))
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            if (local == null) throw error
+            // The already emitted Mini is sufficient to keep Detail usable offline.
+        }
     }
 
     suspend fun getLatestVideos(): List<Video> {
