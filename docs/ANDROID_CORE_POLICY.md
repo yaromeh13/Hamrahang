@@ -236,7 +236,20 @@ Use Full resolution at the operation boundary, not for every card render.
 
 Do not broaden Full resolution to all queue rows or all cards without a measured and approved reason; doing so creates unnecessary API traffic and slows browsing.
 
-### 6.5 Database update/merge behavior
+#### 6.4.1 More actions: do not assume both apps resolve Full the same way
+
+The More UI is app-owned, so its current loading behavior is not identical across Mobile and TV. Keep the distinction explicit when changing either app:
+
+- **Android TV:** `MoreOptionsPanel` currently receives a `PlaybackItem` and uses its available identity/metadata for bookmark/favorite, queue insertion, playlist insertion and navigation actions. It does not call a Full-required repository method or resolve the item to Full merely to open the panel. Navigation to a Detail screen follows the Detail contract in §6.3; actual Play still follows the Full-required playback contract in §6.4 and §6.6.
+- **Mobile:** `MoreSheetDialogFragment` resolves Full selectively for operations that need complete source data. For example, loading download/playback sources calls the relevant repository with `requireFull = true`. Other actions should be evaluated individually; do not make the entire More sheet Full-dependent just because one action needs Full.
+- A metadata-only action should use the available `PlaybackItem`/cached data when that is sufficient. An action that needs sources or another Full-only field must resolve Full at the point that action is invoked, handle failure locally, and must not silently treat Mini as Full.
+- Do not force Full resolution simply to display/open More, and do not infer from one app's implementation that the other app has the same behavior. App-specific menu contents and interaction details remain governed by the corresponding app policy.
+
+Current implementation references:
+- TV: `android/app-tv/src/main/java/ir/hamrahang/tv/ui/MoreOptionsPanel.kt`
+- Mobile: `android/app-mobile/src/main/java/ir/hamrahang/app/ui/MoreSheetDialogFragment.kt`
+
+## 6.5 Database update/merge behavior
 
 `DatabaseUpdater` exposes the shared `EntityUpdater` contract with `syncMini` and `syncFull` operations for supported content types.
 
