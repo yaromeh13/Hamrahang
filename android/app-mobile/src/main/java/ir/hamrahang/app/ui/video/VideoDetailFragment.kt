@@ -73,6 +73,7 @@ import ir.hamrahang.tv.util.displayTitle
 import ir.hamrahang.tv.util.formatDisplayDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collect
 import java.util.Locale
 import java.util.concurrent.Executor
 
@@ -295,9 +296,9 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
                 when (mediaType) {
                     ContentType.LIVE -> {
                         val id = mediaId.removePrefix("live_")
-                        liveChannels = LiveRepository().getCached()
-                        val live = liveChannels.firstOrNull { it.id == id }
-                        if (live != null) {
+                        LiveRepository().observeForDetail(id).collect { live ->
+                            liveChannels = LiveRepository().getCached()
+                            if (live != null) {
                             mediaTitle = live.displayTitle()
                             mediaDurationSeconds = null
                             mediaPlayCount = null
@@ -312,13 +313,14 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
                                 live.meta?.des
                             )
                             bindBookmark(id, ContentType.LIVE)
-                        } else {
-                            bindBookmark(id, ContentType.LIVE)
-                            bindAbout(null, emptyList(), null)
+                            } else {
+                                bindBookmark(id, ContentType.LIVE)
+                                bindAbout(null, emptyList(), null)
+                            }
                         }
                     }
                     ContentType.MUSICVIDEO -> {
-                        val video = MusicVideoRepository().getMusicVideo(mediaId)
+                        MusicVideoRepository().observeForDetail(mediaId).collect { video ->
                         mediaDurationSeconds = video.meta?.dur
                         mediaPlayCount = video.meta?.ncp
                         artists = video.artists
@@ -336,7 +338,7 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
                         bindBookmark(video.id, ContentType.MUSICVIDEO)
                     }
                     else -> {
-                        val video = VideoRepository().getVideo(mediaId)
+                        VideoRepository().observeForDetail(mediaId).collect { video ->
                         mediaDurationSeconds = video.meta?.dur
                         mediaPlayCount = video.meta?.ncp
                         artists = video.artists
