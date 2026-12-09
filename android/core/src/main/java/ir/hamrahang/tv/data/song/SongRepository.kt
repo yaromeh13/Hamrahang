@@ -1,5 +1,7 @@
 package ir.hamrahang.tv.data.song
 
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.Flow
 import ir.hamrahang.tv.data.PageResult
 import ir.hamrahang.tv.data.artist.ArtistRepository
 import ir.hamrahang.tv.data.local.DatabaseProvider
@@ -90,6 +92,44 @@ class SongRepository {
             entity,
             artists
         )
+    }
+
+    /**
+     * Emits cached detail immediately, then upgrades Mini to Full when the API is available.
+     * Unlike playback resolution, an API failure never invalidates an available Mini record.
+     */
+    fun observeForDetail(id: String): Flow<Song> = flow {
+        var local = dao.get(id)?.takeIf {
+            SongEntityMapper.jsonToMeta(it.meta)?.type != "podcast"
+        }
+        if (local != null) {
+            val artists = artistRepository.getByIds(SongEntityMapper.jsonToIds(local!!.artistIds))
+            emit(SongEntityMapper.toDomain(local!!, artists))
+            if (local!!.isFull) return@flow
+        }
+
+        try {
+            val response = ApiClient.api.getSong(id)
+            if (response.song.meta?.type == "podcast") {
+                error("Item $id is a podcast; use PodcastRepository")
+            }
+            response.song.artists?.forEach { DatabaseUpdater.artist.syncMini(it.toArtistDto()) }
+            DatabaseUpdater.syncParents(response.song.parents ?: emptyList())
+            DatabaseUpdater.song.syncFull(response.song)
+            local = dao.get(id)?.takeIf {
+                SongEntityMapper.jsonToMeta(it.meta)?.type != "podcast"
+            }
+            val updated = local
+            if (updated?.isFull == true) {
+                val artists = artistRepository.getByIds(SongEntityMapper.jsonToIds(updated.artistIds))
+                emit(SongEntityMapper.toDomain(updated, artists))
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            if (local == null) throw error
+            // The cached Mini was already emitted and remains valid for offline detail.
+        }
     }
 
     //==================================================
