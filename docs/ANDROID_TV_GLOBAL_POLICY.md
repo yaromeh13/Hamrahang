@@ -1150,6 +1150,24 @@ The native Android TV Profile screen supports two login methods:
 - For Live cards, preserve the selected Live item, owner context, media type, and same-type queue when opening details or starting playback. Live Audio and Live Video must retain their respective TV playback surfaces.
 - Do not briefly start and then pause media to simulate disabled auto-play. Prepare without automatic playback; only an explicit Play action may start it.
 
+### 7.3.1 Detail metadata resolution: Mini first, Full as an upgrade
+
+- TV media Detail screens must use the shared Core `observeForDetail(id)` contract for Song, Podcast, Video, Music Video, and Live. The TV screen must not require a Full record merely to open or render item details.
+- If Room contains a Mini or Full record, render that record immediately. When the record is Mini, Core may resolve the matching Full detail record, synchronize it to Room, and emit the upgraded model. Update the same visible Detail screen in place; do not navigate again, recreate the screen unnecessarily, restart playback, or change the current queue/session identity or revision.
+- If the Full upgrade fails but a cached Mini exists, keep the Mini details visible and do not replace them with a blocking error. If no cached record exists and the initial server detail request fails, use the normal detail-load failure handling.
+- Song, Podcast, Video, and Music Video use their corresponding Core repository streams. Live detail uses `LiveRepository.observeForDetail(id)` and its dedicated Live detail resolver; do not substitute the playback-only Live `resolveByIds` contract for rendering details.
+- Detail metadata resolution is not playback preparation. It must not prepare/select a media source, start or pause playback, create/replace a PlaybackSession, mutate queue contents/index/revision, or attach a new player output. The detail page's explicit Play action remains the boundary to the existing Full-required playback path.
+- Keep this contract aligned with `docs/ANDROID_CORE_POLICY.md` §6.3–§6.4. The Core policy owns Mini/Full resolution semantics; this TV policy owns the TV screen behavior.
+
+Implementation reference: `android/app-tv/src/main/java/ir/hamrahang/tv/ui/MediaDetailFragment.kt`.
+
+Acceptance:
+1. Offline with a cached Mini record: the matching Detail screen opens and renders its metadata.
+2. Online with a cached Mini record: Mini appears first; a later Full emission updates that same screen without a second navigation or playback/queue side effect.
+3. With a cached Full record: Detail renders it without an unnecessary Full request.
+4. If the Full upgrade fails, cached Mini remains visible; if no cached record exists and the initial request fails, the normal load-error state is shown.
+5. Explicit Play still follows the Full-required playback contract and does not treat Mini as playable Full data.
+
 ### 7.4 Playback session compatibility
 
 - Preserve the existing `PlaybackSession.autoPlay` contract and its default behavior for existing session constructors.
