@@ -69,6 +69,8 @@ class VideoRepository {
             if (local!!.isFull) return@flow
         }
 
+        val cached = local
+
         try {
             val dto = normalize(ApiClient.api.getVideo(id).video)
             if (dto.meta?.type == "musicvideo") {
@@ -81,7 +83,7 @@ class VideoRepository {
                 VideoEntityMapper.jsonToMeta(it.meta)?.type != "musicvideo"
             }
             val updated = local
-            if (updated != null) emit(toDomain(updated))
+            if (updated != null && updated != cached) emit(toDomain(updated))
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
