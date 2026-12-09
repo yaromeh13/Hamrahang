@@ -69,6 +69,8 @@ class MusicVideoRepository {
             if (local!!.isFull) return@flow
         }
 
+        val cached = local
+
         try {
             val dto = ApiClient.api.getVideo(id).video
             if (dto.meta?.type != "musicvideo") error("Item $id is not a music video")
@@ -77,7 +79,7 @@ class MusicVideoRepository {
             DatabaseUpdater.musicvideo.syncFull(dto)
             local = dao.get(id)
             val updated = local
-            if (updated != null) emit(toDomain(updated))
+            if (updated != null && updated != cached) emit(toDomain(updated))
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
