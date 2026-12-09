@@ -756,6 +756,7 @@ This registry documents the **current mobile implementation**. It is an implemen
 | `android/app-mobile/src/main/java/ir/hamrahang/app/ui/home/SeeAllFragment.kt` | Apply the same preference to Song/Podcast items and relevant audio/video items in full-list and favorite views. |
 | `android/app-mobile/src/main/java/ir/hamrahang/app/MainActivity.kt` | Song/Podcast and Live Audio detail navigation. |
 | `android/app-mobile/src/main/java/ir/hamrahang/app/ui/collection/CollectionDetailFragment.kt` | Single Song/Podcast detail rendering. |
+| `android/app-mobile/src/main/java/ir/hamrahang/app/ui/video/VideoDetailFragment.kt` | Video, Music Video, and Live Video/Live Audio detail metadata streams and inline detail rendering. |
 
 Acceptance:
 1. Fresh install defaults Audio auto-play and Video auto-play to enabled.
