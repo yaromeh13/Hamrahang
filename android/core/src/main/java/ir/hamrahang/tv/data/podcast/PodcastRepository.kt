@@ -137,8 +137,17 @@ class PodcastRepository {
             return ids.map { id ->
                 var entity = dao.get(id)
                 if (entity?.isFull != true) {
-                    try {
-                        val dto = ApiClient.api.getSong(id).song
+                    val dto = try {
+                        ApiClient.api.getSong(id).song
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        if (entity?.isFull != true) {
+                            throw IllegalStateException("Full podcast metadata unavailable for id=$id", error)
+                        }
+                        null
+                    }
+                    if (dto != null) {
                         if (dto.meta?.type != "podcast") {
                             error("Item $id is not a podcast")
                         }
@@ -148,12 +157,6 @@ class PodcastRepository {
                         DatabaseUpdater.syncParents(dto.parents)
                         DatabaseUpdater.podcast.syncFull(dto)
                         entity = dao.get(id)
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (error: Exception) {
-                        if (entity?.isFull != true) {
-                            throw IllegalStateException("Full podcast metadata unavailable for id=$id", error)
-                        }
                     }
                 }
                 toDomain(entity?.takeIf { it.isFull }

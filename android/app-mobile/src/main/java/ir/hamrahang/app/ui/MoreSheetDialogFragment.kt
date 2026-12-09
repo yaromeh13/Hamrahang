@@ -512,8 +512,6 @@ class MoreSheetDialogFragment : BottomSheetDialogFragment() {
     private fun render(root: View, fetchDetails: Boolean = true) {
         val data = item ?: return
         val currentMedia = PlayerManager.getCurrentMedia()
-        val isCurrent = data.id == PlayerState.playbackInfo.value.mediaId ||
-            data.id == currentMedia?.id
         root.findViewById<TextView>(R.id.moreSheetTitle).text = data.title
         root.findViewById<TextView>(R.id.moreSheetSubtitle).text =
             data.artists.joinToString(" · ").ifBlank {

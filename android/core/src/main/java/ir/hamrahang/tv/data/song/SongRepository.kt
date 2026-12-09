@@ -234,8 +234,17 @@ class SongRepository {
                     SongEntityMapper.jsonToMeta(it.meta)?.type != "podcast"
                 }
                 if (entity?.isFull != true) {
-                    try {
-                        val response = ApiClient.api.getSong(id)
+                    val response = try {
+                        ApiClient.api.getSong(id)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        if (entity?.isFull != true) {
+                            throw IllegalStateException("Full song metadata unavailable for id=$id", error)
+                        }
+                        null
+                    }
+                    if (response != null) {
                         if (response.song.meta?.type == "podcast") {
                             error("Item $id is a podcast; use PodcastRepository")
                         }
@@ -246,12 +255,6 @@ class SongRepository {
                         DatabaseUpdater.song.syncFull(response.song)
                         entity = dao.get(id)?.takeIf {
                             SongEntityMapper.jsonToMeta(it.meta)?.type != "podcast"
-                        }
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (error: Exception) {
-                        if (entity?.isFull != true) {
-                            throw IllegalStateException("Full song metadata unavailable for id=$id", error)
                         }
                     }
                 }

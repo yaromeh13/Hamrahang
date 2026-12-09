@@ -137,8 +137,17 @@ class VideoRepository {
             return ids.map { id ->
                 var entity = dao.get(id)
                 if (entity?.isFull != true) {
-                    try {
-                        val dto = normalize(ApiClient.api.getVideo(id).video)
+                    val dto = try {
+                        normalize(ApiClient.api.getVideo(id).video)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        if (entity?.isFull != true) {
+                            throw IllegalStateException("Full video metadata unavailable for id=$id", error)
+                        }
+                        null
+                    }
+                    if (dto != null) {
                         if (dto.meta?.type == "musicvideo") {
                             error("Item $id is a music video; use MusicVideoRepository")
                         }
@@ -146,12 +155,6 @@ class VideoRepository {
                         dto.songs?.forEach { DatabaseUpdater.song.syncMini(it) }
                         DatabaseUpdater.video.syncFull(dto)
                         entity = dao.get(id)
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (error: Exception) {
-                        if (entity?.isFull != true) {
-                            throw IllegalStateException("Full video metadata unavailable for id=$id", error)
-                        }
                     }
                 }
                 toDomain(entity?.takeIf { it.isFull }
