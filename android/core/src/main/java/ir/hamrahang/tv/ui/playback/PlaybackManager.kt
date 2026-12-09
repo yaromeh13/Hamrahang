@@ -775,9 +775,7 @@ object PlaybackManager {
             ?: item.id.removePrefix("live_").takeIf { it.isNotBlank() && it != item.id }
             ?: item.id
         val candidates = linkedSetOf(apiId, item.id).filter { it.isNotBlank() }
-        val resolved = liveRepository.resolveByIds(candidates).firstOrNull()
-            ?: liveRepository.getByIds(candidates).firstOrNull()
-            ?: return
+        val resolved = liveRepository.resolveByIds(candidates).firstOrNull() ?: return
         if (resolved.sources.isEmpty()) return
 
         val mediaType = if (resolved.isVideo) MediaType.VIDEO else MediaType.AUDIO

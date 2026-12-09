@@ -108,18 +108,49 @@ class LiveRepository {
 
         val cached = liveDao.getByIds(requested).associateBy { it.id }
         val missing = requested.filter { cached[it]?.isFull != true }
-            .mapNotNull { it.toLongOrNull() }
         if (missing.isNotEmpty()) {
+            val numericIds = missing.mapNotNull { it.toLongOrNull() }.distinct()
+            if (numericIds.size != missing.size) {
+                throw IllegalStateException(
+                    "Cannot resolve Live items with non-numeric IDs: " +
+                        missing.filter { it.toLongOrNull() == null }.joinToString()
+                )
+            }
             try {
-                val resolved = ApiClient.api.resolveLives(body = ResolveLivesRequest(missing))
+                val resolved = ApiClient.api.resolveLives(
+                    body = ResolveLivesRequest(numericIds)
+                )
                 cacheResolved(resolved)
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (_: Exception) {
-                // Keep any already cached playlist channels available offline.
+            } catch (error: Exception) {
+                // A cached Mini card is not sufficient for playback; only a Full copy is an offline fallback.
+                val fullIds = liveDao.getByIds(missing)
+                    .filter { it.isFull }
+                    .map { it.id }
+                    .toSet()
+                val unresolved = missing.filterNot { it in fullIds }
+                if (unresolved.isNotEmpty()) {
+                    throw IllegalStateException(
+                        "Unable to resolve Full Live items: " + unresolved.joinToString(),
+                        error
+                    )
+                }
             }
         }
-        return getByIds(requested)
+
+        val resolved = liveDao.getByIds(requested).associateBy { it.id }
+        val unresolved = requested.filter { resolved[it]?.isFull != true }
+        if (unresolved.isNotEmpty()) {
+            throw IllegalStateException(
+                "Live resolver did not return Full playable items: " + unresolved.joinToString()
+            )
+        }
+
+        // Preserve the caller's requested order (including repeated IDs).
+        return requested.map { id ->
+            LiveEntityMapper.toDomain(checkNotNull(resolved[id]))
+        }
     }
 
     suspend fun cacheResolved(items: List<LiveDto>) {
