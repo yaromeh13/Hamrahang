@@ -123,9 +123,10 @@ class SongRepository {
             }
             val updated = local
             if (updated != null && updated != cached) {
-            else if (updated == null && cached == null) error("Detail data unavailable for id=$id")
                 val artists = artistRepository.getByIds(SongEntityMapper.jsonToIds(updated.artistIds))
                 emit(SongEntityMapper.toDomain(updated, artists))
+            } else if (updated == null && cached == null) {
+                error("Detail data unavailable for id=$id")
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
