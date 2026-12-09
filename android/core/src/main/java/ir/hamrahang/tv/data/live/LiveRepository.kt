@@ -5,6 +5,8 @@ import ir.hamrahang.tv.data.local.DatabaseProvider
 import ir.hamrahang.tv.data.search.SearchApiContract
 import ir.hamrahang.tv.data.local.entity.OwnerEntity
 import ir.hamrahang.tv.network.ApiClient
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.CancellationException
 
 data class LiveSearchPage(
@@ -19,6 +21,35 @@ class LiveRepository {
 
     suspend fun getCached(): List<LiveItem> =
         liveDao.getAll().map(LiveEntityMapper::toDomain)
+
+    /**
+     * Emits a cached Mini/Full Live immediately, then attempts a Full upgrade.
+     * Unlike resolveByIds (playback), failure to upgrade does not reject cached Mini detail.
+     */
+    fun observeForDetail(id: String): Flow<LiveItem> = flow {
+        var local = liveDao.get(id)
+        if (local != null) {
+            emit(LiveEntityMapper.toDomain(local!!))
+            if (local!!.isFull) return@flow
+        }
+
+        try {
+            val numericId = id.toLongOrNull()
+                ?: throw IllegalArgumentException("Invalid Live ID: $id")
+            val resolved = ApiClient.api.resolveLives(
+                body = ResolveLivesRequest(listOf(numericId))
+            )
+            cacheResolved(resolved)
+            local = liveDao.get(id)
+            val updated = local
+            if (updated?.isFull == true) emit(LiveEntityMapper.toDomain(updated))
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            if (local == null) throw error
+            // The Mini already emitted remains a valid offline Detail representation.
+        }
+    }
 
     /**
      * Search uses the same web search endpoint as the admin/web client.
