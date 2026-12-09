@@ -45,6 +45,7 @@ class LiveRepository {
             local = liveDao.get(id)
             val updated = local
             if (updated != null && updated != cached) emit(LiveEntityMapper.toDomain(updated))
+            else if (updated == null && cached == null) error("Detail data unavailable for id=$id")
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
