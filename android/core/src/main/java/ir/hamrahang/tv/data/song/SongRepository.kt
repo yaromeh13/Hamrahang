@@ -108,6 +108,8 @@ class SongRepository {
             if (local!!.isFull) return@flow
         }
 
+        val cached = local
+
         try {
             val response = ApiClient.api.getSong(id)
             if (response.song.meta?.type == "podcast") {
@@ -120,7 +122,7 @@ class SongRepository {
                 SongEntityMapper.jsonToMeta(it.meta)?.type != "podcast"
             }
             val updated = local
-            if (updated != null) {
+            if (updated != null && updated != cached) {
                 val artists = artistRepository.getByIds(SongEntityMapper.jsonToIds(updated.artistIds))
                 emit(SongEntityMapper.toDomain(updated, artists))
             }
