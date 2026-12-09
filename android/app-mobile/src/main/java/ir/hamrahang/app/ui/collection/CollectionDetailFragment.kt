@@ -68,6 +68,7 @@ import ir.hamrahang.tv.util.displayTitle
 import ir.hamrahang.tv.util.formatDisplayDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collect
 import java.text.NumberFormat
 import java.util.Locale
 import java.util.concurrent.Executor
@@ -307,23 +308,25 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
     }
 
     private suspend fun loadSong(id: String) {
-        val item = SongRepository().getSong(id)
-        bindSingleMedia(
-            item.id, item.displayTitle(), item.artists, item.thumb, ContentType.SONG,
-            item.meta?.ncp, item.meta?.dur, item.meta?.rls,
-            item.meta?.genres.orEmpty().mapNotNull { it.name?.trim()?.takeIf(String::isNotEmpty) },
-            item.meta?.des, LyricsParser.selectEntry(item.lyrics, "fa")?.body
-        )
+        SongRepository().observeForDetail(id).collect { item ->
+            bindSingleMedia(
+                item.id, item.displayTitle(), item.artists, item.thumb, ContentType.SONG,
+                item.meta?.ncp, item.meta?.dur, item.meta?.rls,
+                item.meta?.genres.orEmpty().mapNotNull { it.name?.trim()?.takeIf(String::isNotEmpty) },
+                item.meta?.des, LyricsParser.selectEntry(item.lyrics, "fa")?.body
+            )
+        }
     }
 
     private suspend fun loadPodcast(id: String) {
-        val item = PodcastRepository().getPodcast(id)
-        bindSingleMedia(
-            item.id, item.displayTitle(), item.artists, item.thumb, ContentType.PODCAST,
-            item.meta?.ncp, item.meta?.dur, item.meta?.rls,
-            item.meta?.genres.orEmpty().mapNotNull { it.name?.trim()?.takeIf(String::isNotEmpty) },
-            item.meta?.des, LyricsParser.selectEntry(item.lyrics, "fa")?.body
-        )
+        PodcastRepository().observeForDetail(id).collect { item ->
+            bindSingleMedia(
+                item.id, item.displayTitle(), item.artists, item.thumb, ContentType.PODCAST,
+                item.meta?.ncp, item.meta?.dur, item.meta?.rls,
+                item.meta?.genres.orEmpty().mapNotNull { it.name?.trim()?.takeIf(String::isNotEmpty) },
+                item.meta?.des, LyricsParser.selectEntry(item.lyrics, "fa")?.body
+            )
+        }
     }
 
     private suspend fun bindSingleMedia(
@@ -364,67 +367,70 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
 
 
     private suspend fun loadLiveAudio(id: String) {
-        val cached = LiveRepository().getCached()
-        val selected = cached.firstOrNull { it.id == id && !it.isVideo }
-            ?: error("Live audio not found")
-        val ownerId = selected.owner?.id ?: 0L
-        val ownerItems = cached.filter { !it.isVideo && (it.owner?.id ?: 0L) == ownerId }
-        selectedLiveAudio = selected
-        liveAudioOwnerItems = ownerItems
-        collectionArtists = emptyList()
-        collectionType = ContentType.LIVE
-        bindArtistsSection(emptyList())
+        LiveRepository().observeForDetail(id).collect { selected ->
+            if (selected.isVideo) error("Requested Live item is not audio")
+            val cached = LiveRepository().getCached()
+            val ownerId = selected.owner?.id ?: 0L
+            val ownerItems = cached.filter { !it.isVideo && (it.owner?.id ?: 0L) == ownerId }
+            selectedLiveAudio = selected
+            liveAudioOwnerItems = ownerItems
+            collectionArtists = emptyList()
+            collectionType = ContentType.LIVE
+            bindArtistsSection(emptyList())
 
-        val genres = selected.genres.mapNotNull { it.name?.trim()?.takeIf(String::isNotEmpty) }
-        val languages = selected.languages.map { it.trim() }.filter { it.isNotEmpty() }
-        bindHeader(
-            title = selected.displayTitle(),
-            subtitle = selected.owner?.name.orEmpty(),
-            artwork = selected.thumb,
-            audioCount = 0,
-            metaLabel = "LIVE",
-            showCount = false
-        )
-        bindBookmark(selected.id.toLongOrNull(), ContentType.LIVE)
-        bindAbout(
-            genres = (genres + languages).distinct(),
-            description = selected.meta?.des
-        )
-        detailLyricsBody = null
-        binding.detailLyricsSection.isVisible = false
-        binding.detailLyricsSectionLand.isVisible = false
+            val genres = selected.genres.mapNotNull { it.name?.trim()?.takeIf(String::isNotEmpty) }
+            val languages = selected.languages.map { it.trim() }.filter { it.isNotEmpty() }
+            bindHeader(
+                title = selected.displayTitle(),
+                subtitle = selected.owner?.name.orEmpty(),
+                artwork = selected.thumb,
+                audioCount = 0,
+                metaLabel = "LIVE",
+                showCount = false
+            )
+            bindBookmark(selected.id.toLongOrNull(), ContentType.LIVE)
+            bindAbout(
+                genres = (genres + languages).distinct(),
+                description = selected.meta?.des
+            )
+            detailLyricsBody = null
+            binding.detailLyricsSection.isVisible = false
+            binding.detailLyricsSectionLand.isVisible = false
 
-        // A Live Audio detail represents one radio station, not an album or
-        // playlist collection. Keep its selected item as the Play target, but
-        // do not render a duplicate card under a Tracks section.
-        section = HomeSection(
-            id = "live_audio_$id",
-            title = selected.displayTitle(),
-            source = PlaybackSource.LIVE,
-            style = CardStyle.SQUARE,
-            cards = listOf(
-                HomeCard(
-                    id = selected.id,
-                    title = selected.displayTitle(),
-                    subtitle = selected.owner?.name.orEmpty(),
-                    image = selected.thumb,
-                    contentType = ContentType.LIVE,
-                    playCount = null
+            // A Live Audio detail represents one radio station, not an album or
+            // playlist collection. Keep its selected item as the Play target, but
+            // do not render a duplicate card under a Tracks section.
+            section = HomeSection(
+                id = "live_audio_$id",
+                title = selected.displayTitle(),
+                source = PlaybackSource.LIVE,
+                style = CardStyle.SQUARE,
+                cards = listOf(
+                    HomeCard(
+                        id = selected.id,
+                        title = selected.displayTitle(),
+                        subtitle = selected.owner?.name.orEmpty(),
+                        image = selected.thumb,
+                        contentType = ContentType.LIVE,
+                        playCount = null
+                    )
                 )
             )
-        )
-        binding.tracksTitle.isVisible = false
-        binding.tracksTitleLand.isVisible = false
-        binding.tracks.isVisible = false
-        binding.tracksLand.isVisible = false
-        binding.empty.isVisible = false
-        binding.emptyLand.isVisible = false
-        binding.playAll.contentDescription = getString(R.string.media_play)
-        binding.playAllLand.contentDescription = getString(R.string.media_play)
-        binding.playAll.isEnabled = true
-        binding.playAllLand.isEnabled = true
-        refreshContentVisibility()
-        updateSingleMediaPlayButton()
+            binding.tracksTitle.isVisible = false
+            binding.tracksTitleLand.isVisible = false
+            binding.tracks.isVisible = false
+            binding.tracksLand.isVisible = false
+            binding.empty.isVisible = false
+            binding.emptyLand.isVisible = false
+            binding.playAll.contentDescription = getString(R.string.media_play)
+            binding.playAllLand.contentDescription = getString(R.string.media_play)
+            binding.playAll.isEnabled = true
+            binding.playAllLand.isEnabled = true
+            refreshContentVisibility()
+            updateSingleMediaPlayButton()
+    }
+
+        }
     }
 
     private suspend fun loadPlaylist(id: String) {
