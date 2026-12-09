@@ -30,7 +30,7 @@ class VideoRepository {
 
     suspend fun getVideo(id: String): Video {
         val local = dao.get(id)
-        if (local != null && local.isFull &&
+        if (local != null &&
             System.currentTimeMillis() - local.updatedAt < CACHE_TIME
         ) return toDomain(local)
 

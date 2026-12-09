@@ -55,7 +55,6 @@ class PodcastRepository {
 
         if (
             local != null &&
-            local.isFull &&
             System.currentTimeMillis() - local.updatedAt < CACHE_TIME
         ) {
             return toDomain(local)

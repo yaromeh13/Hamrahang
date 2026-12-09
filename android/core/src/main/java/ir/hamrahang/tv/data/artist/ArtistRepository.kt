@@ -59,7 +59,7 @@ class ArtistRepository {
 
     suspend fun getArtist(id: String): Artist {
         val local = dao.get(id)
-        if (local != null && local.isFull &&
+        if (local != null &&
             System.currentTimeMillis() - local.updatedAt < CACHE_TIME
         ) {
             return ArtistEntityMapper.toDetails(local)

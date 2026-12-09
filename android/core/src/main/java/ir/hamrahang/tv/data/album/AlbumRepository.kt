@@ -18,7 +18,7 @@ class AlbumRepository {
 
     suspend fun getAlbum(id: String): Album {
         val local = dao.get(id)
-        if (local != null && local.isFull &&
+        if (local != null &&
             System.currentTimeMillis() - local.updatedAt < CACHE_TIME
         ) {
             return AlbumEntityMapper.toDomain(local)

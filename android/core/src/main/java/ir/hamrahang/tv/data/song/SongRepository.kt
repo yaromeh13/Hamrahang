@@ -43,7 +43,6 @@ class SongRepository {
 
         if (
             local != null &&
-            local.isFull &&
             System.currentTimeMillis() - local.updatedAt < CACHE_TIME
         ) {
             val artists =
