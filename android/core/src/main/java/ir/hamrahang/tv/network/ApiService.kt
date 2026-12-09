@@ -83,6 +83,23 @@ interface ApiService {
         @Body body: ir.hamrahang.tv.data.live.ResolveLivesRequest
     ): List<LiveDto>
 
+    // Lightweight public media cards for display/queue metadata; never fetch detail payloads here.
+    @POST("/")
+    suspend fun resolveSongs(
+        @Query("_qjs") qjs: String = "ep",
+        @Query("p") page: String = "song",
+        @Query("q1") action: String = "resolve",
+        @Body body: ir.hamrahang.tv.data.ResolveMediaRequest
+    ): List<SongDto>
+
+    @POST("/")
+    suspend fun resolveVideos(
+        @Query("_qjs") qjs: String = "ep",
+        @Query("p") page: String = "video",
+        @Query("q1") action: String = "resolve",
+        @Body body: ir.hamrahang.tv.data.ResolveMediaRequest
+    ): List<VideoDto>
+
     @GET("video/top")
     suspend fun getTopVideos(
         @Query("_qjs") qjs: String = "ep",
