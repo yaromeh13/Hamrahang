@@ -42,7 +42,7 @@ class LiveRepository {
             cacheResolved(resolved)
             local = liveDao.get(id)
             val updated = local
-            if (updated?.isFull == true) emit(LiveEntityMapper.toDomain(updated))
+            if (updated != null) emit(LiveEntityMapper.toDomain(updated))
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
