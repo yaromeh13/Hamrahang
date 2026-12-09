@@ -1,5 +1,7 @@
 package ir.hamrahang.tv.data.podcast
 
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.Flow
 import ir.hamrahang.tv.data.artist.ArtistRepository
 import ir.hamrahang.tv.data.local.DatabaseProvider
 import ir.hamrahang.tv.data.local.DatabaseUpdater
@@ -86,6 +88,34 @@ class PodcastRepository {
             ?: error("Podcast sync failed")
 
         return toDomain(entity)
+    }
+
+    /**
+     * Emits cached detail immediately, then upgrades Mini to Full when possible.
+     * A failed upgrade preserves an available Mini for offline detail rendering.
+     */
+    fun observeForDetail(id: String): Flow<Podcast> = flow {
+        var local = dao.get(id)
+        if (local != null) {
+            emit(toDomain(local!!))
+            if (local!!.isFull) return@flow
+        }
+
+        try {
+            val dto = ApiClient.api.getSong(id).song
+            if (dto.meta?.type != "podcast") error("Item $id is not a podcast")
+            dto.artists?.forEach { DatabaseUpdater.artist.syncMini(it.toArtistDto()) }
+            DatabaseUpdater.syncParents(dto.parents)
+            DatabaseUpdater.podcast.syncFull(dto)
+            local = dao.get(id)
+            val updated = local
+            if (updated?.isFull == true) emit(toDomain(updated))
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            if (local == null) throw error
+            // Keep the Mini emitted above; Full is an optional detail enhancement.
+        }
     }
 
     /**
