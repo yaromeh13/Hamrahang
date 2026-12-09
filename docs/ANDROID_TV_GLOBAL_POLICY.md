@@ -20,7 +20,9 @@ It is intentionally broader than image selection. New, verified product scenario
 
 - For work limited to the Android TV application (`android/app-tv/`), use this document: `docs/ANDROID_TV_GLOBAL_POLICY.md`. Mobile-only touch UI, phone layouts, and mobile navigation rules do not apply to TV-only work.
 - For work limited to the Android mobile application (`android/app-mobile/`), use `docs/ANDROID_GLOBAL_POLICY.md`. Android TV-specific Leanback, D-pad, remote-control, and TV presentation rules do not apply to mobile-only work.
-- For changes to the shared `:core` module, shared API/data/database/playback behavior, or a change that affects both applications, read and reconcile both policy documents before editing. Preserve the requirements of each consuming app; build both `:app-tv` and `:app-mobile` when shared code changes.
+- For any change to `:core`, read `docs/ANDROID_CORE_POLICY.md` first. The Core policy is the canonical reference for shared architecture, database/schema ownership, API/data synchronization, and shared playback/data contracts.
+- If a Core change affects an app, also read and reconcile that app's policy: this document for `:app-tv`, and `docs/ANDROID_GLOBAL_POLICY.md` for `:app-mobile`. For shared behavior that can affect both apps, read all three Android policies before editing.
+- Preserve each consuming app's requirements; build both `:app-tv` and `:app-mobile` when shared Core code changes.
 - When a task spans modules, each policy governs its own app-specific behavior; neither document overrides or silently extends the other application's UI rules.
 - These policies are complementary, not interchangeable. If the task's module ownership is unclear, inspect the Gradle module and source ownership before deciding which policy applies.
 
