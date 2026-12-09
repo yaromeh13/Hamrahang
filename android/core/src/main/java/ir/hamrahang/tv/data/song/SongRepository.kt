@@ -120,7 +120,7 @@ class SongRepository {
                 SongEntityMapper.jsonToMeta(it.meta)?.type != "podcast"
             }
             val updated = local
-            if (updated?.isFull == true) {
+            if (updated != null) {
                 val artists = artistRepository.getByIds(SongEntityMapper.jsonToIds(updated.artistIds))
                 emit(SongEntityMapper.toDomain(updated, artists))
             }
