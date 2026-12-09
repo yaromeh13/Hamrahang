@@ -206,21 +206,37 @@ for Song, Podcast, Video and MusicVideo.
 - Preserve the caller's requested order and repeated IDs in the Full path.
 - Keep content-type routing strict: Podcast is not Song; MusicVideo is not regular Video. Reject a mismatched detail response instead of storing it in the wrong table.
 
-The default path is intentionally not a guarantee that every requested ID exists locally; it may return only the cached subset. Callers that require a playable/detail-complete item must opt into `requireFull = true`.
+The default path is intentionally not a guarantee that every requested ID exists locally; it may return only the cached subset. Detail screens use the separate Mini-first `observeForDetail(id)` stream described below. Callers that require a playable item must opt into `requireFull = true`.
 
-### 6.3 Where Full is required
+### 6.3 Detail resolution: Mini first, Full as an upgrade
+
+Song, Podcast, Video and MusicVideo repositories expose `observeForDetail(id)`; Live exposes the same detail contract through its dedicated repository.
+
+- If a local Mini or Full entity exists, emit it immediately so the Detail screen can render without waiting for the network.
+- If the local entity is already Full, finish without another detail request.
+- If the local entity is Mini, attempt the matching Full detail endpoint/resolver. On success, sync Full into Room and emit the upgraded entity so the same screen can refresh its displayed metadata.
+- If the Full request fails, retain the already emitted Mini and complete the stream normally. Do not turn a recoverable Full-upgrade failure into a Detail-screen error.
+- If no local entity exists, request the server detail. Emit the Full result when successfully synchronized; if the request fails and no local data exists, propagate the error because there is nothing available to render offline.
+- Cancellation always propagates.
+- This is a Detail-only contract. Do not replace the ordinary Mini-friendly card/list/queue APIs with this stream, and do not weaken the Full-required playback contract.
+- Live detail uses its own resolver endpoint and must not call the playback-only `resolveByIds` contract, because that method intentionally rejects Mini-only records.
+
+The stream is intentionally allowed to emit twice: first the cached record, then the Full upgrade. Consumers must bind both emissions to the existing screen and must not restart playback, change queue identity/revision, or navigate away when the second emission arrives.
+
+### 6.4 Where Full is required
 
 Use Full resolution at the operation boundary, not for every card render.
 
 - Browsing, Home rows, search cards, catalog lists and ordinary queue metadata should remain Mini-friendly unless the feature needs more.
 - A Play action or another operation that requires full sources/detail data must request Full.
-- More/detail/source-selection flows that operate on the selected media's full metadata must use the Full contract.
+- Detail rendering itself is Mini-first and may receive a later Full upgrade through `observeForDetail(id)`.
+- More actions that need complete source lists or other Full-only fields must request Full for that operation; metadata-only actions can use the current Mini/Full PlaybackItem.
 - Queue insertion itself should not force Full metadata for every item. The current item is resolved when it is actually played.
 - Do not fetch Full details repeatedly if a Full local entity already satisfies the operation.
 
 Do not broaden Full resolution to all queue rows or all cards without a measured and approved reason; doing so creates unnecessary API traffic and slows browsing.
 
-### 6.4 Database update/merge behavior
+### 6.5 Database update/merge behavior
 
 `DatabaseUpdater` exposes the shared `EntityUpdater` contract with `syncMini` and `syncFull` operations for supported content types.
 
@@ -233,7 +249,7 @@ Important distinction:
 - Do not claim that a Full entity is necessarily the latest server version merely because `isFull == true`.
 - Do not change freshness policy or introduce a new timestamp as part of an unrelated Mini/Full fix. A deliberate freshness redesign needs its own review, migration and tests.
 
-### 6.5 Live has a dedicated Full resolver
+### 6.6 Live has a dedicated Full resolver
 
 Live does not use the same generic `getByIds(ids, requireFull)` contract. It has a dedicated `LiveRepository.resolveByIds(ids)` path.
 
@@ -247,7 +263,7 @@ Current behavior:
 - Local mobile Live items that already carry `liveMedia` with their playback sources use that ready-made media path directly; they do not need an unnecessary identity-to-Full API resolution.
 - Do not remove or bypass this distinction when changing queue serialization, phone-to-TV handoff or Live playback.
 
-### 6.6 Album and Artist
+### 6.7 Album and Artist
 
 Album and Artist have their own repositories and detail-fetch/update flows. Their current `getByIds` methods are not the same `requireFull` contract described for Song, Podcast, Video and MusicVideo. Do not assume that adding or passing a Full flag is supported for them. Inspect their detail methods, entity completeness behavior and consumers before changing their loading contract.
 
