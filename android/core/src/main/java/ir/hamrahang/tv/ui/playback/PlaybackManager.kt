@@ -1270,7 +1270,7 @@ object PlaybackManager {
     suspend fun ensureCurrentSong(): Song? {
 
         val song = _currentSong.value ?: return null
-        val fullSong = repository.getSong(song.id)
+        val fullSong = repository.getByIds(listOf(song.id), requireFull = true).single()
         updateCurrentSong(fullSong)
 
         //----------------------Album--------------------------
