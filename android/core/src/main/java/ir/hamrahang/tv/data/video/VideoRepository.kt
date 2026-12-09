@@ -81,7 +81,7 @@ class VideoRepository {
                 VideoEntityMapper.jsonToMeta(it.meta)?.type != "musicvideo"
             }
             val updated = local
-            if (updated?.isFull == true) emit(toDomain(updated))
+            if (updated != null) emit(toDomain(updated))
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
