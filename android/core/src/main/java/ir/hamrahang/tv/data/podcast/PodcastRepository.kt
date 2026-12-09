@@ -109,7 +109,7 @@ class PodcastRepository {
             DatabaseUpdater.podcast.syncFull(dto)
             local = dao.get(id)
             val updated = local
-            if (updated?.isFull == true) emit(toDomain(updated))
+            if (updated != null) emit(toDomain(updated))
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
