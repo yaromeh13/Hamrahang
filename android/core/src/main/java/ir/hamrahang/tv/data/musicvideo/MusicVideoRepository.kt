@@ -1,5 +1,7 @@
 package ir.hamrahang.tv.data.musicvideo
 
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.Flow
 import ir.hamrahang.tv.data.PageResult
 import ir.hamrahang.tv.data.artist.ArtistRepository
 import ir.hamrahang.tv.data.local.DatabaseProvider
@@ -54,6 +56,34 @@ class MusicVideoRepository {
         DatabaseUpdater.musicvideo.syncFull(dto)
 
         return toDomain(dao.get(id) ?: error("MusicVideo sync failed for id=$id"))
+    }
+
+    /**
+     * Emits cached detail immediately and optionally emits an upgraded Full record.
+     * Mini remains usable when the Full detail request fails.
+     */
+    fun observeForDetail(id: String): Flow<MusicVideo> = flow {
+        var local = dao.get(id)
+        if (local != null) {
+            emit(toDomain(local!!))
+            if (local!!.isFull) return@flow
+        }
+
+        try {
+            val dto = ApiClient.api.getVideo(id).video
+            if (dto.meta?.type != "musicvideo") error("Item $id is not a music video")
+            dto.artists?.forEach { DatabaseUpdater.artist.syncMini(it.toArtistDto()) }
+            dto.songs?.forEach { DatabaseUpdater.song.syncMini(it) }
+            DatabaseUpdater.musicvideo.syncFull(dto)
+            local = dao.get(id)
+            val updated = local
+            if (updated?.isFull == true) emit(toDomain(updated))
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            if (local == null) throw error
+            // Keep the cached Mini available to the Detail screen.
+        }
     }
 
     suspend fun getTopMusicVideos(): List<MusicVideo> {
