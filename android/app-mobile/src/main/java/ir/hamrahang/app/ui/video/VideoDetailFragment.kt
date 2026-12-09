@@ -298,7 +298,6 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
                         val id = mediaId.removePrefix("live_")
                         LiveRepository().observeForDetail(id).collect { live ->
                             liveChannels = LiveRepository().getCached()
-                            if (live != null) {
                             mediaTitle = live.displayTitle()
                             mediaDurationSeconds = null
                             mediaPlayCount = null
@@ -313,47 +312,45 @@ class VideoDetailFragment : Fragment(R.layout.fragment_video_detail_mobile) {
                                 live.meta?.des
                             )
                             bindBookmark(id, ContentType.LIVE)
-                            } else {
-                                bindBookmark(id, ContentType.LIVE)
-                                bindAbout(null, emptyList(), null)
-                            }
                         }
                     }
                     ContentType.MUSICVIDEO -> {
                         MusicVideoRepository().observeForDetail(mediaId).collect { video ->
-                        mediaDurationSeconds = video.meta?.dur
-                        mediaPlayCount = video.meta?.ncp
-                        artists = video.artists
-                        mediaTitle = video.displayTitle()
-                        mediaSubtitle = artists.joinToString(" · ") { it.displayTitle() }
-                        artworkUrl = video.thumb
-                        bindMediaText(mediaTitle, mediaSubtitle, artworkUrl)
-                        detailLyricsBody = LyricsParser.selectEntry(video.lyrics, "fa")?.body
-                        bindLyricsPreview()
-                        bindAbout(
-                            video.meta?.rls,
-                            video.meta?.genres.orEmpty().mapNotNull { it.name?.trim()?.takeIf(String::isNotEmpty) },
-                            video.meta?.des
-                        )
-                        bindBookmark(video.id, ContentType.MUSICVIDEO)
+                            mediaDurationSeconds = video.meta?.dur
+                            mediaPlayCount = video.meta?.ncp
+                            artists = video.artists
+                            mediaTitle = video.displayTitle()
+                            mediaSubtitle = artists.joinToString(" · ") { it.displayTitle() }
+                            artworkUrl = video.thumb
+                            bindMediaText(mediaTitle, mediaSubtitle, artworkUrl)
+                            detailLyricsBody = LyricsParser.selectEntry(video.lyrics, "fa")?.body
+                            bindLyricsPreview()
+                            bindAbout(
+                                video.meta?.rls,
+                                video.meta?.genres.orEmpty().mapNotNull { it.name?.trim()?.takeIf(String::isNotEmpty) },
+                                video.meta?.des
+                            )
+                            bindBookmark(video.id, ContentType.MUSICVIDEO)
+                        }
                     }
                     else -> {
                         VideoRepository().observeForDetail(mediaId).collect { video ->
-                        mediaDurationSeconds = video.meta?.dur
-                        mediaPlayCount = video.meta?.ncp
-                        artists = video.artists
-                        mediaTitle = video.displayTitle()
-                        mediaSubtitle = artists.joinToString(" · ") { it.displayTitle() }
-                        artworkUrl = video.thumb
-                        bindMediaText(mediaTitle, mediaSubtitle, artworkUrl)
-                        detailLyricsBody = LyricsParser.selectEntry(video.lyrics, "fa")?.body
-                        bindLyricsPreview()
-                        bindAbout(
-                            video.meta?.rls,
-                            video.meta?.genres.orEmpty().mapNotNull { it.name?.trim()?.takeIf(String::isNotEmpty) },
-                            video.meta?.des
-                        )
-                        bindBookmark(video.id, ContentType.VIDEO)
+                            mediaDurationSeconds = video.meta?.dur
+                            mediaPlayCount = video.meta?.ncp
+                            artists = video.artists
+                            mediaTitle = video.displayTitle()
+                            mediaSubtitle = artists.joinToString(" · ") { it.displayTitle() }
+                            artworkUrl = video.thumb
+                            bindMediaText(mediaTitle, mediaSubtitle, artworkUrl)
+                            detailLyricsBody = LyricsParser.selectEntry(video.lyrics, "fa")?.body
+                            bindLyricsPreview()
+                            bindAbout(
+                                video.meta?.rls,
+                                video.meta?.genres.orEmpty().mapNotNull { it.name?.trim()?.takeIf(String::isNotEmpty) },
+                                video.meta?.des
+                            )
+                            bindBookmark(video.id, ContentType.VIDEO)
+                        }
                     }
                 }
             } catch (error: CancellationException) {
