@@ -38,6 +38,7 @@ import ir.hamrahang.tv.util.TvImageLoader
 import ir.hamrahang.tv.util.displayTitle
 import ir.hamrahang.tv.ui.message.MessageManager
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collect
 
 class MediaDetailFragment : Fragment(R.layout.fragment_media_detail) {
 
@@ -212,65 +213,67 @@ class MediaDetailFragment : Fragment(R.layout.fragment_media_detail) {
     }
 
     private suspend fun loadSong() {
-        val item = SongRepository().getSong(contentId)
-        song = item
-        bindBookmarkState()
-        showSingle(HeroContent.SongHero(item), item.heroBackground, item.lyrics)
+        SongRepository().observeForDetail(contentId).collect { item ->
+            song = item
+            bindBookmarkState()
+            showSingle(HeroContent.SongHero(item), item.heroBackground, item.lyrics)
+        }
     }
 
     private suspend fun loadPodcast() {
-        val item = PodcastRepository().getPodcast(contentId)
-        podcast = item
-        bindBookmarkState()
-        showSingle(HeroContent.PodcastHero(item), item.heroBackground, item.lyrics)
+        PodcastRepository().observeForDetail(contentId).collect { item ->
+            podcast = item
+            bindBookmarkState()
+            showSingle(HeroContent.PodcastHero(item), item.heroBackground, item.lyrics)
+        }
     }
 
     private suspend fun loadLive() {
         val session = pendingPlaybackSession ?: return
         val selectedItem = session.items.getOrNull(session.currentIndex) ?: return
         val liveId = selectedItem.publicId ?: contentId
-        val item = LiveRepository().getCached().firstOrNull { it.id == liveId }
-        if (item == null) {
-            Toast.makeText(requireContext(), "Unable to load live details", Toast.LENGTH_SHORT).show()
-            return
+        LiveRepository().observeForDetail(liveId).collect { item ->
+            bindBookmarkState()
+            BackgroundManager.set(item.thumb.takeIf { it.isNotBlank() })
+
+            val heroRoot = view?.findViewById<View>(R.id.heroRoot) ?: return@collect
+            heroRoot.findViewById<View>(R.id.musicVideoHero)?.visibility = View.GONE
+            heroRoot.findViewById<View>(R.id.artistHero)?.visibility = View.GONE
+            heroRoot.findViewById<View>(R.id.itemHero)?.visibility = View.VISIBLE
+
+            heroRoot.findViewById<TextView>(R.id.itemTitle).text = item.title
+            heroRoot.findViewById<TextView>(R.id.itemSubTitle).apply {
+                text = item.owner?.name.orEmpty()
+                visibility = if (text.isNullOrBlank()) View.GONE else View.VISIBLE
+            }
+            val cover = heroRoot.findViewById<android.widget.ImageView>(R.id.itemCover)
+            TvImageLoader.request(cover, item.thumb, ir.hamrahang.core.R.drawable.ic_live)
+                .centerCrop()
+                .into(cover)
+
+            rows.visibility = View.GONE
+            actions.visibility = View.VISIBLE
+            bookmarkButton.visibility = if (contentId.toLongOrNull() != null) View.VISIBLE else View.GONE
+            moreButton.visibility = View.GONE
+            lyricsView.visibility = View.GONE
+            playButton.post { playButton.requestFocus() }
         }
-
-        bindBookmarkState()
-        BackgroundManager.set(item.thumb.takeIf { it.isNotBlank() })
-
-        val heroRoot = view?.findViewById<View>(R.id.heroRoot) ?: return
-        heroRoot.findViewById<View>(R.id.musicVideoHero)?.visibility = View.GONE
-        heroRoot.findViewById<View>(R.id.artistHero)?.visibility = View.GONE
-        heroRoot.findViewById<View>(R.id.itemHero)?.visibility = View.VISIBLE
-
-        heroRoot.findViewById<TextView>(R.id.itemTitle).text = item.title
-        heroRoot.findViewById<TextView>(R.id.itemSubTitle).apply {
-            text = item.owner?.name.orEmpty()
-            visibility = if (text.isNullOrBlank()) View.GONE else View.VISIBLE
-        }
-        val cover = heroRoot.findViewById<android.widget.ImageView>(R.id.itemCover)
-        TvImageLoader.request(cover, item.thumb, ir.hamrahang.core.R.drawable.ic_live)
-            .centerCrop()
-            .into(cover)
-
-        rows.visibility = View.GONE
-        actions.visibility = View.VISIBLE
-        bookmarkButton.visibility = if (contentId.toLongOrNull() != null) View.VISIBLE else View.GONE
-        moreButton.visibility = View.GONE
-        lyricsView.visibility = View.GONE
-        playButton.post { playButton.requestFocus() }
     }
 
     private suspend fun loadVideo(isMusicVideo: Boolean) {
-        val item = if (isMusicVideo) {
-            MusicVideoRepository().getMusicVideo(contentId)
+        if (isMusicVideo) {
+            MusicVideoRepository().observeForDetail(contentId).collect { item ->
+                video = item
+                bindBookmarkState()
+                showSingle(HeroContent.MusicVideoHero(item), item.heroBackground, item.lyrics)
+            }
         } else {
-            VideoRepository().getVideo(contentId)
+            VideoRepository().observeForDetail(contentId).collect { item ->
+                video = item
+                bindBookmarkState()
+                showSingle(HeroContent.VideoHero(item), item.heroBackground, item.lyrics)
+            }
         }
-        video = item
-        bindBookmarkState()
-        val hero = if (isMusicVideo) HeroContent.MusicVideoHero(item) else HeroContent.VideoHero(item)
-        showSingle(hero, item.heroBackground, item.lyrics)
     }
 
     private fun showSingle(hero: HeroContent, background: String?, lyrics: List<LyricsEntry>) {
