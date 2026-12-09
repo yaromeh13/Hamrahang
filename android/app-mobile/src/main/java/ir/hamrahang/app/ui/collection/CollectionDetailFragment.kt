@@ -428,8 +428,6 @@ class CollectionDetailFragment : Fragment(R.layout.fragment_collection_detail) {
             binding.playAllLand.isEnabled = true
             refreshContentVisibility()
             updateSingleMediaPlayButton()
-    }
-
         }
     }
 
