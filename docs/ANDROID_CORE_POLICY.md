@@ -100,11 +100,19 @@ The current source tree is organized around these areas. The list describes resp
 | Network/API | `network/` | Retrofit service/client, network observation/events, interceptors and API health response models. |
 | Playback | `player/`, `ui/playback/` | Shared player ownership/state, playback session and queue, source selection, metadata and app callbacks. |
 | Phone-to-TV protocol | `remote/` | Queue serialization and shared remote protocol contracts. |
+| App-link routing | `navigation/` | Validates supported Hamrahang website routes and maps them to typed Song or Album destinations shared by both Android applications. |
 | Lyrics | `lyrics/` | Lyrics parsing, models, synchronization and time alignment. |
 | Shared utilities | `util/` | Artwork resolution, cover binding, URL/date/number/localization helpers and safe launch utilities. |
 | Shared UI resources | `src/main/res/` | Common strings, colors, dimensions, styles and drawables; not app-specific screens. |
 
 The exact source files may move. Recheck the current tree and Gradle ownership before editing.
+
+### 3.1 Shared Android App Link contract
+
+- `HamrahangAppLinkParser` is the single Core implementation for validating canonical HTTPS Song and Album routes on `hamrahang.ir`.
+- It returns a typed destination only; it must not depend on either application's Activities, Fragments, or navigation UI.
+- Both apps must use this parser rather than duplicating URL parsing or accepting arbitrary website paths.
+- Route semantics, intent-filter scope, and the website's `assetlinks.json` signing requirements are specified in `docs/ANDROID_APP_LINKS.md`.
 
 ## 4. Shared database policy
 
