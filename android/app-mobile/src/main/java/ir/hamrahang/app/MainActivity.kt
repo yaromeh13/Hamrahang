@@ -208,7 +208,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun openIncomingAppLink(source: Intent?) {
         val destination = HamrahangAppLinkParser.parse(source?.dataString) ?: return
-        source.data = null
+        source?.data = null
         binding.root.post {
             supportFragmentManager.executePendingTransactions()
             when (destination) {
