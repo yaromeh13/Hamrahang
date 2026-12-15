@@ -5,7 +5,7 @@ Hamrahang's Android applications handle these website routes natively:
 - `https://hamrahang.ir/song/{numeric-id}`
 - `https://hamrahang.ir/album/{numeric-id}`
 
-The website's `adu` metadata field contains one of these page routes. It is not a direct audio-file URL. Opening an `adu` link therefore opens the corresponding native Song or Album detail screen; playback remains under the app's existing player and autoplay preferences.
+The website's `adu` metadata field contains one of these page routes. It is not a direct audio-file URL. Opening an `adu` link therefore opens the corresponding native Song or Album detail screen. The route itself does not start playback; the user can start playback through the existing detail-screen controls.
 
 ## Shared implementation
 
