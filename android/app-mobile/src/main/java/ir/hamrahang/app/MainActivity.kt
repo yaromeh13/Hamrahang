@@ -60,6 +60,8 @@ import ir.hamrahang.app.ui.video.VideoDetailFragment
 import ir.hamrahang.app.ui.player.VideoActivity
 import ir.hamrahang.tv.playback.PlaybackManager
 import ir.hamrahang.tv.data.local.ContentType
+import ir.hamrahang.tv.navigation.HamrahangAppLink
+import ir.hamrahang.tv.navigation.HamrahangAppLinkParser
 import ir.hamrahang.tv.player.MediaType
 import ir.hamrahang.tv.player.PlaybackInfoState
 import ir.hamrahang.tv.player.PlaybackState
@@ -194,6 +196,25 @@ class MainActivity : AppCompatActivity() {
                 restoreChrome()
             }
             binding.root.post { applyContentInsets() }
+        }
+        openIncomingAppLink(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        openIncomingAppLink(intent)
+    }
+
+    private fun openIncomingAppLink(source: Intent?) {
+        val destination = HamrahangAppLinkParser.parse(source?.dataString) ?: return
+        source.data = null
+        binding.root.post {
+            supportFragmentManager.executePendingTransactions()
+            when (destination) {
+                is HamrahangAppLink.Song -> openAudioDetail(destination.id, ContentType.SONG)
+                is HamrahangAppLink.Album -> openAlbum(destination.id)
+            }
         }
     }
 
