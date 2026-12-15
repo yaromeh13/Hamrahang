@@ -23,6 +23,8 @@ import ir.hamrahang.tv.utils.AppState
 import ir.hamrahang.tv.channel.HomeChannel
 import ir.hamrahang.tv.channel.HomeChannelPublisher
 import ir.hamrahang.tv.data.local.ContentType
+import ir.hamrahang.tv.navigation.HamrahangAppLink
+import ir.hamrahang.tv.navigation.HamrahangAppLinkParser
 import ir.hamrahang.tv.data.auth.AuthSessionManager
 import ir.hamrahang.tv.data.auth.AuthSessionStore
 import ir.hamrahang.tv.data.favorite.AccountSyncRepository
@@ -116,6 +118,7 @@ class MainActivity : BaseActivity(),
             .replace(R.id.contentContainer, firstFragment)
             .commit()
         openFromChannel(intent)
+        openIncomingAppLink(intent)
 
         // BACK HANDLING
         onBackPressedDispatcher.addCallback(
@@ -256,6 +259,21 @@ class MainActivity : BaseActivity(),
         super.onNewIntent(intent)
         setIntent(intent)
         openFromChannel(intent)
+        openIncomingAppLink(intent)
+    }
+
+    private fun openIncomingAppLink(source: Intent?) {
+        val destination = HamrahangAppLinkParser.parse(source?.dataString) ?: return
+        source.data = null
+        binding.root.post {
+            supportFragmentManager.executePendingTransactions()
+            when (destination) {
+                is HamrahangAppLink.Song ->
+                    UiNavigator.openMediaDetail(ContentType.SONG, destination.id)
+                is HamrahangAppLink.Album ->
+                    UiNavigator.openMediaDetail(ContentType.ALBUM, destination.id)
+            }
+        }
     }
 
     private fun openFromChannel(source: Intent?) {

@@ -791,6 +791,12 @@ Acceptance:
 5. Recycled holders immediately restore the correct padding without an animation on bind.
 6. Existing selected backgrounds, Core accent colors, D-pad focus targets, navigation and selection callbacks remain unchanged.
 
+## 3.7 External website App Links
+
+- Android TV receives supported HTTPS Song and Album links through the exported `SplashActivity`, then forwards the original URI to `MainActivity` after the existing startup flow.
+- `MainActivity` uses Core's `HamrahangAppLinkParser` and the existing `UiNavigator.openMediaDetail()` path. Song and Album details remain native TV screens with the existing D-pad behavior.
+- Do not parse or route arbitrary Hamrahang website URLs in the TV app. The supported routes and verified-domain association requirements are documented in `docs/ANDROID_APP_LINKS.md`.
+
 # 4. Live — Audio & Video Behavior
 
 ## 4.1 Scope and relationship to Web TV

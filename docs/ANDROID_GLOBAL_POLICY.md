@@ -105,7 +105,7 @@ The Android project root is `android/`. Open this directory in Android Studio. I
 |---|---|---|
 | `:core` (`android/core/`) | namespace `ir.hamrahang.core` (library) | Shared data models, repositories, Room database, account session, network, ExoPlayer ownership, playback queue, source selection, lyrics parsing and sync, settings and image URL resolution. |
 | `:app-tv` (`android/app-tv/`) | `ir.hamrahang.tv` | Android TV screens, adapters, Leanback, D-pad/remote navigation, Hero, fullscreen TV player UI and Home Channel. Its UI rules are defined only in `docs/ANDROID_TV_GLOBAL_POLICY.md`. |
-| `:app-mobile` (`android/app-mobile/`) | namespace `ir.hamrahang.app`; application ID `app.hamrahang.ir` | The phone application: bottom navigation (portrait: Home, Live, Search, Files, Settings; the landscape bar also provides Library and Files), Home feed with "See all", Live, Library and device-files screens, a mini player and full player, video screens and fa/en language selection. Search is an input with local history; its results open in the shared See All screen (section 34). |
+| `:app-mobile` (`android/app-mobile/`) | namespace `ir.hamrahang.app`; application ID `ir.hamrahang.app` | The phone application: bottom navigation (portrait: Home, Live, Search, Files, Settings; the landscape bar also provides Library and Files), Home feed with "See all", Live, Library and device-files screens, a mini player and full player, video screens and fa/en language selection. Search is an input with local history; its results open in the shared See All screen (section 34). |
 
 This document governs `:app-mobile` and the shared behavior of `:core` as used by the mobile application. It does not define Android TV UI behavior.
 
@@ -206,6 +206,13 @@ Rules:
 - Preserve back-stack behavior when changing tabs, opening detail screens, or handling orientation changes.
 - Do not recreate the whole activity or replace the current screen to perform a small data refresh.
 - Preserve current navigation state and scroll position when a change does not require resetting them.
+
+### 4.2.1 Website App Links
+
+- The mobile `MainActivity` receives verified HTTPS links for `/song/{numeric-id}` and `/album/{numeric-id}` on `hamrahang.ir`.
+- Core's `HamrahangAppLinkParser` is the shared source of truth for validating and interpreting these routes. The Activity performs only app-specific native navigation.
+- The website's `adu` metadata value is a Song or Album page route, not a direct audio-file URL. Open the corresponding native detail screen; do not send the page URL directly to ExoPlayer.
+- Keep the filters limited to the supported Song and Album routes. The website association and signing-certificate requirements are documented in `docs/ANDROID_APP_LINKS.md`.
 
 ### 4.3 Shared data and persistence
 
