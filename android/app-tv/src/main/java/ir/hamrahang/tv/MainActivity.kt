@@ -272,6 +272,8 @@ class MainActivity : BaseActivity(),
                     UiNavigator.openMediaDetail(ContentType.SONG, destination.id)
                 is HamrahangAppLink.Album ->
                     UiNavigator.openMediaDetail(ContentType.ALBUM, destination.id)
+                is HamrahangAppLink.Artist ->
+                    UiNavigator.openArtistById(destination.id)
             }
         }
     }
