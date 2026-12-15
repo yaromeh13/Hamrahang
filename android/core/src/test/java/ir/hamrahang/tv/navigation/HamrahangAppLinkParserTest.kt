@@ -25,6 +25,16 @@ class HamrahangAppLinkParserTest {
     }
 
     @Test
+    fun parsesAuthorRouteAsArtistAndIgnoresTrackingQuery() {
+        assertEquals(
+            HamrahangAppLink.Artist("11210705"),
+            HamrahangAppLinkParser.parse(
+                "https://hamrahang.ir/author/11210705?utm_source=scorika"
+            )
+        )
+    }
+
+    @Test
     fun acceptsOptionalTrailingSlashAndDefaultHttpsPort() {
         assertEquals(
             HamrahangAppLink.Song("42"),
@@ -47,6 +57,8 @@ class HamrahangAppLinkParserTest {
     @Test
     fun rejectsUnsupportedOrMalformedRoutes() {
         assertNull(HamrahangAppLinkParser.parse("https://hamrahang.ir/artist/42"))
+        assertNull(HamrahangAppLinkParser.parse("https://hamrahang.ir/author/abc"))
+        assertNull(HamrahangAppLinkParser.parse("https://hamrahang.ir/author/42/extra"))
         assertNull(HamrahangAppLinkParser.parse("https://hamrahang.ir/song/abc"))
         assertNull(HamrahangAppLinkParser.parse("https://hamrahang.ir/song/42/extra"))
         assertNull(HamrahangAppLinkParser.parse("https://hamrahang.ir//song/42"))
