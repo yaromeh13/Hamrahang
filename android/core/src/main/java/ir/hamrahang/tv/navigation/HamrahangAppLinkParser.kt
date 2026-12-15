@@ -30,7 +30,7 @@ object HamrahangAppLinkParser {
 
         if (!uri.isAbsolute ||
             !uri.scheme.equals("https", ignoreCase = true) ||
-            !uri.host.equals(HOST, ignoreCase = true) ||
+            uri.host?.equals(HOST, ignoreCase = true) != true ||
             uri.rawUserInfo != null ||
             (uri.port != -1 && uri.port != 443)
         ) {
