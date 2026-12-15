@@ -4,7 +4,7 @@ Hamrahang's Android applications handle these website routes natively:
 
 - `https://hamrahang.ir/song/{numeric-id}`
 - `https://hamrahang.ir/album/{numeric-id}`
-- `https://hamrahang.ir/author/{numeric-id}` (opens the native Artist detail screen)
+- `https://hamrahang.ir/artist/{numeric-id}` (opens the native Artist detail screen)
 
 The website's `adu` metadata field contains one of these page routes. It is not a direct audio-file URL. Opening an `adu` link therefore opens the corresponding native Song or Album detail screen. The route itself does not start playback; the user can start playback through the existing detail-screen controls.
 
@@ -14,7 +14,7 @@ The website's `adu` metadata field contains one of these page routes. It is not 
 - The mobile app handles links in `MainActivity`.
 - The TV app declares the filters on `SplashActivity`, forwards the original URI to `MainActivity`, and uses the same Core parser.
 
-The Android intent filters are deliberately limited to the `/song/`, `/album/`, and `/author/` route prefixes. The website route remains `/author/{id}`; Android maps it directly to the existing native Artist detail screen. No separate Author screen or website route change is involved. Other Hamrahang website pages are not app-link destinations.
+The Android intent filters are deliberately limited to the `/song/`, `/album/`, and `/artist/` route prefixes. The `/artist/{id}` website route opens the existing native Artist detail screen directly; no route translation or separate Author screen is involved. Other Hamrahang website pages are not app-link destinations.
 
 ## Required website association
 
