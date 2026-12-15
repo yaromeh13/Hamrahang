@@ -60,8 +60,16 @@ class SplashActivity : BaseActivity() {
         }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+    }
+
     private fun goToMain() {
-        startActivity(Intent(this, MainActivity::class.java))
+        val mainIntent = Intent(this, MainActivity::class.java).apply {
+            data = intent?.data
+        }
+        startActivity(mainIntent)
         finish()
     }
 
