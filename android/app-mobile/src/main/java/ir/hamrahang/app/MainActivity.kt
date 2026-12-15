@@ -214,6 +214,7 @@ class MainActivity : AppCompatActivity() {
             when (destination) {
                 is HamrahangAppLink.Song -> openAudioDetail(destination.id, ContentType.SONG)
                 is HamrahangAppLink.Album -> openAlbum(destination.id)
+                is HamrahangAppLink.Artist -> openArtist(destination.id)
             }
         }
     }
