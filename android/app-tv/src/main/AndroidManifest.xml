@@ -79,7 +79,7 @@
                 <data
                     android:scheme="https"
                     android:host="hamrahang.ir"
-                    android:pathPrefix="/author/" />
+                    android:pathPrefix="/artist/" />
             </intent-filter>
 
         </activity>
