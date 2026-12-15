@@ -13,6 +13,7 @@ import java.util.Locale
 sealed class HamrahangAppLink {
     data class Song(val id: String) : HamrahangAppLink()
     data class Album(val id: String) : HamrahangAppLink()
+    data class Artist(val id: String) : HamrahangAppLink()
 }
 
 object HamrahangAppLinkParser {
@@ -20,7 +21,7 @@ object HamrahangAppLinkParser {
     private val idPattern = Regex("[0-9]+")
 
     /**
-     * Parses only canonical HTTPS song and album routes on hamrahang.ir.
+     * Parses only canonical HTTPS song, album, and author routes on hamrahang.ir.
      * Query parameters and fragments are ignored; credentials, alternate hosts,
      * non-HTTPS schemes, extra path segments and non-numeric IDs are rejected.
      */
@@ -49,6 +50,7 @@ object HamrahangAppLinkParser {
         return when (segments[0].lowercase(Locale.ROOT)) {
             "song" -> HamrahangAppLink.Song(id)
             "album" -> HamrahangAppLink.Album(id)
+            "author" -> HamrahangAppLink.Artist(id)
             else -> null
         }
     }
