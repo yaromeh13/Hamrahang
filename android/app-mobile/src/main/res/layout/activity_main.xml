@@ -124,36 +124,42 @@
         <ImageButton
             android:id="@+id/landDevice"
             style="@style/LandNavButton"
+            android:layout_height="48dp"
             android:contentDescription="@string/nav_device"
             android:src="@drawable/ic_nav_folder" />
 
         <ImageButton
             android:id="@+id/landSlot1"
             style="@style/LandNavButton"
+            android:layout_height="48dp"
             android:contentDescription="@string/nav_home"
             android:src="@drawable/ic_nav_home" />
 
         <ImageButton
             android:id="@+id/landSlot2"
             style="@style/LandNavButton"
+            android:layout_height="48dp"
             android:contentDescription="@string/nav_live"
             android:src="@drawable/ic_live" />
 
         <ImageButton
             android:id="@+id/landSlot3"
             style="@style/LandNavButton"
+            android:layout_height="48dp"
             android:contentDescription="@string/nav_search"
             android:src="@drawable/ic_search" />
 
         <ImageButton
             android:id="@+id/landSlot4"
             style="@style/LandNavButton"
+            android:layout_height="48dp"
             android:contentDescription="@string/nav_library"
             android:src="@drawable/ic_library" />
 
         <ImageButton
             android:id="@+id/landSlot5"
             style="@style/LandNavButton"
+            android:layout_height="48dp"
             android:contentDescription="@string/nav_settings"
             android:src="@drawable/ic_nav_settings" />
 
@@ -164,6 +170,8 @@
             <ImageButton
                 android:id="@+id/landMenu"
                 style="@style/LandNavButton"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:layout_gravity="top|center_horizontal"
                 android:contentDescription="@string/nav_player"
                 android:src="@drawable/ic_nav_menu" />
@@ -171,6 +179,8 @@
             <ImageButton
                 android:id="@+id/landExplore"
                 style="@style/LandNavButton"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:layout_gravity="bottom|center_horizontal"
                 android:contentDescription="@string/nav_explore"
                 android:src="@drawable/ic_nav_folder"
