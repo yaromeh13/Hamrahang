@@ -444,7 +444,7 @@ class MainActivity : AppCompatActivity() {
         if (!isLandscape()) return
         tintButton(binding.landDevice, R.drawable.ic_nav_folder, currentTab == R.id.nav_device)
         tintButton(binding.landMenu, R.drawable.ic_nav_menu, playerMenu)
-        binding.landExplore.isVisible = currentTab == R.id.nav_home && !playerMenu
+        binding.landExplore.isVisible = currentTab == R.id.nav_home
         tintButton(binding.landExplore, R.drawable.ic_nav_folder, false)
         binding.landExplore.contentDescription = getString(R.string.nav_explore)
 
