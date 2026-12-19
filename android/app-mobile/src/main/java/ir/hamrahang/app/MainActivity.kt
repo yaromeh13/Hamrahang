@@ -341,6 +341,9 @@ class MainActivity : AppCompatActivity() {
             playerMenu = !playerMenu
             refreshLandscapeIcons()
         }
+        // Separate shortcut to the existing vertical nav_device tab.
+        // landDevice remains dedicated to the on-device files browser.
+        binding.landExplore.setOnClickListener { selectTab(R.id.nav_device) }
         binding.landSlot1.setOnClickListener { onLandSlot(1) }
         binding.landSlot2.setOnClickListener { onLandSlot(2) }
         binding.landSlot3.setOnClickListener { onLandSlot(3) }
@@ -441,6 +444,9 @@ class MainActivity : AppCompatActivity() {
         if (!isLandscape()) return
         tintButton(binding.landDevice, R.drawable.ic_nav_folder, currentTab == R.id.nav_device)
         tintButton(binding.landMenu, R.drawable.ic_nav_menu, playerMenu)
+        binding.landExplore.isVisible = currentTab == R.id.nav_home && !playerMenu
+        tintButton(binding.landExplore, R.drawable.ic_nav_folder, false)
+        binding.landExplore.contentDescription = getString(R.string.nav_explore)
 
         if (playerMenu) {
             val state = PlayerState.uiState.value
