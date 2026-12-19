@@ -93,7 +93,7 @@
     <LinearLayout
         android:id="@+id/landscapeBar"
         android:layout_width="match_parent"
-        android:layout_height="48dp"
+        android:layout_height="96dp"
         android:background="?attr/colorSurface"
         android:gravity="center_vertical"
         android:layoutDirection="ltr"
@@ -157,10 +157,24 @@
             android:contentDescription="@string/nav_settings"
             android:src="@drawable/ic_nav_settings" />
 
-        <ImageButton
-            android:id="@+id/landMenu"
-            style="@style/LandNavButton"
-            android:contentDescription="@string/nav_player"
-            android:src="@drawable/ic_nav_menu" />
+        <FrameLayout
+            android:layout_width="48dp"
+            android:layout_height="match_parent">
+
+            <ImageButton
+                android:id="@+id/landMenu"
+                style="@style/LandNavButton"
+                android:layout_gravity="top|center_horizontal"
+                android:contentDescription="@string/nav_player"
+                android:src="@drawable/ic_nav_menu" />
+
+            <ImageButton
+                android:id="@+id/landExplore"
+                style="@style/LandNavButton"
+                android:layout_gravity="bottom|center_horizontal"
+                android:contentDescription="@string/nav_explore"
+                android:src="@drawable/ic_nav_folder"
+                android:visibility="gone" />
+        </FrameLayout>
     </LinearLayout>
 </LinearLayout>
