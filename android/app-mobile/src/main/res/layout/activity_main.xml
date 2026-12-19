@@ -127,6 +127,14 @@
             android:gravity="center_horizontal"
             android:orientation="vertical">
 
+            <ImageButton
+                android:id="@+id/landExplore"
+                style="@style/LandNavButton"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:contentDescription="@string/nav_explore"
+                android:src="@drawable/ic_nav_folder"
+                android:visibility="gone" />
 
             <ImageButton
                 android:id="@+id/landDevice"
@@ -186,14 +194,7 @@
                 android:contentDescription="@string/nav_player"
                 android:src="@drawable/ic_nav_menu" />
 
-            <ImageButton
-                android:id="@+id/landExplore"
-                style="@style/LandNavButton"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:contentDescription="@string/nav_explore"
-                android:src="@drawable/ic_nav_folder"
-                android:visibility="gone" />
+
         </LinearLayout>
     </LinearLayout>
 </LinearLayout>
