@@ -121,12 +121,21 @@
                 app:strokeWidth="1dp" />
         </FrameLayout>
 
-        <ImageButton
-            android:id="@+id/landDevice"
-            style="@style/LandNavButton"
-            android:layout_height="48dp"
-            android:contentDescription="@string/nav_device"
-            android:src="@drawable/ic_nav_folder" />
+        <LinearLayout
+            android:layout_width="48dp"
+            android:layout_height="96dp"
+            android:gravity="center_horizontal"
+            android:orientation="vertical">
+
+
+            <ImageButton
+                android:id="@+id/landDevice"
+                style="@style/LandNavButton"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:contentDescription="@string/nav_device"
+                android:src="@drawable/ic_nav_folder" />
+        </LinearLayout>
 
         <ImageButton
             android:id="@+id/landSlot1"
